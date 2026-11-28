@@ -16,9 +16,19 @@ class IcaNameTest {
 
     @Test
     fun familyAndGivenNamesAreJoinedByScript() {
-        assertEquals("王小明", FilesModel.holderName(listOf(c("org.iso.18013.5.1.given_name", "小明"), c("org.iso.18013.5.1.family_name", "王"))))
+        // An mdoc path is the namespace and the element.
+        val ns = "org.iso.18013.5.1"
+        assertEquals("王小明", FilesModel.holderName(listOf(Triple(listOf(ns, "given_name"), null, "小明"), Triple(listOf(ns, "family_name"), null, "王"))))
         assertEquals("Alice Smith", FilesModel.holderName(listOf(c("family_name", "Smith"), c("given_name", "Alice"))))
         assertEquals("Smith", FilesModel.holderName(listOf(c("family_name", "Smith"))))
+    }
+
+    @Test
+    fun onlyClaimsAboutTheHolderCount() {
+        // A W3C credential's own title (vc.name) and names nested in other objects are not the holder's name.
+        assertEquals("林美華", FilesModel.holderName(listOf(c("vc.name", "國民身分證"), c("vc.credentialSubject.name", "林美華"))))
+        assertEquals("林美華", FilesModel.holderName(listOf(c("credentialSubject.name", "林美華"))))
+        assertNull(FilesModel.holderName(listOf(c("vc.name", "國民身分證"), c("parent.name", "林大同"), c("vc.credentialSubject.address.name", "某大樓"))))
     }
 
     @Test

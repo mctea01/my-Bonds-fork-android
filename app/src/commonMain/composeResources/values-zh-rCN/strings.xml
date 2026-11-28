@@ -366,7 +366,7 @@
     <string name="c2pa_sign_compress">压缩 manifest（Brotli）</string>
     <string name="c2pa_sign_compress_text">以 brob box 保存 manifest（C2PA 2.2 起）；JPEG、PNG 与 GIF 会改用 box hash 绑定。C2PA 2.2 以前的验证工具无法读取</string>
     <string name="c2pa_sign_ica_title">钱包发行的身份汇总</string>
-    <string name="c2pa_sign_ica_text">钱包以自己的 DID 发行一份凭证（cawg.identity_claims_aggregation），说明它验证过你持有的哪些凭证。只列出高可信发行者（T1、T2）发的、未被撤销的凭证。验证端信任这个钱包的 DID 才会视为可信。</string>
+    <string name="c2pa_sign_ica_text">钱包以自己的 DID 发行一份凭证（cawg.identity_claims_aggregation），说明它验证过你持有的哪些凭证。只列出高可信发行者（T1、T2）发的、状态可接受的凭证（撤销的不列；重要证件被暂停或未查过状态也不列）。验证端信任这个钱包的 DID 才会视为可信。</string>
     <string name="c2pa_sign_ica_none">没有可列入的高可信发行者凭证。</string>
     <string name="c2pa_sign_ica_entry">%1$s，由 %2$s 发行（%3$s）</string>
     <string name="c2pa_sign_ica_no_name">凭证中没有姓名</string>
