@@ -56,4 +56,10 @@ interface FaceMatchService {
      * circuits take (a software keystore, or an attestation without this app's signing certificate).
      */
     suspend fun attest(toSign: ByteArray): FaceKeyAttestation?
+
+    /**
+     * A classic Play Integrity token (the encrypted JWE) for [nonce] under the Cloud project [cloudProject], for
+     * zkPassport's Android circuits; null where Google Play services give none.
+     */
+    suspend fun integrity(nonce: String, cloudProject: Long): String? = null
 }

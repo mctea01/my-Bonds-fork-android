@@ -15,7 +15,10 @@ use std::collections::HashMap;
 mod zk;
 pub mod certificates;
 mod facematch;
-pub use facematch::{diw_circuits_json, expected_commitment as facematch_commitment, FaceMatchApp, FaceMatchPolicy};
+pub use facematch::{
+    diw_circuits_json, expected_commitment as facematch_commitment, integrity_key_hash, FaceMatchApp, FaceMatchPlatformApp,
+    FaceMatchPolicy,
+};
 use zk::{has_verification_method, merkle_root, num_public_inputs, pack_be_bits, pack_be_bytes, poseidon2_hash, vkey_fields, CIRCUIT_REGISTRY_HEIGHT};
 
 /// The SDK's default validity of the proven current date, in seconds.

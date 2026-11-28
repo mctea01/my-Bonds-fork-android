@@ -35,6 +35,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import diw.wallet.core.zk.native.bindings.ZkException
+import diw.wallet.core.zk.native.bindings.zkpassportFacematchNonce
 import diw.wallet.core.zk.native.bindings.zkpassportFacematchStatement
 import java.security.SecureRandom
 import java.util.Base64
@@ -507,8 +508,23 @@ class JvmZkPassportHolder(
         }
     }
 
+    override suspend fun faceMatchNonce(clientData: ByteArray, signature: ByteArray): String = withContext(Dispatchers.IO) {
+        val b64 = Base64.getEncoder()
+        val request = buildJsonObject {
+            put("client_data", b64.encodeToString(clientData))
+            put("signature", b64.encodeToString(signature))
+        }
+        try {
+            (Json.parseToJsonElement(zkpassportFacematchNonce(request.toString())).jsonObject["nonce"] as JsonPrimitive).content
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            throw ZkPassportAnswerFailure("facematch_integrity")
+        }
+    }
+
     private companion object {
         const val PROJECT_FACEMATCH = "diw_facematch_"
+        const val PLATFORM_FACEMATCH = "facematch_android_"
     }
 
     private inner class Answer(
@@ -560,7 +576,9 @@ class JvmZkPassportHolder(
                     }
                 }.also { proved ->
                     // A prover from before FaceMatch ignores that part of the job; the answer would lack the proof.
-                    if (job.faceMatch != null && proved.proofs.none { it.name.startsWith(PROJECT_FACEMATCH) }) throw ZkPassportProver.Failure("facematch_remote")
+                    if (job.faceMatch != null && proved.proofs.none { it.name.startsWith(PROJECT_FACEMATCH) || it.name.startsWith(PLATFORM_FACEMATCH) }) {
+                        throw ZkPassportProver.Failure("facematch_remote")
+                    }
                 }
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e

@@ -1,6 +1,7 @@
-//! FaceMatch for the wallet's own zkPassport answers, with this project's circuits (native/circuits-zkpassport):
-//! the statement an Android keystore key signs, and the circuit inputs for the key attestation and self-declared
-//! circuits. The document part of the inputs is zkPassport's disclosure prologue from the vendored input
+//! FaceMatch for the wallet's own zkPassport answers: the statement an Android keystore key signs, the Play Integrity
+//! nonce bound to it, and the circuit inputs for zkPassport's Android circuits under this app's own Play Integrity key
+//! (`platform`) and for this project's key attestation and self-declared circuits (native/circuits-zkpassport). The
+//! document part of the inputs is zkPassport's disclosure prologue from the vendored input
 //! generation, with the private nullifier hidden: a FaceMatch proof never carries the holder's identifier.
 use crate::ZkError;
 
@@ -28,6 +29,11 @@ mod build {
     const SELF_CIRCUIT: &str = include_str!("../../circuits-zkpassport/artifacts/diw_facematch_self.json");
     const SELF: &str = "diw_facematch_self";
     const KEY_ATTESTATION: &str = "diw_facematch_keyattest_";
+    const PLATFORM: &str = "facematch_android_";
+    const INTEGRITY_TOKEN_MAX: usize = 1024;
+    // Production as zkPassport's circuits decide it from the token (lib/facematch/src/android/token.nr).
+    const RECOGNIZED: &str = "PLAY_RECOGNIZED";
+    const DEVICE_VERDICTS: [&str; 2] = ["MEETS_DEVICE_INTEGRITY", "MEETS_STRONG_INTEGRITY"];
     // Sizes of the circuits' inputs (lib/facematch constants and tools/keyattest.py).
     const INTERMEDIATE_TBS_MAX: usize = 700;
     const CREDENTIAL_TBS_MAX: usize = 1000;
@@ -245,8 +251,16 @@ mod build {
         Ok(right_pad_with_zeros(bytes, size))
     }
 
-    /// The circuit and inputs for an attestation chain (leaf first, root last, as the keystore returns it).
-    fn key_attestation(request: &Value, inputs: &mut Map<String, Value>) -> Res<(String, Value, Value)> {
+    /// An attestation chain as the circuits take it: the root's kind and key, and per intermediate from the root down
+    /// its curve and the digest it signs the next certificate with.
+    struct Chain {
+        root_kind: &'static str,
+        root_key: Vec<u8>,
+        intermediates: Vec<(&'static str, &'static str)>,
+    }
+
+    /// Puts the chain (leaf first, root last, as the keystore returns it) and the signed statement into [inputs].
+    fn chain_inputs(request: &Value, inputs: &mut Map<String, Value>) -> Res<Chain> {
         let list = request.get("chain").and_then(Value::as_array).ok_or("request_chain")?;
         let ders = list.iter().map(|c| c.as_str().ok_or("request_chain".to_string()).and_then(|c| b64(c, "chain"))).collect::<Res<Vec<_>>>()?;
         // One to three intermediates between the credential certificate and the root.
@@ -269,7 +283,7 @@ mod build {
             Key::Ec(_) => return Err("chain_unsupported".into()),
         };
         inputs.insert("root_key".into(), json!(root_key));
-        let mut name = format!("{KEY_ATTESTATION}rk_{root_kind}");
+        let mut shape = Vec::new();
         // From the root down: each certificate under the key of the one above it.
         let mut signer = &root.key;
         let intermediates: Vec<&Certificate> = certificates[1..certificates.len() - 1].iter().rev().collect();
@@ -285,7 +299,7 @@ mod build {
             if curve == "p256" && next_digest != "sha256" {
                 return Err("chain_unsupported".into());
             }
-            name.push_str(&format!("_ik_{curve}_{next_digest}"));
+            shape.push((curve, next_digest));
             let n = i + 1;
             inputs.insert(format!("intermediate_{n}_key"), json!(point));
             inputs.insert(format!("intermediate_{n}_tbs"), json!(padded(intermediate.tbs, INTERMEDIATE_TBS_MAX)?));
@@ -301,21 +315,33 @@ mod build {
         if data.len() > CLIENT_DATA_MAX {
             return Err("statement_size".into());
         }
-        let order = BigUint::parse_bytes(P256_ORDER.as_bytes(), 16).ok_or("chain")?;
-        let data_signature = process_ecdsa_signature(&b64(text(request, "signature")?, "signature")?, 32, &order);
-        if data_signature.len() != 64 {
-            return Err("request_signature".into());
-        }
+        let data_signature = raw_signature(request)?;
         inputs.insert("client_data".into(), json!(right_pad_with_zeros(&data, CLIENT_DATA_MAX)));
         inputs.insert("client_data_sig".into(), json!(data_signature));
+        Ok(Chain { root_kind, root_key, intermediates: shape })
+    }
+
+    /// The registry leaf of an attestation root key (key type 2, Google).
+    fn root_leaf(root_key: &[u8]) -> BigUint {
+        let mut leaf_input = vec![2u8];
+        leaf_input.extend_from_slice(root_key);
+        hash_packed(&leaf_input)
+    }
+
+    /// The circuit and inputs of this project's key attestation circuits.
+    fn key_attestation(request: &Value, inputs: &mut Map<String, Value>) -> Res<(String, Value, Value)> {
+        let chain = chain_inputs(request, inputs)?;
+        let mut name = format!("{KEY_ATTESTATION}rk_{}", chain.root_kind);
+        for (curve, digest) in &chain.intermediates {
+            name.push_str(&format!("_ik_{curve}_{digest}"));
+        }
+        let root_key = chain.root_key;
 
         // What the verifier is told. The app and its signer are the wallet's own; the circuit reads them from
         // the attestation, so a wrong value here only makes the proof's commitment match no environment.
         let id = app_id(request)?;
         let signer_digest = hex::decode(text(request, "signer_digest")?).ok().filter(|d| d.len() == 32).ok_or("request_signer_digest")?;
-        let mut leaf_input = vec![2u8];
-        leaf_input.extend_from_slice(&root_key);
-        let leaf = hash_packed(&leaf_input);
+        let leaf = root_leaf(&root_key);
         let (app, signer_hash, mode) = (hash_packed(id.as_bytes()), hash_packed(&signer_digest), mode(request)?);
         let committed = json!({
             "mode": text(request, "mode")?,
@@ -329,6 +355,110 @@ mod build {
             "development": commitment(&leaf, 0, &app, &signer_hash, mode),
         });
         Ok((name, committed, environments))
+    }
+
+    /// The 32 bytes of the statement's signature as the circuits read it (r and s, s normalised).
+    fn raw_signature(request: &Value) -> Res<Vec<u8>> {
+        let order = BigUint::parse_bytes(P256_ORDER.as_bytes(), 16).ok_or("chain")?;
+        let raw = process_ecdsa_signature(&b64(text(request, "signature")?, "signature")?, 32, &order);
+        if raw.len() != 64 {
+            return Err("request_signature".into());
+        }
+        Ok(raw)
+    }
+
+    /// SHA-256 of the statement's hash and its signature: the nonce zkPassport's Android circuits require the Play
+    /// Integrity token to carry (`verify_nonce`).
+    fn nonce_bytes(request: &Value) -> Res<[u8; 32]> {
+        use sha2::{Digest, Sha256};
+        let data = b64(text(request, "client_data")?, "client_data")?;
+        if data.len() > CLIENT_DATA_MAX {
+            return Err("statement_size".into());
+        }
+        let mut hasher = Sha256::new();
+        hasher.update(left_pad_with_zeros(&pack_and_hash_poseidon2(&data), 32));
+        hasher.update(raw_signature(request)?);
+        Ok(hasher.finalize().into())
+    }
+
+    /// The nonce for a classic Play Integrity request bound to a signed statement (`client_data`, `signature`):
+    /// URL-safe base64 with padding, as zkPassport's app sends it.
+    pub fn nonce(request: &Value) -> Res<Value> {
+        let nonce = base64::engine::general_purpose::URL_SAFE.encode(nonce_bytes(request)?);
+        Ok(json!({ "nonce": nonce }))
+    }
+
+    /// The environment zkPassport's circuits find in a Play Integrity payload: production (1) when Play recognises
+    /// the app and the device meets device or strong integrity, otherwise development (0). Checks the package name
+    /// and the nonce first, so a token of another app or statement fails here rather than in the prover.
+    fn integrity_environment(payload: &[u8], app_id: &str, nonce: &[u8; 32]) -> Res<u8> {
+        let token: Value = serde_json::from_slice(payload).map_err(|_| "integrity_token".to_string())?;
+        let field = |object: &str, key: &str| token.get(object).and_then(|o| o.get(key)).and_then(Value::as_str);
+        if field("requestDetails", "requestPackageName") != Some(app_id) || field("appIntegrity", "packageName") != Some(app_id) {
+            return Err("integrity_package".into());
+        }
+        let stated = field("requestDetails", "nonce").ok_or("integrity_nonce")?;
+        let decoded = base64::engine::general_purpose::URL_SAFE_NO_PAD
+            .decode(stated.trim_end_matches('='))
+            .map_err(|_| "integrity_nonce".to_string())?;
+        if decoded != nonce {
+            return Err("integrity_nonce".into());
+        }
+        let recognized = field("appIntegrity", "appRecognitionVerdict") == Some(RECOGNIZED);
+        let device = token
+            .get("deviceIntegrity")
+            .and_then(|d| d.get("deviceRecognitionVerdict"))
+            .and_then(Value::as_array)
+            .is_some_and(|list| list.iter().take(3).any(|v| v.as_str().is_some_and(|v| DEVICE_VERDICTS.contains(&v))));
+        Ok(u8::from(recognized && device))
+    }
+
+    /// The circuit and inputs of zkPassport's Android circuits for this app: the chain and statement as for key
+    /// attestation, and the Play Integrity payload (`integrity_payload`, the JSON the token signs), its signature
+    /// (`integrity_signature`, r and s) and the app's verification key (`integrity_key`, x and y), base64.
+    fn platform(request: &Value, inputs: &mut Map<String, Value>) -> Res<(String, Value, Value)> {
+        let chain = chain_inputs(request, inputs)?;
+        let mut name = format!("{PLATFORM}rk_{}_ik_count_{}", chain.root_kind, chain.intermediates.len());
+        for (curve, digest) in &chain.intermediates {
+            name.push_str(&format!("_ik_ecdsa_{curve}_{digest}"));
+        }
+        let id = app_id(request)?;
+        let payload = b64(text(request, "integrity_payload")?, "integrity_payload")?;
+        if payload.len() > INTEGRITY_TOKEN_MAX {
+            return Err("integrity_token_size".into());
+        }
+        let signature = b64(text(request, "integrity_signature")?, "integrity_signature")?;
+        let key = b64(text(request, "integrity_key")?, "integrity_key")?;
+        if signature.len() != 64 {
+            return Err("request_integrity_signature".into());
+        }
+        let key_hash = zkpassport_verify::integrity_key_hash(&key).ok_or("request_integrity_key")?;
+        let environment = integrity_environment(&payload, id, &nonce_bytes(request)?)?;
+        inputs.insert("environment".into(), json!(environment));
+        inputs.insert("app_id".into(), json!(right_pad_with_zeros(id.as_bytes(), APP_ID_MAX)));
+        inputs.insert("integrity_token".into(), json!(right_pad_with_zeros(&payload, INTEGRITY_TOKEN_MAX)));
+        inputs.insert("integrity_token_signature".into(), json!(signature));
+        inputs.insert("play_integrity_public_key".into(), json!(key));
+
+        let leaf = root_leaf(&chain.root_key);
+        let key_field = BigUint::parse_bytes(key_hash.trim_start_matches("0x").as_bytes(), 16).ok_or("request_integrity_key")?;
+        let (app, mode) = (hash_packed(id.as_bytes()), mode(request)?);
+        let committed = json!({
+            "mode": text(request, "mode")?,
+            "appId": id,
+            "rootKeyLeaf": hex32(&leaf),
+            "integrityKeyHash": key_hash,
+        });
+        let environments = json!({
+            "production": commitment(&leaf, 1, &app, &key_field, mode),
+            "development": commitment(&leaf, 0, &app, &key_field, mode),
+        });
+        Ok((name, committed, environments))
+    }
+
+    #[cfg(test)]
+    pub fn platform_for_tests(request: &Value, inputs: &mut Map<String, Value>) -> Res<(String, Value, Value)> {
+        platform(request, inputs)
     }
 
     #[cfg(test)]
@@ -355,8 +485,9 @@ mod build {
                     "environments": { "development": self_commitment(id, mode_number) },
                 }))
             }
-            "keyattest" => {
-                let (name, committed, environments) = key_attestation(request, &mut inputs)?;
+            kind @ ("keyattest" | "platform") => {
+                let (name, committed, environments) =
+                    if kind == "keyattest" { key_attestation(request, &mut inputs)? } else { platform(request, &mut inputs)? };
                 Ok(json!({ "name": name, "inputs": inputs, "committed": committed, "environments": environments }))
             }
             _ => Err("request_kind".into()),
@@ -407,10 +538,43 @@ pub fn zkpassport_facematch_statement(request_json: String) -> Result<String, Zk
     }
 }
 
-/// The inputs of a FaceMatch circuit for a document. The request carries `kind` (`self` or `keyattest`), the
+/// The Play Integrity nonce for a signed statement: the request carries `client_data` and `signature` (base64, the
+/// signature DER as the keystore makes it); the answer `nonce`, for a classic integrity request.
+#[uniffi::export]
+pub fn zkpassport_facematch_nonce(request_json: String) -> Result<String, ZkError> {
+    #[cfg(feature = "zkpdf")]
+    {
+        run(request_json, build::nonce)
+    }
+    #[cfg(not(feature = "zkpdf"))]
+    {
+        let _ = request_json;
+        Err(disabled())
+    }
+}
+
+/// The hash a verifier pins for a Play Integrity verification key: `key` is the point as base64 of x and y (64
+/// bytes); the answer is the field's hex, as the platform kind's `integrityKeyHash`.
+#[uniffi::export]
+pub fn zkpassport_integrity_key_hash(key: String) -> Result<String, ZkError> {
+    #[cfg(feature = "zkpdf")]
+    {
+        use base64::Engine;
+        let point = base64::engine::general_purpose::STANDARD.decode(key.trim()).unwrap_or_default();
+        zkpassport_verify::integrity_key_hash(&point).ok_or_else(|| ZkError::InvalidInput { reason: "integrity_key".into() })
+    }
+    #[cfg(not(feature = "zkpdf"))]
+    {
+        let _ = key;
+        Err(disabled())
+    }
+}
+
+/// The inputs of a FaceMatch circuit for a document. The request carries `kind` (`self`, `keyattest` or `platform`), the
 /// document and service fields of the proof session (`sod`, `dg1`, `dg2`, `salt`, `service_scope`,
 /// `service_subscope`, `current_date_timestamp`), `mode` and `app_id`; for `keyattest` also `chain` (base64 DER,
-/// leaf first), `client_data`, `signature` and `signer_digest`. The answer names the circuit (and holds the
+/// leaf first), `client_data`, `signature` and `signer_digest`; for `platform` the chain, `client_data` and
+/// `signature`, and `integrity_payload`, `integrity_signature` and `integrity_key`. The answer names the circuit (and holds the
 /// self-declared one), its `inputs`, the `committed` inputs and the commitment per `environments`.
 #[uniffi::export]
 pub fn zkpassport_facematch_inputs(request_json: String) -> Result<String, ZkError> {
@@ -467,6 +631,63 @@ mod tests {
             let mut unsigned = request.clone();
             unsigned["signature"] = json!("AAAA");
             assert_eq!(build::key_attestation_for_tests(&unsigned, &mut serde_json::Map::new()).unwrap_err(), "request_signature");
+        }
+    }
+
+    /// The same chains under zkPassport's Android circuits, with a Play Integrity payload made for the statement.
+    #[test]
+    fn platform_inputs_follow_zkpassports_android_circuits() {
+        use base64::Engine;
+        let cases: Value = serde_json::from_str(include_str!("../tests/data/keyattest-chains.json")).unwrap();
+        let key = [7u8; 64];
+        let b64 = |b: &[u8]| base64::engine::general_purpose::STANDARD.encode(b);
+        for case in cases.as_array().unwrap() {
+            let mut request = case.clone();
+            request["mode"] = json!("strict");
+            let nonce = build::nonce(&request).unwrap()["nonce"].as_str().unwrap().to_string();
+            let payload = |nonce: &str, recognition: &str, package: &str| {
+                json!({
+                    "requestDetails": { "requestPackageName": package, "timestampMillis": "1760262881732", "nonce": nonce },
+                    "appIntegrity": { "appRecognitionVerdict": recognition, "packageName": package, "versionCode": "42" },
+                    "deviceIntegrity": { "deviceRecognitionVerdict": ["MEETS_DEVICE_INTEGRITY"] },
+                })
+                .to_string()
+            };
+            request["integrity_payload"] = json!(b64(payload(&nonce, "PLAY_RECOGNIZED", "diw.wallet.fixture").as_bytes()));
+            request["integrity_signature"] = json!(b64(&[1u8; 64]));
+            request["integrity_key"] = json!(b64(&key));
+            let mut inputs = serde_json::Map::new();
+            let (name, committed, environments) = build::platform_for_tests(&request, &mut inputs).unwrap();
+            // The shape names the official circuit of the same chain.
+            let shape = case["name"].as_str().unwrap().trim_start_matches("diw_facematch_keyattest_").to_string();
+            let count = shape.matches("_ik_").count();
+            let expected = format!("facematch_android_{}", shape.replacen("_ik_", &format!("_ik_count_{count}_ik_"), 1).replace("_ik_p", "_ik_ecdsa_p"));
+            assert_eq!(name, expected);
+            assert_eq!(inputs["environment"], json!(1));
+            assert_eq!(inputs["integrity_token"].as_array().unwrap().len(), 1024);
+            assert_eq!(inputs["app_id"].as_array().unwrap().len(), 100);
+            for key in ["root_key", "credential_tbs", "client_data", "client_data_sig"] {
+                assert_eq!(inputs.get(key), case["inputs"].get(key), "{name}: {key}");
+            }
+            assert_eq!(committed["integrityKeyHash"].as_str(), zkpassport_verify::integrity_key_hash(&key).as_deref());
+            for (environment, expected) in environments.as_object().unwrap() {
+                let mut stated = committed.clone();
+                stated["environment"] = json!(environment);
+                assert_eq!(zkpassport_verify::facematch_commitment(&name, &stated).as_deref(), expected.as_str(), "{name}: {environment}");
+            }
+
+            // Not recognised by Play: development. Another app's token or another statement's nonce: refused.
+            let mut unrecognized = request.clone();
+            unrecognized["integrity_payload"] = json!(b64(payload(&nonce, "UNRECOGNIZED_VERSION", "diw.wallet.fixture").as_bytes()));
+            let mut inputs = serde_json::Map::new();
+            build::platform_for_tests(&unrecognized, &mut inputs).unwrap();
+            assert_eq!(inputs["environment"], json!(0));
+            let mut other_app = request.clone();
+            other_app["integrity_payload"] = json!(b64(payload(&nonce, "PLAY_RECOGNIZED", "app.zkpassport.zkpassport").as_bytes()));
+            assert_eq!(build::platform_for_tests(&other_app, &mut serde_json::Map::new()).unwrap_err(), "integrity_package");
+            let mut other_nonce = request.clone();
+            other_nonce["integrity_payload"] = json!(b64(payload("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=", "PLAY_RECOGNIZED", "diw.wallet.fixture").as_bytes()));
+            assert_eq!(build::platform_for_tests(&other_nonce, &mut serde_json::Map::new()).unwrap_err(), "integrity_nonce");
         }
     }
 

@@ -65,12 +65,22 @@ data class ZkPassportRequest(
  */
 object ZkPassportFaceMatchKind {
     const val OFFICIAL = "official"
+    /** zkPassport's Android circuits proved by another app under its own Play Integrity key (5.5). */
+    const val PLATFORM = "platform"
     const val KEY_ATTESTATION = "keyattest"
     const val SELF = "self"
+    /** The kinds a request lists in its `diw` extension, in the order the holder prefers them. */
+    val PROJECT = listOf(PLATFORM, KEY_ATTESTATION, SELF)
 }
 
 /** An app trusted to have made the comparison: its package name and the SHA-256 (hex) of its signing certificates. */
 data class ZkPassportFaceMatchApp(val appId: String, val signers: List<String>)
+
+/**
+ * An app trusted for `platform` proofs: its package name and the hash (0x hex) the circuits commit to for its Play
+ * Integrity verification key, as its server publishes it.
+ */
+data class ZkPassportPlatformApp(val appId: String, val integrityKeyHash: String)
 
 /**
  * FaceMatch as a verifier asks for it. zkPassport's own proofs are always accepted; this project's kinds only when
@@ -82,6 +92,9 @@ data class ZkPassportFaceMatchRequest(
     val keyAttestation: Boolean = false,
     val selfDeclared: Boolean = false,
     val apps: List<ZkPassportFaceMatchApp> = emptyList(),
+    /** zkPassport's Android circuits from one of [platformApps] under its own Play Integrity key. */
+    val platform: Boolean = false,
+    val platformApps: List<ZkPassportPlatformApp> = emptyList(),
     /** Accepts a locked device whose system is signed with its owner's key. */
     val allowSelfSigned: Boolean = false,
     /** Attestation roots (registry leaves) accepted besides Google's, for test devices. */
@@ -91,6 +104,7 @@ data class ZkPassportFaceMatchRequest(
     /** This project's kinds the request lists, for the query's `diw` extension. */
     val projectKinds: List<String>
         get() = buildList {
+            if (platform && platformApps.isNotEmpty()) add(ZkPassportFaceMatchKind.PLATFORM)
             if (keyAttestation) add(ZkPassportFaceMatchKind.KEY_ATTESTATION)
             if (selfDeclared) add(ZkPassportFaceMatchKind.SELF)
         }
@@ -296,7 +310,7 @@ data class ZkPassportIncoming(
      */
     val faceMatchKinds: List<String>
         get() = (faceMatch?.get("diw") as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
-            ?.filter { it == ZkPassportFaceMatchKind.KEY_ATTESTATION || it == ZkPassportFaceMatchKind.SELF }.orEmpty()
+            ?.filter { it in ZkPassportFaceMatchKind.PROJECT }.orEmpty()
 
     /**
      * Whether a reported [origin] that is not [expectedOrigin] is still an https page of the same site (the same
@@ -334,12 +348,29 @@ class ZkPassportFaceMatchStatement(val clientData: ByteArray, val toSign: ByteAr
 class ZkPassportFaceMatchAttestation(val clientData: ByteArray, val chain: List<ByteArray>, val signature: ByteArray, val signerDigest: String)
 
 /**
+ * A Play Integrity verdict for an attested statement, as this app's server decrypted it: the JSON [payload] Google
+ * signed, its ES256 [signature] (r and s) and the app's verification [key] (x and y).
+ */
+class ZkPassportPlayIntegrity(val payload: ByteArray, val signature: ByteArray, val key: ByteArray)
+
+/**
  * A face comparison this wallet made for an answer: the holder's live face against the document's photo passed. With
- * [attestation] the proof is the key attestation kind, without it the self-declared kind. [appId] is this app's
+ * [attestation] the proof is the key attestation kind (with [integrity] too, zkPassport's Android circuit), without it
+ * the self-declared kind. [appId] is this app's
  * package name.
  */
-class ZkPassportFaceMatchEvidence(val strict: Boolean, val appId: String, val attestation: ZkPassportFaceMatchAttestation?) {
-    val kind: String get() = if (attestation == null) ZkPassportFaceMatchKind.SELF else ZkPassportFaceMatchKind.KEY_ATTESTATION
+class ZkPassportFaceMatchEvidence(
+    val strict: Boolean,
+    val appId: String,
+    val attestation: ZkPassportFaceMatchAttestation?,
+    /** With [attestation], the Play Integrity verdict that makes the proof zkPassport's Android circuit (`platform`). */
+    val integrity: ZkPassportPlayIntegrity? = null,
+) {
+    val kind: String get() = when {
+        attestation == null -> ZkPassportFaceMatchKind.SELF
+        integrity != null -> ZkPassportFaceMatchKind.PLATFORM
+        else -> ZkPassportFaceMatchKind.KEY_ATTESTATION
+    }
 }
 
 /** Where an answer stands, for the screen. */
@@ -429,6 +460,12 @@ interface ZkPassportHolder {
         cosine: Long,
         threshold: Long,
     ): ZkPassportFaceMatchStatement = throw ZkPassportAnswerFailure("facematch_unsupported")
+
+    /**
+     * The nonce of a classic Play Integrity request for a signed statement ([clientData] and the keystore's DER
+     * [signature]): what zkPassport's Android circuits require the token to carry. Throws [ZkPassportAnswerFailure].
+     */
+    suspend fun faceMatchNonce(clientData: ByteArray, signature: ByteArray): String = throw ZkPassportAnswerFailure("facematch_unsupported")
 }
 
 /** The one-time pairing code of a temporary prover. */
@@ -668,6 +705,12 @@ object ZkPassport {
             for (app in face.apps) add(buildJsonObject {
                 put("appId", app.appId)
                 putJsonArray("signers") { app.signers.forEach { add(JsonPrimitive(it.lowercase())) } }
+            })
+        }
+        putJsonArray("platform") {
+            for (app in face.platformApps) add(buildJsonObject {
+                put("appId", app.appId)
+                put("integrityKeyHash", app.integrityKeyHash.lowercase())
             })
         }
         put("allowSelfSigned", face.allowSelfSigned)

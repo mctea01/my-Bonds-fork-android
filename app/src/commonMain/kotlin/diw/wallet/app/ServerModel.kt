@@ -15,10 +15,22 @@ import diw.wallet.core.util.ProtocolException
 import diw.wallet.core.util.str
 import diw.wallet.core.x509.displaySubject
 import diw.wallet.core.zktls.ZkTlsTransport
+import diw.wallet.core.zkpassport.ZkPassportPlatformApp
+import diw.wallet.core.zkpassport.ZkPassportPlayIntegrity
+import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
 import io.ktor.http.Url
+import io.ktor.http.contentType
 import io.ktor.http.isSuccess
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlin.io.encoding.Base64
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -167,6 +179,47 @@ class ServerModel(private val model: WalletModel) {
         if (FEATURE_OPRF !in features(o)) return null
         val hash = ((o["oprf"] as? JsonObject)?.get("pk") as? JsonObject)?.str("hash")?.trim()
         return hash?.takeIf { OPRF_HASH.matches(it) }
+    }
+
+    /**
+     * The app and Play Integrity key hash [url] publishes for zkPassport's Android FaceMatch circuits (5.5), read
+     * fresh from `/info`; null when the server offers no Play Integrity. The key and the Cloud project stay secret.
+     */
+    suspend fun playIntegrity(url: String): ZkPassportPlatformApp? {
+        val o = info(url)
+        if (FEATURE_PLAY_INTEGRITY !in features(o)) return null
+        val p = o["playIntegrity"] as? JsonObject ?: return null
+        val appId = p.str("appId")?.trim()?.takeIf { APP_ID.matches(it) } ?: return null
+        val hash = p.str("keyHash")?.trim()?.lowercase()?.takeIf { KEY_HASH.matches(it) } ?: return null
+        return ZkPassportPlatformApp(appId, hash)
+    }
+
+    /**
+     * A Play Integrity token for zkPassport's Android circuits through the configured server: its Cloud project
+     * number comes from the server behind the access token, [request] asks the platform for a token under it, and the
+     * server opens the token and checks Google's signature. Null when any step gives nothing.
+     */
+    suspend fun integrity(request: suspend (Long) -> String?): ZkPassportPlayIntegrity? {
+        val base = base() ?: return null
+        val token = tokenFor(base) ?: return null
+        fun HttpRequestBuilder.auth() = header(HttpHeaders.Authorization, "Bearer $token")
+        val config = model.http.get("$base/integrity/v1/config") { auth() }
+        if (!config.status.isSuccess()) return null
+        val project = (DiwJson.parseToJsonElement(config.bodyAsText()) as? JsonObject)?.str("cloud_project")?.toLongOrNull() ?: return null
+        val jwe = request(project) ?: return null
+        val decoded = model.http.post("$base/integrity/v1/decode") {
+            auth()
+            contentType(ContentType.Application.Json)
+            setBody(buildJsonObject { put("token", jwe) }.toString())
+        }
+        if (!decoded.status.isSuccess()) return null
+        val o = DiwJson.parseToJsonElement(decoded.bodyAsText()) as? JsonObject ?: return null
+        fun bytes(key: String) = o.str(key)?.let { runCatching { Base64.decode(it) }.getOrNull() }
+        return ZkPassportPlayIntegrity(
+            bytes("payload")?.takeIf { it.size in 1..1024 } ?: return null,
+            bytes("signature")?.takeIf { it.size == 64 } ?: return null,
+            bytes("key")?.takeIf { it.size == 64 } ?: return null,
+        )
     }
 
     private suspend fun read(url: String, shared: ServerShare?): Info {
@@ -411,6 +464,9 @@ class ServerModel(private val model: WalletModel) {
         const val SOURCE_PREFIX = "server:"
         const val FEATURE_TWFIDO = "twfido"
         const val FEATURE_OPRF = "oprf"
+        const val FEATURE_PLAY_INTEGRITY = "play-integrity"
+        private val APP_ID = Regex("^[A-Za-z0-9._-]{1,100}$")
+        private val KEY_HASH = Regex("^0x[0-9a-f]{64}$")
         /** The OpenID4VP mailbox for a phone verifier (server repo, Oid4vpMailboxHost); not part of relay. */
         const val FEATURE_OID4VP = diw.wallet.core.verifier.Oid4vpMailbox.FEATURE
         private val OPRF_HASH = Regex("^0x[0-9a-fA-F]{1,64}$")

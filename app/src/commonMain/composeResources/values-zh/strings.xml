@@ -4631,11 +4631,13 @@
     <string name="zkp_facematch_line">與護照照片的人臉比對：通過（%1$s，%2$s）</string>
     <string name="zkp_facematch_kind_official">zkPassport App</string>
     <string name="zkp_facematch_kind_keyattest">硬體金鑰證明</string>
+    <string name="zkp_facematch_kind_platform">zkPassport Android 電路（Play Integrity）</string>
     <string name="zkp_facematch_kind_self">自我聲明</string>
     <string name="zkp_facematch_mode_regular">一般模式</string>
     <string name="zkp_facematch_mode_strict">嚴格模式</string>
     <string name="zkp_facematch_official_note">人臉比對：由 zkPassport 自己的 App（%1$s）完成，並經平台證明。</string>
     <string name="zkp_facematch_keyattest_note">人臉比對：由 App %1$s 完成，由該裝置的硬體金鑰擔保；這不是 zkPassport 官方的證明。</string>
+    <string name="zkp_facematch_platform_note">人臉比對：由 App %1$s 完成，由 Google Play Integrity 以您服務端公布的金鑰擔保 App 與裝置；zkPassport 官方查驗端不接受這種證明。</string>
     <string name="zkp_facematch_env_production">該裝置的系統經製造商驗證。</string>
     <string name="zkp_facematch_env_self_signed">該裝置執行以持有者自己的金鑰簽署的系統，這是您選擇接受的。</string>
     <string name="zkp_facematch_env_development">該裝置的系統未通過驗證，只在測試模式接受。</string>
@@ -4648,6 +4650,9 @@
     <string name="zkp_face_mode_regular">一般模式</string>
     <string name="zkp_face_mode_strict">嚴格模式（較嚴格的活體檢查）</string>
     <string name="zkp_face_official">zkPassport 官方 App 的證明一律接受。</string>
+    <string name="zkp_face_platform">也接受本錢包 Play Integrity 金鑰下的 zkPassport Android 電路（平台完整性）</string>
+    <string name="zkp_face_platform_note">最高等級：由 Google Play 擔保 App 與裝置。需要您的服務端開啟 Play Integrity；只有從 Google Play 安裝的版本會通過。</string>
+    <string name="zkp_face_platform_unavailable">您的服務端沒有提供 Play Integrity，無法要求 zkPassport Android 電路。請改選其他種類，或在服務端開啟 play-integrity。</string>
     <string name="zkp_face_keyattest">也接受由 Android 硬體金鑰擔保的證明</string>
     <string name="zkp_face_keyattest_note">供本錢包這類不使用 Google Play Integrity 的 App；只接受下列 App。</string>
     <string name="zkp_face_apps">接受的 App</string>
@@ -4676,6 +4681,7 @@
     <string name="zkp_answer_err_facematch_liveness">活體檢查沒有通過。請在光線充足處使用相機，畫面中不要有照片或螢幕。請求方沒有收到任何資料。</string>
     <string name="zkp_answer_err_facematch_timeout">人臉比對逾時：沒有在時間內持續正視鏡頭。請求方沒有收到任何資料。</string>
     <string name="zkp_answer_err_facematch_attestation">這台裝置沒有可用於證明的硬體金鑰證明，而請求方不接受自我聲明的證明。</string>
+    <string name="zkp_answer_err_facematch_integrity">無法透過您的服務端取得 Play Integrity 權杖（Google Play 服務、存取權杖或服務端的 play-integrity 功能），而請求方不接受其他種類。</string>
     <string name="zkp_answer_err_facematch">無法產生人臉比對證明（%1$s）。</string>
     <string name="derive_chip_file">晶片檔案，%1$d 位元組。可讓查驗方重做被動驗證；內含完整機讀區，只在需要時出示。</string>
     <string name="zk_asset_list">檔案清單</string>

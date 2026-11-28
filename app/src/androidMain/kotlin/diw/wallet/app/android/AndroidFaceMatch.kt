@@ -16,8 +16,13 @@ import diw.wallet.app.tr
 import diw.wallet.core.document.image.ImageKind
 import diw.wallet.core.document.image.Jpeg2000
 import diw.wallet.core.zkpassport.KeyAttestationInfo
+import com.google.android.play.core.integrity.IntegrityManagerFactory
+import com.google.android.play.core.integrity.IntegrityTokenRequest
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.coroutines.resume
 import kotlinx.io.bytestring.ByteString
 import org.multipaz.facematch.CameraFrame
 import org.multipaz.facematch.FaceMatcherLivenessPromptState
@@ -287,6 +292,17 @@ class AndroidFaceMatch(
         }
     }
 
+    override suspend fun integrity(nonce: String, cloudProject: Long): String? = withTimeoutOrNull(INTEGRITY_TIMEOUT_MS) {
+        suspendCancellableCoroutine { continuation ->
+            runCatching {
+                val request = IntegrityTokenRequest.builder().setNonce(nonce).setCloudProjectNumber(cloudProject).build()
+                IntegrityManagerFactory.create(context.applicationContext).requestIntegrityToken(request)
+                    .addOnSuccessListener { if (continuation.isActive) continuation.resume(it.token()) }
+                    .addOnFailureListener { if (continuation.isActive) continuation.resume(null) }
+            }.onFailure { if (continuation.isActive) continuation.resume(null) }
+        }
+    }
+
     private fun scaled(score: Float): Long = Math.round(score.toDouble() * SCALE)
 
     companion object {
@@ -296,6 +312,8 @@ class AndroidFaceMatch(
          * passing (Multipaz's 0.63 rejects 4 in 10 genuine pairs).
          */
         private const val MATCH_THRESHOLD = 0.47f
+        /** Google Play services answer a classic request within seconds; a stuck one falls back to key attestation. */
+        private const val INTEGRITY_TIMEOUT_MS = 30_000L
         /** The optional model's file in its feature module (features/facenet). */
         const val FACENET_ASSET = "facenet/facenet_512.tflite"
         /**

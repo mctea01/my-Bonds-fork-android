@@ -470,6 +470,7 @@ fn self_declared(mode: &str) -> ProofResult {
 fn policy(accept: &[&str]) -> FaceMatchPolicy {
     FaceMatchPolicy {
         accept: accept.iter().map(|a| a.to_string()).collect(),
+        platform: vec![FaceMatchPlatformApp { app_id: FIXTURE_APP.into(), integrity_key_hash: FIXTURE_INTEGRITY_KEY.into() }],
         apps: vec![FaceMatchApp { app_id: FIXTURE_APP.into(), signers: vec![FIXTURE_SIGNER.to_uppercase()] }],
         allow_self_signed: false,
         roots: vec![hex32(&big(FIXTURE_ROOT))],
@@ -601,6 +602,62 @@ fn official_facematch_follows_the_sdk() {
     // Another app under Apple's root, and a mode the verifier did not ask for.
     assert_eq!(face_run(ios("0x1234"), "strict", None, false).1, vec!["facematch_app"]);
     assert_eq!(face_run(ios("0x1fa73686cf510f8f85757b0602de0dd72a13e68ae2092462be8b72662e7f179b"), "regular", None, false).1, vec!["query:facematch"]);
+}
+
+/// A Play Integrity key hash of the fixture app (any field element: the circuit commits to the key's hash).
+const FIXTURE_INTEGRITY_KEY: &str = "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+
+#[test]
+fn the_integrity_key_hash_is_the_sdks() {
+    // zkPassport's own Play Integrity key (lib/facematch/src/android/constants.nr) hashes to the SDK's constant.
+    let mut point = vec![
+        107, 48, 114, 237, 199, 76, 241, 189, 65, 24, 76, 66, 69, 105, 215, 118, 99, 120, 95, 228, 115, 59, 132, 26, 127,
+        164, 243, 248, 131, 236, 116, 92,
+    ];
+    point.extend([
+        128, 65, 122, 29, 121, 206, 219, 126, 163, 96, 28, 35, 13, 89, 99, 254, 38, 211, 6, 124, 148, 77, 5, 49, 23, 104,
+        193, 198, 191, 90, 73, 156,
+    ]);
+    let sdk: BigUint = "8544227306600425492560068004835614964118871262589609739238120993689090208159".parse().unwrap();
+    assert_eq!(integrity_key_hash(&point), Some(hex32(&sdk)));
+    assert_eq!(integrity_key_hash(&point[..63]), None);
+}
+
+#[test]
+fn platform_facematch_is_the_verifiers_to_accept() {
+    let android = |environment: &str, code: u64, key: &str| {
+        let root = field("0x0e1889bec6c1d686abcf08360ff404f803ab345881ea8cba6aad33b7f7f7ffe0").unwrap();
+        face(
+            "facematch_android_rk_ecdsa_ik_count_1_ik_ecdsa_p256_sha256",
+            json!({ "mode": "regular", "environment": environment, "rootKeyLeaf": hex32(&root), "appId": FIXTURE_APP,
+                "integrityKeyHash": key }),
+            face_commitment(root, code, zk::hash_packed(FIXTURE_APP.as_bytes()), field(key).unwrap(), 1),
+            0,
+        )
+    };
+    let (out, e) = face_run(android("production", 1, FIXTURE_INTEGRITY_KEY), "regular", Some(policy(&["platform"])), false);
+    assert!(e.is_empty(), "{e:?}");
+    assert_eq!(out["facematch"]["kind"], "platform");
+    assert_eq!(out["facematch"]["appId"], FIXTURE_APP);
+    assert_eq!(out["facematch"]["platform"], "android");
+    assert_eq!(out["facematch"]["integrityKeyHash"], FIXTURE_INTEGRITY_KEY);
+    // Not without the verifier's word, nor under zkPassport's official level alone.
+    assert_eq!(face_run(android("production", 1, FIXTURE_INTEGRITY_KEY), "regular", None, false).1, vec!["facematch_level:platform", "facematch_app"]);
+    assert_eq!(
+        face_run(android("production", 1, FIXTURE_INTEGRITY_KEY), "regular", Some(policy(&["official", "keyattest"])), false).1,
+        vec!["facematch_level:platform"]
+    );
+    // Another key, a device or app Play does not recognise, and a stated key the proof does not commit to.
+    let other = "0x0abc";
+    assert_eq!(face_run(android("production", 1, other), "regular", Some(policy(&["platform"])), false).1, vec!["facematch_app"]);
+    assert_eq!(face_run(android("development", 0, FIXTURE_INTEGRITY_KEY), "regular", Some(policy(&["platform"])), false).1, vec!["facematch_environment"]);
+    assert!(face_run(android("development", 0, FIXTURE_INTEGRITY_KEY), "regular", Some(policy(&["platform"])), true).1.is_empty());
+    let mut lying = android("production", 1, FIXTURE_INTEGRITY_KEY);
+    lying.committed_inputs.as_mut().unwrap()["facematch"]["integrityKeyHash"] = json!(other);
+    assert_eq!(
+        face_run(lying, "regular", Some(policy(&["platform"])), false).1,
+        vec!["parameters:facematch_android_rk_ecdsa_ik_count_1_ik_ecdsa_p256_sha256", "facematch_app"]
+    );
 }
 
 #[test]

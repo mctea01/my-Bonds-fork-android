@@ -69,3 +69,5 @@ androidx-credentials-registry = { module = "androidx.credentials.registry:regist
 play-services-identity-credentials = { module = "com.google.android.gms:play-services-identity-credentials", version = "16.0.0-alpha13" }
 # Play Feature Delivery: installs the on-demand native modules (features/) on Google Play installs.
 play-feature-delivery = { module = "com.google.android.play:feature-delivery", version = "2.1.0" }
+# Play Integrity: classic tokens for zkPassport's Android FaceMatch circuits (docs/design/zkpassport.md 5.5).
+play-integrity = { module = "com.google.android.play:integrity", version = "1.6.0" }

@@ -88,6 +88,11 @@ object ZkPassportRemote {
                         put("signature", encoder.encodeToString(a.signature))
                         put("signer_digest", a.signerDigest)
                     }
+                    face.integrity?.let { i ->
+                        put("integrity_payload", encoder.encodeToString(i.payload))
+                        put("integrity_signature", encoder.encodeToString(i.signature))
+                        put("integrity_key", encoder.encodeToString(i.key))
+                    }
                 })
             }
         }
