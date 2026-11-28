@@ -51,7 +51,7 @@
   - 用戶端驗證依授權伺服器中繼資料選擇錢包證明（`attest_jwt_client_auth`）、`private_key_jwt` 或公開用戶端；正式錢包後端（Wallet Provider）可在「設定 > 互通」設定，須先向發證端註冊。
 - **格式**：ISO mdoc、IETF SD-JWT VC、W3C VC（JWT、JSON-LD、Data Integrity、包在 SD-JWT 中的 W3C VC）。Data Integrity 含 bbs-2023：每次出示即時衍生、只揭露選定欄位，並支援匿名持有者綁定與假名。
 - **Digital Credentials API**：瀏覽器與其他 App 可經系統選擇器要求出示，也可要求存入證件（OpenID4VCI）。
-- **出示**：OpenID4VP 1.0（DCQL、transaction data 含 mdoc、DC API 的未簽章、簽章與多重簽章請求）與舊版草案（Presentation Exchange、SIOPv2），以及 ISO/IEC 18013-5 近距離出示（NFC、QR Code 交握，BLE 或 NFC 傳輸）與 18013-7 Annex B、C。
+- **出示**：OpenID4VP 1.0（DCQL、transaction data 含 mdoc、DC API 的未簽章、簽章與多重簽章請求、加密的 request object）與舊版草案（Presentation Exchange、SIOPv2），以及 ISO/IEC 18013-5 近距離出示（NFC、QR Code 交握，BLE 或 NFC 傳輸）與 18013-7 Annex B、C。
 - **查驗**：以自己的查驗方身分（錢包內的憑證為主，可另附 X.509 或 OpenPGP 卡證據，並自選揭露的欄位）發出線上 OpenID4VP 查驗（服務端轉送或區網直連）與近距離 QR + 藍牙查驗，請求附簽章的查驗方聲明；以 NFC、USB 讀卡機或電腦 PC/SC 讀卡機讀取 mdoc；離線挑戰查驗 Bonds 相容證件與文件衍生憑證；年齡證明、官方網站即時查驗與 zkPassport 護照查驗（見[零知識證明](#零知識證明)）。
 - **狀態**：支援 IETF Token Status List、W3C Bitstring Status List、Status List 2021 與 Revocation List 2020，顯示規格原文的狀態。背景自動更新，依用途風險決定是否接受。
 - **信任**：
@@ -66,7 +66,7 @@
 ### 文件與簽章
 
 - **保存與檢查**：
-  - 支援 PAdES、CAdES（.p7s / .p7m）、XAdES 與 XMLDSig、ASiC、電子公文線上簽核（.si）、OFD 與 SES 電子印章、RFC 3161 時戳、OpenCerts、國密 SM2、OpenPGP 簽章，以及圖片的 C2PA 內容憑證與 CAWG 身分聲明；
+  - 支援 PAdES、CAdES（.p7s / .p7m）、XAdES 與 XMLDSig、ASiC、電子公文線上簽核（.si）、OFD 與 SES 電子印章、RFC 3161 時戳、OpenCerts、國密 SM2、OpenPGP 簽章，以及圖片、影音、PDF、ZIP 與 Office 檔的 C2PA 內容憑證與 CAWG 身分聲明；
   - 圖片的 AI 生成與浮水印宣告（C2PA、IPTC 數位來源類型、軟綁定），提到 SynthID 或由 Google AI 生成時提供 Google 官方查驗頁（只讀宣告，不偵測浮水印）；
   - 每個簽章分別顯示完整性、憑證鏈信任、時戳與簽署後的變更；
   - 相同內容自動去重，同類的分年度文件可並存，並依項目整理。
@@ -74,7 +74,7 @@
 - **簽署**：
   - 方式：自然人憑證卡、PIV 卡、OpenPGP 卡（含 YubiKey；Android NFC、USB 或 PC/SC 讀卡機）、PKCS#11、PKCS#12、系統金鑰、錢包金鑰、行動自然人憑證（需要 SP 帳號）；
   - CSC v2 遠端簽章：內建 EUDI 測試服務，也可自行加入服務；
-  - 格式：PDF 以 PAdES 增量簽署，XML 以 XAdES，OFD 在文件內加數位簽章（SM2 金鑰為 GB/T 35275 國密簽章，其他金鑰為 PKCS#7，可加時戳；沒有 SM2 憑證時可建立自簽 SM2 憑證）或蓋 SES 電子印章（GB/T 38540，用制章機構發的 .esl 印章檔，或為 SM2 金鑰自製圓形／方形印章，可選頁面與位置），其他檔案以 CAdES 或 ASiC-E，電子公文在線上簽核檔（.si）加簽核點；圖片與其他檔案可加 C2PA 內容憑證與 CAWG 身分聲明（JPEG、PNG、WebP 內嵌，其他檔案為外部清單，可宣告 AI 生成與是否允許 AI 訓練）；
+  - 格式：PDF 以 PAdES 增量簽署，XML 以 XAdES，OFD 在文件內加數位簽章（SM2 金鑰為 GB/T 35275 國密簽章，其他金鑰為 PKCS#7，可加時戳；沒有 SM2 憑證時可建立自簽 SM2 憑證）或蓋 SES 電子印章（GB/T 38540，用制章機構發的 .esl 印章檔，或為 SM2 金鑰自製圓形／方形印章，可選頁面與位置），其他檔案以 CAdES 或 ASiC-E，電子公文在線上簽核檔（.si）加簽核點；圖片與其他檔案可加 C2PA 內容憑證與 CAWG 身分聲明（JPEG、PNG、WebP、GIF、TIFF、SVG、JPEG XL、WAV、MP3、FLAC、AVI、MP4／MOV／HEIC／AVIF、PDF、ZIP 與 Office 檔內嵌，其他檔案與無法內嵌的檔案為外部清單，可宣告 AI 生成與是否允許 AI 訓練）；
   - 保證層級：PAdES、CAdES、XAdES、ASiC-E 都可選 B-B、B-T（簽章時戳）、B-LT（再加憑證鏈與撤銷資訊，OCSP 優先）、B-LTA（再加保存時戳），簽完顯示實際達到的層級；
   - PDF 可選認證簽章（不允許變更、只允許填表、允許填表與註解）與頁面上的可見簽章，已簽署的 PDF 可「延長保存」補上長期驗證資料與文件時戳；
   - OpenPGP：以 OpenPGP 卡產生分離式簽章（.asc）、解開寄給自己的加密訊息，並可把檔案加密給清單中的收件人；
@@ -104,7 +104,7 @@
 - **年齡證明（OpenAC，與 Bonds 相容）**：以 TWDIW 有生日欄位的卡片或 Bonds 身分證卡，證明出生日期不晚於查驗方給的日期，不交出生日。可回應 Bonds 網頁的年齡請求；查驗方可用本 App 經主機、藍牙、同一個區域網路或動態 QR 查驗，Bonds App 與本 App 可互相查驗。
 - **官方網站即時查驗（zkTLS，TLSNotary）**：持有人用手機連到官方查詢頁（學信網學籍報告、移民署入出國日期證明書），查驗方只看到查詢結果與指定欄位，看不到持有人輸入的證號；查驗方可以是另一支手機（區域網路或中繼）或電腦版。查詢結果可存成網頁證明證件，之後再出示。查驗頁以簽章的版型包發佈與更新。
 - **mdoc 零知識出示（Longfellow）**：近距離與 Digital Credentials API 的 mdoc 請求明確要求時，以零知識證明出示指定欄位，不揭露 MSO 與簽章。
-- **zkPDF**：證明已簽署 PDF 的第 1 頁寫著指定欄位，不交出整份文件；目前的版型是福州大學在學證明與國家移民管理局通行證關聯查詢結果。在手機上產生很慢，建議在電腦版或自架主機（`tools/zk-prover-server`）產生，結果仍由手機驗證。
+- **zkPDF**：證明已簽署 PDF 的指定頁寫著指定欄位，不交出整份文件（多頁文件的其他頁整頁不公開）；目前的版型是福州大學在學證明、國家移民管理局通行證關聯查詢結果與出入境記錄。在手機上產生很慢，建議在電腦版或自架主機（`tools/zk-prover-server`）產生，結果仍由手機驗證。
 - **zkPassport**：查驗他人以 zkPassport 產生的護照證明，也可用已讀取的電子護照回應 zkPassport 請求；證明可在手機、自己的服務端或同一個內網的臨時證明器產生。人臉比對（FaceMatch）在 Android 版以本專案自己的電路提供（硬體金鑰證明版與自我聲明版），只有本專案的查驗端接受；zkPassport 官方的人臉比對證明只查驗、不產生。
 - **算力不足時由使用者選擇**：顯示估計時間，可仍在這台裝置產生、在電腦版或自己的主機產生，或不加零知識證據。
 
@@ -127,8 +127,21 @@
 
 - **[最新穩定版](https://github.com/mctea01/my-Bonds-fork-android/releases/latest)**：一般使用請裝這個。
 - **[nightly](https://github.com/mctea01/my-Bonds-fork-android/releases/tag/nightly)**：main 每次更新後的自動建置，想試最新功能時使用，另附區網測試用的 debug 版。
+- **[Google Play](https://play.google.com/store/apps/details?id=diw.wallet.app)**：Android 從 Play 安裝與自動更新。Play 版與 GitHub 的 APK 簽章相同、功能一致，兩者可以互相覆蓋更新，資料會保留。
 
 每個 Release 頁最上方都有「下載哪個檔案」的對照表，依手機或電腦選一個檔案即可。支援 Android 10 以上（零知識證明需要 64 位元裝置）、Windows 10 以上、Linux x86_64（AppImage）；macOS（Apple 晶片）與其他系統可用 Java 21 執行 jar。Windows 與 Linux 另有不需要 Java 的實驗版原生執行檔（壓縮檔，解壓即可執行）。安裝步驟見[使用教程](docs/guides/user-guide.md#1-安裝)；版本號與發佈流程見 [docs/release.md](docs/release.md)。
+
+<!-- Google Play 測試期間的說明：正式上架後刪除從這裡到 end 標記的整段，只保留上面的 Google Play 入口。 -->
+### Google Play 測試
+
+App 在 Google Play 還在測試階段，只有測試人員可以安裝：
+
+1. 用手機上的 Google 帳號加入任一個測試群組：[test-soyokaze](https://groups.google.com/g/test-soyokaze)（`test-soyokaze@googlegroups.com`）或 [my-diw-walllet](https://groups.google.com/g/my-diw-walllet)（`my-diw-walllet@googlegroups.com`）。
+2. 用同一個帳號打開[測試人員加入頁](https://play.google.com/apps/testing/diw.wallet.app)，按「成為測試人員」。
+3. 回到 [Play 商店頁](https://play.google.com/store/apps/details?id=diw.wallet.app)安裝。加入後可能要幾分鐘才看得到。
+
+問題與建議請到 [GitHub Issues](https://github.com/mctea01/my-Bonds-fork-android/issues) 回報，Play 商店頁的測試人員意見回饋也會連到這裡。
+<!-- end：Google Play 測試期間的說明 -->
 
 ## 建置與測試
 
@@ -177,7 +190,7 @@ DIW_SCREENSHOTS=build/shots ./gradlew :app:desktopTest --tests '*uiScreenshots' 
 | `features/facenet` | Android 隨選模組：人臉比對的選用模型 FaceNet-512 |
 | `templates` | 零知識證明版型包（zkTLS 查驗頁、zkPDF 版型） |
 | `tools` | 開發工具：內建根憑證產生器（`trust-roots`）、EU DSS 交叉驗證（`dss-check`）、自架 zkPDF 證明主機（`zk-prover-server`）、字串與 JSON-LD context 工具等 |
-| `distribution` | Google Play 商店圖像與版本說明 |
+| `distribution` | Google Play 商店資訊（各語言的標題與說明、版本資訊範本）與圖像 |
 | `docs` | 現況、設計、研究、驗收與發佈文件 |
 
 ## 文件
@@ -199,4 +212,4 @@ DIW_SCREENSHOTS=build/shots ./gradlew :app:desktopTest --tests '*uiScreenshots' 
 
 ## 授權
 
-本專案以 [Apache License 2.0](LICENSE) 授權。隨 App 散布的第三方元件、開發工具、另外下載的證明資產與內建的第三方資料，見 [NOTICE](NOTICE)。
+本專案以 [Apache License 2.0](LICENSE) 授權。隨 App 散布的第三方元件、開發工具、另外下載的證明資產與內建的第三方資料，見 [NOTICE](NOTICE)；App 的「設定 > 關於 > 第三方元件與授權」列出每個版本實際包含的元件與授權全文（產生方式見 [third-party/README.md](third-party/README.md)）。

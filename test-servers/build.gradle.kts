@@ -31,6 +31,8 @@ dependencies {
     testImplementation(libs.ktor.client.okhttp)
     // Encrypts test PDFs with the standard security handler (RC4 and AES revisions).
     testImplementation("org.apache.pdfbox:pdfbox:3.0.8")
+    // Decodes the compressed manifests (brob) the wallet's Brotli encoder writes.
+    testImplementation(libs.brotli.dec)
 }
 
 configurations.all {
@@ -91,9 +93,11 @@ tasks.register<JavaExec>("checkZkPdf") {
     val show = providers.gradleProperty("show")
     val prove = providers.gradleProperty("prove")
     val root = providers.gradleProperty("root")
+    val page = providers.gradleProperty("page")
     argumentProviders.add(CommandLineArgumentProvider {
         listOfNotNull(file.orNull?.let { rootProject.file(it).absolutePath }) +
             (template.orNull?.let { listOf("--template", rootProject.file(it).absolutePath) } ?: listOf("--outline")) +
+            (page.orNull?.let { listOf("--page", it) } ?: emptyList()) +
             (reveal.orNull?.let { listOf("--reveal", it) } ?: emptyList()) +
             (if (show.isPresent) listOf("--show") else emptyList()) +
             (prove.orNull?.let { listOf("--prove", rootProject.file(it).absolutePath) } ?: emptyList()) +

@@ -143,6 +143,7 @@ kotlin {
             implementation(libs.zxing.core)
             implementation(libs.titanium.jsonld.get().toString()) { exclude(group = "com.squareup.okhttp3") }
             implementation(libs.jakarta.json)
+            implementation(libs.brotli.dec)
         }
         androidMain.dependencies {
             api("${libs.jna.get()}@aar")
@@ -195,3 +196,7 @@ tasks.withType<Test>().configureEach {
 tasks.matching { (it.name.startsWith("process") || it.name.startsWith("compress")) && it.name.endsWith("JavaRes") }.configureEach {
     dependsOn(zkAssetResources)
 }
+
+// The crate lists that native/build.sh writes next to each library are read by the app's third-party list
+// (app/third-party.gradle.kts), not packaged with the libraries.
+tasks.named<ProcessResources>("jvmProcessResources") { exclude("zk/native/*/*.third-party.json") }
