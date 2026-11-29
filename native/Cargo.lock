@@ -7,11 +7,32 @@ name = "acir"
 version = "1.0.0-rc.3"
 source = "git+https://github.com/noir-lang/noir.git?rev=5a7ee9bf5ed8973076df7bb0d2b723024db09ae7#5a7ee9bf5ed8973076df7bb0d2b723024db09ae7"
 dependencies = [
- "acir_field",
+ "acir_field 1.0.0-rc.3",
  "base64 0.23.1",
- "brillig",
+ "brillig 1.0.0-rc.3",
  "flate2",
- "msgpack_tagged",
+ "msgpack_tagged 1.0.0-rc.3",
+ "num-bigint 0.5.1",
+ "num-traits",
+ "num_enum",
+ "rmp-serde",
+ "serde",
+ "serde-big-array",
+ "strum",
+ "strum_macros",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "acir"
+version = "1.0.0"
+source = "git+https://github.com/noir-lang/noir.git?rev=b1669b27671df9c7984583208abdbaa08e2915f4#b1669b27671df9c7984583208abdbaa08e2915f4"
+dependencies = [
+ "acir_field 1.0.0",
+ "base64 0.23.1",
+ "brillig 1.0.0",
+ "flate2",
+ "msgpack_tagged 1.0.0",
  "num-bigint 0.5.1",
  "num-traits",
  "num_enum",
@@ -32,7 +53,22 @@ dependencies = [
  "ark-ff 0.6.0",
  "cfg-if",
  "hex",
- "msgpack_tagged",
+ "msgpack_tagged 1.0.0-rc.3",
+ "num-bigint 0.5.1",
+ "serde",
+ "serde_bytes",
+]
+
+[[package]]
+name = "acir_field"
+version = "1.0.0"
+source = "git+https://github.com/noir-lang/noir.git?rev=b1669b27671df9c7984583208abdbaa08e2915f4#b1669b27671df9c7984583208abdbaa08e2915f4"
+dependencies = [
+ "ark-bn254 0.6.0",
+ "ark-ff 0.6.0",
+ "cfg-if",
+ "hex",
+ "msgpack_tagged 1.0.0",
  "num-bigint 0.5.1",
  "serde",
  "serde_bytes",
@@ -43,8 +79,8 @@ name = "acvm"
 version = "1.0.0-rc.3"
 source = "git+https://github.com/noir-lang/noir.git?rev=5a7ee9bf5ed8973076df7bb0d2b723024db09ae7#5a7ee9bf5ed8973076df7bb0d2b723024db09ae7"
 dependencies = [
- "acir",
- "acvm_blackbox_solver",
+ "acir 1.0.0-rc.3",
+ "acvm_blackbox_solver 1.0.0-rc.3",
  "brillig_vm",
  "indexmap 2.14.2",
  "itertools 0.15.0",
@@ -59,11 +95,30 @@ name = "acvm_blackbox_solver"
 version = "1.0.0-rc.3"
 source = "git+https://github.com/noir-lang/noir.git?rev=5a7ee9bf5ed8973076df7bb0d2b723024db09ae7#5a7ee9bf5ed8973076df7bb0d2b723024db09ae7"
 dependencies = [
- "acir",
+ "acir 1.0.0-rc.3",
  "aes 0.9.3",
  "blake2 0.11.0",
  "blake3",
  "cbc",
+ "k256 0.14.0",
+ "keccak 0.2.2",
+ "log",
+ "p256 0.14.0",
+ "sha2 0.11.1",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "acvm_blackbox_solver"
+version = "1.0.0"
+source = "git+https://github.com/noir-lang/noir.git?rev=b1669b27671df9c7984583208abdbaa08e2915f4#b1669b27671df9c7984583208abdbaa08e2915f4"
+dependencies = [
+ "acir 1.0.0",
+ "aes 0.9.3",
+ "blake2 0.11.0",
+ "blake3",
+ "cbc",
+ "ecdsa 0.17.0",
  "k256 0.14.0",
  "keccak 0.2.2",
  "log",
@@ -1060,11 +1115,11 @@ dependencies = [
 
 [[package]]
 name = "bn254_blackbox_solver"
-version = "1.0.0-rc.3"
-source = "git+https://github.com/noir-lang/noir.git?rev=5a7ee9bf5ed8973076df7bb0d2b723024db09ae7#5a7ee9bf5ed8973076df7bb0d2b723024db09ae7"
+version = "1.0.0"
+source = "git+https://github.com/noir-lang/noir.git?rev=b1669b27671df9c7984583208abdbaa08e2915f4#b1669b27671df9c7984583208abdbaa08e2915f4"
 dependencies = [
- "acir",
- "acvm_blackbox_solver",
+ "acir 1.0.0",
+ "acvm_blackbox_solver 1.0.0",
  "ark-bn254 0.6.0",
  "ark-ec 0.6.0",
  "ark-ff 0.6.0",
@@ -1078,9 +1133,20 @@ name = "brillig"
 version = "1.0.0-rc.3"
 source = "git+https://github.com/noir-lang/noir.git?rev=5a7ee9bf5ed8973076df7bb0d2b723024db09ae7#5a7ee9bf5ed8973076df7bb0d2b723024db09ae7"
 dependencies = [
- "acir_field",
+ "acir_field 1.0.0-rc.3",
  "itertools 0.15.0",
- "msgpack_tagged",
+ "msgpack_tagged 1.0.0-rc.3",
+ "serde",
+]
+
+[[package]]
+name = "brillig"
+version = "1.0.0"
+source = "git+https://github.com/noir-lang/noir.git?rev=b1669b27671df9c7984583208abdbaa08e2915f4#b1669b27671df9c7984583208abdbaa08e2915f4"
+dependencies = [
+ "acir_field 1.0.0",
+ "itertools 0.15.0",
+ "msgpack_tagged 1.0.0",
  "serde",
 ]
 
@@ -1089,8 +1155,8 @@ name = "brillig_vm"
 version = "1.0.0-rc.3"
 source = "git+https://github.com/noir-lang/noir.git?rev=5a7ee9bf5ed8973076df7bb0d2b723024db09ae7#5a7ee9bf5ed8973076df7bb0d2b723024db09ae7"
 dependencies = [
- "acir",
- "acvm_blackbox_solver",
+ "acir 1.0.0-rc.3",
+ "acvm_blackbox_solver 1.0.0-rc.3",
  "itertools 0.15.0",
  "num-bigint 0.5.1",
  "num-traits",
@@ -3405,7 +3471,19 @@ name = "msgpack_tagged"
 version = "1.0.0-rc.3"
 source = "git+https://github.com/noir-lang/noir.git?rev=5a7ee9bf5ed8973076df7bb0d2b723024db09ae7#5a7ee9bf5ed8973076df7bb0d2b723024db09ae7"
 dependencies = [
- "msgpack_tagged_derive",
+ "msgpack_tagged_derive 1.0.0-rc.3",
+ "rmp",
+ "rmp-serde",
+ "serde",
+ "smallvec",
+]
+
+[[package]]
+name = "msgpack_tagged"
+version = "1.0.0"
+source = "git+https://github.com/noir-lang/noir.git?rev=b1669b27671df9c7984583208abdbaa08e2915f4#b1669b27671df9c7984583208abdbaa08e2915f4"
+dependencies = [
+ "msgpack_tagged_derive 1.0.0",
  "rmp",
  "rmp-serde",
  "serde",
@@ -3416,6 +3494,16 @@ dependencies = [
 name = "msgpack_tagged_derive"
 version = "1.0.0-rc.3"
 source = "git+https://github.com/noir-lang/noir.git?rev=5a7ee9bf5ed8973076df7bb0d2b723024db09ae7#5a7ee9bf5ed8973076df7bb0d2b723024db09ae7"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.9",
+]
+
+[[package]]
+name = "msgpack_tagged_derive"
+version = "1.0.0"
+source = "git+https://github.com/noir-lang/noir.git?rev=b1669b27671df9c7984583208abdbaa08e2915f4#b1669b27671df9c7984583208abdbaa08e2915f4"
 dependencies = [
  "proc-macro2",
  "quote",

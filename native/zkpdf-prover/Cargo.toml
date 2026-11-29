@@ -16,7 +16,7 @@ bench-workers = ["bb"]
 
 [dependencies]
 acvm = { git = "https://github.com/noir-lang/noir.git", rev = "5a7ee9bf5ed8973076df7bb0d2b723024db09ae7", features = ["bn254"] }
-bn254_blackbox_solver = { git = "https://github.com/noir-lang/noir.git", rev = "5a7ee9bf5ed8973076df7bb0d2b723024db09ae7" }
+bn254_blackbox_solver = { git = "https://github.com/noir-lang/noir.git", rev = "b1669b27671df9c7984583208abdbaa08e2915f4" }
 noirc_abi = { git = "https://github.com/noir-lang/noir.git", rev = "5a7ee9bf5ed8973076df7bb0d2b723024db09ae7", features = ["bn254"] }
 base64 = "=0.23.1"
 serde = { version = "=1.0.229", features = ["derive"] }
