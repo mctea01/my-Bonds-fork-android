@@ -60,7 +60,7 @@ object BuiltInPublicRoots {
     }
 
     /** The date the set of roots last changed (UTC). */
-    const val UPDATED = "2026-10-30"
+    const val UPDATED = "2026-11-29"
 
     const val MAINLAND_SOURCE = "builtin:mainland-china"
     const val SERVICE_SOURCE = "builtin:services"
@@ -624,29 +624,6 @@ object BuiltInPublicRoots {
             "cIymSLumoRT2+1hEmRSuqguTaaApJUqlyyvdimYHFngVV3Eb7PVHhPOeMTd61X8kreS8/f3MboPoDKi3QWwH3b08hpcv0g==",
         ),
         Root(
-            name = "HBCA",
-            owner = "湖北省數字證書認證 HBCA",
-            group = Group.MAINLAND_CHINA,
-            algorithm = "RSA 2048",
-            purposes = "文件簽章（e簽寶線上簽署平台合作的憑證機構）",
-            source = "釘選 SHA-256（e簽寶說明頁公布的合作 CA 憑證包），取自 https://etreaty.oss-cn-hangzhou.aliyuncs.com/apps/open-platform-download/eSign-Partnered-CA-Root-Certificates-20260518.zip",
-            sha256 = "8829892DF457F4F0C132BE59366B9A4FCF0BE7D51CBC389BE8E286704121DA36",
-            b64 = "MIID2TCCAsGgAwIBAgIQFJNNFGZoP9miR0E/JfnMjDANBgkqhkiG9w0BAQsFADB5MQswCQYDVQQGEwJDTjEOMAwGA1UECAwFSHVi" +
-            "ZWkxDjAMBgNVBAcMBVd1aGFuMTswOQYDVQQKDDJIdWJlaSBEaWdpdGFsIENlcnRpZmljYXRlIEF1dGhvcml0eSBDZW50ZXIgQ08g" +
-            "THRkLjENMAsGA1UEAwwESEJDQTAeFw0xNjEyMTYwOTM3NTJaFw0yNjEyMTQwOTM3NTJaMHkxCzAJBgNVBAYTAkNOMQ4wDAYDVQQI" +
-            "DAVIdWJlaTEOMAwGA1UEBwwFV3VoYW4xOzA5BgNVBAoMMkh1YmVpIERpZ2l0YWwgQ2VydGlmaWNhdGUgQXV0aG9yaXR5IENlbnRl" +
-            "ciBDTyBMdGQuMQ0wCwYDVQQDDARIQkNBMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA6oaa6bSqwboLurHmjj5NMIul" +
-            "BlLE+sFCHqg9N7Zm5xJGHaDbKwpe0ejIZZZmXml1OZ98vVoSrWK3GdavSKl+W2I9rrLq9F0i9sA7ZkLpAruQ4i271F1yWuo21Xgr" +
-            "x6HKph9aGUMFy8LB9KJBouzqvFNIp+J5BYhI5p4l62aZQAJg32Qm0TqtgqdGiBjoYd6ZpC7XOoviTKdzOpYpkRwiuki2ShMNC9iK" +
-            "pNuTPgHmEPDrpPxHKZax6zYwcONARGgWSY1nyVYBDiL6FKjN1EPXYRhnKRKRzCX7kMxs8gXESbPN41XHk6WRYP3d+B9qVuSWT9h/" +
-            "4ALY2NeVJsUidTyguQIDAQABo10wWzAfBgNVHSMEGDAWgBTJijdaz7ITFsbP7Bb6EDSv/PRoXTAMBgNVHRMEBTADAQH/MAsGA1Ud" +
-            "DwQEAwIBBjAdBgNVHQ4EFgQUyYo3Ws+yExbGz+wW+hA0r/z0aF0wDQYJKoZIhvcNAQELBQADggEBAKo4rq3zQ/u9J/iGzLUYslQa" +
-            "ReNbMbYqSyacVHDIlgGQ76/ab+bvmcvogDC7ll44F2ywMVICFonecwHTGdQNzdjGzuD/bHyskQyTMmaznCFrUJWIoyIKLObHPDpn" +
-            "XQ5XsjF700r8dOcWpGLMbQI3awqiIlmJmagZpC/CpwdIBezR4e8Sqv9oEE/WMlu+KCQnf6JwdzfhhdVMWzvjZxgBvRG2xLygUEjv" +
-            "muO12HST5rwoxoW+iA0GqJrujWmBx9IpKOwE/TAMXP0eff22t05nFjJy3IVDcar/cAY5pg+WjQpRCcHNXPmrNn6ftML0CZ3Lwc+Y" +
-            "KI3TwVG5hQeqedwn/es=",
-        ),
-        Root(
             name = "ZJCA RSA InstantTrust Root CA G1",
             owner = "浙江省數字安全證書管理中心 ZJCA",
             group = Group.MAINLAND_CHINA,
@@ -696,6 +673,29 @@ object BuiltInPublicRoots {
             "qi9kx5OyOh2g7PsBw2sZF71KLILfVfW5poM53ZNBx2khvcFQUagbN+PT/0sI/olc7rupzsTjK70qGI8mth/+HykpyUwS8wQmaaML" +
             "AWCIjwYMp8iwGjDx9mUPo9y+s0W+VnwL0QaHKBIHl6fYN1Gc1o3wRbd45q1qnVeqTMsUp9ut1d3z1c+1BDi1eObR2BQqhPz5gAL4" +
             "jWDa9nhkl1pHAW/N1AwWJWjQu3/YQCvrbVx0/ckJn6vLDoxwsZn+jLwt/g==",
+        ),
+        Root(
+            name = "HBCA",
+            owner = "湖北省數字證書認證 HBCA",
+            group = Group.MAINLAND_CHINA,
+            algorithm = "RSA 2048",
+            purposes = "文件簽章（e簽寶線上簽署平台合作的憑證機構）",
+            source = "釘選 SHA-256（e簽寶說明頁公布的合作 CA 憑證包），取自 https://etreaty.oss-cn-hangzhou.aliyuncs.com/apps/open-platform-download/eSign-Partnered-CA-Root-Certificates-20260518.zip",
+            sha256 = "8829892DF457F4F0C132BE59366B9A4FCF0BE7D51CBC389BE8E286704121DA36",
+            b64 = "MIID2TCCAsGgAwIBAgIQFJNNFGZoP9miR0E/JfnMjDANBgkqhkiG9w0BAQsFADB5MQswCQYDVQQGEwJDTjEOMAwGA1UECAwFSHVi" +
+            "ZWkxDjAMBgNVBAcMBVd1aGFuMTswOQYDVQQKDDJIdWJlaSBEaWdpdGFsIENlcnRpZmljYXRlIEF1dGhvcml0eSBDZW50ZXIgQ08g" +
+            "THRkLjENMAsGA1UEAwwESEJDQTAeFw0xNjEyMTYwOTM3NTJaFw0yNjEyMTQwOTM3NTJaMHkxCzAJBgNVBAYTAkNOMQ4wDAYDVQQI" +
+            "DAVIdWJlaTEOMAwGA1UEBwwFV3VoYW4xOzA5BgNVBAoMMkh1YmVpIERpZ2l0YWwgQ2VydGlmaWNhdGUgQXV0aG9yaXR5IENlbnRl" +
+            "ciBDTyBMdGQuMQ0wCwYDVQQDDARIQkNBMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA6oaa6bSqwboLurHmjj5NMIul" +
+            "BlLE+sFCHqg9N7Zm5xJGHaDbKwpe0ejIZZZmXml1OZ98vVoSrWK3GdavSKl+W2I9rrLq9F0i9sA7ZkLpAruQ4i271F1yWuo21Xgr" +
+            "x6HKph9aGUMFy8LB9KJBouzqvFNIp+J5BYhI5p4l62aZQAJg32Qm0TqtgqdGiBjoYd6ZpC7XOoviTKdzOpYpkRwiuki2ShMNC9iK" +
+            "pNuTPgHmEPDrpPxHKZax6zYwcONARGgWSY1nyVYBDiL6FKjN1EPXYRhnKRKRzCX7kMxs8gXESbPN41XHk6WRYP3d+B9qVuSWT9h/" +
+            "4ALY2NeVJsUidTyguQIDAQABo10wWzAfBgNVHSMEGDAWgBTJijdaz7ITFsbP7Bb6EDSv/PRoXTAMBgNVHRMEBTADAQH/MAsGA1Ud" +
+            "DwQEAwIBBjAdBgNVHQ4EFgQUyYo3Ws+yExbGz+wW+hA0r/z0aF0wDQYJKoZIhvcNAQELBQADggEBAKo4rq3zQ/u9J/iGzLUYslQa" +
+            "ReNbMbYqSyacVHDIlgGQ76/ab+bvmcvogDC7ll44F2ywMVICFonecwHTGdQNzdjGzuD/bHyskQyTMmaznCFrUJWIoyIKLObHPDpn" +
+            "XQ5XsjF700r8dOcWpGLMbQI3awqiIlmJmagZpC/CpwdIBezR4e8Sqv9oEE/WMlu+KCQnf6JwdzfhhdVMWzvjZxgBvRG2xLygUEjv" +
+            "muO12HST5rwoxoW+iA0GqJrujWmBx9IpKOwE/TAMXP0eff22t05nFjJy3IVDcar/cAY5pg+WjQpRCcHNXPmrNn6ftML0CZ3Lwc+Y" +
+            "KI3TwVG5hQeqedwn/es=",
         ),
         Root(
             name = "CWCA",
@@ -1042,48 +1042,83 @@ object BuiltInPublicRoots {
             "AlbZYzrxmzbPY3F9dMRw42xyB9J84EniQA==",
         ),
         Root(
-            name = "DigiCert Global Root CA",
-            owner = "DigiCert",
+            name = "Certum TLS RSA Root CA",
+            owner = "Asseco Data Systems S.A.",
             group = Group.SERVICE,
-            algorithm = "RSA 2048",
+            algorithm = "RSA 4096",
             purposes = "國家稅務總局電子稅務局（etax.chinatax.gov.cn）的網站憑證鏈",
-            source = "CCADB（Mozilla、Microsoft 根憑證計畫）",
-            sha256 = "4348A0E9444C78CB265E058D5E8944B4D84F9662BD26DB257F8934A443C70161",
-            b64 = "MIIDrzCCApegAwIBAgIQCDvgVpBCRrGhdWrJWZHHSjANBgkqhkiG9w0BAQUFADBhMQswCQYDVQQGEwJVUzEVMBMGA1UEChMMRGln" +
-            "aUNlcnQgSW5jMRkwFwYDVQQLExB3d3cuZGlnaWNlcnQuY29tMSAwHgYDVQQDExdEaWdpQ2VydCBHbG9iYWwgUm9vdCBDQTAeFw0w" +
-            "NjExMTAwMDAwMDBaFw0zMTExMTAwMDAwMDBaMGExCzAJBgNVBAYTAlVTMRUwEwYDVQQKEwxEaWdpQ2VydCBJbmMxGTAXBgNVBAsT" +
-            "EHd3dy5kaWdpY2VydC5jb20xIDAeBgNVBAMTF0RpZ2lDZXJ0IEdsb2JhbCBSb290IENBMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A" +
-            "MIIBCgKCAQEA4jvhEXLeqKTTo1eqUKKPC3eQyaKl7hLOllsBCSDMAZOnTjC3U/dDxGkAV53ijSLdhwZAAIEJzs4bg7/fzTtxRuLW" +
-            "ZscFs3YnFo97nh6Vfe63SKMI2tavegw5BmV/Sl0fvBf4q77uKNd0f3p4mVmFaG5cIzJLv07A6Fpt43C/dxC//AH2hdmoRBBYMql1" +
-            "GNXRor5H4idq9Joz+EkIYIvUX7Q6hL+hqkpMfT7PT19sdl6gSzeRntwi5m3OFBqOasv+zbMUZBfHWymeMr/y7vrTC0LUq7dBMtoM" +
-            "1O/4gdW7jVg/tRvoSSiicNoxBN33shbyTApOB6jtSj1etX+jkMOvJwIDAQABo2MwYTAOBgNVHQ8BAf8EBAMCAYYwDwYDVR0TAQH/" +
-            "BAUwAwEB/zAdBgNVHQ4EFgQUA95QNVbRTLtm8KPiGxvDl7I90VUwHwYDVR0jBBgwFoAUA95QNVbRTLtm8KPiGxvDl7I90VUwDQYJ" +
-            "KoZIhvcNAQEFBQADggEBAMucN6pIExIK+t1EnE9SsPTfrgT1eXkIoyQY/EsrhMAtudXH/vTBH1jLuG2cenTnmCmrEbXjcKChzUyI" +
-            "mZOMkXDiqw8cvpOp/2PV5Adg06O/nVsJ8dWO41P0jmP6P6fbtGbfYmbW0W5BjfIttep3Sp+dWOIrWcBAI+0tKIJFPnlUkiaY4IBI" +
-            "qDfv8NZ5YBberOgOzW6sRBc4L0na4UU+Krk2U886UAb3LujEV0lsYSEY1QSteDwsOoBrp+uvFRTp2InBuThs4pFsiv9kuXclVzDA" +
-            "GySj4dzp30d8tbQkCAUw7C29C79Fv1C5qfPrmAESrciIxpg0X40KPMbp1ZWVbd4=",
+            source = "CCADB（Microsoft 根憑證計畫）",
+            sha256 = "ED12A6E9289239D66CA1D244CE90C623AC305AD05602DA352BCFC5FEF2C4458D",
+            b64 = "MIIFbzCCA1egAwIBAgIRAOfdITiiyUFG/18SF4mVBVMwDQYJKoZIhvcNAQEMBQAwUTELMAkGA1UEBhMCUEwxITAfBgNVBAoTGEFz" +
+            "c2VjbyBEYXRhIFN5c3RlbXMgUy5BLjEfMB0GA1UEAxMWQ2VydHVtIFRMUyBSU0EgUm9vdCBDQTAeFw0yMzAxMjcwODMzMDJaFw00" +
+            "ODAxMjYwODMzMDJaMFExCzAJBgNVBAYTAlBMMSEwHwYDVQQKExhBc3NlY28gRGF0YSBTeXN0ZW1zIFMuQS4xHzAdBgNVBAMTFkNl" +
+            "cnR1bSBUTFMgUlNBIFJvb3QgQ0EwggIiMA0GCSqGSIb3DQEBAQUAA4ICDwAwggIKAoICAQDyHZKIvOi1jcw8P+EZFDmpWybsrbIB" +
+            "/yZniNNGu8IqmyZj+Pv8/rZ0qAG3PFnWskD4SBrGO2FCHFWrn5etBJKklH4Qgte8pk/y+AeTDYu8o2e/IQBtHUjmCFta7dvtjzMW" +
+            "ffgHhtmvxrZKKbm5JyqvIA+3jXx5VjhWorwUskUnNUMHHoirKIUF4VE7719CPwuHoP90Waf3VSHjh8HoV/bCfd47gzEFqMdv9bmU" +
+            "k73Fb2oVM4g6jp6hO9SXr36khTIyYsr5UKmeEtpJB3wtjyr1G5ywSXrLVbZ5+eEqNw493ndZ0jVKzyIUxAhKarB7y5hMjnota5ai" +
+            "V9nmDmZg+ktNhvHbgbxMw3N65EI2fMKp2GSKmnnte5enxc7TGzFiPHF6TPUQxZIr5DDYE0BbQ9/SnZf0oxbiTvYudr3u90NLSbFW" +
+            "xmY879X/6yRVpG9rfkwpK3CHAawlX2h6JdssfHKZOTOSQlfxY1rvE1q7kNmOy4cHVMOUrwl5jDeYMYP1ox/B+RqxJpZf4ugrE9LZ" +
+            "TPLMn3BYCC7IwmJJ3oudT+is2E8iqgwp6OKW8qtz4TFg28gyqfzze6tT6jhFwA3/DXxHacf+q7AI3fmj0zLqHC2gB76afn4814xH" +
+            "JnJyHn9l47F/sUampf4Bx+ZZgc+hSkWD29CJAyH9KWsNuJUkb7HKJQIDAQABo0IwQDAPBgNVHRMBAf8EBTADAQH/MB0GA1UdDgQW" +
+            "BBTrNOQAoeZ7fNIj9MrXTsDLhWcVdjAOBgNVHQ8BAf8EBAMCAQYwDQYJKoZIhvcNAQEMBQADggIBAEq8DpLvJqMG3xorPYQ34qX5" +
+            "uh0xEkQ9N+Xo8dnIVTt7XwsYQpE+u07fg7+eb/J7QxUawS8tJ+CWNDoDp1+Fwv2S5Bi2L0DDTYTekKQyCn/T84Kw+Vv/jYDldvqe" +
+            "KKt3i+n473uQnqyD100jD2EykEqNQnXPAP1qTyHCmJk30EOJaCsK3Om7BahmCNDbttgHmuvbEXJp1CyQzDH7LUXfF5tCYeKbhWJf" +
+            "1rc1yM7SU/fKD6eQ4Hk3X2/+IswaXK5abj7461KjUqx834Pk1tF4Pgip0gbodXcTmWQUOjwdbhb4PZen7HET0XpE4ljAsaKpIF5N" +
+            "/SCpJQQvqnYZmF0LQPRA1SYTibi/faVdoKvrI/nbUh2xVrnxForpehqJPtaDTdAToatDcflfy9UqbNAJ6eiPnarX0kKw1JGzcbHr" +
+            "lNo2kmxMtGeeu23lNi5DCzbG59pJTujhRJi3/EdUjNI/D5Q+pQjT1cHfgpqQkAIh/jQ6mwZrB22/hGoorAY7IW8bmyUpB41s3qLb" +
+            "D0mJXTlcHyUx8b4Sm4nkoTeCNgV6amFiT2qFd8U8hyNTz7mVt8KZBftvSAHnzm1vxHubXh4HsWPEvtrR7HersIOMFUx/7jn9H9GV" +
+            "KdCjF2w31oHA/tuY4XFJd923/cy7DNmWjZJjUCLPkSBtLChgA08hxsg1DEv4",
         ),
         Root(
-            name = "DigiCert Global Root G2",
-            owner = "DigiCert",
+            name = "Certum Trusted Network CA",
+            owner = "Asseco Data Systems S.A.",
             group = Group.SERVICE,
             algorithm = "RSA 2048",
             purposes = "國家稅務總局電子稅務局（etax.chinatax.gov.cn）的網站憑證鏈",
             source = "CCADB（Mozilla、Microsoft 根憑證計畫）",
-            sha256 = "CB3CCBB76031E5E0138F8DD39A23F9DE47FFC35E43C1144CEA27D46A5AB1CB5F",
-            b64 = "MIIDjjCCAnagAwIBAgIQAzrx5qcRqaC7KGSxHQn65TANBgkqhkiG9w0BAQsFADBhMQswCQYDVQQGEwJVUzEVMBMGA1UEChMMRGln" +
-            "aUNlcnQgSW5jMRkwFwYDVQQLExB3d3cuZGlnaWNlcnQuY29tMSAwHgYDVQQDExdEaWdpQ2VydCBHbG9iYWwgUm9vdCBHMjAeFw0x" +
-            "MzA4MDExMjAwMDBaFw0zODAxMTUxMjAwMDBaMGExCzAJBgNVBAYTAlVTMRUwEwYDVQQKEwxEaWdpQ2VydCBJbmMxGTAXBgNVBAsT" +
-            "EHd3dy5kaWdpY2VydC5jb20xIDAeBgNVBAMTF0RpZ2lDZXJ0IEdsb2JhbCBSb290IEcyMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A" +
-            "MIIBCgKCAQEAuzfNNNx7a8myaJCtSnX/RrohCgiN9RlUyfuI2/Ou8jqJkTx65qsGGmvPrC3oXgkkRLpimn7Wo6h+4FR1IAWsULec" +
-            "YxpsMNzaHxmx1x7e/dfgy5SDN67sH0NO3Xss0r0upS/kqbitOtSZpLYl6ZtrAGCSYP9PIUkY92eQq2EGnI/yuum06ZIya7XzV+hd" +
-            "G82MHauVBJVJ8zUtluNJbd134/tJS7SsVQepj5WztCO7TG1F8PapspUwtP1MVYwnSlcUfIKdzXOS0xZKBgyMUNGPHgm+F6HmIcr9" +
-            "g+UQvIOlCsRnKPZzFBQ9RnbDhxSJITRNrw9FDKZJobq7nMWxM4MphQIDAQABo0IwQDAPBgNVHRMBAf8EBTADAQH/MA4GA1UdDwEB" +
-            "/wQEAwIBhjAdBgNVHQ4EFgQUTiJUIBiV5uNu5g/6+rkS7QYXjzkwDQYJKoZIhvcNAQELBQADggEBAGBnKJRvDkhj6zHd6mcY1Yl9" +
-            "PMWLSn/pvtsrF9+wX3N3KjITOYFnQoQj8kVnNeyIv/iPsGEMNKSuIEyExtv4NeF22d+mQrvHRAiGfzZ0JFrabA0UWTW98kndth/J" +
-            "sw1HKj2ZL7tcu7XUIOGZX1NGFdtom/DzMNU+MeKNhJ7jitralj41E6Vf8PlwUHBHQRFXGU7Aj64GxJUTFy8bJZ918rGOmaFvE7FB" +
-            "cf6IKshPECBV1/MUReXgRPTqh5Uykw7+U0b6LJ3/iyK5S9kJRaTepLiaWN0bfVKfjllDiIGknibVb63dDcY3fe0Dkhvld1927jyN" +
-            "xF1WW6LZZm6zNTflMrY=",
+            sha256 = "5C58468D55F58E497E743982D2B50010B6D165374ACF83A7D4A32DB768C4408E",
+            b64 = "MIIDuzCCAqOgAwIBAgIDBETAMA0GCSqGSIb3DQEBBQUAMH4xCzAJBgNVBAYTAlBMMSIwIAYDVQQKExlVbml6ZXRvIFRlY2hub2xv" +
+            "Z2llcyBTLkEuMScwJQYDVQQLEx5DZXJ0dW0gQ2VydGlmaWNhdGlvbiBBdXRob3JpdHkxIjAgBgNVBAMTGUNlcnR1bSBUcnVzdGVk" +
+            "IE5ldHdvcmsgQ0EwHhcNMDgxMDIyMTIwNzM3WhcNMjkxMjMxMTIwNzM3WjB+MQswCQYDVQQGEwJQTDEiMCAGA1UEChMZVW5pemV0" +
+            "byBUZWNobm9sb2dpZXMgUy5BLjEnMCUGA1UECxMeQ2VydHVtIENlcnRpZmljYXRpb24gQXV0aG9yaXR5MSIwIAYDVQQDExlDZXJ0" +
+            "dW0gVHJ1c3RlZCBOZXR3b3JrIENBMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA4/t9o3K6wvDJFIf1awFO4W5AB7pt" +
+            "J11/91sts1rHUV+rpDKmYYe2bg+G0jACl/jXaVehGDldamR5xgFZrDwxSjh80gTSSyjoIF87B6LMTXPb865Px1bVWqeWifrzq2jU" +
+            "I4ZZJ88JJ7ysbnKDHDBy3+Ci6dLhdHUZvSqeexVUBBvXQzmtVSjF4hq79MDkrjhJM8x2hZ85RdKknvISjFH4fOQtf/WsX+sWn7Et" +
+            "0brMkUJ3TCXJkDhv2/DM+44el1k+1WBO5gUo7Ul5E0u6SNsv+XLTOcr+H9g0cvW0QM8xAcPs3hEtF10fuFDRXhmnad4HMyjKUJX5" +
+            "p1TLVIZQRan5SQIDAQABo0IwQDAPBgNVHRMBAf8EBTADAQH/MB0GA1UdDgQWBBQIds3LB/8k9sXN7buQvOKEN0Z19zAOBgNVHQ8B" +
+            "Af8EBAMCAQYwDQYJKoZIhvcNAQEFBQADggEBAKaorSLOAT2mo/9i0Eidi15ysHhE49wcrwn9I0j6vSrEuVUEtRCjjSfeC4Jj0O7e" +
+            "DDd5QVsisrCaQVymcODU0HfLI9MA4GxWL+FpDQ3Zqr8hgVDZBqWo/5U30Kr+4rP1mS1FhIrlQgnXdAIv94nYmem8J9RHjboNRhx3" +
+            "zxSkHLmkMcScKHQDNP8zGSal6Q10tz6XxnboJ5ajZt3hrvJBW8qYVoNzcOSGGtIxQbovvi0TWnZvTuhOgQ4/WwMioBK+ZlgRSssD" +
+            "xLQqKi2WF+A5VLxI03YnnZotBqbJ7DnSq9ufmgsnAjUpsUCV5/nonFWIGUbWtzT1fs45mtk48VH3Tyw=",
+        ),
+        Root(
+            name = "Certum Trusted Root CA",
+            owner = "Asseco Data Systems S.A.",
+            group = Group.SERVICE,
+            algorithm = "RSA 4096",
+            purposes = "國家稅務總局電子稅務局（etax.chinatax.gov.cn）的網站憑證鏈",
+            source = "CCADB（Mozilla、Microsoft 根憑證計畫）",
+            sha256 = "FE7696573855773E37A95E7AD4D9CC96C30157C15D31765BA9B15704E1AE78FD",
+            b64 = "MIIFwDCCA6igAwIBAgIQHr9ZULjJgDdMBvfrVU+17TANBgkqhkiG9w0BAQ0FADB6MQswCQYDVQQGEwJQTDEhMB8GA1UEChMYQXNz" +
+            "ZWNvIERhdGEgU3lzdGVtcyBTLkEuMScwJQYDVQQLEx5DZXJ0dW0gQ2VydGlmaWNhdGlvbiBBdXRob3JpdHkxHzAdBgNVBAMTFkNl" +
+            "cnR1bSBUcnVzdGVkIFJvb3QgQ0EwHhcNMTgwMzE2MTIxMDEzWhcNNDMwMzE2MTIxMDEzWjB6MQswCQYDVQQGEwJQTDEhMB8GA1UE" +
+            "ChMYQXNzZWNvIERhdGEgU3lzdGVtcyBTLkEuMScwJQYDVQQLEx5DZXJ0dW0gQ2VydGlmaWNhdGlvbiBBdXRob3JpdHkxHzAdBgNV" +
+            "BAMTFkNlcnR1bSBUcnVzdGVkIFJvb3QgQ0EwggIiMA0GCSqGSIb3DQEBAQUAA4ICDwAwggIKAoICAQDRLY67tzbqbTeRn06TpwXk" +
+            "KQMlzhyC93yZn0EGze2jusDbCSzBfN8pfktlL5On1AFrAygYo9idBcEq2EXxkd7fO9CAAozPOA/qp1x4EaTByIVcJdPTsuclzxFU" +
+            "l6s1wB52HO8AU5853BSlLCIls3Jy/I2z5T4IHhQqNwuIPMqw9MjCoa68wb4pZ1Xi/K1ZXP69VyywkI3C7Te2fJmItdUDmj0VDT06" +
+            "qKhF8JVOJVkdzZhpu9PMMsmN74H+rX2Ju7pgE8pllWeg8xn2A1bUatMn4qGtg/BKEiJ3HAVz4hlxQsDsdUaakFjgao4rpUYwBI4Z" +
+            "shfjvqm6f1bxJAPXsiEodg42MEx51UGamqi4NboMOvJEGyCI98Ul1z3G4z5D3Yf+xOr1Uz5MZf87Sst4WmsXXw3Hw09Omiqi7VdN" +
+            "IuJGmj8PkTQkfVXjjJU30xrwCSss0smNtA0Aq2cpKNgB9RkEth2+dv5yXMSFytKAQd8FqKPVhJBPC/PgP5sZ0jeJP/J7UhyM9uH3" +
+            "PAeXjA6iWYEMspA90+NZRu0PqafegGtaqge2Gcu8V/OXIXoMsSt0Puvap2ctTMSYnjYJdmZm/Bo/6khUHL4wvYBQv3y1zgD2DGHZ" +
+            "5yQD4OMBgQ692IU0iL2yNqh7XAjlRICMb/gv1SHKHRzQ+8S1h9E6Tsd2tTVItQIDAQABo0IwQDAPBgNVHRMBAf8EBTADAQH/MB0G" +
+            "A1UdDgQWBBSM+xx1vALTn04uSNn5YFSqxLNP+jAOBgNVHQ8BAf8EBAMCAQYwDQYJKoZIhvcNAQENBQADggIBAEii1QALLtA/vBzV" +
+            "tVRJHlpr9OTy4EA34MwUe7nJ+jW1dReTagVphZzNTxl4WxmB82M+w85bj/UvXgF2Ez8sALnNllI5SW0ETsXpD4YN4fqzX4IS8TrO" +
+            "ZgYkNCvozMrnadyHncI013nR03e4qllY/p0m+jiGPp2Kh2RX5Rc64vmNueMzeMGQ2Ljdt4NR5MTMI9UGfOZR0800McD2RrsLrfw9" +
+            "EAUqO0qRJe6M1ISHgCq8CYyqOhNf6DR5UMEQGfnTKB7U0VEwKbOukGfWHwpjscWpxkIxYxeU72nLL/qMFH3EQxiJ2fAyQOaA4kZf" +
+            "5ePBAFmo+eggvIksDkc0C+pXwlM2/KfUrzHN/gLldfq5Jwn58/U7yn2fqSLLiMmq0Uc9NneoWWRrJ8/vJ8HjJLWG965+Mk2weWjR" +
+            "OeiQWMODvA8s1pfrzgzhIMfatz7DP78v3DSk+yshzWePS/Tj6tQ/50+6uaWTRRxmHyH6ZF5v4HaUMst19W7l9o/HuKTMqJZ9ZPsk" +
+            "WkoDbGs4xugDQ5r3V7mzKWmTOPQD8rv7gmsHINFSH5pkAnuYZttcTVoP0ISVoDwUQwbKytu4QTbaakRnh6+v40URFWkIsr4WOZck" +
+            "bxJF0WddCajJFdr60qZfE2Efv4WstK2tBZQIgx51F9NxO5NQI1mg7TyRVJ12AMXDuDjb",
         ),
         Root(
             name = "Sectigo Public Server Authentication Root R46",
@@ -1144,6 +1179,34 @@ object BuiltInPublicRoots {
             "YvnKkKj9",
         ),
         Root(
+            name = "TWCA CYBER Root CA",
+            owner = "台灣網路認證 TWCA",
+            group = Group.SERVICE,
+            algorithm = "RSA 4096",
+            purposes = "財政部電子發票整合服務平台（einvoice.nat.gov.tw）的網站憑證鏈",
+            source = "CCADB（Mozilla、Microsoft 根憑證計畫）",
+            sha256 = "3F63BB2814BE174EC8B6439CF08D6D56F0B7C405883A5648A334424D6B3EC558",
+            b64 = "MIIFjTCCA3WgAwIBAgIQQAE0jMIAAAAAAAAAATzyxjANBgkqhkiG9w0BAQwFADBQMQswCQYDVQQGEwJUVzESMBAGA1UEChMJVEFJ" +
+            "V0FOLUNBMRAwDgYDVQQLEwdSb290IENBMRswGQYDVQQDExJUV0NBIENZQkVSIFJvb3QgQ0EwHhcNMjIxMTIyMDY1NDI5WhcNNDcx" +
+            "MTIyMTU1OTU5WjBQMQswCQYDVQQGEwJUVzESMBAGA1UEChMJVEFJV0FOLUNBMRAwDgYDVQQLEwdSb290IENBMRswGQYDVQQDExJU" +
+            "V0NBIENZQkVSIFJvb3QgQ0EwggIiMA0GCSqGSIb3DQEBAQUAA4ICDwAwggIKAoICAQDG+Moe2Qkgfh1sTs6P40czRJzHyWmqOlt4" +
+            "7nDSkvgEs1JSHWdyKKHfi12VCv7qze33Kc7wb3+szT3vsxxFavcokPFhV8UMxKNQXd7UtcsZyoC5dc4pztKFIuwCY8xEMCDa6pFb" +
+            "VuYdHNWdZsc/34bKS1PE2Y2yHer43CdTo0fhYcx9tbD47nORxc5zb87uEB8aBs/pJ2DFTxnk684iJkXXYJndzk834H/nY62wuFm4" +
+            "0AZoNWDTNq5xQwTxaWV4fPMf88oon1oglWa0zbfuj3ikRRjpJi+NmykosaS3Om251Bw4ckVYsV7r8Cibt4LK/c/WMw+f+5eesRyc" +
+            "nupfXtuq3VTpMCEobY5583WSjCb+3MX2w7DfRFlDo7YDKPYIMKoNM+HvnKkHIuNZW0CP2oi3aQiotyMuRAlZN1vH4xfyIutuOVLF" +
+            "3lSnmMlLIJXcRolftBL5hSmO68gnFSDAS9TMfAxsNAwmmyYxpjyn9tnQS6Jk/zuZQXLB4HCX8SS7K8R0IrGsayIyJNN4KsDAoS/x" +
+            "UgXJP+92ZuJF2A09rZXIx4kmyA+upwMu+8Ff+iDhcK2wZSA3M2Cw1a/XDBzCkHDXShi8fgGwsOsVHkQGzaRP6AzRwyAQ4VRlnrZR" +
+            "0Bp2a0JaWHY06rc3Ga4udfmW5cFZ95RXKSWNOkyrTZpB0F8mAwIDAQABo2MwYTAOBgNVHQ8BAf8EBAMCAQYwDwYDVR0TAQH/BAUw" +
+            "AwEB/zAfBgNVHSMEGDAWgBSdhWEUfMFib5do5E83QOGt4A1WNzAdBgNVHQ4EFgQUnYVhFHzBYm+XaORPN0DhreANVjcwDQYJKoZI" +
+            "hvcNAQEMBQADggIBAGSPesRiDrWIzLjHhg6hShbNcAu3p4ULs3a2D6f/CIsLJc+o1IN1KriWiLb73y0ttGlTITVX1olNc79pj3Cj" +
+            "Ycya2x6a4CD4bLubIp1dhDGaLIrdaqHXKGnK/nZVekZn68xDiBaiA9a5F/gZbG0jAn/xX9AKKSM70aoK7akXJlQKTcKlTfjF/biB" +
+            "zysseKNnTKkHmvPfXvt89YnNdJdhEGoHK4Fa0o635yDRIG4kqIQnoVesqlVYL9zZyvpoBJ7tRCT5dEA7IzOrg1oYJkK2bVS1FmAw" +
+            "bLGg+LhBoF1JSdJlBTrq/p1hvIbZv97Tujqxf36SNI7JAG7cmL3c7IAFrQI932XtCwP39xaEBDG6k5TY8hL4iuO/Qq+n1M0RFxbI" +
+            "Qh0UqEL20kCGoE8jypZFVmAGzbdVAaYBlGX+bgUJurSkquLvWL69J1bY73NxW0Qz8ppy6rBePm6pUlvscG21h483XjyMnM7k8M4M" +
+            "Z0HMzvaAq07MTFb1wWFZk7Q+ptq4NxKfKjLji7gh7MMrZQzvIt6IKTtM1/r+t+FHvpw+PoP7UV31aPcuIYXcv/Fa4nzXxeSDwWrr" +
+            "uoBa3lwtcHb4yOWHh8qgnaHlIhInD0Q9HWzq1MKLL295q39QpsQZp6F6t5b5wR9iWqJDB0BeJsas7a5wFsWqynKKTbDPAYsDP27X",
+        ),
+        Root(
             name = "TWCA Global Root CA",
             owner = "台灣網路認證 TWCA",
             group = Group.SERVICE,
@@ -1169,27 +1232,6 @@ object BuiltInPublicRoots {
             "7NRjkgtevi92a6O2JryPA9gK8kxkRr05YuWW6zRjESjMlfGt7+/cgFhI6Uu46mWs6fyAtbXIRfmswZ/ZuepiiI7E8UuDEq3mi4TW" +
             "nsLrgxifarsbJGAzcMzs9zLzXNl5fe+epP7JI8Mk7hWSsT2RTyaGvWZzJBPqpK5jwa19hAM8EHiGG3njxPPyBJUgriOCxLM6AGK/" +
             "5jYk4Ve6xx6QddVfP5VhK8E7zeWzaGHQRiapIVJpLesux+t3zqY6tQMzT3bR51xUAV3LePTJDL/PEo4XLSNolOer/qmyKwbQBM0=",
-        ),
-        Root(
-            name = "TWCA Root Certification Authority",
-            owner = "台灣網路認證 TWCA",
-            group = Group.SERVICE,
-            algorithm = "RSA 2048",
-            purposes = "財政部電子發票整合服務平台（einvoice.nat.gov.tw）的網站憑證鏈",
-            source = "CCADB（Mozilla、Microsoft 根憑證計畫）",
-            sha256 = "BFD88FE1101C41AE3E801BF8BE56350EE9BAD1A6B9BD515EDC5C6D5B8711AC44",
-            b64 = "MIIDezCCAmOgAwIBAgIBATANBgkqhkiG9w0BAQUFADBfMQswCQYDVQQGEwJUVzESMBAGA1UECgwJVEFJV0FOLUNBMRAwDgYDVQQL" +
-            "DAdSb290IENBMSowKAYDVQQDDCFUV0NBIFJvb3QgQ2VydGlmaWNhdGlvbiBBdXRob3JpdHkwHhcNMDgwODI4MDcyNDMzWhcNMzAx" +
-            "MjMxMTU1OTU5WjBfMQswCQYDVQQGEwJUVzESMBAGA1UECgwJVEFJV0FOLUNBMRAwDgYDVQQLDAdSb290IENBMSowKAYDVQQDDCFU" +
-            "V0NBIFJvb3QgQ2VydGlmaWNhdGlvbiBBdXRob3JpdHkwggEiMA0GCSqGSIb3DQEBAQUAA4IBDwAwggEKAoIBAQCwfnK4pAOU5qfe" +
-            "CTiRShFAh6d8WWQUe7UREN3+v9XAu1bihSX0NXIP+FPQQeFEAcK0HMMxQhZHhTMidrIKbw/lJVBPhYa+v5guEGcevhEFhgWQxFnQ" +
-            "fHgQsIBct+HHK3XLfJ+utdGdIzdjp9xCoi2SBBtQwXu4PhvJVgSLL1KbralW6cH/ralYhzC2gfeXRfwZVzsrb+RH9JlF/h3x+Jej" +
-            "iB03HFyP4HYlmlD4oFT/RJB2I9IyxsOrBr/8+7/zrX2SYgJbKdM1o5OaQ2RgXbL6Mv87BK9NQGr5x+PvI/1ry+UPizgN7gr8/g+Y" +
-            "nzAx3WxSZfmLgb4i4RxYA7qRG4kHAgMBAAGjQjBAMA4GA1UdDwEB/wQEAwIBBjAPBgNVHRMBAf8EBTADAQH/MB0GA1UdDgQWBBRq" +
-            "OFsmjd6LWvJPelSDGRjjCDWmujANBgkqhkiG9w0BAQUFAAOCAQEAPNV3PdrfibqHDAhUaiBQkr6wQT25JmSDCi/oQMCXKCeCMErJ" +
-            "k/9q56YAf4lCmtYR5VPOL8zy2gXE/uJQxDqGfczafhAJO5I1KlOy/usrBdlsXebQ79NqZp4VKIV66IIArB6nCWlWQtNoURi+VJq/" +
-            "REG6Sb4gumlc7rh3zc5sH62Dlhh9DrUUOYTxKOkto557HnpyWoOzeW/vtPzQCqVYT0bf+215WfKEIlKuD8z7fDvnaspHYcN6+NOS" +
-            "BB+4IIThNlQWx0DeO4pz3N/GCUzf7Nr/1FNCocnyYh0igzyXxfkZYiesZSLX0zzG5Y6yU8xJzrww/nsOM5D77dIUkR8Hrw==",
         ),
         Root(
             name = "CHAMBERS OF COMMERCE ROOT - 2016",
@@ -1506,57 +1548,6 @@ object BuiltInPublicRoots {
             "Af8wHQYDVR0OBBYEFI0GZnQkdjrzife81r1HfS+8EF9LMA4GA1UdDwEB/wQEAwIBBjAKBggqhkjOPQQDAwNoADBlAjADVS2m5hjE" +
             "fO/JUG7BJw+ch69u1RsIGL2SKcHvlJF40jocVYli5RsJHrpka/F2tNQCMQC0QoSZ/6vnnvuRlydd3LBbMHHOXjgaatkl5+r3YZJW" +
             "+OraNsKHZZYuciUvf9/DE8k=",
-        ),
-        Root(
-            name = "Certum Trusted Network CA",
-            owner = "Asseco Data Systems S.A.",
-            group = Group.TIMESTAMPING,
-            algorithm = "RSA 2048",
-            purposes = "網站、電子郵件、程式碼簽章、時間戳記",
-            source = "CCADB（Microsoft 根憑證計畫，時間戳記用途）",
-            sha256 = "5C58468D55F58E497E743982D2B50010B6D165374ACF83A7D4A32DB768C4408E",
-            b64 = "MIIDuzCCAqOgAwIBAgIDBETAMA0GCSqGSIb3DQEBBQUAMH4xCzAJBgNVBAYTAlBMMSIwIAYDVQQKExlVbml6ZXRvIFRlY2hub2xv" +
-            "Z2llcyBTLkEuMScwJQYDVQQLEx5DZXJ0dW0gQ2VydGlmaWNhdGlvbiBBdXRob3JpdHkxIjAgBgNVBAMTGUNlcnR1bSBUcnVzdGVk" +
-            "IE5ldHdvcmsgQ0EwHhcNMDgxMDIyMTIwNzM3WhcNMjkxMjMxMTIwNzM3WjB+MQswCQYDVQQGEwJQTDEiMCAGA1UEChMZVW5pemV0" +
-            "byBUZWNobm9sb2dpZXMgUy5BLjEnMCUGA1UECxMeQ2VydHVtIENlcnRpZmljYXRpb24gQXV0aG9yaXR5MSIwIAYDVQQDExlDZXJ0" +
-            "dW0gVHJ1c3RlZCBOZXR3b3JrIENBMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA4/t9o3K6wvDJFIf1awFO4W5AB7pt" +
-            "J11/91sts1rHUV+rpDKmYYe2bg+G0jACl/jXaVehGDldamR5xgFZrDwxSjh80gTSSyjoIF87B6LMTXPb865Px1bVWqeWifrzq2jU" +
-            "I4ZZJ88JJ7ysbnKDHDBy3+Ci6dLhdHUZvSqeexVUBBvXQzmtVSjF4hq79MDkrjhJM8x2hZ85RdKknvISjFH4fOQtf/WsX+sWn7Et" +
-            "0brMkUJ3TCXJkDhv2/DM+44el1k+1WBO5gUo7Ul5E0u6SNsv+XLTOcr+H9g0cvW0QM8xAcPs3hEtF10fuFDRXhmnad4HMyjKUJX5" +
-            "p1TLVIZQRan5SQIDAQABo0IwQDAPBgNVHRMBAf8EBTADAQH/MB0GA1UdDgQWBBQIds3LB/8k9sXN7buQvOKEN0Z19zAOBgNVHQ8B" +
-            "Af8EBAMCAQYwDQYJKoZIhvcNAQEFBQADggEBAKaorSLOAT2mo/9i0Eidi15ysHhE49wcrwn9I0j6vSrEuVUEtRCjjSfeC4Jj0O7e" +
-            "DDd5QVsisrCaQVymcODU0HfLI9MA4GxWL+FpDQ3Zqr8hgVDZBqWo/5U30Kr+4rP1mS1FhIrlQgnXdAIv94nYmem8J9RHjboNRhx3" +
-            "zxSkHLmkMcScKHQDNP8zGSal6Q10tz6XxnboJ5ajZt3hrvJBW8qYVoNzcOSGGtIxQbovvi0TWnZvTuhOgQ4/WwMioBK+ZlgRSssD" +
-            "xLQqKi2WF+A5VLxI03YnnZotBqbJ7DnSq9ufmgsnAjUpsUCV5/nonFWIGUbWtzT1fs45mtk48VH3Tyw=",
-        ),
-        Root(
-            name = "Certum Trusted Root CA",
-            owner = "Asseco Data Systems S.A.",
-            group = Group.TIMESTAMPING,
-            algorithm = "RSA 4096",
-            purposes = "網站、電子郵件、程式碼簽章、時間戳記",
-            source = "CCADB（Microsoft 根憑證計畫，時間戳記用途）",
-            sha256 = "FE7696573855773E37A95E7AD4D9CC96C30157C15D31765BA9B15704E1AE78FD",
-            b64 = "MIIFwDCCA6igAwIBAgIQHr9ZULjJgDdMBvfrVU+17TANBgkqhkiG9w0BAQ0FADB6MQswCQYDVQQGEwJQTDEhMB8GA1UEChMYQXNz" +
-            "ZWNvIERhdGEgU3lzdGVtcyBTLkEuMScwJQYDVQQLEx5DZXJ0dW0gQ2VydGlmaWNhdGlvbiBBdXRob3JpdHkxHzAdBgNVBAMTFkNl" +
-            "cnR1bSBUcnVzdGVkIFJvb3QgQ0EwHhcNMTgwMzE2MTIxMDEzWhcNNDMwMzE2MTIxMDEzWjB6MQswCQYDVQQGEwJQTDEhMB8GA1UE" +
-            "ChMYQXNzZWNvIERhdGEgU3lzdGVtcyBTLkEuMScwJQYDVQQLEx5DZXJ0dW0gQ2VydGlmaWNhdGlvbiBBdXRob3JpdHkxHzAdBgNV" +
-            "BAMTFkNlcnR1bSBUcnVzdGVkIFJvb3QgQ0EwggIiMA0GCSqGSIb3DQEBAQUAA4ICDwAwggIKAoICAQDRLY67tzbqbTeRn06TpwXk" +
-            "KQMlzhyC93yZn0EGze2jusDbCSzBfN8pfktlL5On1AFrAygYo9idBcEq2EXxkd7fO9CAAozPOA/qp1x4EaTByIVcJdPTsuclzxFU" +
-            "l6s1wB52HO8AU5853BSlLCIls3Jy/I2z5T4IHhQqNwuIPMqw9MjCoa68wb4pZ1Xi/K1ZXP69VyywkI3C7Te2fJmItdUDmj0VDT06" +
-            "qKhF8JVOJVkdzZhpu9PMMsmN74H+rX2Ju7pgE8pllWeg8xn2A1bUatMn4qGtg/BKEiJ3HAVz4hlxQsDsdUaakFjgao4rpUYwBI4Z" +
-            "shfjvqm6f1bxJAPXsiEodg42MEx51UGamqi4NboMOvJEGyCI98Ul1z3G4z5D3Yf+xOr1Uz5MZf87Sst4WmsXXw3Hw09Omiqi7VdN" +
-            "IuJGmj8PkTQkfVXjjJU30xrwCSss0smNtA0Aq2cpKNgB9RkEth2+dv5yXMSFytKAQd8FqKPVhJBPC/PgP5sZ0jeJP/J7UhyM9uH3" +
-            "PAeXjA6iWYEMspA90+NZRu0PqafegGtaqge2Gcu8V/OXIXoMsSt0Puvap2ctTMSYnjYJdmZm/Bo/6khUHL4wvYBQv3y1zgD2DGHZ" +
-            "5yQD4OMBgQ692IU0iL2yNqh7XAjlRICMb/gv1SHKHRzQ+8S1h9E6Tsd2tTVItQIDAQABo0IwQDAPBgNVHRMBAf8EBTADAQH/MB0G" +
-            "A1UdDgQWBBSM+xx1vALTn04uSNn5YFSqxLNP+jAOBgNVHQ8BAf8EBAMCAQYwDQYJKoZIhvcNAQENBQADggIBAEii1QALLtA/vBzV" +
-            "tVRJHlpr9OTy4EA34MwUe7nJ+jW1dReTagVphZzNTxl4WxmB82M+w85bj/UvXgF2Ez8sALnNllI5SW0ETsXpD4YN4fqzX4IS8TrO" +
-            "ZgYkNCvozMrnadyHncI013nR03e4qllY/p0m+jiGPp2Kh2RX5Rc64vmNueMzeMGQ2Ljdt4NR5MTMI9UGfOZR0800McD2RrsLrfw9" +
-            "EAUqO0qRJe6M1ISHgCq8CYyqOhNf6DR5UMEQGfnTKB7U0VEwKbOukGfWHwpjscWpxkIxYxeU72nLL/qMFH3EQxiJ2fAyQOaA4kZf" +
-            "5ePBAFmo+eggvIksDkc0C+pXwlM2/KfUrzHN/gLldfq5Jwn58/U7yn2fqSLLiMmq0Uc9NneoWWRrJ8/vJ8HjJLWG965+Mk2weWjR" +
-            "OeiQWMODvA8s1pfrzgzhIMfatz7DP78v3DSk+yshzWePS/Tj6tQ/50+6uaWTRRxmHyH6ZF5v4HaUMst19W7l9o/HuKTMqJZ9ZPsk" +
-            "WkoDbGs4xugDQ5r3V7mzKWmTOPQD8rv7gmsHINFSH5pkAnuYZttcTVoP0ISVoDwUQwbKytu4QTbaakRnh6+v40URFWkIsr4WOZck" +
-            "bxJF0WddCajJFdr60qZfE2Efv4WstK2tBZQIgx51F9NxO5NQI1mg7TyRVJ12AMXDuDjb",
         ),
         Root(
             name = "Atos TrustedRoot 2011",
@@ -2086,6 +2077,50 @@ object BuiltInPublicRoots {
             "WtnwJeUFGzAOBgNVHQ8BAf8EBAMCAYYwDwYDVR0TAQH/BAUwAwEB/zAKBggqhkjOPQQDAwNoADBlAjEA/cBN8aSn26cMJhH0Sb0H" +
             "OGMrRGIGeQjHw9TPmz6rOieqkMf9WaK4MlLbyo4XCwqQAjBdGuxRidRk3PnlHji9Wy7j5UTkOxh61/CVQI/y68/0+dBlokHysOZ8" +
             "wTYsj1453Tc=",
+        ),
+        Root(
+            name = "DigiCert Global Root CA",
+            owner = "DigiCert",
+            group = Group.TIMESTAMPING,
+            algorithm = "RSA 2048",
+            purposes = "網站、電子郵件、程式碼簽章、時間戳記",
+            source = "CCADB（Microsoft 根憑證計畫，時間戳記用途）",
+            sha256 = "4348A0E9444C78CB265E058D5E8944B4D84F9662BD26DB257F8934A443C70161",
+            b64 = "MIIDrzCCApegAwIBAgIQCDvgVpBCRrGhdWrJWZHHSjANBgkqhkiG9w0BAQUFADBhMQswCQYDVQQGEwJVUzEVMBMGA1UEChMMRGln" +
+            "aUNlcnQgSW5jMRkwFwYDVQQLExB3d3cuZGlnaWNlcnQuY29tMSAwHgYDVQQDExdEaWdpQ2VydCBHbG9iYWwgUm9vdCBDQTAeFw0w" +
+            "NjExMTAwMDAwMDBaFw0zMTExMTAwMDAwMDBaMGExCzAJBgNVBAYTAlVTMRUwEwYDVQQKEwxEaWdpQ2VydCBJbmMxGTAXBgNVBAsT" +
+            "EHd3dy5kaWdpY2VydC5jb20xIDAeBgNVBAMTF0RpZ2lDZXJ0IEdsb2JhbCBSb290IENBMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A" +
+            "MIIBCgKCAQEA4jvhEXLeqKTTo1eqUKKPC3eQyaKl7hLOllsBCSDMAZOnTjC3U/dDxGkAV53ijSLdhwZAAIEJzs4bg7/fzTtxRuLW" +
+            "ZscFs3YnFo97nh6Vfe63SKMI2tavegw5BmV/Sl0fvBf4q77uKNd0f3p4mVmFaG5cIzJLv07A6Fpt43C/dxC//AH2hdmoRBBYMql1" +
+            "GNXRor5H4idq9Joz+EkIYIvUX7Q6hL+hqkpMfT7PT19sdl6gSzeRntwi5m3OFBqOasv+zbMUZBfHWymeMr/y7vrTC0LUq7dBMtoM" +
+            "1O/4gdW7jVg/tRvoSSiicNoxBN33shbyTApOB6jtSj1etX+jkMOvJwIDAQABo2MwYTAOBgNVHQ8BAf8EBAMCAYYwDwYDVR0TAQH/" +
+            "BAUwAwEB/zAdBgNVHQ4EFgQUA95QNVbRTLtm8KPiGxvDl7I90VUwHwYDVR0jBBgwFoAUA95QNVbRTLtm8KPiGxvDl7I90VUwDQYJ" +
+            "KoZIhvcNAQEFBQADggEBAMucN6pIExIK+t1EnE9SsPTfrgT1eXkIoyQY/EsrhMAtudXH/vTBH1jLuG2cenTnmCmrEbXjcKChzUyI" +
+            "mZOMkXDiqw8cvpOp/2PV5Adg06O/nVsJ8dWO41P0jmP6P6fbtGbfYmbW0W5BjfIttep3Sp+dWOIrWcBAI+0tKIJFPnlUkiaY4IBI" +
+            "qDfv8NZ5YBberOgOzW6sRBc4L0na4UU+Krk2U886UAb3LujEV0lsYSEY1QSteDwsOoBrp+uvFRTp2InBuThs4pFsiv9kuXclVzDA" +
+            "GySj4dzp30d8tbQkCAUw7C29C79Fv1C5qfPrmAESrciIxpg0X40KPMbp1ZWVbd4=",
+        ),
+        Root(
+            name = "DigiCert Global Root G2",
+            owner = "DigiCert",
+            group = Group.TIMESTAMPING,
+            algorithm = "RSA 2048",
+            purposes = "網站、電子郵件、程式碼簽章、時間戳記",
+            source = "CCADB（Microsoft 根憑證計畫，時間戳記用途）",
+            sha256 = "CB3CCBB76031E5E0138F8DD39A23F9DE47FFC35E43C1144CEA27D46A5AB1CB5F",
+            b64 = "MIIDjjCCAnagAwIBAgIQAzrx5qcRqaC7KGSxHQn65TANBgkqhkiG9w0BAQsFADBhMQswCQYDVQQGEwJVUzEVMBMGA1UEChMMRGln" +
+            "aUNlcnQgSW5jMRkwFwYDVQQLExB3d3cuZGlnaWNlcnQuY29tMSAwHgYDVQQDExdEaWdpQ2VydCBHbG9iYWwgUm9vdCBHMjAeFw0x" +
+            "MzA4MDExMjAwMDBaFw0zODAxMTUxMjAwMDBaMGExCzAJBgNVBAYTAlVTMRUwEwYDVQQKEwxEaWdpQ2VydCBJbmMxGTAXBgNVBAsT" +
+            "EHd3dy5kaWdpY2VydC5jb20xIDAeBgNVBAMTF0RpZ2lDZXJ0IEdsb2JhbCBSb290IEcyMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A" +
+            "MIIBCgKCAQEAuzfNNNx7a8myaJCtSnX/RrohCgiN9RlUyfuI2/Ou8jqJkTx65qsGGmvPrC3oXgkkRLpimn7Wo6h+4FR1IAWsULec" +
+            "YxpsMNzaHxmx1x7e/dfgy5SDN67sH0NO3Xss0r0upS/kqbitOtSZpLYl6ZtrAGCSYP9PIUkY92eQq2EGnI/yuum06ZIya7XzV+hd" +
+            "G82MHauVBJVJ8zUtluNJbd134/tJS7SsVQepj5WztCO7TG1F8PapspUwtP1MVYwnSlcUfIKdzXOS0xZKBgyMUNGPHgm+F6HmIcr9" +
+            "g+UQvIOlCsRnKPZzFBQ9RnbDhxSJITRNrw9FDKZJobq7nMWxM4MphQIDAQABo0IwQDAPBgNVHRMBAf8EBTADAQH/MA4GA1UdDwEB" +
+            "/wQEAwIBhjAdBgNVHQ4EFgQUTiJUIBiV5uNu5g/6+rkS7QYXjzkwDQYJKoZIhvcNAQELBQADggEBAGBnKJRvDkhj6zHd6mcY1Yl9" +
+            "PMWLSn/pvtsrF9+wX3N3KjITOYFnQoQj8kVnNeyIv/iPsGEMNKSuIEyExtv4NeF22d+mQrvHRAiGfzZ0JFrabA0UWTW98kndth/J" +
+            "sw1HKj2ZL7tcu7XUIOGZX1NGFdtom/DzMNU+MeKNhJ7jitralj41E6Vf8PlwUHBHQRFXGU7Aj64GxJUTFy8bJZ918rGOmaFvE7FB" +
+            "cf6IKshPECBV1/MUReXgRPTqh5Uykw7+U0b6LJ3/iyK5S9kJRaTepLiaWN0bfVKfjllDiIGknibVb63dDcY3fe0Dkhvld1927jyN" +
+            "xF1WW6LZZm6zNTflMrY=",
         ),
         Root(
             name = "DigiCert Global Root G3",
@@ -4137,31 +4172,6 @@ object BuiltInPublicRoots {
             "RwSQ6ZxkSl1EwOIeFYBfoTM3VxKKcl+Yqg==",
         ),
         Root(
-            name = "Entrust Root Certification Authority",
-            owner = "Sectigo（USERTrust）",
-            group = Group.TIMESTAMPING,
-            algorithm = "RSA 2048",
-            purposes = "網站、電子郵件、程式碼簽章、時間戳記",
-            source = "CCADB（Microsoft 根憑證計畫，時間戳記用途）",
-            sha256 = "73C176434F1BC6D5ADF45B0E76E727287C8DE57616C1E6E6141A2B2CBC7D8E4C",
-            b64 = "MIIEkTCCA3mgAwIBAgIERWtQVDANBgkqhkiG9w0BAQUFADCBsDELMAkGA1UEBhMCVVMxFjAUBgNVBAoTDUVudHJ1c3QsIEluYy4x" +
-            "OTA3BgNVBAsTMHd3dy5lbnRydXN0Lm5ldC9DUFMgaXMgaW5jb3Jwb3JhdGVkIGJ5IHJlZmVyZW5jZTEfMB0GA1UECxMWKGMpIDIw" +
-            "MDYgRW50cnVzdCwgSW5jLjEtMCsGA1UEAxMkRW50cnVzdCBSb290IENlcnRpZmljYXRpb24gQXV0aG9yaXR5MB4XDTA2MTEyNzIw" +
-            "MjM0MloXDTI2MTEyNzIwNTM0MlowgbAxCzAJBgNVBAYTAlVTMRYwFAYDVQQKEw1FbnRydXN0LCBJbmMuMTkwNwYDVQQLEzB3d3cu" +
-            "ZW50cnVzdC5uZXQvQ1BTIGlzIGluY29ycG9yYXRlZCBieSByZWZlcmVuY2UxHzAdBgNVBAsTFihjKSAyMDA2IEVudHJ1c3QsIElu" +
-            "Yy4xLTArBgNVBAMTJEVudHJ1c3QgUm9vdCBDZXJ0aWZpY2F0aW9uIEF1dGhvcml0eTCCASIwDQYJKoZIhvcNAQEBBQADggEPADCC" +
-            "AQoCggEBALaVtkNC+sZtKm9I35RMOVcF7sN5EUFoNu3s/poBj6E4KPz3EEZmLk0eGrEaTsbRwJWIsMn/MYszA9u3g3s+IIRe7bJW" +
-            "KKf44LlAcTfFy0cOlypowCKVYhXbR9n10Cv/gkvJrT7eTNuQgFA/CYqEAOwwCj0Yzfv9KlmaI5UXLEWeH25DeW0MXJj+SKfFI0dc" +
-            "Xv1u5x609mhF0YaDW6KKjbHjKYD+JXGIrb68j6xSlkuqUY3kEzEZ6E5Nn9uss2rVvDlUccp6en+Q3X0dgNmBu1kmwhH+5pPi94Dk" +
-            "Zfs0Nw4pgHBNrziGLp5/V6+eF67rHMsoIV+2HNjnogQi+dPa2MsCAwEAAaOBsDCBrTAOBgNVHQ8BAf8EBAMCAQYwDwYDVR0TAQH/" +
-            "BAUwAwEB/zArBgNVHRAEJDAigA8yMDA2MTEyNzIwMjM0MlqBDzIwMjYxMTI3MjA1MzQyWjAfBgNVHSMEGDAWgBRokORnpKZTgMeG" +
-            "ZqTx90tD+4S9bTAdBgNVHQ4EFgQUaJDkZ6SmU4DHhmak8fdLQ/uEvW0wHQYJKoZIhvZ9B0EABBAwDhsIVjcuMTo0LjADAgSQMA0G" +
-            "CSqGSIb3DQEBBQUAA4IBAQCT1DCw1wMgKtD5Y+iRDAUgqV8ZyntyTtSx29CW+1RaGSwMCPeyvIWonX9tO1KzKtvn1ISMY/YPyyYB" +
-            "kVBs9F8U4pN0wBOeMDpQ47RgxRzwIkSNcUesyBrJ6ZuaAGAT/3B+XxFNSRuzFVJ7yVTav52Vr2ua2J7p8eRDjeIRRDq/r72DQnNS" +
-            "i6q7pynP9WQcCk3RvKqsnyrQ/39/2n3qse0wJcGE2jTSW3iDVuycNsMm4hH2Z0kdkquM++v/eu6FSqdQgPCnXEqULl8FmTxSQeDN" +
-            "tGPPAUO6nIPcj2A781q0tHuu2guQOHXvgR1m0vdXcDazv/wor3ElhVsT/h5/WrQ8",
-        ),
-        Root(
             name = "Entrust Root Certification Authority - EC1",
             owner = "Sectigo（USERTrust）",
             group = Group.TIMESTAMPING,
@@ -4711,6 +4721,27 @@ object BuiltInPublicRoots {
             "aY6zLtsPLN0=",
         ),
         Root(
+            name = "TWCA Root Certification Authority",
+            owner = "台灣網路認證 TWCA",
+            group = Group.TIMESTAMPING,
+            algorithm = "RSA 2048",
+            purposes = "網站、電子郵件、程式碼簽章、時間戳記",
+            source = "CCADB（Microsoft 根憑證計畫，時間戳記用途）",
+            sha256 = "BFD88FE1101C41AE3E801BF8BE56350EE9BAD1A6B9BD515EDC5C6D5B8711AC44",
+            b64 = "MIIDezCCAmOgAwIBAgIBATANBgkqhkiG9w0BAQUFADBfMQswCQYDVQQGEwJUVzESMBAGA1UECgwJVEFJV0FOLUNBMRAwDgYDVQQL" +
+            "DAdSb290IENBMSowKAYDVQQDDCFUV0NBIFJvb3QgQ2VydGlmaWNhdGlvbiBBdXRob3JpdHkwHhcNMDgwODI4MDcyNDMzWhcNMzAx" +
+            "MjMxMTU1OTU5WjBfMQswCQYDVQQGEwJUVzESMBAGA1UECgwJVEFJV0FOLUNBMRAwDgYDVQQLDAdSb290IENBMSowKAYDVQQDDCFU" +
+            "V0NBIFJvb3QgQ2VydGlmaWNhdGlvbiBBdXRob3JpdHkwggEiMA0GCSqGSIb3DQEBAQUAA4IBDwAwggEKAoIBAQCwfnK4pAOU5qfe" +
+            "CTiRShFAh6d8WWQUe7UREN3+v9XAu1bihSX0NXIP+FPQQeFEAcK0HMMxQhZHhTMidrIKbw/lJVBPhYa+v5guEGcevhEFhgWQxFnQ" +
+            "fHgQsIBct+HHK3XLfJ+utdGdIzdjp9xCoi2SBBtQwXu4PhvJVgSLL1KbralW6cH/ralYhzC2gfeXRfwZVzsrb+RH9JlF/h3x+Jej" +
+            "iB03HFyP4HYlmlD4oFT/RJB2I9IyxsOrBr/8+7/zrX2SYgJbKdM1o5OaQ2RgXbL6Mv87BK9NQGr5x+PvI/1ry+UPizgN7gr8/g+Y" +
+            "nzAx3WxSZfmLgb4i4RxYA7qRG4kHAgMBAAGjQjBAMA4GA1UdDwEB/wQEAwIBBjAPBgNVHRMBAf8EBTADAQH/MB0GA1UdDgQWBBRq" +
+            "OFsmjd6LWvJPelSDGRjjCDWmujANBgkqhkiG9w0BAQUFAAOCAQEAPNV3PdrfibqHDAhUaiBQkr6wQT25JmSDCi/oQMCXKCeCMErJ" +
+            "k/9q56YAf4lCmtYR5VPOL8zy2gXE/uJQxDqGfczafhAJO5I1KlOy/usrBdlsXebQ79NqZp4VKIV66IIArB6nCWlWQtNoURi+VJq/" +
+            "REG6Sb4gumlc7rh3zc5sH62Dlhh9DrUUOYTxKOkto557HnpyWoOzeW/vtPzQCqVYT0bf+215WfKEIlKuD8z7fDvnaspHYcN6+NOS" +
+            "BB+4IIThNlQWx0DeO4pz3N/GCUzf7Nr/1FNCocnyYh0igzyXxfkZYiesZSLX0zzG5Y6yU8xJzrww/nsOM5D77dIUkR8Hrw==",
+        ),
+        Root(
             name = "Adobe Product Issuing CA vault-a-or2.adobe.net cai",
             owner = "Adobe Inc",
             group = Group.CONTENT_CREDENTIALS,
@@ -4731,6 +4762,27 @@ object BuiltInPublicRoots {
             "6F4BATAfBgNVHSUEGDAWBgorBgEEAYPoXgIBBggrBgEFBQcDBDAKBggqhkjOPQQDAwNnADBkAjAfjQ+ZR+qrZcyWiOVr07JrjClk" +
             "luOhKPreYGCIQjRXvZPiFPDorO1df9tEIPmJ2Q4CMAIfpEWAmTsAggP/MIJIBoTabnBjhwmUcaqRdjK/LuT3KvwkZzZ6R7iPDkQs" +
             "0d+dQA==",
+        ),
+        Root(
+            name = "Aretiico C2PA Issuing CA G1",
+            owner = "Aretiico Group PLC",
+            group = Group.CONTENT_CREDENTIALS,
+            algorithm = "ECC P-384",
+            purposes = "C2PA 內容憑證（Content Credentials）簽署者的信任錨點；清單列入的中繼憑證",
+            source = "C2PA 信任清單（https://raw.githubusercontent.com/c2pa-org/conformance-public/main/trust-list/C2PA-TRUST-LIST.pem）",
+            sha256 = "130CD5CFCEE897A7FC91860F38A4B9A03101501C27F32BBA6726D4D1EE49773F",
+            b64 = "MIIDVDCCAtqgAwIBAgIUejr4pSWVtCHFbGMVtRDquUDaNZowCgYIKoZIzj0EAwMwWTELMAkGA1UEBhMCR0IxGzAZBgNVBAoMEkFy" +
+            "ZXRpaWNvIEdyb3VwIFBMQzEtMCsGA1UEAwwkQXJldGlpY28gRG9jdW1lbnQgU2lnbmluZyBSb290IENBIEcxMB4XDTI2MDkyMzE0" +
+            "NTA0MFoXDTMxMDkyMjE0NTAzOVowUDELMAkGA1UEBhMCR0IxGzAZBgNVBAoMEkFyZXRpaWNvIEdyb3VwIFBMQzEkMCIGA1UEAwwb" +
+            "QXJldGlpY28gQzJQQSBJc3N1aW5nIENBIEcxMHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEnmBVo/e923vIs2X3gbPMEQwDcpa8MZRh" +
+            "SXTcw6x/tX8cbaEYfhkc4+n2P+g70ldLK74K9O41D/x+kV7zXULa3V0SD2ZV53FDu3bs1RWJZpZ148/cUeQqS1hnSZyCNfE4o4IB" +
+            "ajCCAWYwEgYDVR0TAQH/BAgwBgEB/wIBADAfBgNVHSMEGDAWgBSvUdrhp9w7mZprN2YpdbRcLzqpSzBDBggrBgEFBQcBAQQ3MDUw" +
+            "MwYIKwYBBQUHMAKGJ2h0dHA6Ly9hc3NldHMuYXJldGlpY28uY29tL3BraS9kcmcxLmRlcjBnBgNVHSAEYDBeMAwGCisGAQQBg+he" +
+            "AQEwTgYLKwYBBAGD1zwBAQEwPzA9BggrBgEFBQcCARYxaHR0cHM6Ly9hc3NldHMuYXJldGlpY28uY29tL0FyZXRpaWNvLUMyUEEt" +
+            "Q1BTLnBkZjAfBgNVHSUEGDAWBgorBgEEAYPoXgIBBggrBgEFBQcDJDAxBgNVHR8EKjAoMCagJKAihiBodHRwOi8vY3JsLmFyZXRp" +
+            "aWNvLmNvbS9kcmcxLmNybDAdBgNVHQ4EFgQUxGEIEB/dRJvy1NfroLndr30vUAowDgYDVR0PAQH/BAQDAgEGMAoGCCqGSM49BAMD" +
+            "A2gAMGUCMF6t1hMBguFz4xaPhi79x4ZLoY1fw3qsmXCMSho/ALRdW5gfleqe0ws6FXgQmoiptAIxAKNtOE58vtZK0PPKgABMaFTS" +
+            "tRff9hqCqbcca5uKzwrMv/gP9QHtT7cDFP0Fcblm5Q==",
         ),
         Root(
             name = "Castlabs C2PA ECC P-384 Root CA",
@@ -5144,6 +5196,23 @@ object BuiltInPublicRoots {
             "bQdqUJzXPQ==",
         ),
         Root(
+            name = "Samsung C2PA Root CA G1",
+            owner = "Samsung Electronics Co.",
+            group = Group.CONTENT_CREDENTIALS,
+            algorithm = "ECC P-384",
+            purposes = "C2PA 內容憑證（Content Credentials）簽署者的信任錨點；根憑證",
+            source = "C2PA 信任清單（https://raw.githubusercontent.com/c2pa-org/conformance-public/main/trust-list/C2PA-TRUST-LIST.pem）",
+            sha256 = "98918F064D7984BAE3ABCB1701297CA0A8E3FBB71C3FDCF114D6B61FE3E35A9E",
+            b64 = "MIICUzCCAdmgAwIBAgIUXYQuBuXdYI7lHAxAHCcQPNLbvUYwCgYIKoZIzj0EAwMwVzELMAkGA1UEBhMCS1IxJjAkBgNVBAoMHVNh" +
+            "bXN1bmcgRWxlY3Ryb25pY3MgQ28uLCBMdGQuMSAwHgYDVQQDDBdTYW1zdW5nIEMyUEEgUm9vdCBDQSBHMTAeFw0yNjEwMjYwODI2" +
+            "MzBaFw00NjEwMjYwODI2MzBaMFcxCzAJBgNVBAYTAktSMSYwJAYDVQQKDB1TYW1zdW5nIEVsZWN0cm9uaWNzIENvLiwgTHRkLjEg" +
+            "MB4GA1UEAwwXU2Ftc3VuZyBDMlBBIFJvb3QgQ0EgRzEwdjAQBgcqhkjOPQIBBgUrgQQAIgNiAAQKoAWtthbvaezZVGq//i5MADN5" +
+            "FbBoMmmzt48j2zbNiLVKZ83zrlimCmgW9jLUbC1KTMtz7XEEGKsdADE92gyWLceNJMEzVv8ZYV1lQfFlBZTJdwZ+9/cnIODo8S6u" +
+            "beSjZjBkMBIGA1UdEwEB/wQIMAYBAf8CAQIwDgYDVR0PAQH/BAQDAgEGMB0GA1UdDgQWBBT1OqZ31TlXJV9yI+zIpgq43qZbmDAf" +
+            "BgNVHSMEGDAWgBT1OqZ31TlXJV9yI+zIpgq43qZbmDAKBggqhkjOPQQDAwNoADBlAjAlw7I2OKSx3Rlg/G0eAr22h01Yjs9myWE5" +
+            "4q9z90s734WjMmAPH6Q8civjRsm2FbgCMQCi0Glq+IS0sINBpSFXKA8tY7D7O3ZIkDPW5McRmLTjdqTJbGhOWCPqObOM4GQE55M=",
+        ),
+        Root(
             name = "Snowball ECC P384 Claim Signing ICA for C2PA G1",
             owner = "Snowball Technology Co.",
             group = Group.CONTENT_CREDENTIALS,
@@ -5280,19 +5349,19 @@ object BuiltInPublicRoots {
             algorithm = "ECC P-384",
             purposes = "C2PA 內容憑證（Content Credentials）簽署者的信任錨點；清單列入的中繼憑證",
             source = "C2PA 信任清單（https://raw.githubusercontent.com/c2pa-org/conformance-public/main/trust-list/C2PA-TRUST-LIST.pem）",
-            sha256 = "10D4FBA28CD37AFF41DC776C8C46E398A4D366D40640094CCA8A1AA87EBAD0D0",
-            b64 = "MIIDTDCCAtOgAwIBAgIUNcPH/7deevUcZvKM0EQGUJN99PMwCgYIKoZIzj0EAwMwVDELMAkGA1UEBhMCVVMxEzARBgNVBAgTCldh" +
-            "c2hpbmd0b24xFTATBgNVBAoTDFZlcmltYWdvIExMQzEZMBcGA1UEAxMQVmVyaW1hZ28gUm9vdCBDQTAeFw0yNjA1MTUwMTQ2NTBa" +
-            "Fw0zMTA1MTUwNzQ2NTBaMGUxCzAJBgNVBAYTAlVTMRMwEQYDVQQIEwpXYXNoaW5ndG9uMRUwEwYDVQQKEwxWZXJpbWFnbyBMTEMx" +
-            "KjAoBgNVBAMTIVZlcmltYWdvIENsYWltIFNpZ25pbmcgSXNzdWluZyBDQTB2MBAGByqGSM49AgEGBSuBBAAiA2IABPB0fzGODSoL" +
-            "VNkTQWekSBkL6rD2h2//WP+4f1pdl9K8K0Z8Bt0SrlOXNtrpI/ytOybRwV7nH3TDAWkZV833jc8Gjgqs7P0Q4ZZc4+4WIey3eD90" +
-            "84B8rLXs3/K/q7NyHaOCAVMwggFPMBIGA1UdEwEB/wQIMAYBAf8CAQAwDgYDVR0PAQH/BAQDAgEGMCkGA1UdJQQiMCAGCisGAQQB" +
-            "g+heAgEGCCsGAQUFBwMEBggrBgEFBQcDJDAXBgNVHSAEEDAOMAwGCisGAQQBg+heAQEwHQYDVR0OBBYEFCM0wx5MWMCrBF5eYt8J" +
-            "9b41TMwcMB8GA1UdIwQYMBaAFAJJr6VZKSr0tdmR4GqMrKLIVu16MDsGA1UdHwQ0MDIwMKAuoCyGKmh0dHA6Ly9jYS52ZXJpbWFn" +
+            sha256 = "059E7A190714582B1C42D927865F5679AF1A4E3A2C94E3A99210C6C2A7436869",
+            b64 = "MIIDTTCCAtOgAwIBAgIUeMpXy1Z0CwByN+W2+PFYYqoqD1QwCgYIKoZIzj0EAwMwVDELMAkGA1UEBhMCVVMxEzARBgNVBAgTCldh" +
+            "c2hpbmd0b24xFTATBgNVBAoTDFZlcmltYWdvIExMQzEZMBcGA1UEAxMQVmVyaW1hZ28gUm9vdCBDQTAeFw0yNjExMTIwMzM0NTha" +
+            "Fw0zMTExMTIwOTM0NThaMGUxCzAJBgNVBAYTAlVTMRMwEQYDVQQIEwpXYXNoaW5ndG9uMRUwEwYDVQQKEwxWZXJpbWFnbyBMTEMx" +
+            "KjAoBgNVBAMTIVZlcmltYWdvIENsYWltIFNpZ25pbmcgSXNzdWluZyBDQTB2MBAGByqGSM49AgEGBSuBBAAiA2IABC9hdIQStbZ9" +
+            "8anuhoFbxF+CEytyp3UjlyERYFn8VQJnj7X6q+bz9nfMh86X3fZnrK5Onm/x7KNYPnOkSeUEFITh/sUHkwJcaVioj/kGp7mJ/yxb" +
+            "vDQha1KpIvEAS8vvp6OCAVMwggFPMBIGA1UdEwEB/wQIMAYBAf8CAQAwDgYDVR0PAQH/BAQDAgEGMCkGA1UdJQQiMCAGCisGAQQB" +
+            "g+heAgEGCCsGAQUFBwMEBggrBgEFBQcDJDAXBgNVHSAEEDAOMAwGCisGAQQBg+heAQEwHQYDVR0OBBYEFNOJg/XyExxEf8tcyaDI" +
+            "qJhOtwg1MB8GA1UdIwQYMBaAFLeBdp6RRmQEpFv154iuHZBAE8kEMDsGA1UdHwQ0MDIwMKAuoCyGKmh0dHA6Ly9jYS52ZXJpbWFn" +
             "by5pby9jcmwvaW50ZXJtZWRpYXRlLmNybDBoBggrBgEFBQcBAQRcMFowJgYIKwYBBQUHMAGGGmh0dHA6Ly9jYS52ZXJpbWFnby5p" +
-            "by9vY3NwMDAGCCsGAQUFBzAChiRodHRwOi8vY2EudmVyaW1hZ28uaW8vY2VydHMvcm9vdC5wZW0wCgYIKoZIzj0EAwMDZwAwZAIw" +
-            "Dq2qaR9as+lyVFcwsUTlMIm/OGxgW4dqVg7jlsBST+3xvS0nIpZUS7lcF44FVcFdAjA5abgOYS/ie7NXxp3smYtuFoKzc/V7TAaL" +
-            "0VS/HGB3x7sTa+D6HIY3/ls33Dy/4Gk=",
+            "by9vY3NwMDAGCCsGAQUFBzAChiRodHRwOi8vY2EudmVyaW1hZ28uaW8vY2VydHMvcm9vdC5wZW0wCgYIKoZIzj0EAwMDaAAwZQIw" +
+            "NAacHt99jEIvu9aJHKdOY2mIvjxVcjeOx1sCo4VG3xOJZCxB3Ghp0jC7KImqf6S4AjEAz64v2HVKHkb47yh37dRHmXC2PxCxpyl/" +
+            "lFI0nJ9l0jixKhquUDgoOQI92c1ajZEB",
         ),
         Root(
             name = "Verimago Root CA",
@@ -5301,15 +5370,15 @@ object BuiltInPublicRoots {
             algorithm = "ECC P-384",
             purposes = "C2PA 內容憑證（Content Credentials）簽署者的信任錨點；根憑證",
             source = "C2PA 信任清單（https://raw.githubusercontent.com/c2pa-org/conformance-public/main/trust-list/C2PA-TRUST-LIST.pem）",
-            sha256 = "67683E192A428F70EB8B116781A3EB966C3D1E3AED4EF70A2AFF88208BF19CB6",
-            b64 = "MIICTjCCAdSgAwIBAgIVAOFSVdVKiaIUGZlbNzPTi5bS/Gy+MAoGCCqGSM49BAMDMFQxCzAJBgNVBAYTAlVTMRMwEQYDVQQIEwpX" +
-            "YXNoaW5ndG9uMRUwEwYDVQQKEwxWZXJpbWFnbyBMTEMxGTAXBgNVBAMTEFZlcmltYWdvIFJvb3QgQ0EwHhcNMjYwNTE1MDE0NjUw" +
-            "WhcNNDYwNTE1MDE0NjUwWjBUMQswCQYDVQQGEwJVUzETMBEGA1UECBMKV2FzaGluZ3RvbjEVMBMGA1UEChMMVmVyaW1hZ28gTExD" +
-            "MRkwFwYDVQQDExBWZXJpbWFnbyBSb290IENBMHYwEAYHKoZIzj0CAQYFK4EEACIDYgAExn74thYXg89OFcXCobav4kqQAt0YDK4h" +
-            "28ovPP5RJWs77BBRwUhbdb0C6SMVFJ+MuyUK/cBoua+cSIOhN6prHNqeHbZMi3nzlbVfEbDDWm9hy+OxXtOLlJQYL5zjUgkco2Yw" +
-            "ZDASBgNVHRMBAf8ECDAGAQH/AgECMA4GA1UdDwEB/wQEAwIBBjAdBgNVHQ4EFgQUAkmvpVkpKvS12ZHgaoysoshW7XowHwYDVR0j" +
-            "BBgwFoAUAkmvpVkpKvS12ZHgaoysoshW7XowCgYIKoZIzj0EAwMDaAAwZQIwDqzc2oVzZezm4GeER3jPUDWNj4zsqdXciOoGO0Jk" +
-            "AHmCvyUBt8FH9vZK9d6bZ9DEAjEA5eFk9oFV8cm8pyJ2+hKo5ji/iip8A0T5U2GwHQyNW4GXdTaTwkzPD7X6whoLKKB/",
+            sha256 = "BB5AA65AF00BAF9DF1ABE4A32581D2D95BF435D06ED276E92861584486CE7D7F",
+            b64 = "MIICTzCCAdSgAwIBAgIVAN6RLP4V2hQWoOEHD68GpRzFEka/MAoGCCqGSM49BAMDMFQxCzAJBgNVBAYTAlVTMRMwEQYDVQQIEwpX" +
+            "YXNoaW5ndG9uMRUwEwYDVQQKEwxWZXJpbWFnbyBMTEMxGTAXBgNVBAMTEFZlcmltYWdvIFJvb3QgQ0EwHhcNMjYxMTEyMDMzNDU2" +
+            "WhcNNDYxMTEyMDMzNDU2WjBUMQswCQYDVQQGEwJVUzETMBEGA1UECBMKV2FzaGluZ3RvbjEVMBMGA1UEChMMVmVyaW1hZ28gTExD" +
+            "MRkwFwYDVQQDExBWZXJpbWFnbyBSb290IENBMHYwEAYHKoZIzj0CAQYFK4EEACIDYgAE2LLaL/n8AOrruWLEbn6RxNckhVAvF/uQ" +
+            "NR3IO81edSvDv4GEUGtYPXQbJivQbS+S/qmEDwaZiIfzL2E1TBxRXgcQkPvC7AYRZelN/tmOAWrG5JLI3rlIV6oxMkpqkzEdo2Yw" +
+            "ZDASBgNVHRMBAf8ECDAGAQH/AgECMA4GA1UdDwEB/wQEAwIBBjAdBgNVHQ4EFgQUt4F2npFGZASkW/XniK4dkEATyQQwHwYDVR0j" +
+            "BBgwFoAUt4F2npFGZASkW/XniK4dkEATyQQwCgYIKoZIzj0EAwMDaQAwZgIxAI6Fqw5ACGdslD3ZEzIqRPjmPMzXa0xc3YoIO1/i" +
+            "0048HrKVGYVmpWE58sp6F6YHqwIxAKDvpzF5VRT/3PUiKtMuXmN6D9GNOF8C6aa1HtpRjT5NYtryImktxyjDfMPeinXnzA==",
         ),
         Root(
             name = "RealReel C2PA Root CA",
@@ -6153,7 +6222,7 @@ object BuiltInCscas {
     }
 
     /** The date the set of CSCAs last changed (UTC). */
-    const val UPDATED = "2026-11-07"
+    const val UPDATED = "2026-11-29"
 
     /** The master list file the set was taken from. */
     const val LIST = "DE_ML_2026-10-01-11-50-52.ml"
@@ -12058,72 +12127,6 @@ object BuiltInCscas {
             "G8aeWYkFpQG7MtPHpcLPBkW48KifH9yX22FOhNoAx6Q4NDcdyu7m/GIM53xjYKXjAcQSBx5ra4Kx/GqMG6Wz2TIqNnAjk53itC6o" +
             "C92s3/KIisOD+kaT2OYw9qpT1aI2dcYZ1hPn0Z53ONG2s0u0m0MlA9MN/bA2ICzWh8qN3yqlg0q+MjjFaoIj3WRb2VSQhyJu4A2J" +
             "K8axMl343lHQO/+arCFhIDWFBdaEXG2L1+b9mEuLQlaMdyhpcWzt6h7YERbkHDD7PUmFJEqA76s=",
-        ),
-        Csca(
-            country = "GR",
-            name = "CSCA-HELLAS",
-            algorithm = "RSA 4096",
-            sha256 = "2922EEEA18556C36B0208496874FB4FE003007C94FA76ECA7E1819A626DAAE0B",
-            b64 = "MIIH5DCCBcygAwIBAgICAOAwDQYJKoZIhvcNAQELBQAwcDEKMAgGA1UEBRMBNTEaMBgGA1UEChMRSGVsbGVuaWMgUmVwdWJsaWMx" +
-            "FDASBgNVBAMTC0NTQ0EtSEVMTEFTMQswCQYDVQQGEwJHUjEjMCEGCSqGSIb3DQEJARYUY3NjYUBwYXNzcG9ydC5nb3YuZ3IwHhcN" +
-            "MjEwNzIxMTIwNzEyWhcNMjYxMTA3MjE1OTU5WjBwMQowCAYDVQQFEwE3MRowGAYDVQQKExFIZWxsZW5pYyBSZXB1YmxpYzEUMBIG" +
-            "A1UEAxMLQ1NDQS1IRUxMQVMxCzAJBgNVBAYTAkdSMSMwIQYJKoZIhvcNAQkBFhRjc2NhQHBhc3Nwb3J0Lmdvdi5ncjCCAiIwDQYJ" +
-            "KoZIhvcNAQEBBQADggIPADCCAgoCggIBAKDyLEOr3wuc6YrAhadiiDqoXjjTObKKvtJpymfZBfSFWInFLIw1hyK6WjdWecGvJDRz" +
-            "F9llAK6FzJXDLgb8hYkM4COgbgyGtnVyezw1Z/HcCdpnz5IS6LhsXGn2uqDnvo0+AXQI+0joYl1XvwMEthJyOAIRZhCkc6Oj/byu" +
-            "fG8HLh7IrHkFLm2JgnKUBMR4Ne7/6J9P8JyEhLqApuE8dJWSSNu5YzepNBPdgNo9c4FdIeGyKC8yFtbwJtYSfYubhRxhRC9dGghj" +
-            "T8EvfQGH2gEcZfpv06m0yc7lMgat0EZQZE4p1XoD8PLIhR5omS5yAEim1ORZu5vrb/TTS4fNt84EctlB7DbCWmltsVWnUdAgqtgH" +
-            "JrCvz33a0a7eabIGncLO1Yj2EJZZDEbLdvuReSisO7RwCXQPB1doXdqCbeBji/iai8K48KZ8XvR34Xgd1GukrbvhxgQ3mnvxG9oB" +
-            "gRc8cWWr6L7VZyNyyFCvdhzrdONG4Taeoa6rMFQ8fGeLgPmBXjLBigmfKIfdtFIlCTVxbK3ULKHK7J4o7v+gTEvMFplJUvbc+wpD" +
-            "IeL88NYX/OekgNj6N6MmPdcAQ0IRb/8PK3tIhXtvMx+ljXxYrcjsbF2P4UNI785phf54WHwMiI03sDaKJQ+2s5tkmVKt8D/bm3ZX" +
-            "zznavOxmwfZVAFVxAgMBAAGjggKGMIICgjArBgNVHRAEJDAigA8yMDIxMDcyMTEyMDcxMlqBDzIwMjEwODA3MjA1OTU5WjAOBgNV" +
-            "HQ8BAf8EBAMCAQYwHQYDVR0OBBYEFEH1vvhYbNcdDNjit0bSKnzgY8Q6MB8GA1UdIwQYMBaAFGQ6dlrfVzGTRWbOWFUmmBWWO/7c" +
-            "MBIGA1UdEwEB/wQIMAYBAf8CAQAwOQYDVR0fBDIwMDAuoCygKoYoaHR0cDovL3d3dy5wYXNzcG9ydC5nb3YuZ3IvY3NjYS9jc2Nh" +
-            "LmNybDCCAbIGA1UdIASCAakwggGlMIIBoQYMKwYBBAGqbAEKYwEAMIIBjzCCAVQGCCsGAQUFBwICMIIBRh6CAUIAVABoAGkAcwAg" +
-            "AEMAZQByAHQAaQBmAGkAYwBhAHQAZQAgAGkAcwAgAGcAbwB2AGUAcgBuAGUAZAAgAGIAeQAgAHQAaABlACAAcgBlAGYAZQByAHIA" +
-            "ZQBkACAAUABvAGwAaQBjAGkAZQBzACAAYQBuAGQAIAB0AGgAZQAgAEMAZQByAHQAaQBmAGkAYwBhAHQAaQBvAG4AIABQAHIAYQBj" +
-            "AHQAaQBjAGUAIABTAHQAYQB0AGUAbQBlAG4AdAAgAG8AZgAgAHQAaABlACAARwByAGUAZQBrACAAQwBTAEMAQQAsACAAdwBoAGkA" +
-            "YwBoACAAZgBvAHIAbQAgAGEAbgAgAGkAbgB0AGUAZwByAGEAbAAgAHAAYQByAHQAIABvAGYAIAB0AGgAZQAgAEMAZQByAHQAaQBm" +
-            "AGkAYwBhAHQAZQAuMDUGCCsGAQUFBwIBFilodHRwOi8vd3d3LnBhc3Nwb3J0Lmdvdi5nci9jc2NhL3BvbGljaWVzLzANBgkqhkiG" +
-            "9w0BAQsFAAOCAgEAghRqa0nDvA3guEk5hhK7YddjE0c5W3lz6BtVy6wY4/6J9u5dTwQywyEqlUojsAFPJQV7ZgIj7eV5Ngd6J7BR" +
-            "9Kf44kDcoMeh/pC6TNRDNVBu89QOtXBVX0wTNYVCOw1XWpqgTLYU9MoJxcaaxH9RKYApQ+PMwCDlODV0OZjBX9Q4Jebw/KjY3LNM" +
-            "AnbsFROirznYdvALRIye8OE2u6ruxZYCpl4R5B5zZTyUug2wf4vnYd2ia8qTgPnzd85/An1WqgIoCj/hnenOXEaaJ9/nJu6nfGxE" +
-            "TM1nHCJsWrqFA5C7YtrcCEUA71sZpnq099p/JVu1zI9rPwkWRqrMY9fSCrUGJPbSYox21Ay6kSBKMz22NifLvFZ5jVNXcnbxWslN" +
-            "rEzgIwUfQC8m+CvQoyS/IR72ZYoAttSK0WNQ0/OgjD9oiGz4W87yFWjrtCAU5GuJ2xUcdALuB93gOw3cv/edg9Pi6K3P+kwQtS9+" +
-            "muuA9pZnEOdc+LX7c831iFZopoC1D9vaUyYkJ7sEJpE+tMo1YD+zCJ2kZUkrmHRFr9gt9cLxWoesrddnioF6V9bBdAcIIrs6/jt7" +
-            "edt9jvU6SGtCmzO/XdyQ7qBjcPNA9wATeA4tftdr+tKdmYHTsXX+ENNVsTGkPbJkp3j/y1GLA3pcZohMOkyV7G7O/77KvjQLFa0=",
-        ),
-        Csca(
-            country = "GR",
-            name = "CSCA-HELLAS",
-            algorithm = "RSA 4096",
-            sha256 = "EE98BC2927FACDF7D8E1661847A0FF5A634EDE543896773E2D501DB12624931B",
-            b64 = "MIIH5DCCBcygAwIBAgICAJwwDQYJKoZIhvcNAQELBQAwcDEKMAgGA1UEBRMBNTEaMBgGA1UEChMRSGVsbGVuaWMgUmVwdWJsaWMx" +
-            "FDASBgNVBAMTC0NTQ0EtSEVMTEFTMQswCQYDVQQGEwJHUjEjMCEGCSqGSIb3DQEJARYUY3NjYUBwYXNzcG9ydC5nb3YuZ3IwHhcN" +
-            "MTYwODA3MjEwMDAwWhcNMjYxMTA3MjE1OTU5WjBwMQowCAYDVQQFEwE1MRowGAYDVQQKExFIZWxsZW5pYyBSZXB1YmxpYzEUMBIG" +
-            "A1UEAxMLQ1NDQS1IRUxMQVMxCzAJBgNVBAYTAkdSMSMwIQYJKoZIhvcNAQkBFhRjc2NhQHBhc3Nwb3J0Lmdvdi5ncjCCAiIwDQYJ" +
-            "KoZIhvcNAQEBBQADggIPADCCAgoCggIBAMfQ6mI/WEnR+qQiB14+UXf6+1IhZL1SZozSruHg5L4a0RdCkOioc/RxzB0pb8KxQU5o" +
-            "0+r1omRsoP9v19dEKyBn00ajDrhE2avPWTXnF0GResvqPXr4KaDzAwXLTisrD/+9uCg/SbKGgx06fLwqrNzoCyS7B7JurIZBwHVa" +
-            "ps8P1hAKPQInEtQxUo8MP57aGNaW+QU4MiLGNmYZlusoNP2vwESjTaLyewQ54wLWiLzGHbHApMLMjxut+BBMavLs6ovpm1McRoLH" +
-            "bqjoFOJMsPh80QYJaQVy2EdZRTpe+BbzRB7/LiCoRwBB3NPi9JWzBUNDSRe2Tle+JWzFMhaaH0RAqguegjH6Te0fuBTkEIcgdEjK" +
-            "dQrNKJe+5BEtK4TgElqA9D19SzXFaPZabJCy2doDpjW/XfOxyMOxEfNyKULapbXrumIIVj8KAv3Aujqbu/hY74h+KKaQ7Kx+w8F6" +
-            "h1PgXsyTjOEeQlbfSR86L6OTnb4Phork32wGFjHCUqi36PbqoQlrCQ7acyQvbNLzcA+qx9txRhEwWBFdHAVSJEyUasb/t2TaX1td" +
-            "zPNovUfPNbhY2ZmD+6dqdtbqm9bd+w5ZW39qognr8gz6/oAYz/tv5apMnBt5h4lcNgrRe+3VAxhLNEgWWIWtuFbrgmKZcaQC6czm" +
-            "AvP6gxdOYEvFfWexAgMBAAGjggKGMIICgjArBgNVHRAEJDAigA8yMDE2MDgwNzIxMDAwMFqBDzIwMjEwODA3MjA1OTU5WjAOBgNV" +
-            "HQ8BAf8EBAMCAQYwHQYDVR0OBBYEFGQ6dlrfVzGTRWbOWFUmmBWWO/7cMB8GA1UdIwQYMBaAFGQ6dlrfVzGTRWbOWFUmmBWWO/7c" +
-            "MBIGA1UdEwEB/wQIMAYBAf8CAQEwOQYDVR0fBDIwMDAuoCygKoYoaHR0cDovL3d3dy5wYXNzcG9ydC5nb3YuZ3IvY3NjYS9jc2Nh" +
-            "LmNybDCCAbIGA1UdIASCAakwggGlMIIBoQYMKwYBBAGqbAEKYwEAMIIBjzCCAVQGCCsGAQUFBwICMIIBRh6CAUIAVABoAGkAcwAg" +
-            "AEMAZQByAHQAaQBmAGkAYwBhAHQAZQAgAGkAcwAgAGcAbwB2AGUAcgBuAGUAZAAgAGIAeQAgAHQAaABlACAAcgBlAGYAZQByAHIA" +
-            "ZQBkACAAUABvAGwAaQBjAGkAZQBzACAAYQBuAGQAIAB0AGgAZQAgAEMAZQByAHQAaQBmAGkAYwBhAHQAaQBvAG4AIABQAHIAYQBj" +
-            "AHQAaQBjAGUAIABTAHQAYQB0AGUAbQBlAG4AdAAgAG8AZgAgAHQAaABlACAARwByAGUAZQBrACAAQwBTAEMAQQAsACAAdwBoAGkA" +
-            "YwBoACAAZgBvAHIAbQAgAGEAbgAgAGkAbgB0AGUAZwByAGEAbAAgAHAAYQByAHQAIABvAGYAIAB0AGgAZQAgAEMAZQByAHQAaQBm" +
-            "AGkAYwBhAHQAZQAuMDUGCCsGAQUFBwIBFilodHRwOi8vd3d3LnBhc3Nwb3J0Lmdvdi5nci9jc2NhL3BvbGljaWVzLzANBgkqhkiG" +
-            "9w0BAQsFAAOCAgEAdLJ4tA5WM3vlOFMpF0xYBk8oRqNSCXFkTGzWk395VPvXW+bpXnE7wE167X08ysGnX8iFAHqwJnDCb5WnrX2g" +
-            "67MoYWJRYks+zLFovKwgLOgtvuJk7nxK1D5s3SACC2tc6UbdtXTPj7Kuh11CesohNvO0WhKPwKAf30qa5QHsDPqaa1ubCyhsvLMc" +
-            "cKY9LAkn7TAMvP2/7KA6nSxoatik79w0x0aFj8yDwwa/k/FJZRyoRZ1z0MVluLQElci3wBefwdM+Pu82jB1RWc9lUWSm5vwBJvvu" +
-            "JhkABKv323gLhswYwaJwjwTPlnTKklTq72Gt3GW9L+NEVuZRZJ2CokQsNNoyOltqo8mDaAmFJIzXVgcjr1Px2KrajImwa9nQEhst" +
-            "/8V57Mn6Zkkm8B0gpgAWgD9PiiWbqGof41d3uipofVIm1+ZjZKdd3znSAXrBbUMRxwNRX3cwfa7kAVMIXbmfVwiV+xGOkOkGBZtK" +
-            "s+tl+W9DTdZ8DzMJg2xgSTrQm/7e6Sw4MZjcEo4S1jP5A9WjWrEfZBwOgqZZVZ5D8PgBqmxMvv0a1aAFn4h0D5b3Cwbj1CU8yVNJ" +
-            "QaeGei20dTwWTWk93VgtuLul6/kvA16NFVILGyNtziUomY5cUmDP/XVRThLAjJJywJ3Ek5JfDtDCMUOeqgYyGDuM97szl84xDsM=",
         ),
         Csca(
             country = "GR",
@@ -18858,55 +18861,6 @@ object BuiltInCscas {
             "tLxDljD76Jar62EoyFO2Dc3gG8TOhdMU9NgIRzHTciUcta5Ey8P9fTAu0bhc+mNhxrBrdyZ84QoPD6mHS0/NqsI6hTk61FqhHcSG" +
             "m+yziuGTE1bUlbstCjAOXWtpK7c1ivXj4V9/xwxQT5ufNeNbvWekCMogSxWbqNpejyHnE3KwbSjSWuzwVsBJesZv0UjA3EkfuCj8" +
             "yQwX0Zg3lStl8ZmYWUKme6+hGj2AvILMWOvIF7zbrLIvA0goE4EUZgZ3YZDm275mIHLlyVXVZzDxJ/XDXg==",
-        ),
-        Csca(
-            country = "RO",
-            name = "CSCA Romania",
-            algorithm = "RSA 4096",
-            sha256 = "B0EFEE3926797664180782D302595E65FCD33F116C455C7778FE7757BD6BF168",
-            b64 = "MIIFXTCCA0WgAwIBAgIESVZmfjANBgkqhkiG9w0BAQUFADAyMQswCQYDVQQGEwJybzEMMAoGA1UECgwDREdQMRUwEwYDVQQDDAxD" +
-            "U0NBIFJvbWFuaWEwHhcNMTExMTI4MTI0NzIwWhcNMjYxMTI4MTMxNzIwWjAyMQswCQYDVQQGEwJybzEMMAoGA1UECgwDREdQMRUw" +
-            "EwYDVQQDDAxDU0NBIFJvbWFuaWEwggIiMA0GCSqGSIb3DQEBAQUAA4ICDwAwggIKAoICAQDddU24oqUZpFcPAyatYRE8BhPm1Ud7" +
-            "5yQKp7b+X4bPbQR88Sk8pH+V3CYwV1CPrUN7DlrdM7tUkmpLNjUyeCHGjSbdjHvYr01n7p5rNZJq7uV4nV/APgmV4WRKBLUO0zPz" +
-            "7WH6DJ/qlTu6NGobGSj6qEBpslyazNJ9flZ0+pZuEoRjafnm4XVluKTPPhI3MPwZhX8nnHVa+SxwA5A68vXEHbqk3Yg/s8+8Uv7h" +
-            "N/ytn6CFxcbrECcCXS3klGEyhLxd8yl2Wt6lvGAguFG0T2uj10Dp+/xR6NgKa8bFvtWi+JGIeDY3E+0r3+DKTwjdcIILmTl9+ITp" +
-            "TR6zOGizN0uz51o6EWOOc3tz/Bc0WMYZZxbQ6NMj//QI6lrlKwnYtkas6hUAVcCRcVgq4c2iWvNNTxKjP2LWx7FK0PivNAKbBc8Y" +
-            "AVhZElyA5NVnBDjCPHO9JucMpettR/2z8NdBrETwroN7fEMzFC3oItF6ooU7Mj3PbL8IxQmJ0nSNtV/5TJ2AMrDfH9Sj2sTdnoor" +
-            "IcvpdzyMvu8AA3gBbV1X8mLnTgtBZmK3lSregV3JngsxYhQZW4YPqEbLUIkmjMup2oaRoUA1CNCLqU6GIqVeJp7c6ycuAUdVMLmk" +
-            "RW3g+r/Z7MIEqd0nIq4+O3pEM4y/5G0YvG6ltqPH0+B2smXdq67GPQIDAQABo3sweTASBgNVHRMBAf8ECDAGAQH/AgEAMA4GA1Ud" +
-            "DwEB/wQEAwIBBjArBgNVHRAEJDAigA8yMDExMTEyODEyNDcyMFqBDzIwMTUwODI5MDcxNzIwWjATBgNVHSMEDDAKgAhKJO4EtR9g" +
-            "IzARBgNVHQ4ECgQISiTuBLUfYCMwDQYJKoZIhvcNAQEFBQADggIBACdlyzTidwfIP3A7ItRsdn0ull60EH9iFQLUiyZfL9r8EH4X" +
-            "kTNx3vZGu1Zk2Phhi53Fnhmx2FPexezcnAXsElqxJ1Z7GWXp3bibnpCylAWQBA0DFQoshrFtprN5z/HPFmeIR/j33lJeOVA+IGBY" +
-            "mshaUtVHgO++XcX84PPUYOk5ztKjBwlW1wZldkffSFT3nIQgu3nayrrBTz0uS5DcqoIMnuGGGQ+ZncCcWLQ5Usizf4JjCve3b+Yw" +
-            "UMYM2KImgkeY5dR4GqpvcsIBRDlk8rVaP+6JdzpPUuP4wIHpeNOQGyD9Hi7zG34u/MwUDz0oYY5uxAd2795/mFVVACG8tYQKYHJE" +
-            "s8CbCY23uuDjb9CoqIrCPrcM1AIlpfLcaW/sGXK9IOkJWX5QRWntO02rTTRpMDgi2sUSyAULXuCrsPYPfgkziaPVNbxcngjbPIoH" +
-            "4Q18m7/W3jCUu52/vWtAfwc7K+rYLrSnRAre2LXoZLtRKaEskIqe8fsx0ocp1W8Pv1sa99xFdir5AVAYlo9fwjb6TixCE5HnHhsk" +
-            "ajMyY695URGm0TVTnp6e+9XMXDI2/qgwtNlJIZYJeBA90b0u5L62i5pcPXnICVlD0vP0dsqO08GcnP2JPta+PMUBqrAA1GORRuuH" +
-            "ysBLTRoylU/Bgkl8V0tk7iBFG54uvSYShJaX",
-        ),
-        Csca(
-            country = "RO",
-            name = "CSCA Romania",
-            algorithm = "RSA 4096",
-            sha256 = "E0A6D1BDCD64AF168483D1F756FEA13470FF1E2BDB784AADFAFEBF7C19851068",
-            b64 = "MIIFMDCCAxigAwIBAgIESVaL2TANBgkqhkiG9w0BAQUFADAyMQswCQYDVQQGEwJybzEMMAoGA1UECgwDREdQMRUwEwYDVQQDDAxD" +
-            "U0NBIFJvbWFuaWEwHhcNMTQwOTAxMTE0NDA1WhcNMjYxMTI4MTMxNzIwWjAyMQswCQYDVQQGEwJybzEMMAoGA1UECgwDREdQMRUw" +
-            "EwYDVQQDDAxDU0NBIFJvbWFuaWEwggIiMA0GCSqGSIb3DQEBAQUAA4ICDwAwggIKAoICAQC2llNrwv8I7xvQZU96YR3HtJ47E2Fx" +
-            "K2Pkzq2Qbz1ODHgd7M5tm9ozfoW0kk+RnVJ2eynQRBxQM2oHCgG7E6uHwnl+LlkXSxxehqjowF5dgPqk3chGBmD/yIZniau8N/d3" +
-            "KL43/eOFsPKul/Uh6w9L3yhDiTz7Eo0VsHG23RuRqGF6RW+dX2e1ZwkMnUPc/tKxejMz4DZSk2kZT+q+gtylcaKIDoEWTqV+L6HL" +
-            "UOcB4xYmsCpwwvAC4S+1ECeOje1nPzDd9qP1aMTVPRuhM8SOEYNVxwCR4HNMDusfZdNYS31SNurdzxNcPe7aqugP4ohMWB3o/N4c" +
-            "I1yshni/NHPZkfaw4QokHroshGZcFYVU4gW3h188TvkWi6DZN928Or0O1MriOI3PdO9egRDrQZFEjmSvMB4VzLYjmufc7+Ix5prl" +
-            "SqILOvK2ceHDCGLy59nLMwGwQ8OEL8BdW9FTmoP1/945iCjC7iStruxuYooRbO1WJHungEMPe1f44FX81Jpq7X0AEwEOBEi9o/H/" +
-            "PH/mWCympdH2IaKlrUaOuOxHsEKjL+9aayengoPxnHAdjb9T3qa1U8mqspVJ2uZxK1IBtEVpg4HJgabR5yXZ8YvAs/O/D4St9J+I" +
-            "ggi0Z0CrxhT6ZzLIwHJMu1aNpcc688QcKHdQewckafR7SaJW3cwinQIDAQABo04wTDASBgNVHRMBAf8ECDAGAQH/AgEAMA4GA1Ud" +
-            "DwEB/wQEAwIBBjATBgNVHSMEDDAKgAhKJO4EtR9gIzARBgNVHQ4ECgQIRDPKmBoxb3AwDQYJKoZIhvcNAQEFBQADggIBAEtrFFFh" +
-            "0VWM9J5NbAkac71ljUJZ3sIVPvJF/QXyfSgFNY48j6kHjcu86GzMc47dZ4QvLoaZl4YaXj9mdDiUsNTxCH9SJPyuJQJw1k+CJx/T" +
-            "P2RSwekJ7AXcGkYrflsy32SI3vM6rcD5rL9TZLnpJ3T4M5IiM5WCK7wudS5dBHNq/h3Wx3uewI+8nMyGrNpUGoXy2f+8pKdTdL/0" +
-            "Rao4AOP4/fSGVETnp1ezUggvoHF4k5KyG10fznmJ8PXfejyjP4K6wSaB9gpK8jFNq+MXcYwhqiNVbtPC+wDEWdZtAovFe/TWZtaR" +
-            "i/oB+WFxDKMQX2w7ztGscAwnvPJ8mrlUWe5FZxleSot200WAPclSSHo/9kmgJ1129VEUd4m51n0alVQCnFkBtPBKSDN4bTUTTg1B" +
-            "TfypgJ5AFSFvMnvz+82hBRZHtDvC+JtbNbuvBaE2Vi1WMJmzneoVOq/busQC6ynCfRDySkUiympa8ZxkojXDCBrPkvTs1uSBy3A/" +
-            "vohmxEUdvG/ObiyVBTxH0D6Hjj3jmeh501TfmdEyN65LSBBJ8B5PuG8V3FCx+SHNlhkou8psCfxICCcEgQkXFIFbZpy0pQyAkn2r" +
-            "VTRU3hTfZkZWdPZWRvgFn+ZRdUKlbUUKn5+7xNLPWVMnHqC6Yy+Lsa93VssHbm/uPuYJ49oiQ/ie",
         ),
         Csca(
             country = "RO",
