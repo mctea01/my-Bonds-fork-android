@@ -1965,7 +1965,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.10.9",
- "spartan2",
+ "spartan2 0.4.0 (git+https://github.com/0xVikasRushi/Spartan2.git?rev=d687dbb639eccbdd21e62fecec97c5826bc4dbbf)",
  "tracing",
  "tracing-subscriber 0.3.23",
 ]
@@ -3605,7 +3605,7 @@ dependencies = [
  "rayon",
  "serde_json",
  "sha2 0.10.9",
- "spartan2",
+ "spartan2 0.4.0 (git+https://github.com/0xVikasRushi/Spartan2.git?rev=0578977f51cf0989dc90ec4fec5a951e5cec7fe8)",
  "tempfile",
  "thiserror 2.0.21",
 ]
@@ -4876,6 +4876,39 @@ checksum = "c3d1e2c7f27f8d4cb10542a02c49005dbd6e93095799d6f3be745fae9f8fedd4"
 dependencies = [
  "libc",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "spartan2"
+version = "0.4.0"
+source = "git+https://github.com/0xVikasRushi/Spartan2.git?rev=0578977f51cf0989dc90ec4fec5a951e5cec7fe8#0578977f51cf0989dc90ec4fec5a951e5cec7fe8"
+dependencies = [
+ "bellpepper",
+ "bellpepper-core",
+ "bincode",
+ "bitvec",
+ "byteorder",
+ "digest 0.10.7",
+ "ff 0.13.1",
+ "flate2",
+ "generic-array",
+ "getrandom 0.2.17",
+ "group 0.13.0",
+ "halo2curves",
+ "itertools 0.14.0",
+ "num-bigint 0.4.8",
+ "num-integer",
+ "num-traits",
+ "once_cell",
+ "rand_core 0.6.4",
+ "rayon",
+ "serde",
+ "sha3",
+ "subtle",
+ "thiserror 2.0.21",
+ "tracing",
+ "tracing-subscriber 0.3.23",
+ "web-time 1.1.0",
 ]
 
 [[package]]
