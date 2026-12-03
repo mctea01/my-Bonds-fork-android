@@ -447,6 +447,8 @@ data class C2paChoice(
      * media segment by the chosen method. Null signs the file as a whole.
      */
     val live: C2paLiveMethod? = null,
+    /** EC keys sign with ESP256, ESP384 or ESP512 (RFC 9864) instead of ES256, ES384 or ES512. */
+    val esp: Boolean = false,
 )
 
 /**
@@ -1944,6 +1946,7 @@ class FilesModel(private val model: WalletModel) {
         // A CSC service that offers signatures/timestamp time-stamps its own signatures (falling back to the chosen authority).
         val cscTs = (signer as? CscSigner)?.let { runCatching { it.timestamper() }.getOrNull() }
         if (signer.keyType == SignerKeyType.SM2 && form != SignForm.OFD) throw SigningException(tr(Res.string.msg_sm2_ofd_only))
+        if (!signer.keyType.general && form != SignForm.C2PA) throw SigningException(tr(Res.string.core_key_c2pa_only))
         // OFD signatures and C2PA manifests carry a time stamp when asked ([timestamp]); they have no long-term levels.
         val ts = if (form == SignForm.OFD || form == SignForm.C2PA) (if (timestamp) cscTs?.let { remote -> fallbackTimestamper(remote, timestamper()) } ?: timestamper() else null)
         else if (form != SignForm.APPROVAL && level.timestamp) cscTs?.let { remote -> fallbackTimestamper(remote, timestamper()) } ?: timestamper() else null
@@ -2052,6 +2055,7 @@ class FilesModel(private val model: WalletModel) {
             update = update,
             compress = c.compress,
             aggregation = aggregation,
+            esp = c.esp,
         )
         // The container's own media type (SVG, audio and video are not told apart by the document format).
         val type = format?.let { if (it in NAMED_TEXT_FORMATS && named != null) named else C2paContainers.mediaType(data, it) }

@@ -5507,4 +5507,11 @@
     <string name="core_c2pa_live_signers">串流的各部分以 %1$s 張不同的憑證簽署</string>
     <string name="core_c2pa_live_weaker_signer">有區段由 %1$s 簽署，其憑證信任較低或無效；整個串流依此判定</string>
     <string name="core_c2pa_sidecar_text_php">PHP 檔第一行必須只有開頭標籤 &lt;?php 才能以註解內嵌 manifest（標籤之前的文字會被輸出）</string>
+    <string name="c2pa_sign_esp">完整指定的 ECDSA 演算法（ESP256、ESP384、ESP512）</string>
+    <string name="c2pa_sign_esp_text">C2PA 2.5 起以演算法指明曲線（RFC 9864）。C2PA 2.4 以前的驗證工具（目前的 c2pa-rs 與 contentcredentials.org）讀不到這種簽章。</string>
+    <string name="core_c2pa_cose_unsupported">%1$s 無法以此金鑰產生 COSE 簽章（ECDSA P-384、P-521 或 ML-DSA）</string>
+    <string name="core_key_c2pa_only">此金鑰（EC P-384、P-521 或 ML-DSA）只能用於 C2PA 內容憑證與 CAWG 身分簽署</string>
+    <string name="core_key_curve_unsupported">不支援 EC 曲線 %1$s（支援 P-256、P-384、P-521 與 SM2）</string>
+    <string name="keys_c2pa_only_note">此金鑰只能簽 C2PA 內容憑證與 CAWG 身分；其他格式需要 RSA 或 EC P-256 金鑰。</string>
+    <string name="tech_c2pa_esp">EC 金鑰以 ESP256、ESP384 或 ESP512 簽署（RFC 9864）；RSA 與 ML-DSA 金鑰不受影響</string>
 </resources>

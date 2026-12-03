@@ -127,6 +127,7 @@ fun KeyViewerScreen(model: WalletModel) {
             LabelValue(stringResource(Res.string.keys_key_type), keyTypeName(r.signer.keyType) + stringResource(Res.string.sep_comma) + r.signer.source.title, small = true)
             if (r.signer.keyType == SignerKeyType.SM2) Text(stringResource(Res.string.keys_sm2_note), style = MaterialTheme.typography.bodySmall)
             if (r.signer.keyType == SignerKeyType.RSA) Text(stringResource(Res.string.keys_rsa_note), style = MaterialTheme.typography.bodySmall)
+            if (!r.signer.keyType.general) Text(stringResource(Res.string.keys_c2pa_only_note), style = MaterialTheme.typography.bodySmall)
             Text(stringResource(Res.string.keys_fingerprint), style = MaterialTheme.typography.titleSmall)
             SelectionContainer {
                 Text(DocCryptoUtil.hex(PlatformCrypto.sha256(leaf)).uppercase().chunked(2).joinToString(":"),
@@ -151,4 +152,9 @@ private fun keyTypeName(t: SignerKeyType): String = when (t) {
     SignerKeyType.RSA -> "RSA"
     SignerKeyType.EC_P256 -> "EC P-256"
     SignerKeyType.SM2 -> "SM2"
+    SignerKeyType.EC_P384 -> "EC P-384"
+    SignerKeyType.EC_P521 -> "EC P-521"
+    SignerKeyType.ML_DSA_44 -> "ML-DSA-44"
+    SignerKeyType.ML_DSA_65 -> "ML-DSA-65"
+    SignerKeyType.ML_DSA_87 -> "ML-DSA-87"
 }

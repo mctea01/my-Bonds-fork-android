@@ -195,6 +195,7 @@ class OpenPgpTapSigner(
                 ec != null && PlatformCrypto.verifyEcdsaRaw("secp256r1", ec.x, ec.y, data, ecdsaRaw(signature, 32))
             }
             SignerKeyType.SM2 -> throw SigningException(ct("core_key_sm2_unsupported"))
+            else -> throw SigningException(ct("core_key_c2pa_only"))
         }
         if (!ok) throw SigningException(ct("core_pgpc_sig_mismatch"))
         return signature
@@ -245,6 +246,7 @@ class OpenPgpTapSigner(
                 if (it.size != 64) throw SigningException(ct("core_pgpc_ecdsa_length"))
             })
             SignerKeyType.SM2 -> throw SigningException(ct("core_key_sm2_unsupported"))
+            else -> throw SigningException(ct("core_key_c2pa_only"))
         }
     }
 

@@ -102,6 +102,12 @@ data class C2paSignRequest(
     val extraAssertions: List<Pair<String, ByteArray>> = emptyList(),
     /** Exclusions a BMFF hash adds to the standard ones (the verifiable segment info emsg box of a live media segment). */
     val bmffExclusions: List<C2paBmff.Exclusion> = emptyList(),
+    /**
+     * Sign EC keys with the fully specified ESP256, ESP384 and ESP512 (RFC 9864, C2PA 2.5 12.3.1) instead of ES256,
+     * ES384 and ES512: the same signature, with the curve named by the algorithm. C2PA 2.4 and older validators (and
+     * c2pa-rs today) do not know them.
+     */
+    val esp: Boolean = false,
 )
 
 /**
@@ -121,7 +127,8 @@ class C2paSigned(
 )
 
 /**
- * Writes C2PA 2.x manifests (claim v2, ES256 or PS256 COSE claim signature with an optional sigTst2 time stamp) into
+ * Writes C2PA 2.x manifests (claim v2, ES256/384/512 or ESP256/384/512, PS256 or ML-DSA COSE claim signature with an
+ * optional sigTst2 time stamp) into
  * every container of [C2paContainers] (JPEG, PNG, WebP, WAV, AVI, GIF, TIFF, DNG, SVG, MP3, FLAC, JPEG XL, BMFF, PDF,
  * ZIP and the C2PA 2.5 containers: HTML, TTML, structured and unstructured text, append-only text, MIDI, Ogg, Parquet,
  * ONNX, SafeTensors, BlockFact, WARC) or as a sidecar store, with the hard binding of the format: a data hash, a box
@@ -199,8 +206,8 @@ object C2paWriter {
         val oldManifests = existing?.root?.children.orEmpty().filter { m -> existing!!.manifests.any { it.box === m } }.map { it.rawBytes }
         val parent = existing?.active
         val label = "urn:c2pa:" + uuid()
-        val claimKey = CoseKey(claimSigner)
-        val idKey = if (request.identity) CoseKey(identitySigner ?: claimSigner) else null
+        val claimKey = CoseKey(claimSigner, request.esp)
+        val idKey = if (request.identity) CoseKey(identitySigner ?: claimSigner, request.esp) else null
         request.aggregation?.let { CawgAggregation.check(it, request.time) }
         val slots = identitySlots(request, idKey)
         val format0 = mediaType?.takeUnless { it.isBlank() || it == "application/octet-stream" }
@@ -354,7 +361,7 @@ object C2paWriter {
         val parent = existing?.active ?: throw SigningException(ct("core_c2pa_update_needs_manifest"))
         val before = C2paBindings.check(existing, parent).firstOrNull()
         val label = "urn:c2pa:" + uuid()
-        val claimKey = CoseKey(claimSigner)
+        val claimKey = CoseKey(claimSigner, request.esp)
         val type = mediaType?.takeUnless { it.isBlank() || it == "application/octet-stream" } ?: C2paContainers.mediaType(asset, format)
         val ingredientBox = assertionBox("c2pa.ingredient.v3", ingredient(request, type, parent))
         val actionsBox = assertionBox("c2pa.actions.v2", actions(request, ingredientBox))
@@ -390,20 +397,37 @@ object C2paWriter {
 
     // ---------------------------------------------------------------- COSE
 
-    /** The COSE algorithm and signing of a document key: ES256 for P-256, PS256 for RSA. */
-    internal class CoseKey(private val signer: DocumentSigner) {
+    /**
+     * The COSE algorithm and signing of a document key: ES256, ES384 or ES512 for P-256, P-384 or P-521 (ESP256,
+     * ESP384 or ESP512 with [esp]), PS256 for RSA, ML-DSA-44, 65 or 87 for ML-DSA keys.
+     */
+    internal class CoseKey(private val signer: DocumentSigner, esp: Boolean = false) {
         val algorithm: Int = when (signer.keyType) {
-            SignerKeyType.EC_P256 -> -7
+            SignerKeyType.EC_P256 -> if (esp) -9 else -7
+            SignerKeyType.EC_P384 -> if (esp) -51 else -35
+            SignerKeyType.EC_P521 -> if (esp) -52 else -36
             SignerKeyType.RSA -> -37
+            SignerKeyType.ML_DSA_44 -> -48
+            SignerKeyType.ML_DSA_65 -> -49
+            SignerKeyType.ML_DSA_87 -> -50
             SignerKeyType.SM2 -> throw SigningException(ct("core_key_sm2_unsupported"))
         }
         val chain: List<ByteArray> get() = signer.certificateChain
         val chainSize: Int get() = chain.sumOf { it.size }
-        val maxSignature: Int get() = if (algorithm == -7) 64 else ((chain.firstOrNull()?.let { RsaPss.modulusBits(it) } ?: 4096) + 7) / 8
+        val maxSignature: Int get() = when (algorithm) {
+            -7, -9 -> 64
+            -35, -51 -> 96
+            -36, -52 -> 132
+            -48 -> 2420
+            -49 -> 3309
+            -50 -> 4627
+            else -> ((chain.firstOrNull()?.let { RsaPss.modulusBits(it) } ?: 4096) + 7) / 8
+        }
 
         suspend fun sign(data: ByteArray): ByteArray = when (algorithm) {
-            -7 -> ecdsaRaw(signer.sign(data)) ?: throw SigningException(ct("core_c2pa_ecdsa_format"))
-            else -> signer.signRsaPss(data) ?: throw SigningException(ct("core_c2pa_rsa_pss_unsupported"))
+            -7, -9 -> signer.signCose(algorithm, data) ?: ecdsaRaw(signer.sign(data)) ?: throw SigningException(ct("core_c2pa_ecdsa_format"))
+            -37 -> signer.signRsaPss(data) ?: throw SigningException(ct("core_c2pa_rsa_pss_unsupported"))
+            else -> signer.signCose(algorithm, data) ?: throw SigningException(ct("core_c2pa_cose_unsupported", signer.source.title))
         }
     }
 

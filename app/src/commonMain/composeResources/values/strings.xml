@@ -5507,4 +5507,11 @@
     <string name="core_c2pa_live_signers">The parts of the stream are signed with %1$s different certificates</string>
     <string name="core_c2pa_live_weaker_signer">A segment is signed by %1$s, whose certificate is less trusted or not valid; the stream is judged by it</string>
     <string name="core_c2pa_sidecar_text_php">A PHP file must start with the opening tag &lt;?php alone on its first line to take the manifest as a comment (text before it would be output)</string>
+    <string name="c2pa_sign_esp">Fully specified ECDSA algorithms (ESP256, ESP384, ESP512)</string>
+    <string name="c2pa_sign_esp_text">C2PA 2.5 names the curve in the algorithm (RFC 9864). Validators of C2PA 2.4 and older, including c2pa-rs and contentcredentials.org today, cannot read these signatures.</string>
+    <string name="core_c2pa_cose_unsupported">%1$s cannot make this key's COSE signature (ECDSA P-384, P-521 or ML-DSA)</string>
+    <string name="core_key_c2pa_only">This key (EC P-384, P-521 or ML-DSA) can only sign C2PA content credentials and CAWG identities</string>
+    <string name="core_key_curve_unsupported">EC curve %1$s is not supported (P-256, P-384, P-521 and SM2 are)</string>
+    <string name="keys_c2pa_only_note">This key signs only C2PA content credentials and CAWG identities; other formats need an RSA or EC P-256 key.</string>
+    <string name="tech_c2pa_esp">EC keys sign with ESP256, ESP384 or ESP512 (RFC 9864); RSA and ML-DSA keys are not affected</string>
 </resources>

@@ -4,9 +4,15 @@ import diw.wallet.core.i18n.ct
 
 /**
  * Key type of a [DocumentSigner]: RSA and EC P-256 sign with SHA-256; SM2 (the Chinese national curve sm2p256v1)
- * signs with SM3 and the default user ID 1234567812345678, and is used only for OFD digital signatures.
+ * signs with SM3 and the default user ID 1234567812345678, and is used only for OFD digital signatures. EC P-384,
+ * EC P-521 and ML-DSA (FIPS 204) keys sign only COSE signatures of C2PA and CAWG ([DocumentSigner.signCose]).
  */
-enum class SignerKeyType { RSA, EC_P256, SM2 }
+enum class SignerKeyType {
+    RSA, EC_P256, SM2, EC_P384, EC_P521, ML_DSA_44, ML_DSA_65, ML_DSA_87;
+
+    /** Usable by [DocumentSigner.sign] and so by every format, not only by COSE signatures. */
+    val general: Boolean get() = this == RSA || this == EC_P256 || this == SM2
+}
 
 /** Where a signing key lives, shown on the signing screen and recorded with the signed file. */
 enum class SignerSource(private val titleKey: String) {
@@ -55,6 +61,13 @@ interface DocumentSigner {
      * pads PKCS#1 v1.5 itself, a service that does not list RSASSA-PSS).
      */
     suspend fun signRsaPss(data: ByteArray): ByteArray? = null
+
+    /**
+     * A COSE signature (RFC 9053, RFC 9864, RFC 9964) over [data] with [algorithm]: raw r||s for ES384, ES512, ESP384
+     * and ESP512 (SHA-384 or SHA-512 on P-384 or P-521), the FIPS 204 signature for ML-DSA-44, 65 and 87 (pure,
+     * empty context). Null when the key cannot; [sign] covers ES256 and ESP256 on P-256.
+     */
+    suspend fun signCose(algorithm: Int, data: ByteArray): ByteArray? = null
 }
 
 /** A failure the user can act on (wrong PIN, card removed, key not usable); [message] is shown as is. */

@@ -1333,6 +1333,7 @@ private fun signDetails(form: SignForm, level: SignatureLevel, timestamp: Boolea
         if (!c2pa.update) add(stringResource(Res.string.tech_c2pa_multi))
         if (c2pa.compress) add(stringResource(Res.string.tech_c2pa_compress))
         if (c2pa.live != null && !c2pa.update) add(stringResource(Res.string.tech_c2pa_live))
+        if (c2pa.esp) add(stringResource(Res.string.tech_c2pa_esp))
         if (timestamp) add(stringResource(Res.string.tech_c2pa_ts))
         add(stringResource(Res.string.tech_c2pa_rsa))
         add(stringResource(Res.string.tech_verify_after))
@@ -2130,6 +2131,13 @@ private fun C2paSignOptions(
         Column {
             Text(stringResource(Res.string.c2pa_sign_compress))
             Text(stringResource(Res.string.c2pa_sign_compress_text), style = MaterialTheme.typography.bodySmall)
+        }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Checkbox(checked = value.esp, onCheckedChange = { onChange(value.copy(esp = it)) })
+        Column {
+            Text(stringResource(Res.string.c2pa_sign_esp))
+            Text(stringResource(Res.string.c2pa_sign_esp_text), style = MaterialTheme.typography.bodySmall)
         }
     }
     if (value.identity && !update) {
