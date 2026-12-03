@@ -144,6 +144,12 @@ class C2paContainers25Test {
         // A second manifest element makes the file ambiguous.
         val twice = text.replace("</head>", "<script type=\"application/c2pa\">AAAA</script></head>")
         assertNull(C2paManifests.read(utf8(twice)), "two manifest elements are rejected")
+        // "</scriptxx>" does not end the element: with the same length the body would become script text.
+        val at = text.indexOf("<script type=\"application/c2pa\">")
+        val close = text.indexOf("</script>", at)
+        val unclosed = text.substring(0, at) + "<script type=application/c2pa>" + text.substring(at + 32, close) + "</scriptxx>" + text.substring(close + 9)
+        assertEquals(signed.size, utf8(unclosed).size)
+        assertFalse(runCatching { binding(utf8(unclosed)).first().success }.getOrDefault(false), "end tag must end the name")
     }
 
     @Test

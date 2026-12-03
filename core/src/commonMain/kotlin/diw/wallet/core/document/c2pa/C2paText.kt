@@ -107,6 +107,22 @@ internal object C2paText {
             return null
         }
 
+        /**
+         * The end tag of raw text element [name] from [from]: its name must end there (whitespace, '/' or '>'), so
+         * text such as "</scriptx>" does not close the element (HTML tokenization of RAWTEXT and script data).
+         */
+        private fun closeTag(lower: String, name: String, from: Int): Int? {
+            var k = from
+            while (true) {
+                val c = lower.indexOf("</$name", k).takeIf { it >= 0 } ?: return null
+                val after = c + 2 + name.length
+                if (after >= lower.length) return null
+                val ch = lower[after]
+                if (ch == '>' || ch == '/' || ch.isWhitespace()) return c
+                k = after
+            }
+        }
+
         /** Scans the document up to the end of its head (the head end tag, or the body start tag). */
         fun scan(t: String): Scan {
             val hits = ArrayList<Hit>()
@@ -147,7 +163,7 @@ internal object C2paText {
                     }
                 }
                 if (name in RAW) {
-                    val close = lower.indexOf("</$name", end).takeIf { it >= 0 } ?: break
+                    val close = closeTag(lower, name, end) ?: break
                     val closeEnd = t.indexOf('>', close).takeIf { it >= 0 }?.plus(1) ?: break
                     if (name == "script" && attrs["type"]?.trim()?.lowercase() == TYPE) hits += Hit(i, closeEnd, end until close, null)
                     i = closeEnd
