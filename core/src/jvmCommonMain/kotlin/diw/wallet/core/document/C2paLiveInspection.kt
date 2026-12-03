@@ -25,9 +25,12 @@ internal class C2paLiveInspection(pki: PkiSupport, checks: CmsChecks, trust: Doc
     suspend fun inspect(stream: C2paLive.Stream, now: Instant, external: C2paFetch? = null): Pair<C2paInfo, SignatureInfo?> {
         var main: Pair<C2paInfo, SignatureInfo?>? = null
         val parts = ArrayList<SignatureInfo>()
+        // One retrieval budget for the whole file: every part's external data and the manifests at manifestUri.
+        val budget = intArrayOf(C2paExternal.MAX_OPERATIONS)
         suspend fun check(store: C2paStore): C2paLive.ManifestCheck? {
             val active = store.active ?: return null
-            val result = signatures.inspect(store, now)
+            // Each part's external data (14.10.5), like any content credential; failures that reject join its statuses.
+            val result = signatures.inspect(store, now).let { (info, sig) -> C2paExternal.apply(store, info, external, budget) to sig }
             if (main == null) main = result
             result.second?.let { parts += it }
             val info = result.first.manifests.firstOrNull { it.label == active.label } ?: return null
@@ -37,7 +40,10 @@ internal class C2paLiveInspection(pki: PkiSupport, checks: CmsChecks, trust: Doc
         // A manifest store at a segment's manifestUri (C2PA 15.5.5): compared like external data (14.10.5.2), its hard
         // binding checked over the initialization segment.
         val remote: (suspend (C2paExternalRef) -> Pair<C2paLive.ManifestCheck?, List<C2paStatus>>)? = external?.let { fetch ->
-            { ref ->
+            remote@{ ref ->
+                if (budget[0] <= 0) return@remote null to listOf(C2paStatus("manifest.inaccessible", null, false,
+                    ct("core_c2pa_ext_budget", C2paExternal.MAX_OPERATIONS), informational = true, resourceUrl = ref.url))
+                budget[0]--
                 val o = C2paExternal.obtain(ref, fetch)
                 val data = o.data
                 when {

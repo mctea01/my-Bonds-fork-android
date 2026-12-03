@@ -5536,4 +5536,5 @@
     <string name="core_c2pa_live_remote_malformed">The data at manifestUri is not a C2PA manifest store</string>
     <string name="step_c2pa_external">Downloading external data</string>
     <string name="c2pa_external_stop">Stop downloading</string>
+    <string name="core_c2pa_ext_too_large">Not downloaded: the declared %1$s bytes exceed the limit of %2$s bytes</string>
 </resources>

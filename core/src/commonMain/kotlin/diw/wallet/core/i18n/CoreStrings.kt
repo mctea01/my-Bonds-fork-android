@@ -137,6 +137,7 @@ object CoreStrings {
         "core_c2pa_ext_rejected" to "下載的外部資料使宣告無效",
         "core_c2pa_ext_size" to "下載到 %1\$s 位元組，宣告為 %2\$s",
         "core_c2pa_ext_size_larger" to "資料大於宣告的 %1\$s 位元組",
+        "core_c2pa_ext_too_large" to "未下載：宣告的 %1\$s 位元組超過上限 %2\$s 位元組",
         "core_c2pa_external_hash" to "外部參照的 alg 與 hash 必須同時存在",
         "core_c2pa_external_label" to "外部參照不得指向 %1\$s",
         "core_c2pa_external_reference" to "檔案指向放在別處的 manifest 儲存區（%1\$s），不會下載",

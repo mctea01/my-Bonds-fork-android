@@ -429,6 +429,21 @@ class C2paLiveTest {
         assertTrue(online.retrieved)
         assertTrue(online.parts[1].statuses.any { it.code == "assertion.hashedURI.match" && it.resourceUrl == url }, "${online.parts[1].statuses}")
 
+        // External data of a part's manifest is counted, and retrieved with the rest when asked.
+        val page = "<p>linked</p>".encodeToByteArray()
+        val lri = C2paCbor.map(listOf("resources" to C2paCbor.map(listOf("externalResources" to C2paCbor.array(listOf(C2paCbor.map(listOf(
+            "url" to C2paCbor.tstr("https://live.example/page.html"), "alg" to C2paCbor.tstr("sha256"),
+            "hash" to C2paCbor.bstr(java.security.MessageDigest.getInstance("SHA-256").digest(page))))))))))
+        val linked = C2paWriter.sign(init(), request().copy(extraAssertions = listOf(C2paLive.SESSION_KEYS_LABEL to sessionKeys(first, "key_001".encodeToByteArray()),
+            "c2pa.linked-resource-integrity" to lri)), signer, null, null, "video/mp4")
+        val linkedBytes = C2paCbor.concat(listOf(linked.bytes) + segs)
+        assertEquals(1, DocumentInspector.inspect(linkedBytes, "live.mp4", trust, null, Clock.System.now()).c2pa!!.manifests.first().externalData)
+        val both = DocumentInspector.inspect(linkedBytes, "live.mp4", trust, null, Clock.System.now(), externalData = { u, _ ->
+            if (u == url) C2paFetched(store, "application/c2pa") else C2paFetched(page, "text/html")
+        }).c2pa!!
+        assertEquals(listOf("assertion.linkedResourceIntegrity.match"), both.manifests.first().external!!.map { it.code })
+        // (The hosted manifest was bound to the other initialization segment's layout, so the segments are not checked here.)
+
         // A store that is not the one hashed: a mismatch, and the segments still fail.
         val tampered = store.copyOf().also { it[it.size - 1] = (it[it.size - 1] + 1).toByte() }
         val bad = live(DocumentInspector.inspect(bytes, "live.mp4", trust, null, Clock.System.now(), externalData = { _, _ -> C2paFetched(tampered, "application/c2pa") }))

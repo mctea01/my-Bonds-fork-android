@@ -60,7 +60,10 @@ object C2paExternal {
     /** The most retrieval operations made for one file (14.10.5.3.6). */
     const val MAX_OPERATIONS = 32
 
-    /** The decoded size limit when a reference declares none. */
+    /**
+     * The most bytes one retrieval may decode, whatever size a reference declares: a larger declared size is reported
+     * as inaccessible, so the file cannot set the memory budget (14.10.5.3.6).
+     */
     const val DEFAULT_LIMIT = 64L * 1024 * 1024
 
     /** Statuses of the references, and the failures that reject the claim (cloud data label mismatch, retrieved assertion). */
@@ -133,6 +136,7 @@ object C2paExternal {
      * hashed_ext_uri is mandatory) and hash, in that order.
      */
     suspend fun obtain(ref: C2paExternalRef, fetch: C2paFetch): Outcome {
+        if (ref.size != null && ref.size > DEFAULT_LIMIT) return Outcome(null, Problem.INACCESSIBLE, ct("core_c2pa_ext_too_large", ref.size, DEFAULT_LIMIT))
         val got = try {
             fetch.fetch(ref.url, ref.size ?: DEFAULT_LIMIT)
         } catch (e: CancellationException) {
@@ -219,11 +223,10 @@ object C2paExternal {
     /**
      * [info] with the number of external references of each manifest and, when [fetch] is given, the results of
      * retrieving them from the manifests that validated (14.10.5.1: never from a rejected claim), at most
-     * [MAX_OPERATIONS] for the whole store. A linked resource retrieved has its skipped code replaced by its result,
+     * [budget] retrievals (by default [MAX_OPERATIONS], shared by the caller across the parts of one file). A linked resource retrieved has its skipped code replaced by its result,
      * and the failures that reject a claim join its statuses.
      */
-    suspend fun apply(store: C2paStore, info: C2paInfo, fetch: C2paFetch?): C2paInfo {
-        val budget = intArrayOf(MAX_OPERATIONS)
+    suspend fun apply(store: C2paStore, info: C2paInfo, fetch: C2paFetch?, budget: IntArray = intArrayOf(MAX_OPERATIONS)): C2paInfo {
         val verified = info.manifests.filter { m -> m.statuses.any { it.code == "claimSignature.validated" } }.map { it.label }.toSet()
         return info.copy(manifests = info.manifests.map { mi ->
             val m = store.manifest(mi.label) ?: return@map mi

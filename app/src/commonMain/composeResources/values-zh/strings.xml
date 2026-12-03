@@ -5536,4 +5536,5 @@
     <string name="core_c2pa_live_remote_malformed">manifestUri 的資料不是 C2PA manifest 存放區</string>
     <string name="step_c2pa_external">下載外部資料</string>
     <string name="c2pa_external_stop">停止下載</string>
+    <string name="core_c2pa_ext_too_large">未下載：宣告的 %1$s 位元組超過上限 %2$s 位元組</string>
 </resources>

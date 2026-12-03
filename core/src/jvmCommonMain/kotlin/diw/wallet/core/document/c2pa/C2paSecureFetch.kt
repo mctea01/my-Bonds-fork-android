@@ -145,7 +145,7 @@ class C2paSecureFetch(
                 val n = headers["content-length"]!!.split(',').map { it.trim() }.distinct().singleOrNull()?.toLongOrNull()
                     ?: throw C2paFetchException("bad Content-Length")
                 if (n > encodedLimit) throw C2paFetchException("larger than $maxBytes bytes", tooLarge = true)
-                exactly(input, n.toInt(), end, socket)
+                exactly(input, n, end, socket)
             }
             else -> untilClose(input, encodedLimit, maxBytes, end, socket)
         }
@@ -169,16 +169,19 @@ class C2paSecureFetch(
         }
     }
 
-    private fun exactly(input: InputStream, n: Int, end: Long, socket: Socket): ByteArray {
-        val out = ByteArray(n)
-        var off = 0
-        while (off < n) {
+    /** [n] bytes, buffered as they arrive: a declared length alone never reserves memory. */
+    private fun exactly(input: InputStream, n: Long, end: Long, socket: Socket): ByteArray {
+        val out = ByteArrayOutputStream(minOf(n, 65_536L).toInt())
+        val buf = ByteArray(16_384)
+        var left = n
+        while (left > 0) {
             socket.soTimeout = remaining(end)
-            val k = input.read(out, off, n - off)
+            val k = input.read(buf, 0, minOf(left, buf.size.toLong()).toInt())
             if (k < 0) throw C2paFetchException("truncated body")
-            off += k
+            out.write(buf, 0, k)
+            left -= k
         }
-        return out
+        return out.toByteArray()
     }
 
     private fun untilClose(input: InputStream, limit: Long, maxBytes: Long, end: Long, socket: Socket): ByteArray {
@@ -203,7 +206,7 @@ class C2paSecureFetch(
                 return out.toByteArray()
             }
             if (out.size() + n > limit) throw C2paFetchException("larger than $maxBytes bytes", tooLarge = true)
-            out.write(exactly(input, n.toInt(), end, socket))
+            out.write(exactly(input, n, end, socket))
             line(input, end, socket)
         }
     }

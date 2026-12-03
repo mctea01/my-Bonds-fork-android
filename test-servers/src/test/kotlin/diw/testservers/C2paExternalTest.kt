@@ -186,6 +186,13 @@ class C2paExternalTest {
             intArrayOf(C2paExternal.MAX_OPERATIONS))
         assertEquals("assertion.linkedResourceIntegrity.sizeMismatch", long.statuses.first { it.resourceUrl == "https://site.example/page.html" }.code)
 
+        // A declared size above the local limit is not fetched at all: the file does not set the memory budget.
+        val huge = C2paManifests.read(store(listOf(assertion("c2pa.thumbnail.ingredient", map("data" to ext("https://img.example/huge.bin", thumb, null, 1L shl 30))))))!!
+        var asked = false
+        val hr = C2paExternal.retrieve(huge, huge.active!!, setOf(manifestLabel), C2paFetch { _, _ -> asked = true; C2paFetched(thumb, null) }, intArrayOf(4))
+        assertEquals("assertion.inaccessible", hr.statuses.single().code)
+        assertFalse(asked)
+
         // The retrieval budget: what is left over is reported as skipped.
         val few = C2paExternal.retrieve(s, m, setOf(m.label), fakeFetch(), intArrayOf(2))
         assertEquals(5, few.statuses.count { it.code == "assertion.linkedResourceIntegrity.skipped" })
