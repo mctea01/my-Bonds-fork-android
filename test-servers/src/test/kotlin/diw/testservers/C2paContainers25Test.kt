@@ -151,6 +151,10 @@ class C2paContainers25Test {
         val unclosed = text.substring(0, at) + "<script type=application/c2pa>" + text.substring(at + 32, close) + "</scriptxx>" + text.substring(close + 9)
         assertEquals(signed.size, utf8(unclosed).size)
         assertFalse(runCatching { binding(utf8(unclosed)).first().success }.getOrDefault(false), "end tag must end the name")
+        // Only HTML whitespace ends the name: U+000B is not one, so "</script\u000B\u000B>" leaves the script open.
+        val vertical = text.substring(0, at) + "<script type=application/c2pa>" + text.substring(at + 32, close) + "</script\u000B\u000B>" + text.substring(close + 9)
+        assertEquals(signed.size, utf8(vertical).size)
+        assertFalse(runCatching { binding(utf8(vertical)).first().success }.getOrDefault(false), "vertical tab does not end the tag name")
     }
 
     @Test
@@ -181,6 +185,14 @@ class C2paContainers25Test {
         val lines = signedPy.toString(Charsets.UTF_8).lines()
         assertEquals("#!/usr/bin/env python3", lines.first())
         assertTrue(lines.any { it.startsWith("# -----BEGIN C2PA MANIFEST-----") }, lines.toString())
+        // An encoding declaration in the first two lines stays there: the manifest goes at the end. (Bytes that are not
+        // UTF-8 get a sidecar; here the declared encoding still changes how the bytes decode.)
+        val latin = utf8("# module comment\n# coding: latin-1\nprint('caf\u00E9')\n")
+        val signedLatin = sign(latin, "latin.py", "text/x-python").bytes
+        val latinLines = signedLatin.toString(Charsets.UTF_8).lines()
+        assertEquals(listOf("# module comment", "# coding: latin-1"), latinLines.take(2))
+        assertTrue(latinLines.last { it.isNotEmpty() }.startsWith("# -----BEGIN C2PA MANIFEST-----"), "manifest at the end")
+        assertBinding(signedLatin, "assertion.dataHash.match", "py with coding line", "text/x-python")
         // Front matter: a multi-line block inside it; CRLF line endings are kept.
         val md = utf8("---\r\ntitle: 筆記\r\n---\r\n# 標題\r\n內文\r\n")
         val signedMd = roundTrip(md, "note.md", "text/markdown", C2paFormat.TEXT_STRUCTURED, "assertion.dataHash.match", "assertion.dataHash.mismatch") { replace(it, "title: ", "Title: ") }

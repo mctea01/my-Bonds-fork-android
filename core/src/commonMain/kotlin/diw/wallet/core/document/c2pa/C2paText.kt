@@ -48,17 +48,20 @@ internal object C2paText {
         private const val TYPE = "application/c2pa"
         private val RAW = setOf("script", "style", "title", "textarea", "noscript", "template")
 
+        /** ASCII whitespace as HTML tokenization defines it (tab, LF, FF, CR, space); not U+000B or other spaces. */
+        private fun Char.htmlSpace(): Boolean = this == ' ' || this == '\t' || this == '\n' || this == '\u000C' || this == '\r'
+
         fun isHtml(b: ByteArray): Boolean {
             val t = text(b.copyOfRange(0, minOf(b.size, 4096)))
             var i = if (t.startsWith("\u00EF\u00BB\u00BF")) 3 else 0
             while (true) {
-                while (i < t.length && t[i].isWhitespace()) i++
+                while (i < t.length && t[i].htmlSpace()) i++
                 if (!t.startsWith("<!--", i)) break
                 i = t.indexOf("-->", i).takeIf { it >= 0 }?.plus(3) ?: return false
             }
             val head = t.substring(i, minOf(t.length, i + 15)).lowercase()
-            return (head.startsWith("<!doctype html") && head.getOrNull(14)?.let { it.isWhitespace() || it == '>' } != false) ||
-                (head.startsWith("<html") && head.getOrNull(5)?.let { it.isWhitespace() || it == '>' } != false)
+            return (head.startsWith("<!doctype html") && head.getOrNull(14)?.let { it.htmlSpace() || it == '>' } != false) ||
+                (head.startsWith("<html") && head.getOrNull(5)?.let { it.htmlSpace() || it == '>' } != false)
         }
 
         /** A C2PA element of the head: the script with the store, or a link to an external store. */
@@ -72,15 +75,15 @@ internal object C2paText {
             val out = HashMap<String, String>()
             var k = from
             while (k < to) {
-                while (k < to && (t[k].isWhitespace() || t[k] == '/')) k++
+                while (k < to && (t[k].htmlSpace() || t[k] == '/')) k++
                 val ns = k
-                while (k < to && !t[k].isWhitespace() && t[k] != '=' && t[k] != '>' && t[k] != '/') k++
+                while (k < to && !t[k].htmlSpace() && t[k] != '=' && t[k] != '>' && t[k] != '/') k++
                 if (k == ns) { k++; continue }
                 val name = t.substring(ns, k).lowercase()
-                while (k < to && t[k].isWhitespace()) k++
+                while (k < to && t[k].htmlSpace()) k++
                 if (k >= to || t[k] != '=') { out.putIfAbsent(name, ""); continue }
                 k++
-                while (k < to && t[k].isWhitespace()) k++
+                while (k < to && t[k].htmlSpace()) k++
                 val value: String
                 if (k < to && (t[k] == '"' || t[k] == '\'')) {
                     val q = t[k]
@@ -89,7 +92,7 @@ internal object C2paText {
                     k = close + 1
                 } else {
                     val vs = k
-                    while (k < to && !t[k].isWhitespace() && t[k] != '>') k++
+                    while (k < to && !t[k].htmlSpace() && t[k] != '>') k++
                     value = t.substring(vs, k)
                 }
                 out.putIfAbsent(name, value)
@@ -118,7 +121,7 @@ internal object C2paText {
                 val after = c + 2 + name.length
                 if (after >= lower.length) return null
                 val ch = lower[after]
-                if (ch == '>' || ch == '/' || ch.isWhitespace()) return c
+                if (ch == '>' || ch == '/' || ch.htmlSpace()) return c
                 k = after
             }
         }
@@ -150,7 +153,7 @@ internal object C2paText {
                     !t[i + 1].isLetter() -> { i++; continue }
                 }
                 var n = i + 1
-                while (n < t.length && !t[n].isWhitespace() && t[n] != '>' && t[n] != '/') n++
+                while (n < t.length && !t[n].htmlSpace() && t[n] != '>' && t[n] != '/') n++
                 val name = lower.substring(i + 1, n)
                 val end = tagEnd(t, n) ?: break
                 if (name == "body") break
@@ -159,13 +162,13 @@ internal object C2paText {
                     "head" -> if (insertAt < 0) insertAt = end
                     "html" -> if (htmlEnd < 0) htmlEnd = end
                     "link" -> if (attrs["rel"].orEmpty().lowercase().split(' ', '\t', '\n', '\r', '\u000C').contains("c2pa-manifest")) {
-                        hits += Hit(i, end, null, attrs["href"].orEmpty().trim())
+                        hits += Hit(i, end, null, attrs["href"].orEmpty().trim { it.htmlSpace() })
                     }
                 }
                 if (name in RAW) {
                     val close = closeTag(lower, name, end) ?: break
                     val closeEnd = t.indexOf('>', close).takeIf { it >= 0 }?.plus(1) ?: break
-                    if (name == "script" && attrs["type"]?.trim()?.lowercase() == TYPE) hits += Hit(i, closeEnd, end until close, null)
+                    if (name == "script" && attrs["type"]?.trim { it.htmlSpace() }?.lowercase() == TYPE) hits += Hit(i, closeEnd, end until close, null)
                     i = closeEnd
                     continue
                 }
@@ -543,7 +546,7 @@ internal object C2paText {
             }
             if (isPhp(mediaType)) return after(phpOpen(t) ?: C2paContainers.fail(ct("core_c2pa_sidecar_text_php")), "")
             return when {
-                t.startsWith("#!") -> atEnd()
+                t.startsWith("#!") || codingDeclared(t) -> atEnd()
                 t.startsWith("<?xml") || t.startsWith("\u00EF\u00BB\u00BF<?xml") -> {
                     val close = t.indexOf("?>")
                     val nl = t.indexOf('\n')
@@ -561,6 +564,14 @@ internal object C2paText {
 
         /** The UTF-8 byte order mark as the text of [text] (ISO 8859-1) shows it. */
         private const val BOM = "\u00EF\u00BB\u00BF"
+
+        private val CODING = Regex("^[ \\t\\u000C]*#.*?coding[:=]")
+
+        /**
+         * An encoding declaration in the first or second line (Python PEP 263, Ruby magic comments), which a line
+         * inserted before it would move out of the place the interpreter reads.
+         */
+        private fun codingDeclared(t: String): Boolean = t.split('\n', limit = 3).take(2).any { CODING.containsMatchIn(it) }
     }
 
     // ---------------------------------------------------------------- unstructured text (A.8)
