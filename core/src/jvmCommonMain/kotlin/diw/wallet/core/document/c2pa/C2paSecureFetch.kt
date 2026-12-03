@@ -18,6 +18,7 @@ import java.util.zip.Inflater
 import java.util.zip.InflaterInputStream
 import javax.net.ssl.SNIHostName
 import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLParameters
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.SSLSocketFactory
 
@@ -102,10 +103,10 @@ class C2paSecureFetch(
             val tls = ssl.createSocket(r, host, port, true) as SSLSocket
             tls.use { t ->
                 t.soTimeout = remaining(end)
-                t.sslParameters = t.sslParameters.also { p ->
-                    p.endpointIdentificationAlgorithm = "HTTPS"
-                    if (!literal) p.serverNames = listOf(SNIHostName(host))
-                }
+                val params: SSLParameters = t.getSSLParameters()
+                params.setEndpointIdentificationAlgorithm("HTTPS")
+                if (!literal) params.setServerNames(listOf(SNIHostName(host)))
+                t.setSSLParameters(params)
                 t.startHandshake()
                 val leaf = t.session.peerCertificates.firstOrNull() as? X509Certificate ?: throw C2paFetchException("no server certificate")
                 if (!hostMatches(host, literal, leaf)) throw C2paFetchException("certificate does not name $host")
