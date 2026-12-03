@@ -67,6 +67,7 @@ import diw.wallet.core.document.c2pa.CawgAggregation
 import diw.wallet.app.SealPicture
 import diw.wallet.core.document.ofd.OfdShading
 import diw.wallet.core.document.c2pa.C2paInfo
+import diw.wallet.core.document.c2pa.C2paLiveMethod
 import diw.wallet.core.document.c2pa.DigitalSourceTypes
 import diw.wallet.core.document.official.OfficialDocument
 import diw.wallet.core.document.official.OfficialEntry
@@ -1331,6 +1332,7 @@ private fun signDetails(form: SignForm, level: SignatureLevel, timestamp: Boolea
         if (!c2pa.update && c2pa.aggregation.isNotEmpty()) add(stringResource(if (c2pa.aggregationEdDsa) Res.string.tech_c2pa_ica_eddsa else Res.string.tech_c2pa_ica))
         if (!c2pa.update) add(stringResource(Res.string.tech_c2pa_multi))
         if (c2pa.compress) add(stringResource(Res.string.tech_c2pa_compress))
+        if (c2pa.live != null && !c2pa.update) add(stringResource(Res.string.tech_c2pa_live))
         if (timestamp) add(stringResource(Res.string.tech_c2pa_ts))
         add(stringResource(Res.string.tech_c2pa_rsa))
         add(stringResource(Res.string.tech_verify_after))
@@ -1891,6 +1893,38 @@ private fun C2paSection(model: WalletModel, f: StoredFile, c: C2paInfo) {
             }
         }
     }
+    c.live?.let { C2paLiveSection(f, it) }
+}
+
+/**
+ * A live media stream (C2PA 2.5 chapter 15): how its segments are bound, the session keys, and each part's result
+ * with the livevideo status codes.
+ */
+@Composable
+private fun C2paLiveSection(f: StoredFile, live: diw.wallet.core.document.c2pa.C2paLiveInfo) {
+    val segments = live.parts.count { !it.init }
+    val sep = stringResource(Res.string.sep_list)
+    val names = mapOf("manifest" to stringResource(Res.string.c2pa_live_method_manifest), "vsi" to stringResource(Res.string.c2pa_live_method_vsi))
+    fun methods(list: List<String>) = list.joinToString(sep) { names[it] ?: it }
+    CollapsibleSection(stringResource(Res.string.c2pa_live_title, segments), initiallyExpanded = live.failedParts > 0, key = "c2pa-live-${f.id}") {
+        VerdictPill(
+            if (live.failedParts > 0) Verdict.FAIL else Verdict.PASS,
+            if (live.failedParts > 0) stringResource(Res.string.c2pa_live_failed, live.failedParts) else stringResource(Res.string.c2pa_live_ok),
+        )
+        live.streamId?.let { LabelValue(stringResource(Res.string.c2pa_live_stream), it, small = true) }
+        LabelValue(stringResource(Res.string.c2pa_live_methods), methods(live.methods).ifEmpty { "-" }, small = true)
+        if ("vsi" in live.methods) LabelValue(stringResource(Res.string.c2pa_live_keys), live.sessionKeys.toString(), small = true)
+        live.parts.forEach { p ->
+            val title = if (p.init) stringResource(Res.string.c2pa_live_init) else stringResource(Res.string.c2pa_live_segment, p.sequenceNumber?.toString() ?: p.index.toString())
+            CollapsibleSection(title, p.statuses.size, key = "c2pa-live-${f.id}-${p.index}") {
+                VerdictPill(if (p.failed) Verdict.FAIL else Verdict.PASS, if (p.failed) stringResource(Res.string.c2pa_invalid) else stringResource(Res.string.c2pa_live_part_ok))
+                if (p.methods.isNotEmpty()) LabelValue(stringResource(Res.string.c2pa_live_methods), methods(p.methods), small = true)
+                p.signer?.let { LabelValue(stringResource(Res.string.files_signer), it, small = true) }
+                p.manifestId?.let { LabelValue("Manifest", it, small = true) }
+                p.statuses.forEach { StatusLine(it) }
+            }
+        }
+    }
 }
 
 /** The name of a C2PA 2.3 to 2.5 declaration by its assertion label. */
@@ -2034,6 +2068,9 @@ private fun AiProvenanceSection(model: WalletModel, ai: diw.wallet.core.document
     Text(stringResource(Res.string.ai_synthid_privacy), style = MaterialTheme.typography.bodySmall)
 }
 
+/** File types of fragmented BMFF that can be signed as a live media stream. */
+private val C2PA_LIVE_EXTENSIONS = setOf("mp4", "m4v", "m4a", "m4s", "mov", "cmfv", "cmfa")
+
 /** Google's SynthID Detector, where a signed-in user uploads a file to check for a SynthID watermark. */
 private const val SYNTHID_URL = "https://synthid.com/"
 
@@ -2067,6 +2104,16 @@ private fun C2paSignOptions(
     if (!update) {
         C2paMadeAndIdentity(value, onChange)
         C2paAggregation(value, candidates, onChange)
+    }
+    if (!update && f.name.substringAfterLast('.', "").lowercase() in C2PA_LIVE_EXTENSIONS) {
+        SectionTitle(stringResource(Res.string.c2pa_sign_live))
+        Text(stringResource(Res.string.c2pa_sign_live_text), style = MaterialTheme.typography.bodySmall)
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FilterChip(selected = value.live == null, onClick = { onChange(value.copy(live = null)) }, label = { Text(stringResource(Res.string.c2pa_sign_live_off)) })
+            FilterChip(selected = value.live == C2paLiveMethod.MANIFEST, onClick = { onChange(value.copy(live = C2paLiveMethod.MANIFEST)) }, label = { Text(stringResource(Res.string.c2pa_live_method_manifest)) })
+            FilterChip(selected = value.live == C2paLiveMethod.VSI, onClick = { onChange(value.copy(live = C2paLiveMethod.VSI)) }, label = { Text(stringResource(Res.string.c2pa_live_method_vsi)) })
+            FilterChip(selected = value.live == C2paLiveMethod.BOTH, onClick = { onChange(value.copy(live = C2paLiveMethod.BOTH)) }, label = { Text(stringResource(Res.string.c2pa_sign_live_both)) })
+        }
     }
     SectionTitle(stringResource(Res.string.c2pa_sign_training))
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {

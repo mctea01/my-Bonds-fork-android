@@ -25,6 +25,8 @@ import diw.wallet.core.document.c2pa.C2paAuthoring
 import diw.wallet.core.document.c2pa.C2paBinding
 import diw.wallet.core.document.c2pa.C2paContainers
 import diw.wallet.core.document.c2pa.C2paFormat
+import diw.wallet.core.document.c2pa.C2paLive
+import diw.wallet.core.document.c2pa.C2paLiveMethod
 import diw.wallet.core.document.c2pa.C2paSignRequest
 import diw.wallet.core.document.c2pa.C2paWriter
 import diw.wallet.core.document.c2pa.C2paIdentityAggregation
@@ -440,6 +442,11 @@ data class C2paChoice(
     val aggregation: Map<String, String> = emptyMap(),
     /** The aggregator signs with an Ed25519 software key (EdDSA, the only algorithm c2pa-rs verifies) instead of P-256. */
     val aggregationEdDsa: Boolean = false,
+    /**
+     * Sign a fragmented BMFF file as a live media stream (C2PA 2.5 chapter 15): the initialization segment and each
+     * media segment by the chosen method. Null signs the file as a whole.
+     */
+    val live: C2paLiveMethod? = null,
 )
 
 /**
@@ -745,6 +752,9 @@ class FilesModel(private val model: WalletModel) {
             0 -> return@run
             1 -> importNow(picked.single(), FileOrigin.IMPORTED, null)
             else -> {
+                // The initialization segment and media segments of one live stream become one stream file, with the
+                // segments in order; each segment stays byte for byte as it was.
+                liveStream(picked)?.let { importNow(it, FileOrigin.IMPORTED, null); return@run }
                 val before = files.value.size
                 val stored = ArrayList<StoredFile>()
                 picked.forEachIndexed { i, p ->
@@ -757,6 +767,16 @@ class FilesModel(private val model: WalletModel) {
                 model.showTab(HomeTab.FILES)
             }
         }
+    }
+
+    /** The picked files as one live stream file (C2PA 2.5 live media), or null when they are not one stream. */
+    private fun liveStream(picked: List<PickedFile>): PickedFile? {
+        val stream = runCatching { C2paLive.assemble(picked.map { it.bytes }) }.getOrNull() ?: return null
+        val first = stream.init?.let { i -> picked.first { it.bytes === i } } ?: picked.first { it.bytes === stream.segments.first() }
+        val base = first.name.substringBeforeLast('.')
+        val ext = first.name.substringAfterLast('.', "mp4").lowercase().let { if (it in setOf("m4s", "cmfv", "cmfa", "cmft")) "mp4" else it }
+        model.message.value = tr(Res.string.msg_live_joined, stream.segments.size)
+        return PickedFile("$base-live.$ext", stream.bytes(), "video/mp4")
     }
 
     /**
@@ -2036,13 +2056,19 @@ class FilesModel(private val model: WalletModel) {
         // The container's own media type (SVG, audio and video are not told apart by the document format).
         val type = format?.let { if (it in NAMED_TEXT_FORMATS && named != null) named else C2paContainers.mediaType(data, it) }
             ?: named ?: f.report?.let { mediaTypeOf(it, f.name) }
+        val base = f.name.substringBeforeLast('.')
+        val ext = f.name.substringAfterLast('.', "")
+        c.live?.takeUnless { update }?.let { method ->
+            val stream = C2paLive.split(data)?.takeIf { it.segments.isNotEmpty() } ?: throw SigningException(tr(Res.string.msg_c2pa_live_not_stream))
+            val out = C2paLive.sign(stream, request, claimSigner, if (identity) signer else null, ts, method)
+            c2paNote = tr(Res.string.msg_c2pa_live_signed, out.stream.segments.size)
+            return out.stream.bytes() to if (ext.isEmpty()) "$base-c2pa" else "$base-c2pa.$ext"
+        }
         val out = C2paWriter.sign(data, request, claimSigner, if (identity) signer else null, ts, type)
         c2paNote = listOfNotNull(
             out.sidecarReason?.let { tr(Res.string.msg_c2pa_sidecar_reason, it) },
             tr(Res.string.msg_c2pa_not_compressed).takeIf { c.compress && !out.compressed },
         ).joinToString("").ifEmpty { null }
-        val base = f.name.substringBeforeLast('.')
-        val ext = f.name.substringAfterLast('.', "")
         return out.bytes to if (out.sidecar) "$base.c2pa" else if (ext.isEmpty()) "$base-c2pa" else "$base-c2pa.$ext"
     }
 

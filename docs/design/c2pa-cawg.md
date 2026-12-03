@@ -4,7 +4,7 @@
 
 本文記錄錢包怎麼在使用者的檔案加上 C2PA 內容憑證與 CAWG 身分聲明、怎麼驗證 CAWG 身分，以及怎麼讀取檔案對 AI 生成與浮水印的宣告（含 Google SynthID）。讀取 C2PA manifest 與 claim 簽章的部分見 [AGENTS.md](../../AGENTS.md) 的 C2PA 段落。
 
-參考規格：C2PA 2.5（2026-10；驗證規則與新宣告見第 1.1 節，容器依 2.5 附錄 A（字型與直播媒體除外）；claim v2、`c2pa.hash.data`、`c2pa.hash.boxes`、`c2pa.hash.bmff.v2`／`v3`、`c2pa.hash.collection.data`、附錄 A 的各容器、`c2pa.actions.v2`、`c2pa.ingredient.v3`）、CAWG Identity Assertion 1.3（`cawg.identity`、`cawg.x509.cose`、`cawg.identity_claims_aggregation`）、CAWG Training and Data Mining 1.1（`cawg.training-mining`）、IPTC Digital Source Type 詞彙、C2PA 軟綁定演算法清單。
+參考規格：C2PA 2.5（2026-10；驗證規則與新宣告見第 1.1 節，容器依 2.5 附錄 A（字型除外）；直播媒體依第 15 章；claim v2、`c2pa.hash.data`、`c2pa.hash.boxes`、`c2pa.hash.bmff.v2`／`v3`、`c2pa.hash.collection.data`、附錄 A 的各容器、`c2pa.actions.v2`、`c2pa.ingredient.v3`）、CAWG Identity Assertion 1.3（`cawg.identity`、`cawg.x509.cose`、`cawg.identity_claims_aggregation`）、CAWG Training and Data Mining 1.1（`cawg.training-mining`）、IPTC Digital Source Type 詞彙、C2PA 軟綁定演算法清單。
 
 ## 1. 簽署（`C2paWriter`）
 
@@ -110,6 +110,18 @@
 - 判定：`C2paStatus.failsIntegrity`（非成功、非資訊、非 `notChecked`、非簽署憑證信任）的任何代碼都使簽章完整性失敗，畫面顯示「無效」。
 - 簽署：`c2pa.actions.v2` 寫入 `allActionsIncluded: true`（2.5 必填），`claim_generator_info` 寫入 `specVersion: "2.5.0"`。
 
+### 1.2 直播媒體（`C2paLive`，C2PA 2.5 第 15 章）
+
+2026-12-03 補上 BMFF／CMAF 直播串流的讀取、驗證與簽署；Enhanced RTMP 是傳輸協定，不是檔案，不支援。參考 c2pa-rs PR #2631 的寫法，規格與 c2pa-rs 不同時依「標準優先、支援非標準回退」。
+
+- 串流結構：初始化區段（`ftyp`、`moov`，不得有 `mdat`，否則 `livevideo.init.invalid`）的 C2PA `uuid` 盒以 `c2pa.hash.bmff.v3` 涵蓋 `moov`；之後的媒體區段（`styp`、`moof`、`mdat`）。`C2paLive.split` 把一個檔案切成初始化區段與各媒體區段（有 `styp` 時以 `styp` 為界，並把緊鄰在它前面的 `emsg`、`prft`、C2PA 盒留在同一段：c2pa-rs 把 `emsg` 放在 `styp` 前；沒有 `styp` 時以 `mdat` 結尾為界）；`assemble` 把分開的檔案依 `mfhd` 序號排好（只能有一個初始化區段）。只有媒體區段帶 manifest 或可驗證區段資訊才走直播路徑，一般分段 MP4 不受影響。
+- 逐段 manifest（15.4）：每段一個 manifest，硬綁定是不含 Merkle 樹的 `c2pa.hash.bmff.v3`，加 `c2pa.livevideo.segment`（`sequenceNumber`、`streamId`、`continuityMethod: "c2pa.manifestId"`、`previousManifestId`）。序號必須遞增、`streamId` 一致，`previousManifestId` 必須是前一段的 manifest（前一段本身失敗時仍以它的 manifest 為準）；第一個驗證的區段可以指向不在檔案中的 manifest（中途加入的串流，只加資訊）。
+- 可驗證區段資訊（VSI，15.5）：`emsg` v0（`urn:c2pa:verifiable-segment-info`、value `fseg`、presentation_time_delta 0）內的 COSE_Sign1_Tagged，受保護標頭 `alg` 與 `iat`、未受保護標頭 `kid`，payload 為 `{sequenceNumber, bmffHash, manifestId, ?manifestUri}`。以 `c2pa.session-keys`（16.7.3）中的 session key 驗章：key 必須來自有效、簽署憑證仍有效的 manifest，`signerBinding` 是 session key 對簽署者終端憑證（detached payload，簽 `bstr(cert)`）的 COSE_Sign1，`minSequenceNumber`、`createdAt` 加 `validityPeriod` 都要符合；時間取 `iat`，沒有時取 `prft`，再沒有取驗證時間。`bmffHash` 以排除 VSI `emsg` 的方式計算。
+- 兩者並用（BOTH）時，各段 manifest 的 BMFF 雜湊排除 VSI `emsg`，VSI 的 `manifestId` 必須是該段自己的 manifest。
+- 規格與 c2pa-rs 的差異：規格內文的 `emsg` 排除資料位移寫 0，但 0 是盒子大小，永遠不會等於 scheme 字串；c2pa-rs 用 12（`scheme_id_uri` 的位置）。寫入用 12，讀取時 0 視為 12 並加資訊。c2pa-rs 把 `iat` 寫成文字標籤 `"iat"`，另接受 RFC 9597 的 CWT 標頭（15 → {6: iat}）。VSI 的序號錯誤依規格用 `livevideo.segment.invalid`（c2pa-rs 用 `assertion.invalid`）。
+- 結果：`DocumentReport.c2pa.live`（`C2paLiveInfo`）列出串流 ID、使用的方式、session key 數量與每個部分（初始化區段與各段）的狀態代碼（`livevideo.assertion.invalid`、`continuityMethod.invalid`、`init.invalid`、`manifest.invalid`、`segment.invalid`、`sessionkey.invalid`）；主要的簽章資訊取自初始化區段，任何一段失敗時簽章判定為完整性失敗。
+- 簽署（`C2paLive.sign`）：初始化區段簽一般 manifest（CAWG 身分與時戳只放在這裡），VSI 時另加 `c2pa.session-keys`；session key 是每次新產生的 P-256（ES256）臨時金鑰，`kid` 為 COSE 金鑰 SHA-256 的前 16 位元組，預設有效 24 小時。VSI 先以最終大小的佔位 `emsg` 插在第一個 `moof` 前，算好雜湊後原地寫回，大小不變。每段的 manifest 不加身分與時戳。用了 `tfhd` base_data_offset 或有 `mfra` 的串流拒絕簽署（插入盒子後絕對位移會失效）；再次簽署會先移除舊的 VSI `emsg`。App 的簽署選項對 MP4、M4V、M4A、M4S、MOV、CMFV、CMFA 提供「直播串流」（關、逐段 manifest、VSI、兩者），結果另存為一個串接的檔案；一次匯入多個區段檔時自動合成一個串流檔。
+
 ## 2. CAWG 驗證（`CawgIdentities`）
 
 依 CAWG 1.3 第 8 章，狀態代碼照規格原文，`url` 為身分聲明的標籤。
@@ -134,8 +146,10 @@
 
 `test-servers` 的 `C2paContainers25Test`：C2PA 2.5 新增容器的簽驗往返、竄改、移除 store 與再次簽署（HTML、TTML、Python、Markdown front matter（CRLF）、JavaScript、CSS、WebVTT、純文字、MIDI format 0 與 1、兩條交錯位元流的 Ogg 與每頁 CRC、Parquet（保留其他 metadata、加密 footer 改外部清單）、ONNX、SafeTensors（對齊、保留 `__metadata__`、長度欄位不符）、BlockFact、WARC（未壓縮、逐筆 gzip、整檔 gzip、新增記錄、重複 ID 改外部清單））；只附加文字以規格測試向量（`alpha\nbravo\n` 的區段雜湊）、第二個檢查點的 `predecessorSentinel`、CRLF、JSON Lines、檔尾追加、改動第一段與檢查點行；非結構化文字的雜湊是 NFC 形式且包裝長度符合 3 + (13 + M) × 4 + 6；HTML 的 `<link>` 外部 store 加註；檢查畫面讀出 HTML、log、WARC 的 claim 簽章與綁定。
 
+`test-servers` 的 `C2paLiveTest`：以合成的 CMAF 串流（初始化區段加三段）驗逐段 manifest、VSI 與兩者的簽驗往返；整個檔案、單一區段與分開檔案合成；竄改一段（只有該段失敗）、移除一段（下一段 `segment.invalid`）、調換順序（`assertion.invalid`）、VSI 的重播與無初始化區段、再次簽署取代 `emsg`；初始化區段含 `mdat`；以 c2pa-rs 的寫法（Ed25519 session key、`emsg` 在 `styp` 前、排除位移 12 與規格的 0）組成的串流通過，`signerBinding` 簽的是別張憑證時不採用該 key。
+
 `test-servers` 的 `C2paSigningTest`：JPEG、PNG、WebP 與外部清單的簽驗往返；GIF、單頁與多頁 TIFF、WAV、AVI、MP3、FLAC、SVG、JPEG XL（裸碼流、容器、方塊雜湊與資料雜湊）、MP4、AVIF、PDF、ZIP、DOCX、ODT 與 JPEG／PNG／GIF 方塊雜湊的簽驗往返、再次簽署、竄改內容與移除 store；BMFF 移動 `mdat` 後 `stco` 仍指向同一份樣本；無法嵌入的 PDF 改為外部清單；c2pa-rs 為 `boxhash.jpg` 算出的方塊雜湊（`boxhash.json`，方塊名稱與雜湊都相同）與分段 MP4 Merkle 樹樣本（`dashinit.mp4`）；設定 `DIW_C2PA_FIXTURES` 指向 c2pa-rs 的 `sdk/tests/fixtures` 時另驗較大的樣本（`video1.mp4`、`legacy.mp4` 的 BMFF v2 雜湊，Adobe Express 簽出的 `express-signed.pdf`、更新 manifest 的 `update_manifest.jpg`，均通過）；MPF 與 Motion Photo 的多部分資產雜湊（移除可選影片仍通過、改動部分失敗）、JPEG／PNG／MP4 的更新 manifest（BMFF 的 `original`／`update` 與合回）與更新後竄改內容、壓縮 manifest 往返與壞掉的 `brob`、Brotli 編碼往返、依規格的 `mdat` Merkle 樹與 c2pa-rs 媒體時間回退；RSA 改用 PS256、c2pa-rs 順序與分開的身分金鑰、沒有 CAWG 用途的憑證、未知根憑證、再次簽署保留舊 manifest、改動像素、AI 宣告、XMP 的 Google AI 宣告、軟綁定清單，以及 c2pa-rs 與 Adobe 的身分彙整樣本；錢包發行的身分彙整：ES256 與 EdDSA 的簽驗往返（信任與未信任 DID）、與 X.509 身分並存、`@context`、`type`、受保護標頭與欄位和 c2pa-rs 的 `success.jpg` 相同、did:jwk 不需補位、簽署前的欄位檢查與竄改偵測。EdDSA 簽出的檔案另以獨立的 Python 程式（`cryptography` 的 Ed25519、以要求補位的 base64url 解碼 DID）驗章並核對 `c2paAsset`，通過；c2pa-rs 本身未能在這個環境執行。簽出的檔案以 c2pa-python 0.39（c2pa-rs 0.92）交叉檢查：claim 簽章、資料雜湊與 hashed URI 都通過，c2pa-rs 順序的身分聲明通過，決定性編碼的身分聲明如第 1 節所述不通過。
 
 ## 5. 未做
 
-SynthID 的像素偵測；直播媒體；只附加文字以外部 URI 指向的檢查點（只讀內嵌形式，外部的加註不下載）；外部資料（雲端資料、外部參照、連結資源）的下載與比對；`c2pa.session-keys`；ESP 與 ML-DSA 的簽署（只驗證）；字型（C2PA 附錄 A 的 OpenType 方式尚無參考實作）；簽署 BMFF 的 Merkle 樹（只驗證）；更新 manifest 用於 ZIP 集合雜湊與 TIFF／PDF 資料雜湊。C2PA 2.5 新增的容器、2.2 的新容器、更新 manifest、壓縮 manifest 與多部分資產雜湊與錢包發行的身分彙整簽出的檔案除 c2pa-rs 樣本外尚未以 c2pa-rs 交叉檢查（本次環境無法安裝 c2pa-python），列為實機項目。
+SynthID 的像素偵測；直播媒體的 Enhanced RTMP 傳輸與 VSI 的 `manifestUri` 下載；只附加文字以外部 URI 指向的檢查點（只讀內嵌形式，外部的加註不下載）；外部資料（雲端資料、外部參照、連結資源）的下載與比對；ESP 與 ML-DSA 的簽署（只驗證）；字型（C2PA 附錄 A 的 OpenType 方式尚無參考實作）；簽署 BMFF 的 Merkle 樹（只驗證）；更新 manifest 用於 ZIP 集合雜湊與 TIFF／PDF 資料雜湊。直播串流、C2PA 2.5 新增的容器、2.2 的新容器、更新 manifest、壓縮 manifest 與多部分資產雜湊與錢包發行的身分彙整簽出的檔案除 c2pa-rs 樣本外尚未以 c2pa-rs 交叉檢查（本次環境無法安裝 c2pa-python），列為實機項目。

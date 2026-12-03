@@ -98,6 +98,10 @@ data class C2paSignRequest(
      * cawg.identity__1; both reference the same assertions.
      */
     val aggregation: C2paIdentityAggregation? = null,
+    /** More assertions of the manifest, as label and CBOR (the live media segment and session keys assertions). */
+    val extraAssertions: List<Pair<String, ByteArray>> = emptyList(),
+    /** Exclusions a BMFF hash adds to the standard ones (the verifiable segment info emsg box of a live media segment). */
+    val bmffExclusions: List<C2paBmff.Exclusion> = emptyList(),
 )
 
 /**
@@ -210,7 +214,8 @@ object C2paWriter {
         val ingredientBox = if (request.authoring is C2paAuthoring.Opened) assertionBox("c2pa.ingredient.v3", ingredient(request, format0, parent)) else null
         val actionsBox = assertionBox("c2pa.actions.v2", actions(request, ingredientBox))
         val trainingBox = request.allowTraining?.let { assertionBox("cawg.training-mining", training(it)) }
-        val fixed = listOfNotNull(actionsBox, ingredientBox, trainingBox)
+        val fixed = listOfNotNull(actionsBox, ingredientBox, trainingBox) + request.extraAssertions.map { (l, cbor) -> assertionBox(l, cbor) }
+        val bmffExclusions = C2paBmff.STANDARD + request.bmffExclusions
 
         // The hard binding assertion: its size does not depend on the store, so a placeholder of that size goes in
         // first (the data hash's pad absorbs the widths of its integers).
@@ -232,7 +237,7 @@ object C2paWriter {
                 dataHash(sidecar, r.start, r.length, digest, padFor(sidecar, r.start, r.length))
             }
             C2paBinding.BOXES -> C2paBoxHash.assertionCbor(layout.bytes, format, zero = zero)
-            C2paBinding.BMFF -> C2paBmff.assertionCbor(if (zero) ByteArray(32) else C2paBmff.standardHash(layout.bytes))
+            C2paBinding.BMFF -> C2paBmff.assertionCbor(if (zero) ByteArray(32) else C2paBmff.standardHash(layout.bytes, exclusions = bmffExclusions), exclusions = bmffExclusions)
             C2paBinding.COLLECTION -> if (format == C2paFormat.WARC) C2paWarc.assertionCbor(layout.bytes, zero = zero) else C2paZip.assertionCbor(layout.bytes, zero = zero)
             C2paBinding.SEGMENT -> C2paSegment.assertionCbor(base, zero = zero)
         }
@@ -691,7 +696,7 @@ object C2paWriter {
     /** The asset with any C2PA manifest store it carries removed (the store's manifests are kept by the caller). */
     fun strip(b: ByteArray): ByteArray = C2paContainers.detect(b)?.let { C2paContainers.strip(b, it) } ?: b
 
-    private fun uuid(): String {
+    internal fun uuid(): String {
         val r = PlatformCrypto.randomBytes(16)
         r[6] = ((r[6].toInt() and 0x0F) or 0x40).toByte()
         r[8] = ((r[8].toInt() and 0x3F) or 0x80).toByte()

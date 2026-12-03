@@ -46,7 +46,7 @@ object C2paBmff {
         "prft", "srpp", "vmhd", "smhd", "srat", "chnl", "dmix", "txtC", "mime", "uri ", "uriI", "hmhd", "sthd", "vvhd", "medc",
     )
 
-    private val TOP_TYPES = setOf("ftyp", "moov", "mdat", "free", "skip", "wide", "uuid", "meta", "moof", "mfra", "pnot", "styp", "sidx")
+    private val TOP_TYPES = setOf("ftyp", "moov", "mdat", "free", "skip", "wide", "uuid", "meta", "moof", "mfra", "pnot", "styp", "sidx", "emsg", "prft")
 
     /** True for a file that starts with an ftyp box, or (old QuickTime) with another top-level box of a valid size. */
     fun isBmff(b: ByteArray): Boolean {
@@ -230,10 +230,13 @@ object C2paBmff {
         return out
     }
 
-    /** After ftyp (the start of a file without one), with the absolute offsets after that point moved. */
+    /**
+     * After ftyp (after the styp of a media segment, the start of a file without either), with the absolute offsets
+     * after that point moved.
+     */
     fun embed(base: ByteArray, store: ByteArray): C2paLayout {
         val top = topLevel(base)
-        val at = top.firstOrNull { it.type == "ftyp" }?.end ?: 0L
+        val at = top.firstOrNull { it.type == "ftyp" }?.end ?: top.firstOrNull()?.takeIf { it.type == "styp" }?.end ?: 0L
         val box = storeBox(store)
         val patched = base.copyOf()
         adjustOffsets(patched) { o -> if (o >= at) o + box.size else o }
@@ -482,9 +485,9 @@ object C2paBmff {
         return DocCrypto.digest(C2paManifests.jcaHash(alg), C2paCbor.concat(parts))
     }
 
-    /** The CBOR of a v3 BMFF hash with the standard exclusions. */
-    fun assertionCbor(hash: ByteArray, alg: String = "sha256"): ByteArray = C2paCbor.map(listOf(
-        "exclusions" to C2paCbor.array(STANDARD.map { x ->
+    /** The CBOR of a v3 BMFF hash with [exclusions] (the standard ones by default). */
+    fun assertionCbor(hash: ByteArray, alg: String = "sha256", exclusions: List<Exclusion> = STANDARD): ByteArray = C2paCbor.map(listOf(
+        "exclusions" to C2paCbor.array(exclusions.map { x ->
             C2paCbor.map(listOfNotNull(
                 "xpath" to C2paCbor.tstr(x.xpath),
                 x.data.takeIf { it.isNotEmpty() }?.let { d -> "data" to C2paCbor.array(d.map { C2paCbor.map(listOf("offset" to C2paCbor.int(it.offset), "value" to C2paCbor.bstr(it.value))) }) },
@@ -495,8 +498,8 @@ object C2paBmff {
         "name" to C2paCbor.tstr("jumbf manifest"),
     ))
 
-    /** The v3 hash of a laid-out file with the standard exclusions. */
-    fun standardHash(b: ByteArray, alg: String = "sha256"): ByteArray = hash(b, excluded(b, STANDARD, true), alg)
+    /** The v3 hash of a laid-out file with [exclusions] (the standard ones by default). */
+    fun standardHash(b: ByteArray, alg: String = "sha256", exclusions: List<Exclusion> = STANDARD): ByteArray = hash(b, excluded(b, exclusions, true), alg)
 
     // ---------------------------------------------------------------- Merkle trees
 

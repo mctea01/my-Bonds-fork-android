@@ -4,6 +4,7 @@ import diw.wallet.core.i18n.ct
 import diw.wallet.core.i18n.CoreText
 import diw.wallet.core.document.c2pa.AiProvenanceReader
 import diw.wallet.core.document.c2pa.C2paContainers
+import diw.wallet.core.document.c2pa.C2paLive
 import diw.wallet.core.document.c2pa.C2paManifests
 import diw.wallet.core.document.c2pa.C2paStore
 import diw.wallet.core.document.image.ImageKind
@@ -202,6 +203,16 @@ actual object DocumentInspector {
         /** The file a sidecar manifest was made for, when the holder has it: the data hash is checked over it. */
         sidecarAsset: ByteArray? = null,
     ): DocumentReport {
+        // A live media stream (an initialization segment and media segments, or one segment): every part is checked.
+        val stream = if (sidecarAsset != null) null else runCatching { C2paLive.split(b) }.getOrNull()?.takeIf { C2paLive.isLive(it) }
+        if (stream != null) {
+            val (info, signature) = C2paLiveInspection(pki, checks, trust).inspect(stream, now)
+            val live = info.live!!
+            val note = ct("core_c2pa_live_present", live.parts.count { !it.init }, live.failedParts)
+            val problems = if (signature == null && live.failedParts > 0) listOf(ct("core_c2pa_live_failed", live.failedParts, live.parts.size)) else emptyList()
+            return report.copy(c2pa = info, signatures = report.signatures + listOfNotNull(signature), title = report.title ?: info.manifests.firstOrNull()?.title,
+                notes = report.notes + note, problems = report.problems + problems)
+        }
         val store = runCatching { C2paManifests.read(b) }.getOrNull()?.let { s ->
             if (s.asset == null && sidecarAsset != null) C2paStore(s.container, s.root, s.manifests, sidecarAsset, C2paContainers.detect(sidecarAsset)) else s
         }

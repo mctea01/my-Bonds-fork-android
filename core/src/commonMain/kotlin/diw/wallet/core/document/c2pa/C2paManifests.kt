@@ -161,6 +161,8 @@ data class C2paInfo(
     val manifests: List<C2paManifestInfo>,
     /** Where the store was found: JPEG APP11, PNG caBX, BMFF uuid, PDF C2PA_Manifest... or a sidecar (.c2pa) file. */
     val container: String,
+    /** A live media stream (C2PA 2.5 chapter 15): every segment's result; the manifests above are the initialization segment's. */
+    val live: C2paLiveInfo? = null,
 )
 
 /** A JUMBF superbox: its label and type UUID, its content boxes and the superboxes inside it. */
