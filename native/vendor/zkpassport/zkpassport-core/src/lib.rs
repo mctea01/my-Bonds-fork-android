@@ -12,6 +12,7 @@
 //! and `tests/differential.rs`). The TS code stays as the oracle until a
 //! module is fully ported and proof-tested end-to-end.
 
+pub mod aadhaar;
 pub mod barrett;
 pub mod bytes;
 pub mod commitments;
@@ -24,7 +25,9 @@ pub mod dsc;
 pub mod id_data;
 pub mod input_gen;
 pub mod integrity;
+pub mod latest_roots;
 pub mod merkle;
+pub mod network;
 mod oids_gen;
 pub mod outer;
 pub mod plan;

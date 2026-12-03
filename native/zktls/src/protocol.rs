@@ -446,13 +446,13 @@ where
         if dns.as_str() != host {
             return Err(Error::Protocol);
         }
-        let mut transcript = output.transcript.ok_or(Error::Protocol)?;
-        if transcript.len_sent() > max_sent as usize
-            || transcript.len_received() > max_recv as usize
-        {
+        let transcript = output.transcript.ok_or(Error::Protocol)?;
+        // The lengths the transcript carries come from the prover; they are bounded here before anything is sized
+        // by them, and the unauthenticated positions read back as 0.
+        let (len_sent, len_received) = (transcript.len_sent(), transcript.len_received());
+        if len_sent > max_sent as usize || len_received > max_recv as usize {
             return Err(Error::Limit);
         }
-        transcript.set_unauthed(0);
         let mut commitments = Vec::new();
         for commitment in output.transcript_commitments {
             let tlsn::transcript::TranscriptCommitment::Hash(c) = commitment else {
@@ -476,8 +476,8 @@ where
                 server_name: host,
                 cert_chain_der: Vec::new(),
                 time,
-                sent: transcript.sent_unsafe().to_vec(),
-                received: transcript.received_unsafe().to_vec(),
+                sent: transcript.sent_unsafe(len_sent).map_err(|_| Error::Protocol)?,
+                received: transcript.received_unsafe(len_received).map_err(|_| Error::Protocol)?,
                 sent_mask: transcript.sent_authed().iter().collect(),
                 received_mask: transcript.received_authed().iter().collect(),
                 commitments,
