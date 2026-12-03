@@ -41,7 +41,7 @@
   其他檔案與無法嵌入的檔案（加密 PDF、交叉參照損壞的 PDF、DocMDP 認證 PDF、ZIP64、分卷或中央目錄後還有資料的 ZIP 等）產生外部清單（`檔名.c2pa`，C2PA sidecar），原檔不變，App 會說明原因。PDF 採增量更新，既有的核准簽章仍有效（檢查結果會顯示簽章後有增量更新）。
 - 已有 manifest 的檔案：舊 manifest 保留在同一個 store，新 manifest 以 `c2pa.opened` 加 `parentOf` 成分指向它，成分的 `validationResults` 記錄錢包對舊 manifest 的檢查結果。
 - 宣告：`c2pa.actions.v2`（`c2pa.created` 帶 IPTC 數位來源類型，或 `c2pa.opened`）、可選的 `cawg.training-mining`（允許或不允許 AI 訓練與資料探勘）、依上表的硬綁定。方塊雜湊寫最小形式（store 之前的方塊一組、`C2PA` 本身、之後的方塊一組）；BMFF 雜湊用標準排除（`/uuid` 的 C2PA 盒、`/ftyp`、`/mfra`），v3 在每個頂層盒前加入 8 位元組位移；集合雜湊列出每個項目的 URI、雜湊與大小，加上中央目錄雜湊。
-- claim 簽章：COSE_Sign1，EC P-256 用 ES256，RSA 一律用 PS256（C2PA 不接受 PKCS#1 v1.5）。可加 `sigTst2` 時戳，時戳涵蓋 `["CounterSignature", protected, h'', bstr(signature)]`（與 c2pa-rs 相同）。
+- claim 簽章：COSE_Sign1，EC P-256 用 ES256、P-384 用 ES384、P-521 用 ES512，RSA 一律用 PS256（C2PA 不接受 PKCS#1 v1.5）；簽署選項勾選 ESP 時 EC 改用 ESP256／384／512（RFC 9864，完全指定的 ECDSA），ML-DSA-44／65／87 金鑰用同名演算法（RFC 9964）。可加 `sigTst2` 時戳，時戳涵蓋 `["CounterSignature", protected, h'', bstr(signature)]`（與 c2pa-rs 相同）。
 - 空間預留：先以同樣大小的佔位硬綁定排版，算出排除範圍與各雜湊，再把 CAWG 身分聲明與 claim 簽章填回同樣大小（CAWG 的 `pad1`／`pad2`、COSE 的 `pad` 標頭），所以最終檔案的雜湊不必重算；完成後確認 manifest 以外的內容與排版時相同。
 - 資料雜湊的排除範圍必須與各容器的 manifest 位置完全相同（c2pa-rs 的要求）：RIFF 是區塊標頭加內容、不含奇數長度的補齊位元組；GIF 是整個延伸區塊；TIFF 是標籤指向的資料；SVG 是 Base64 文字；ID3 是 GEOB 的資料；PDF 是串流內容。排除範圍以外還有其他範圍時，驗證結果另列 `*.additionalExclusionsPresent`。
 
@@ -75,6 +75,8 @@
 
 每個簽章都以憑證公鑰檢查，卡片或服務用錯金鑰會在寫入前發現。
 
+P-384、P-521 與 ML-DSA 金鑰（目前只有 PKCS#12 與系統金鑰會有）只能簽 C2PA：`DocumentSigner.signCose` 直接產生 COSE 簽章（ECDSA 為原始 r||s），其他格式（PDF、CMS、XML 等）以 `core_key_c2pa_only` 拒絕，金鑰清單也標示「只能簽 C2PA」。簽章依序試金鑰本身的 provider、系統預設與 BouncyCastle，簽完以 BouncyCastle 驗章。
+
 ### CAWG 身分聲明
 
 - `sig_type` 為 `cawg.x509.cose`，`signer_payload` 列出 `c2pa.hash.data`、動作、成分與訓練宣告的 hashed URI，角色預設 `cawg.creator`。
@@ -97,7 +99,7 @@
 
 ### 1.1 C2PA 2.5 的驗證規則與新宣告（`C2paValidation`）
 
-2026-12-03 依 C2PA 2.5（2.3、2.4 的新增一併）補上，不需金鑰、不連網；外部資料一律不下載。
+2026-12-03 依 C2PA 2.5（2.3、2.4 的新增一併）補上，不需金鑰、不連網；外部資料只在使用者要求時下載（1.3 節）。
 
 - 宣告清單（14.10.4.1）：claim 的 hashed URI 必須指向同一份 manifest（`assertion.outsideManifest`）；後續 claim 的 `redacted_assertions` 遮蔽的宣告不比對雜湊（`assertion.redacted` 資訊；只採信作用中 manifest 與其成分鏈上、claim 簽章有效的 claim，且只能遮蔽它自己成分鏈上較早的 manifest，成分以 hashed URI 比對 manifest 雜湊，較早或未簽章的 claim 無法遮蔽較後面的宣告），但遮蔽動作宣告（`assertion.action.redacted`）或硬綁定（`assertion.hardBinding.redacted`）為失敗；claim 遮蔽自己的宣告為 `assertion.selfRedacted`；store 有 claim 沒列的宣告為 `assertion.undeclared`；`c2pa.` 宣告的 CBOR／JSON 不合格為 `assertion.cbor.invalid`／`assertion.json.invalid`；雜湊演算法只接受 sha256、sha384、sha512（`algorithm.unsupported`）；宣告中繼資料 `processStart` 晚於 `processEnd` 為 `assertion.metadata.malformed`。
 - 標準 manifest（14.10.1.2）：沒有硬綁定為 `claim.hardBindings.missing`，非作用中 manifest 有多個硬綁定為 `assertion.multipleHardBindings`，多個 `parentOf` 成分為 `manifest.multipleParents`；claim v2 必須有動作宣告（`claim.actions.missing`），`c2pa.created`／`c2pa.opened` 在第一個 created 與 gathered 動作宣告中合計恰好一次。
@@ -122,6 +124,16 @@
 - 結果：`DocumentReport.c2pa.live`（`C2paLiveInfo`）列出串流 ID、使用的方式、session key 數量與每個部分（初始化區段與各段）的狀態代碼（`livevideo.assertion.invalid`、`continuityMethod.invalid`、`init.invalid`、`manifest.invalid`、`segment.invalid`、`sessionkey.invalid`）；主要的簽章資訊取自初始化區段，任何一段失敗時簽章判定為完整性失敗；各部分的簽署憑證中信任最低或已失效者決定整份的信任與憑證有效性（並列出該簽署者），各部分以不同憑證簽署時加註。
 - 簽署（`C2paLive.sign`）：初始化區段簽一般 manifest（CAWG 身分與時戳只放在這裡），VSI 時另加 `c2pa.session-keys`；session key 是每次新產生的 P-256（ES256）臨時金鑰，`kid` 為 COSE 金鑰 SHA-256 的前 16 位元組，預設有效 24 小時。VSI 先以最終大小的佔位 `emsg` 插在第一個 `moof` 前，算好雜湊後原地寫回，大小不變。每段的 manifest 不加身分與時戳。用了 `tfhd` base_data_offset 或有 `mfra` 的串流拒絕簽署（插入盒子後絕對位移會失效）；再次簽署會先移除舊的 VSI `emsg`。App 的簽署選項對 MP4、M4V、M4A、M4S、MOV、CMFV、CMFA 提供「直播串流」（關、逐段 manifest、VSI、兩者），結果另存為一個串接的檔案；一次匯入多個區段檔時自動合成一個串流檔。
 
+### 1.3 外部資料的下載與比對（`C2paExternal`、`C2paSecureFetch`，C2PA 2.5 14.10.5）
+
+規格 16.6.7 建議驗證時不要下載雲端資料，14.10.5.1 也說下載是可選的，所以一般檢查不連網，只列出可下載的參照數；使用者在檔案的「外部資料」區塊按「下載並比對」後，這個檔案之後每次檢查都會下載（`StoredFile.fetchExternal`），可隨時停止。
+
+- 下載對象：已驗證通過（沒有完整性失敗）的 manifest 中，`c2pa.cloud-data` 的 location、有雜湊的 `c2pa.external-reference`、`c2pa.linked-resource-integrity` 的 `externalResources`，以及其他 `c2pa.`／`cawg.` 宣告裡帶雜湊的外部 URL（hashed_ext_uri，例如成分的 `data`）。每個檔案最多 32 次下載，超過的連結資源列為 `skipped`。
+- 比對（14.10.5.2）：依序比大小（`size`，雲端資料沒有時用宣告的 `size`）、媒體類型（`Content-Type` 去掉參數後與 `dc:format` 比，雲端資料預設 `application/jumbf`）、演算法（hashed_ext_uri 必須有 `alg`，14.4.3）與雜湊。JUMBF 資料（宣告為 `application/jumbf`、`application/c2pa`，或沒宣告而內容正好是一個 JUMBF 盒）依 9.4.2.3 只雜湊盒子內容（不含標頭），其他資料雜湊整個內容；標準方式不符時另試另一種，符合時仍算 match 但說明寫明是非標準算法。雲端資料下載後盒子標籤必須等於宣告的 `label`（不符為 `assertion.cloud-data.labelMismatch`，claim 無效），並依 14.10.5.1 當成內嵌宣告再檢查（CBOR／JSON、中繼資料時間、hashed URI、時戳與替代內容規則），失敗也使 claim 無效。
+- 狀態代碼：雲端資料、外部參照與其他 hashed_ext_uri 成功為 `assertion.hashedURI.match`，大小、類型或雜湊不符為 `assertion.hashedURI.mismatch`（外部參照的雜湊不符為 `assertion.external-reference.hashMismatch`，標籤不符為 `labelMismatch`），下載不到為資訊 `assertion.inaccessible`；連結資源為 `match`，或資訊 `inaccessible`、`sizeMismatch`、`formatMismatch`、`hashMismatch`，取代原本的 `skipped`。每個結果都帶 `resourceUrl`。除了上述使 claim 無效的兩種，下載結果不改變 manifest 的判定（14.10.5.1）。
+- 下載的安全措施（14.10.5.3，自己的 HTTP/1.1 客戶端以便逐項控制）：只接受 https、拒絕 userinfo；不送 Cookie、Authorization 與客戶端憑證；解析出的每個位址先過位址政策（拒絕迴路、鏈路本地、私有、ULA、CGNAT、文件與測試用、多點傳送、保留位址，以及 IPv4 對應、NAT64、6to4 位址內嵌的這類 IPv4），直接連到通過的位址並確認連上的就是它才送出請求；TLS 帶 SNI 並核對憑證的主機名稱；最多 5 次轉址、不轉到 http，轉址目標同樣檢查；去除 chunked 與 gzip、deflate、br 內容編碼（最多兩層）；以 `size` 為解碼後上限（沒有時 64 MB），另有編碼前上限，整個操作一個 30 秒期限。不經代理，主機名稱交給系統解析。
+- 直播 `manifestUri`（15.5.5）：VSI 的 `kid` 找不到 session key 且帶 `manifestUri` 時，同一個 URI 只下載一次，以同樣的程序比對（成功 `assertion.hashedURI.match`、下載不到資訊 `manifest.inaccessible`、不符 `assertion.hashedURI.mismatch`），讀成 manifest store 後以初始化區段為資產做一般驗證，有效時載入它的 session key，並成為之後區段 `manifestId` 對照的 manifest。沒要求下載時，報告列出需要的 URI（`C2paLiveInfo.manifestUris`），App 提示可下載。
+
 ## 2. CAWG 驗證（`CawgIdentities`）
 
 依 CAWG 1.3 第 8 章，狀態代碼照規格原文，`url` 為身分聲明的標籤。
@@ -144,6 +156,8 @@
 
 `test-servers` 的 `C2paValidationTest`：以手工組成的 store 驗 C2PA 2.5 規則（缺動作、開始動作位置、時間範圍、opened 的成分與清單位置、浮水印動作缺軟綁定、relatedAssertions、未宣告、CBOR 不合格、中繼資料時間、時戳宣告、外部參照、連結資源的 skipped／notCreated／`..`／缺 alg），AI 揭露與永續資料的讀取，ML-DSA-44 claim 簽章驗證通過，ESP256 搭 P-384 金鑰不通過，後續簽章有效的 claim 可遮蔽成分的宣告、簽章無效或較早的 claim 不能遮蔽。
 
+`test-servers` 的 `C2paExternalTest`：找出各種外部參照；雲端資料、外部參照、連結資源與成分資料的比對（相符、下載不到、類型不符、大小不符與超過 `size` 不讀完、雜湊不符、外部參照的 `hashMismatch`、雲端資料預設類型、標籤不符使 claim 無效、超過下載次數列為 skipped、非標準雜湊方式）；只從通過的 manifest 下載並取代 `skipped`；位址政策；本機 HTTPS 伺服器上的下載（Content-Length、chunked、gzip、轉址、轉址迴圈、轉到 http、http 與 userinfo、超過上限與 gzip 炸彈、未經允許的迴路位址、憑證不符主機名稱）。`C2paLiveTest` 另驗 `manifestUri`：沒要求時列出 URI 且區段失敗，要求時下載一次後全部通過，內容不符與下載不到的代碼。
+
 `test-servers` 的 `C2paContainers25Test`：C2PA 2.5 新增容器的簽驗往返、竄改、移除 store 與再次簽署（HTML、TTML、Python、Markdown front matter（CRLF）、JavaScript、CSS、WebVTT、純文字、MIDI format 0 與 1、兩條交錯位元流的 Ogg 與每頁 CRC、Parquet（保留其他 metadata、加密 footer 改外部清單）、ONNX、SafeTensors（對齊、保留 `__metadata__`、長度欄位不符）、BlockFact、WARC（未壓縮、逐筆 gzip、整檔 gzip、新增記錄、重複 ID 改外部清單））；只附加文字以規格測試向量（`alpha\nbravo\n` 的區段雜湊）、第二個檢查點的 `predecessorSentinel`、CRLF、JSON Lines、檔尾追加、改動第一段與檢查點行；非結構化文字的雜湊是 NFC 形式且包裝長度符合 3 + (13 + M) × 4 + 6；HTML 的 `<link>` 外部 store 加註；檢查畫面讀出 HTML、log、WARC 的 claim 簽章與綁定。
 
 `test-servers` 的 `C2paLiveTest`：以合成的 CMAF 串流（初始化區段加三段）驗逐段 manifest、VSI 與兩者的簽驗往返；整個檔案、單一區段與分開檔案合成；竄改一段（只有該段失敗）、移除一段（下一段 `segment.invalid`）、調換順序（`assertion.invalid`）、VSI 的重播與無初始化區段、再次簽署取代 `emsg`；初始化區段含 `mdat`；以 c2pa-rs 的寫法（Ed25519 session key、`emsg` 在 `styp` 前、排除位移 12 與規格的 0）組成的串流通過，`signerBinding` 簽的是別張憑證時不採用該 key。
@@ -152,4 +166,4 @@
 
 ## 5. 未做
 
-SynthID 的像素偵測；直播媒體的 Enhanced RTMP 傳輸與 VSI 的 `manifestUri` 下載；只附加文字以外部 URI 指向的檢查點（只讀內嵌形式，外部的不下載，之前的內容列為未檢查）；外部資料（雲端資料、外部參照、連結資源）的下載與比對；ESP 與 ML-DSA 的簽署（只驗證）；字型（C2PA 附錄 A 的 OpenType 方式尚無參考實作）；簽署 BMFF 的 Merkle 樹（只驗證）；更新 manifest 用於 ZIP 集合雜湊與 TIFF／PDF 資料雜湊。直播串流、C2PA 2.5 新增的容器、2.2 的新容器、更新 manifest、壓縮 manifest 與多部分資產雜湊與錢包發行的身分彙整簽出的檔案除 c2pa-rs 樣本外尚未以 c2pa-rs 交叉檢查（本次環境無法安裝 c2pa-python），列為實機項目。
+SynthID 的像素偵測；直播媒體的 Enhanced RTMP 傳輸；只附加文字以外部 URI 指向的檢查點（只讀內嵌形式，外部的不下載，之前的內容列為未檢查）；HTML `<link>` 等外部 manifest store 與連結資源的 `relativeResources`（沒有可靠的基準位置，維持 skipped）的下載；字型（C2PA 附錄 A 的 OpenType 方式尚無參考實作）；簽署 BMFF 的 Merkle 樹（只驗證）；更新 manifest 用於 ZIP 集合雜湊與 TIFF／PDF 資料雜湊。直播串流、C2PA 2.5 新增的容器、2.2 的新容器、更新 manifest、壓縮 manifest 與多部分資產雜湊與錢包發行的身分彙整簽出的檔案除 c2pa-rs 樣本外尚未以 c2pa-rs 交叉檢查（本次環境無法安裝 c2pa-python），列為實機項目。

@@ -1,5 +1,6 @@
 package diw.wallet.app
 
+import diw.wallet.core.document.c2pa.secureExternalFetch
 import diw.wallet.app.res.*
 import diw.wallet.app.res.Res
 import diw.wallet.core.i18n.CoreText
@@ -245,6 +246,11 @@ data class StoredFile(
     val signatureValidation: ValidationData? = null,
     /** A zkPDF proof request exported for the desktop wallet, waiting for its proof file. */
     val zkPdfPending: ZkPdfPending? = null,
+    /**
+     * The user asked to download the external data of this file's content credentials (C2PA 14.10.5) and the
+     * manifests its live segments name (manifestUri): each check of the file downloads them again.
+     */
+    val fetchExternal: Boolean = false,
 )
 
 /**
@@ -874,7 +880,8 @@ class FilesModel(private val model: WalletModel) {
     /** Checks the file again with the current time and trust anchors and stores the new report. */
     suspend fun refreshed(f: StoredFile): StoredFile {
         val data = data(f.id)
-        val report = DocumentInspector.inspect(data, f.name, trustSource, f.contentId?.let { data(it) }, related = relatedFor(data))
+        val external = if ((file(f.id) ?: f).fetchExternal) secureExternalFetch() else null
+        val report = DocumentInspector.inspect(data, f.name, trustSource, f.contentId?.let { data(it) }, related = relatedFor(data), externalData = external)
         // Apply the report to the latest copy so changes made meanwhile (a new time stamp) are kept; the time stamps
         // are checked again too, since the trusted authorities may have changed.
         val latest = file(f.id) ?: f
@@ -1205,6 +1212,16 @@ class FilesModel(private val model: WalletModel) {
 
     /** Checks the file again with the current trust anchors. */
     fun reinspect(f: StoredFile) = run(tr(Res.string.step_recheck)) { refreshed(f) }
+
+    /**
+     * Turns the download of [f]'s external content credential data on or off (C2PA 14.10.5: only at the user's
+     * request) and checks the file again.
+     */
+    fun setFetchExternal(f: StoredFile, on: Boolean) = run(tr(if (on) Res.string.step_c2pa_external else Res.string.step_recheck)) {
+        val latest = (file(f.id) ?: f).copy(fetchExternal = on)
+        save(latest)
+        refreshed(latest)
+    }
 
     /** Pairs a detached signature (.p7s) with the file it signs and checks it again. */
     fun attachContent(signature: StoredFile, content: StoredFile) = run(tr(Res.string.step_check_detached)) {

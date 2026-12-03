@@ -7,6 +7,10 @@ import diw.wallet.core.document.DocumentVerdict
 import diw.wallet.core.document.c2pa.C2paAuthoring
 import diw.wallet.core.document.c2pa.C2paBmff
 import diw.wallet.core.document.c2pa.C2paCbor
+import diw.wallet.core.document.c2pa.C2paContainers
+import diw.wallet.core.document.c2pa.C2paFetch
+import diw.wallet.core.document.c2pa.C2paFetchException
+import diw.wallet.core.document.c2pa.C2paFetched
 import diw.wallet.core.document.c2pa.C2paLive
 import diw.wallet.core.document.c2pa.C2paLiveInfo
 import diw.wallet.core.document.c2pa.C2paLiveMethod
@@ -309,13 +313,14 @@ class C2paLiveTest {
     private suspend fun edSign(key: EcPrivateKey, data: ByteArray) = Crypto.sign(key, Algorithm.EDDSA, data).toCoseEncoded()
 
     /** A c2pa-rs style VSI segment: the emsg box ahead of styp, a BMFF hash with only the emsg exclusion at [offset]. */
-    private suspend fun rsSegment(seg: ByteArray, key: EcPrivateKey, kid: ByteArray, seq: Long, manifestId: String, offset: Long): ByteArray {
+    private suspend fun rsSegment(seg: ByteArray, key: EcPrivateKey, kid: ByteArray, seq: Long, manifestId: String, offset: Long, manifestUri: ByteArray? = null): ByteArray {
         val exclusion = C2paBmff.Exclusion("/emsg", data = listOf(C2paBmff.DataMatch(offset, C2paLive.VSI_SCHEME.encodeToByteArray())))
         suspend fun emsg(hash: ByteArray): ByteArray {
-            val info = C2paCbor.map(listOf(
+            val info = C2paCbor.map(listOfNotNull(
                 "sequenceNumber" to C2paCbor.int(seq),
                 "bmffHash" to C2paBmff.assertionCbor(hash, exclusions = listOf(exclusion)),
                 "manifestId" to C2paCbor.tstr(manifestId),
+                manifestUri?.let { "manifestUri" to it },
             ))
             val prot = C2paCbor.rawMap(listOf(C2paCbor.int(1) to C2paCbor.int(-8), C2paCbor.tstr("iat") to C2paCbor.int(Clock.System.now().epochSeconds)))
             val cose = C2paCbor.tag(18, C2paCbor.array(listOf(C2paCbor.bstr(prot), C2paCbor.rawMap(listOf(C2paCbor.int(4) to C2paCbor.bstr(kid))),
@@ -372,6 +377,66 @@ class C2paLiveTest {
         assertTrue("livevideo.sessionkey.invalid" in codes(info, 0), "${codes(info, 0)}")
         assertTrue("livevideo.segment.invalid" in codes(info, 1), "${codes(info, 1)}")
         assertEquals(0, info.sessionKeys)
+    }
+
+    /** Session keys of [session] under [kid], bound to the main signer's certificate. */
+    private suspend fun sessionKeys(session: EcPrivateKey, kid: ByteArray): ByteArray {
+        val prot = C2paCbor.rawMap(listOf(C2paCbor.int(1) to C2paCbor.int(-8)))
+        val binding = C2paCbor.tag(18, C2paCbor.array(listOf(C2paCbor.bstr(prot), C2paCbor.rawMap(emptyList()), C2paCbor.NULL,
+            C2paCbor.bstr(edSign(session, C2paManifests.toBeSigned(prot, C2paCbor.bstr(main.second.encoded)))))))
+        return C2paCbor.map(listOf("keys" to C2paCbor.array(listOf(C2paCbor.map(listOf(
+            "key" to ed25519CoseKey(session, kid),
+            "minSequenceNumber" to C2paCbor.int(1),
+            "createdAt" to C2paCbor.tag(0, C2paCbor.tstr(Instant.fromEpochSeconds(Clock.System.now().epochSeconds - 60).toString())),
+            "validityPeriod" to C2paCbor.int(3900),
+            "signerBinding" to binding,
+        ))))))
+    }
+
+    @Test
+    fun manifestUriIsRetrievedOnRequest() = runBlocking<Unit> {
+        // The stream starts with key_001 in the initialization segment's manifest; the segments are signed with key_002,
+        // whose manifest is only at the manifestUri they name (C2PA 15.5.5).
+        val first = Crypto.createEcPrivateKey(EcCurve.ED25519)
+        val second = Crypto.createEcPrivateKey(EcCurve.ED25519)
+        val initOut = C2paWriter.sign(init(), request().copy(extraAssertions = listOf(C2paLive.SESSION_KEYS_LABEL to sessionKeys(first, "key_001".encodeToByteArray()))), signer, null, null, "video/mp4")
+        val hosted = C2paWriter.sign(init(), request().copy(extraAssertions = listOf(C2paLive.SESSION_KEYS_LABEL to sessionKeys(second, "key_002".encodeToByteArray()))), signer, null, null, "video/mp4")
+        val store = assertNotNull(C2paContainers.locate(hosted.bytes)).jumbf
+        val url = "https://live.example/manifests/2.c2pa"
+        val uri = C2paCbor.map(listOf("url" to C2paCbor.tstr(url), "alg" to C2paCbor.tstr("sha256"),
+            "hash" to C2paCbor.bstr(java.security.MessageDigest.getInstance("SHA-256").digest(store.copyOfRange(8, store.size))),
+            "dc:format" to C2paCbor.tstr("application/c2pa"), "size" to C2paCbor.int(store.size.toLong())))
+        val segs = (1L..3L).map { rsSegment(segment(it), second, "key_002".encodeToByteArray(), it, hosted.manifestLabel, 12, uri) }
+        val bytes = C2paCbor.concat(listOf(initOut.bytes) + segs)
+
+        // Not asked: the segments fail for want of the key, and the URI is offered.
+        val offline = live(inspect(bytes))
+        assertEquals(listOf(url), offline.manifestUris)
+        assertTrue("livevideo.segment.invalid" in codes(offline, 1), "${codes(offline, 1)}")
+
+        // Asked: the manifest store is retrieved once, compared and validated, and its key serves every segment.
+        var calls = 0
+        val fetch = C2paFetch { u, max ->
+            calls++
+            assertEquals(url, u)
+            assertTrue(max >= store.size)
+            C2paFetched(store, "application/c2pa")
+        }
+        val online = live(DocumentInspector.inspect(bytes, "live.mp4", trust, null, Clock.System.now(), externalData = fetch))
+        assertAllPass(online, "manifestUri")
+        assertEquals(1, calls)
+        assertEquals(2, online.sessionKeys)
+        assertTrue(online.retrieved)
+        assertTrue(online.parts[1].statuses.any { it.code == "assertion.hashedURI.match" && it.resourceUrl == url }, "${online.parts[1].statuses}")
+
+        // A store that is not the one hashed: a mismatch, and the segments still fail.
+        val tampered = store.copyOf().also { it[it.size - 1] = (it[it.size - 1] + 1).toByte() }
+        val bad = live(DocumentInspector.inspect(bytes, "live.mp4", trust, null, Clock.System.now(), externalData = { _, _ -> C2paFetched(tampered, "application/c2pa") }))
+        assertTrue("assertion.hashedURI.mismatch" in codes(bad, 1), "${codes(bad, 1)}")
+        assertTrue("livevideo.segment.invalid" in codes(bad, 2), "${codes(bad, 2)}")
+        // Unreachable: manifest.inaccessible, informational.
+        val down = live(DocumentInspector.inspect(bytes, "live.mp4", trust, null, Clock.System.now(), externalData = { _, _ -> throw C2paFetchException("offline") }))
+        assertTrue(down.parts[1].statuses.any { it.code == "manifest.inaccessible" && it.informational }, "${down.parts[1].statuses}")
     }
 
     private operator fun org.multipaz.cbor.DataItem.get(key: String): org.multipaz.cbor.DataItem =

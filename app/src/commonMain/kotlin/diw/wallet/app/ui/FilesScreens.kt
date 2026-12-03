@@ -1894,7 +1894,43 @@ private fun C2paSection(model: WalletModel, f: StoredFile, c: C2paInfo) {
             }
         }
     }
+    C2paExternalSection(model, f, c)
     c.live?.let { C2paLiveSection(f, it) }
+}
+
+/**
+ * External data of the content credentials (C2PA 14.10.5: cloud data, hashed external references, linked resources)
+ * and the manifests live segments name (manifestUri): downloaded and compared only when the user turns it on.
+ */
+@Composable
+private fun C2paExternalSection(model: WalletModel, f: StoredFile, c: C2paInfo) {
+    val refs = c.manifests.sumOf { it.externalData }
+    val uris = c.live?.manifestUris.orEmpty().size
+    val results = c.manifests.flatMap { it.external.orEmpty() }
+    if (refs == 0 && uris == 0 && !f.fetchExternal) return
+    val busy by model.files.busy.collectAsState()
+    CollapsibleSection(stringResource(Res.string.c2pa_external_title), results.size, initiallyExpanded = f.fetchExternal, key = "c2pa-ext-${f.id}") {
+        if (refs > 0) Text(stringResource(Res.string.c2pa_external_text, refs), style = MaterialTheme.typography.bodySmall)
+        if (uris > 0) Text(stringResource(Res.string.c2pa_live_remote_text, uris), style = MaterialTheme.typography.bodySmall)
+        if (f.fetchExternal && results.isNotEmpty()) {
+            val match = results.count { it.success }
+            val unreachable = results.count { it.code.endsWith("inaccessible") || it.code.endsWith(".skipped") }
+            val bad = results.size - match - unreachable
+            VerdictPill(
+                when { bad > 0 -> Verdict.FAIL; unreachable > 0 -> Verdict.CAUTION; else -> Verdict.PASS },
+                if (bad == 0 && unreachable == 0) stringResource(Res.string.c2pa_external_ok) else stringResource(Res.string.c2pa_external_result, match, bad, unreachable),
+            )
+            results.forEach { StatusLine(it) }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!f.fetchExternal) {
+                OutlinedButton(onClick = { model.files.setFetchExternal(f, true) }, enabled = busy == null) { Text(stringResource(Res.string.c2pa_external_fetch)) }
+            } else {
+                OutlinedButton(onClick = { model.files.reinspect(f) }, enabled = busy == null) { Text(stringResource(Res.string.c2pa_external_again)) }
+                TextButton(onClick = { model.files.setFetchExternal(f, false) }, enabled = busy == null) { Text(stringResource(Res.string.c2pa_external_stop)) }
+            }
+        }
+    }
 }
 
 /**

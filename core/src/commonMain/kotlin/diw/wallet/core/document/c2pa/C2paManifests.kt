@@ -152,6 +152,13 @@ data class C2paManifestInfo(
     val allActionsIncluded: Boolean? = null,
     /** AI disclosure, sustainability, repository receipt, external reference, linked resource and cloud data assertions. */
     val declarations: List<C2paDeclaration> = emptyList(),
+    /**
+     * References to external data retrieved only when the user asks (C2PA 14.10.5): cloud data, hashed external
+     * references, linked resources and the other hashed_ext_uri of standard assertions.
+     */
+    val externalData: Int = 0,
+    /** The results of retrieving them (C2PA 14.10.5.2), or null when they were not retrieved. */
+    val external: List<C2paStatus>? = null,
 )
 
 /** The content credentials of a file: every manifest of its store, the active one first. */
@@ -295,6 +302,10 @@ object C2paManifests {
     /** The active manifest of a store's JUMBF bytes (an earlier checkpoint of an append-only text file), or null. */
     internal fun activeOf(jumbf: ByteArray): C2paManifest? =
         root(jumbf)?.children.orEmpty().mapNotNull { m -> runCatching { manifest(m) }.getOrNull() }.lastOrNull()
+
+    /** [bytes] as exactly one JUMBF superbox (retrieved external data, C2PA 14.10.5), or null when it is not one. */
+    fun jumbfBox(bytes: ByteArray): JumbfSuperbox? = runCatching { superboxes(bytes, 0, bytes.size, null) }.getOrNull()
+        ?.singleOrNull()?.takeIf { it.rawBytes.size == bytes.size }
 
     private fun root(jumbf: ByteArray): JumbfSuperbox? =
         runCatching { superboxes(jumbf, 0, jumbf.size, Budget(MAX_DECOMPRESSED.toLong())) }.getOrNull()?.firstOrNull { it.label == "c2pa" || it.uuid == STORE_UUID }

@@ -20,8 +20,8 @@ import kotlin.time.Instant
  * must and may not have, redactions, undeclared assertions, well-formed CBOR and JSON, assertion metadata times,
  * the actions rules (created and opened, ingredients, redactions, related assertions, watermarks), references by
  * hashed URI, and the structure of the cloud data, external reference, linked resource integrity, time stamp and
- * alternative content representation assertions. External data is never fetched: linked resources are reported as
- * skipped. The hashed URIs of the claim and the hard binding are checked by [C2paManifests.assertionStatuses] and
+ * alternative content representation assertions. External data is not fetched here: linked resources are reported as
+ * skipped until the user asks [C2paExternal] to retrieve them. The hashed URIs of the claim and the hard binding are checked by [C2paManifests.assertionStatuses] and
  * [C2paBindings].
  */
 object C2paValidation {
@@ -140,6 +140,29 @@ object C2paValidation {
             item?.let { out += ctx.metadata(label, it) }
             if (label.startsWith("c2pa.") && item != null) out += ctx.references(label, item)
         }
+        return out
+    }
+
+    /**
+     * An assertion retrieved for a cloud data assertion of [m], checked as if it were embedded (14.10.5.1): well-formed
+     * CBOR or JSON, its metadata times, its references by hashed URI, and the time stamp and alternative content
+     * representation rules.
+     */
+    fun retrieved(store: C2paStore, m: C2paManifest, box: JumbfSuperbox, verified: Set<String>): List<C2paStatus> {
+        val ctx = Context(store, m, redactions(store, verified))
+        val label = box.label ?: return emptyList()
+        val cbor = box.content("cbor")
+        val json = box.content("json")
+        if (cbor != null && runCatching { Cbor.decode(cbor) }.isFailure) return listOf(ctx.fail("assertion.cbor.invalid", label, ct("core_c2pa_cbor_invalid", label)))
+        if (json != null && runCatching { DiwJson.parseToJsonElement(json.decodeToString()) }.isFailure) return listOf(ctx.fail("assertion.json.invalid", label, ct("core_c2pa_json_invalid", label)))
+        val item = ctx.cbor(box)
+        val out = ArrayList<C2paStatus>()
+        when (base(label)) {
+            "c2pa.time-stamp" -> out += ctx.timeStamp(label, item)
+            "c2pa.alternative-content-representation" -> out += ctx.alternative(label, item, false)
+        }
+        item?.let { out += ctx.metadata(label, it) }
+        if (label.startsWith("c2pa.") && item != null) out += ctx.references(label, item)
         return out
     }
 
@@ -363,7 +386,7 @@ object C2paValidation {
             return if (start > end) listOf(fail("assertion.metadata.malformed", label, ct("core_c2pa_process_order", label))) else emptyList()
         }
 
-        /** c2pa.cloud-data (14.10.4.2.1); the location is not fetched. */
+        /** c2pa.cloud-data (14.10.4.2.1); the location is retrieved only on request ([C2paExternal]). */
         fun cloudData(label: String, item: DataItem?): List<C2paStatus> {
             val target = text(item, "label")
             if (item == null || target == null || item.getOrNullAny("size") == null || item.getOrNullAny("location") == null) {
@@ -378,7 +401,7 @@ object C2paValidation {
             }
         }
 
-        /** c2pa.external-reference (14.10.4.2.2); the location is not fetched. */
+        /** c2pa.external-reference (14.10.4.2.2); the location is retrieved only on request ([C2paExternal]). */
         fun externalReference(label: String, item: DataItem?): List<C2paStatus> {
             val location = item?.getOrNullAny("location")
             if (location == null || text(location, "url") == null) return listOf(fail("assertion.external-reference.malformed", label, ct("core_c2pa_external_url")))
@@ -392,7 +415,7 @@ object C2paValidation {
 
         /**
          * c2pa.linked-resource-integrity (14.10.4.2.3): in created_assertions, one of the two shapes, every entry complete,
-         * no ".." segment in a relative URI. Each well-formed entry is reported as skipped: the wallet does not fetch it.
+         * no ".." segment in a relative URI. Each well-formed entry is reported as skipped until [C2paExternal] retrieves it.
          */
         fun linkedResources(label: String, item: DataItem?): List<C2paStatus> {
             val out = ArrayList<C2paStatus>()

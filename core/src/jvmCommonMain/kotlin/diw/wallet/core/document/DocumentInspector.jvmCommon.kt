@@ -4,6 +4,8 @@ import diw.wallet.core.i18n.ct
 import diw.wallet.core.i18n.CoreText
 import diw.wallet.core.document.c2pa.AiProvenanceReader
 import diw.wallet.core.document.c2pa.C2paContainers
+import diw.wallet.core.document.c2pa.C2paExternal
+import diw.wallet.core.document.c2pa.C2paFetch
 import diw.wallet.core.document.c2pa.C2paLive
 import diw.wallet.core.document.c2pa.C2paManifests
 import diw.wallet.core.document.c2pa.C2paStore
@@ -49,6 +51,7 @@ actual object DocumentInspector {
         detachedContent: ByteArray?,
         now: Instant,
         related: Map<String, ByteArray>,
+        externalData: C2paFetch?,
     ): DocumentReport {
         val pki = PkiSupport(trust)
         val checks = CmsChecks(pki)
@@ -67,13 +70,13 @@ actual object DocumentInspector {
                 DocumentFormat.EMRTD -> MrtdInspection.inspect(data, base, checks, pki, now)
                 DocumentFormat.OPENPGP -> OpenPgpInspection.inspect(data, detachedContent, base, trust, now)
                 DocumentFormat.OFFICE -> base.copy(format = DocumentFormat.OFFICE, notes = officeNotes(data, fileName))
-                DocumentFormat.IMAGE -> contentCredentials(data, base.copy(format = DocumentFormat.IMAGE, notes = listOfNotNull(imageNote(data))), pki, checks, trust, now)
-                else -> if (C2paManifests.isSidecar(data)) contentCredentials(data, base.copy(format = format), pki, checks, trust, now, detachedContent)
+                DocumentFormat.IMAGE -> contentCredentials(data, base.copy(format = DocumentFormat.IMAGE, notes = listOfNotNull(imageNote(data))), pki, checks, trust, now, external = externalData)
+                else -> if (C2paManifests.isSidecar(data)) contentCredentials(data, base.copy(format = format), pki, checks, trust, now, detachedContent, externalData)
                     else base.copy(format = format, notes = listOfNotNull(certificateNote(data)))
             }.let { r ->
                 // Other containers of C2PA (PDF, ZIP and Office files, SVG, audio and video): the store next to the
                 // format's own findings, with the claim signature after the document's signatures.
-                if (r.c2pa == null && format != DocumentFormat.IMAGE && C2paContainers.detect(data) != null) contentCredentials(data, r, pki, checks, trust, now) else r
+                if (r.c2pa == null && format != DocumentFormat.IMAGE && C2paContainers.detect(data) != null) contentCredentials(data, r, pki, checks, trust, now, external = externalData) else r
             }
             if (decodedNote != null) report.copy(notes = listOf(decodedNote) + report.notes) else report
         } catch (e: Exception) {
@@ -202,11 +205,12 @@ actual object DocumentInspector {
         b: ByteArray, report: DocumentReport, pki: PkiSupport, checks: CmsChecks, trust: DocumentTrustSource, now: Instant,
         /** The file a sidecar manifest was made for, when the holder has it: the data hash is checked over it. */
         sidecarAsset: ByteArray? = null,
+        external: C2paFetch? = null,
     ): DocumentReport {
         // A live media stream (an initialization segment and media segments, or one segment): every part is checked.
         val stream = if (sidecarAsset != null) null else runCatching { C2paLive.split(b) }.getOrNull()?.takeIf { C2paLive.isLive(it) }
         if (stream != null) {
-            val (info, signature) = C2paLiveInspection(pki, checks, trust).inspect(stream, now)
+            val (info, signature) = C2paLiveInspection(pki, checks, trust).inspect(stream, now, external)
             val live = info.live!!
             val note = ct("core_c2pa_live_present", live.parts.count { !it.init }, live.failedParts)
             val problems = if (signature == null && live.failedParts > 0) listOf(ct("core_c2pa_live_failed", live.failedParts, live.parts.size)) else emptyList()
@@ -223,7 +227,14 @@ actual object DocumentInspector {
             val ai = if (report.format == DocumentFormat.IMAGE) runCatching { AiProvenanceReader.read(b, null) }.getOrNull() else null
             return report.copy(aiProvenance = ai)
         }
-        val (info, signature) = C2paSignatures(pki, checks, trust).inspect(store, now)
+        val (checked, checkedSignature) = C2paSignatures(pki, checks, trust).inspect(store, now)
+        val info = C2paExternal.apply(store, checked, external)
+        // Retrieved cloud data that does not match its label or fails as an embedded assertion rejects the claim.
+        val before = checked.manifests.firstOrNull { it.active }?.statuses.orEmpty().toSet()
+        val rejected = info.manifests.firstOrNull { it.active }?.statuses.orEmpty().any { it.failsIntegrity && it !in before }
+        val signature = if (rejected && checkedSignature != null) {
+            checkedSignature.copy(integrity = Check.FAIL, problems = checkedSignature.problems + ct("core_c2pa_ext_rejected"))
+        } else checkedSignature
         val signed = info.manifests.filter { m -> m.statuses.any { it.code == "claimSignature.validated" } }.map { it.label }.toSet()
         val ai = runCatching { AiProvenanceReader.read(store.asset, store, signed) }.getOrNull()
         val note = ct("core_c2pa_present", info.manifests.size, store.container)

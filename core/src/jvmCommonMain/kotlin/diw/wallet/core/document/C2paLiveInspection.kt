@@ -1,6 +1,11 @@
 package diw.wallet.core.document
 
+import diw.wallet.core.document.c2pa.C2paExternal
+import diw.wallet.core.document.c2pa.C2paExternalRef
+import diw.wallet.core.document.c2pa.C2paFetch
 import diw.wallet.core.document.c2pa.C2paFormat
+import diw.wallet.core.document.c2pa.C2paStatus
+import diw.wallet.core.document.c2pa.C2paStore
 import diw.wallet.core.document.c2pa.C2paInfo
 import diw.wallet.core.document.c2pa.C2paLive
 import diw.wallet.core.document.c2pa.C2paManifests
@@ -17,12 +22,10 @@ import kotlin.time.Instant
 internal class C2paLiveInspection(pki: PkiSupport, checks: CmsChecks, trust: DocumentTrustSource) {
     private val signatures = C2paSignatures(pki, checks, trust)
 
-    suspend fun inspect(stream: C2paLive.Stream, now: Instant): Pair<C2paInfo, SignatureInfo?> {
-        val validator = C2paLive.Validator(now)
+    suspend fun inspect(stream: C2paLive.Stream, now: Instant, external: C2paFetch? = null): Pair<C2paInfo, SignatureInfo?> {
         var main: Pair<C2paInfo, SignatureInfo?>? = null
         val parts = ArrayList<SignatureInfo>()
-        suspend fun check(bytes: ByteArray): C2paLive.ManifestCheck? {
-            val store = runCatching { C2paManifests.read(bytes) }.getOrNull() ?: return null
+        suspend fun check(store: C2paStore): C2paLive.ManifestCheck? {
             val active = store.active ?: return null
             val result = signatures.inspect(store, now)
             if (main == null) main = result
@@ -30,6 +33,27 @@ internal class C2paLiveInspection(pki: PkiSupport, checks: CmsChecks, trust: Doc
             val info = result.first.manifests.firstOrNull { it.label == active.label } ?: return null
             return C2paLive.ManifestCheck(store, active, info.statuses, info.signer)
         }
+        suspend fun check(bytes: ByteArray): C2paLive.ManifestCheck? = runCatching { C2paManifests.read(bytes) }.getOrNull()?.let { check(it) }
+        // A manifest store at a segment's manifestUri (C2PA 15.5.5): compared like external data (14.10.5.2), its hard
+        // binding checked over the initialization segment.
+        val remote: (suspend (C2paExternalRef) -> Pair<C2paLive.ManifestCheck?, List<C2paStatus>>)? = external?.let { fetch ->
+            { ref ->
+                val o = C2paExternal.obtain(ref, fetch)
+                val data = o.data
+                when {
+                    data == null -> null to listOf(C2paStatus(if (o.problem == C2paExternal.Problem.INACCESSIBLE) "manifest.inaccessible" else "assertion.hashedURI.mismatch",
+                        null, false, o.detail, informational = o.problem == C2paExternal.Problem.INACCESSIBLE, resourceUrl = ref.url))
+                    else -> {
+                        val read = runCatching { C2paManifests.read(data) }.getOrNull()
+                        val store = read?.let { C2paStore(it.container, it.root, it.manifests, stream.init ?: stream.segments.firstOrNull(), C2paFormat.BMFF) }
+                        val ok = C2paStatus("assertion.hashedURI.match", null, true, o.detail, resourceUrl = ref.url)
+                        if (store == null) null to listOf(ok, C2paStatus("manifest.inaccessible.malformed", null, false, ct("core_c2pa_live_remote_malformed"), resourceUrl = ref.url))
+                        else check(store) to listOf(ok)
+                    }
+                }
+            }
+        }
+        val validator = C2paLive.Validator(now, remote)
         stream.init?.let { validator.init(it, check(it)) }
         stream.segments.forEachIndexed { i, s -> validator.segment(i + 1, s, check(s)) }
         val live = validator.info()

@@ -5474,7 +5474,7 @@
     <string name="core_c2pa_live_keys_manifest">session keys 所在的 manifest 驗證失敗，不予採用</string>
     <string name="core_c2pa_live_keys_many">manifest 有不只一個 session keys 宣告</string>
     <string name="core_c2pa_live_keys_min">session key %1$s 的起始序號 %2$s 早於提供它的區段（%3$s）</string>
-    <string name="core_c2pa_live_manifest_uri">區段指向 %1$s 的 manifest，不會下載</string>
+    <string name="core_c2pa_live_manifest_uri">區段指向 %1$s 的 manifest，只在你要求時下載</string>
     <string name="core_c2pa_live_merkle">直播區段的 BMFF 雜湊不可含 Merkle 樹</string>
     <string name="core_c2pa_live_mfhd">序號 %1$s 與 mfhd 的 sequence_number %2$s 不同（只有 DASH 區段編號規則允許）</string>
     <string name="core_c2pa_live_min_sequence">序號 %1$s 小於 session key 的 minSequenceNumber %2$s</string>
@@ -5514,4 +5514,26 @@
     <string name="core_key_curve_unsupported">不支援 EC 曲線 %1$s（支援 P-256、P-384、P-521 與 SM2）</string>
     <string name="keys_c2pa_only_note">此金鑰只能簽 C2PA 內容憑證與 CAWG 身分；其他格式需要 RSA 或 EC P-256 金鑰。</string>
     <string name="tech_c2pa_esp">EC 金鑰以 ESP256、ESP384 或 ESP512 簽署（RFC 9864）；RSA 與 ML-DSA 金鑰不受影響</string>
+    <string name="c2pa_external_again">重新下載比對</string>
+    <string name="c2pa_external_fetch">下載並比對</string>
+    <string name="c2pa_external_ok">下載的資料全部相符</string>
+    <string name="c2pa_external_result">%1$s 項相符，%2$s 項不符，%3$s 項無法下載</string>
+    <string name="c2pa_external_text">有 %1$s 個參照指向存放在別處的資料（雲端資料、外部參照、連結資源）。只在你要求時下載；下載時對方網站會得知你的 IP 位址與這個檔案被查驗。只使用公開網路上的 https 位址。</string>
+    <string name="c2pa_external_title">外部資料</string>
+    <string name="c2pa_live_remote_text">有 %1$s 個網址（manifestUri）提供串流中沒有的工作階段金鑰 manifest。只在你要求時下載。</string>
+    <string name="core_c2pa_ext_alg">雜湊演算法 %1$s 不允許（hashed_ext_uri 必須寫明 alg）</string>
+    <string name="core_c2pa_ext_budget">未下載：單一檔案超過 %1$s 次下載</string>
+    <string name="core_c2pa_ext_format">媒體類型為 %1$s，宣告為 %2$s</string>
+    <string name="core_c2pa_ext_hash">下載資料的雜湊不符</string>
+    <string name="core_c2pa_ext_inaccessible">無法下載：%1$s</string>
+    <string name="core_c2pa_ext_label">下載的方塊標籤為 %1$s，宣告寫的是 %2$s</string>
+    <string name="core_c2pa_ext_match">下載 %1$s 位元組，雜湊相符</string>
+    <string name="core_c2pa_ext_match_other">下載 %1$s 位元組；雜湊只在以非標準方式計算時相符（整個檔案而非 JUMBF 方塊內容，或相反）</string>
+    <string name="core_c2pa_ext_no_hash">參照沒有雜湊值</string>
+    <string name="core_c2pa_ext_rejected">下載的外部資料使宣告無效</string>
+    <string name="core_c2pa_ext_size">下載到 %1$s 位元組，宣告為 %2$s</string>
+    <string name="core_c2pa_ext_size_larger">資料大於宣告的 %1$s 位元組</string>
+    <string name="core_c2pa_live_remote_malformed">manifestUri 的資料不是 C2PA manifest 存放區</string>
+    <string name="step_c2pa_external">下載外部資料</string>
+    <string name="c2pa_external_stop">停止下載</string>
 </resources>

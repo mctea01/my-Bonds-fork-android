@@ -49,6 +49,10 @@ data class C2paLiveInfo(
     /** Session keys that passed their checks and were used for the verifiable segment info. */
     val sessionKeys: Int,
     val parts: List<C2paLivePart>,
+    /** manifestUri of segments whose session key was missing, not retrieved because retrieval was not asked for. */
+    val manifestUris: List<String> = emptyList(),
+    /** True when the manifests at manifestUri were retrieved on request. */
+    val retrieved: Boolean = false,
 ) {
     val failedParts: Int get() = parts.count { it.failed }
 }
@@ -310,7 +314,8 @@ object C2paLive {
         val sequenceNumber: Long,
         val bmffHash: DataItem,
         val manifestId: String,
-        val manifestUri: String?,
+        /** Where the manifest of the session keys can be retrieved (a hashed_ext_uri), when the segment says. */
+        val manifestUri: C2paExternalRef?,
     )
 
     /**
@@ -336,7 +341,7 @@ object C2paLive {
         val seq = (map.getOrNullAny("sequenceNumber") as? CborInt)?.asNumber?.takeIf { it >= 0 } ?: throw IllegalArgumentException("sequenceNumber")
         val hash = map.getOrNullAny("bmffHash") as? CborMap ?: throw IllegalArgumentException("bmffHash")
         val id = (map.getOrNullAny("manifestId") as? Tstr)?.value ?: throw IllegalArgumentException("manifestId")
-        val uri = (map.getOrNullAny("manifestUri")?.getOrNullAny("url") as? Tstr)?.value
+        val uri = C2paExternal.manifestUri(map.getOrNullAny("manifestUri"), id)
         return Vsi(prot, alg, iat, kid, payload, (a[3] as Bstr).value, seq, hash, id, uri)
     }
 
@@ -357,7 +362,16 @@ object C2paLive {
      * [segment] for each media segment, and [info] for the result. [now] is the validation time, used for session
      * key validity when a segment states no claimed time of signing and has no producer reference time.
      */
-    class Validator(private val now: Instant) {
+    class Validator(
+        private val now: Instant,
+        /**
+         * Retrieves and validates the manifest a segment's manifestUri names (C2PA 15.5.5), when the user allowed
+         * retrieval: the manifest check (null when it could not be obtained) and the retrieval's own status codes.
+         */
+        private val remote: (suspend (C2paExternalRef) -> Pair<ManifestCheck?, List<C2paStatus>>)? = null,
+    ) {
+        private val tried = HashSet<String>()
+        private val pending = LinkedHashSet<String>()
         private val parts = ArrayList<C2paLivePart>()
         private val methods = LinkedHashSet<String>()
         private val keys = LinkedHashMap<String, SessionKey>()
@@ -367,7 +381,7 @@ object C2paLive {
         private var streamId: String? = null
         private var activeManifest: String? = null
 
-        fun info(): C2paLiveInfo = C2paLiveInfo(streamId, methods.toList(), keys.size, parts.toList())
+        fun info(): C2paLiveInfo = C2paLiveInfo(streamId, methods.toList(), keys.size, parts.toList(), pending.toList(), remote != null && tried.isNotEmpty())
 
         suspend fun init(bytes: ByteArray, m: ManifestCheck?): C2paLivePart {
             val out = ArrayList<C2paStatus>()
@@ -475,12 +489,29 @@ object C2paLive {
         private suspend fun checkVsi(e: Emsg, bytes: ByteArray, ownManifest: String?, assertionSeq: Long?): Pair<List<C2paStatus>, Long?> {
             fun bad(key: String, vararg args: Any) = listOf(fail("livevideo.segment.invalid", ct(key, *args)))
             if (e.version != 0 || e.value != "fseg" || e.time != 0L) return bad("core_c2pa_live_emsg_fields", e.version, e.value) to null
-            if (keys.isEmpty()) return bad("core_c2pa_live_no_keys") to null
             val v = runCatching { vsi(e.data) }.getOrElse { return bad("core_c2pa_live_vsi_malformed", it.message ?: "CBOR") to null }
             val kid = v.kid ?: return bad("core_c2pa_live_vsi_kid") to v.sequenceNumber
-            val key = keys[DocCryptoUtil.hex(kid)] ?: return (bad("core_c2pa_live_vsi_unknown_key", printable(kid)) +
-                listOfNotNull(v.manifestUri?.let { C2paStatus("livevideo.segment.invalid", null, false, ct("core_c2pa_live_manifest_uri", it), informational = true) })) to v.sequenceNumber
-            val out = ArrayList<C2paStatus>()
+            val fetched = ArrayList<C2paStatus>()
+            val uri = v.manifestUri
+            // A key not delivered yet: the manifest at manifestUri, retrieved once per URI (C2PA 15.5.5).
+            if (keys[DocCryptoUtil.hex(kid)] == null && uri != null && remote != null && tried.add(uri.url)) {
+                val (m, st) = remote.invoke(uri)
+                fetched += st
+                if (m != null) {
+                    fetched += summary(m)
+                    if (!m.valid) fetched += fail("livevideo.manifest.invalid", firstFailure(m))
+                    else {
+                        fetched += loadKeys(m, null)
+                        // An updated manifest referenced by manifestUri (C2PA 15.6) becomes the one segments name.
+                        activeManifest = m.manifest.label
+                    }
+                }
+            }
+            if (keys[DocCryptoUtil.hex(kid)] == null && uri != null && remote == null) pending += uri.url
+            if (keys.isEmpty()) return (fetched + bad("core_c2pa_live_no_keys")) to v.sequenceNumber
+            val key = keys[DocCryptoUtil.hex(kid)] ?: return (fetched + bad("core_c2pa_live_vsi_unknown_key", printable(kid)) +
+                listOfNotNull(uri?.takeIf { remote == null }?.let { C2paStatus("livevideo.segment.invalid", null, false, ct("core_c2pa_live_manifest_uri", it.url), informational = true) })) to v.sequenceNumber
+            val out = ArrayList<C2paStatus>(fetched)
             if (v.alg == null || !verify(key.key, v.alg, C2paManifests.toBeSigned(v.protectedBytes, v.payload), v.signature)) {
                 return bad("core_c2pa_live_vsi_signature", printable(kid)) to v.sequenceNumber
             }

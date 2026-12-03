@@ -5474,7 +5474,7 @@
     <string name="core_c2pa_live_keys_manifest">session keys 所在的 manifest 验证失败，不予采用</string>
     <string name="core_c2pa_live_keys_many">manifest 有不只一个 session keys 声明</string>
     <string name="core_c2pa_live_keys_min">session key %1$s 的起始序号 %2$s 早于提供它的区段（%3$s）</string>
-    <string name="core_c2pa_live_manifest_uri">区段指向 %1$s 的 manifest，不会下载</string>
+    <string name="core_c2pa_live_manifest_uri">区段指向 %1$s 的 manifest，只在你要求时下载</string>
     <string name="core_c2pa_live_merkle">直播区段的 BMFF 哈希不可含 Merkle 树</string>
     <string name="core_c2pa_live_mfhd">序号 %1$s 与 mfhd 的 sequence_number %2$s 不同（只有 DASH 区段编号规则允许）</string>
     <string name="core_c2pa_live_min_sequence">序号 %1$s 小于 session key 的 minSequenceNumber %2$s</string>
@@ -5514,4 +5514,26 @@
     <string name="core_key_curve_unsupported">不支持 EC 曲线 %1$s（支持 P-256、P-384、P-521 与 SM2）</string>
     <string name="keys_c2pa_only_note">此密钥只能签 C2PA 内容凭证与 CAWG 身分；其他格式需要 RSA 或 EC P-256 密钥。</string>
     <string name="tech_c2pa_esp">EC 密钥以 ESP256、ESP384 或 ESP512 签署（RFC 9864）；RSA 与 ML-DSA 密钥不受影响</string>
+    <string name="c2pa_external_again">重新下载比对</string>
+    <string name="c2pa_external_fetch">下载并比对</string>
+    <string name="c2pa_external_ok">下载的数据全部相符</string>
+    <string name="c2pa_external_result">%1$s 项相符，%2$s 项不符，%3$s 项无法下载</string>
+    <string name="c2pa_external_text">有 %1$s 个参照指向存放在别处的数据（云端数据、外部参照、链接资源）。只在你要求时下载；下载时对方网站会得知你的 IP 地址与这个文件被查验。只使用公开网络上的 https 地址。</string>
+    <string name="c2pa_external_title">外部数据</string>
+    <string name="c2pa_live_remote_text">有 %1$s 个网址（manifestUri）提供串流中没有的工作阶段密钥 manifest。只在你要求时下载。</string>
+    <string name="core_c2pa_ext_alg">哈希算法 %1$s 不允许（hashed_ext_uri 必须写明 alg）</string>
+    <string name="core_c2pa_ext_budget">未下载：单一文件超过 %1$s 次下载</string>
+    <string name="core_c2pa_ext_format">媒体类型为 %1$s，声明为 %2$s</string>
+    <string name="core_c2pa_ext_hash">下载数据的哈希不符</string>
+    <string name="core_c2pa_ext_inaccessible">无法下载：%1$s</string>
+    <string name="core_c2pa_ext_label">下载的方块标签为 %1$s，声明写的是 %2$s</string>
+    <string name="core_c2pa_ext_match">下载 %1$s 字节，哈希相符</string>
+    <string name="core_c2pa_ext_match_other">下载 %1$s 字节；哈希只在以非标准方式计算时相符（整个文件而非 JUMBF 方块内容，或相反）</string>
+    <string name="core_c2pa_ext_no_hash">参照没有哈希值</string>
+    <string name="core_c2pa_ext_rejected">下载的外部数据使声明无效</string>
+    <string name="core_c2pa_ext_size">下载到 %1$s 字节，声明为 %2$s</string>
+    <string name="core_c2pa_ext_size_larger">数据大于声明的 %1$s 字节</string>
+    <string name="core_c2pa_live_remote_malformed">manifestUri 的数据不是 C2PA manifest 存放区</string>
+    <string name="step_c2pa_external">下载外部数据</string>
+    <string name="c2pa_external_stop">停止下载</string>
 </resources>

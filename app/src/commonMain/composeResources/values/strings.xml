@@ -5474,7 +5474,7 @@
     <string name="core_c2pa_live_keys_manifest">The session keys come from a manifest that failed validation and are not used</string>
     <string name="core_c2pa_live_keys_many">The manifest has more than one session keys assertion</string>
     <string name="core_c2pa_live_keys_min">Session key %1$s starts at sequence number %2$s, before the segment that delivered it (%3$s)</string>
-    <string name="core_c2pa_live_manifest_uri">The segment names a manifest at %1$s, which is not downloaded</string>
+    <string name="core_c2pa_live_manifest_uri">The segment names a manifest at %1$s, which is downloaded only when you ask</string>
     <string name="core_c2pa_live_merkle">A live segment's BMFF hash must not have a Merkle tree</string>
     <string name="core_c2pa_live_mfhd">The sequence number %1$s differs from mfhd sequence_number %2$s (allowed only with DASH segment indexing)</string>
     <string name="core_c2pa_live_min_sequence">Sequence number %1$s is below the session key's minSequenceNumber %2$s</string>
@@ -5514,4 +5514,26 @@
     <string name="core_key_curve_unsupported">EC curve %1$s is not supported (P-256, P-384, P-521 and SM2 are)</string>
     <string name="keys_c2pa_only_note">This key signs only C2PA content credentials and CAWG identities; other formats need an RSA or EC P-256 key.</string>
     <string name="tech_c2pa_esp">EC keys sign with ESP256, ESP384 or ESP512 (RFC 9864); RSA and ML-DSA keys are not affected</string>
+    <string name="c2pa_external_again">Download and compare again</string>
+    <string name="c2pa_external_fetch">Download and compare</string>
+    <string name="c2pa_external_ok">Everything downloaded matches</string>
+    <string name="c2pa_external_result">%1$s match, %2$s do not match, %3$s could not be downloaded</string>
+    <string name="c2pa_external_text">%1$s references to data kept elsewhere (cloud data, external references, linked resources). They are downloaded only when you ask; the sites then learn your IP address and that this file was checked. Only https addresses on the public internet are used.</string>
+    <string name="c2pa_external_title">External data</string>
+    <string name="c2pa_live_remote_text">%1$s segments name a manifest at a URL (manifestUri) for session keys that are not in the stream. They are downloaded only when you ask.</string>
+    <string name="core_c2pa_ext_alg">The hash algorithm %1$s is not allowed (a hashed_ext_uri must state alg)</string>
+    <string name="core_c2pa_ext_budget">Not downloaded: more than %1$s downloads for one file</string>
+    <string name="core_c2pa_ext_format">Media type %1$s, declared %2$s</string>
+    <string name="core_c2pa_ext_hash">The hash of the downloaded data does not match</string>
+    <string name="core_c2pa_ext_inaccessible">Could not be downloaded: %1$s</string>
+    <string name="core_c2pa_ext_label">The downloaded box is labelled %1$s, the assertion says %2$s</string>
+    <string name="core_c2pa_ext_match">Downloaded %1$s bytes, the hash matches</string>
+    <string name="core_c2pa_ext_match_other">Downloaded %1$s bytes; the hash matches only when computed the non-standard way (whole file instead of JUMBF box content, or the reverse)</string>
+    <string name="core_c2pa_ext_no_hash">The reference has no hash</string>
+    <string name="core_c2pa_ext_rejected">Downloaded external data makes the claim invalid</string>
+    <string name="core_c2pa_ext_size">Downloaded %1$s bytes, declared %2$s</string>
+    <string name="core_c2pa_ext_size_larger">The data is larger than the declared %1$s bytes</string>
+    <string name="core_c2pa_live_remote_malformed">The data at manifestUri is not a C2PA manifest store</string>
+    <string name="step_c2pa_external">Downloading external data</string>
+    <string name="c2pa_external_stop">Stop downloading</string>
 </resources>
