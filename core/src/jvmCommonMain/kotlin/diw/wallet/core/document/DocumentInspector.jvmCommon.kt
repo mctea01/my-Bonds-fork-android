@@ -206,6 +206,8 @@ actual object DocumentInspector {
             if (s.asset == null && sidecarAsset != null) C2paStore(s.container, s.root, s.manifests, sidecarAsset, C2paContainers.detect(sidecarAsset)) else s
         }
         if (store == null) {
+            // A manifest store kept elsewhere (an HTML link, a text manifest block or checkpoint with a URI) is not fetched.
+            C2paContainers.externalReference(b)?.let { return report.copy(notes = report.notes + ct("core_c2pa_external_reference", it)) }
             if (report.format != DocumentFormat.IMAGE) return report
             val ai = if (report.format == DocumentFormat.IMAGE) runCatching { AiProvenanceReader.read(b, null) }.getOrNull() else null
             return report.copy(aiProvenance = ai)

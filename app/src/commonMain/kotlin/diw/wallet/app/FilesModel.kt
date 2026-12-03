@@ -2013,7 +2013,9 @@ class FilesModel(private val model: WalletModel) {
         val aggregation = if (update || c.aggregation.isEmpty()) null else identityAggregation(c)
         val claimSigner = if (c.walletClaim && identity) walletSigner(C2PA_GENERATOR) else signer
         val previous = f.report?.c2pa?.manifests?.firstOrNull { it.active }?.statuses.orEmpty()
-        val format = C2paContainers.detect(data)
+        // Text, models and archives of C2PA 2.5 are told apart by their file name as well as their content.
+        val named = C2paContainers.mediaTypeFor(f.name)
+        val format = C2paContainers.detect(data, named)
         val request = C2paSignRequest(
             title = f.name,
             authoring = c.sourceType?.takeUnless { update }?.let { C2paAuthoring.Created(it) } ?: C2paAuthoring.Opened,
@@ -2032,7 +2034,8 @@ class FilesModel(private val model: WalletModel) {
             aggregation = aggregation,
         )
         // The container's own media type (SVG, audio and video are not told apart by the document format).
-        val type = format?.let { C2paContainers.mediaType(data, it) } ?: f.report?.let { mediaTypeOf(it, f.name) }
+        val type = format?.let { if (it in NAMED_TEXT_FORMATS && named != null) named else C2paContainers.mediaType(data, it) }
+            ?: named ?: f.report?.let { mediaTypeOf(it, f.name) }
         val out = C2paWriter.sign(data, request, claimSigner, if (identity) signer else null, ts, type)
         c2paNote = listOfNotNull(
             out.sidecarReason?.let { tr(Res.string.msg_c2pa_sidecar_reason, it) },
@@ -3113,6 +3116,9 @@ class FilesModel(private val model: WalletModel) {
 
         /** Containers whose default data hash becomes a box hash when the manifest is to be compressed. */
         private val BOX_HASH_FORMATS = setOf(C2paFormat.JPEG, C2paFormat.PNG, C2paFormat.GIF)
+
+        /** Text containers whose media type (comment syntax, JSON Lines) comes from the file name. */
+        private val NAMED_TEXT_FORMATS = setOf(C2paFormat.TEXT_STRUCTURED, C2paFormat.TEXT_UNSTRUCTURED, C2paFormat.APPEND_ONLY, C2paFormat.HTML, C2paFormat.TTML)
 
         fun mediaTypeOf(report: DocumentReport, name: String): String = when (report.format) {
             DocumentFormat.IMAGE -> ImageKind.ofExtension(name)?.mediaType ?: "image/*"

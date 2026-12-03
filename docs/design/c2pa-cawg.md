@@ -4,11 +4,11 @@
 
 本文記錄錢包怎麼在使用者的檔案加上 C2PA 內容憑證與 CAWG 身分聲明、怎麼驗證 CAWG 身分，以及怎麼讀取檔案對 AI 生成與浮水印的宣告（含 Google SynthID）。讀取 C2PA manifest 與 claim 簽章的部分見 [AGENTS.md](../../AGENTS.md) 的 C2PA 段落。
 
-參考規格：C2PA 2.5（2026-10；驗證規則與新宣告見第 1.1 節，容器仍依 2.2 附錄 A；claim v2、`c2pa.hash.data`、`c2pa.hash.boxes`、`c2pa.hash.bmff.v2`／`v3`、`c2pa.hash.collection.data`、附錄 A 的各容器、`c2pa.actions.v2`、`c2pa.ingredient.v3`）、CAWG Identity Assertion 1.3（`cawg.identity`、`cawg.x509.cose`、`cawg.identity_claims_aggregation`）、CAWG Training and Data Mining 1.1（`cawg.training-mining`）、IPTC Digital Source Type 詞彙、C2PA 軟綁定演算法清單。
+參考規格：C2PA 2.5（2026-10；驗證規則與新宣告見第 1.1 節，容器依 2.5 附錄 A（字型與直播媒體除外）；claim v2、`c2pa.hash.data`、`c2pa.hash.boxes`、`c2pa.hash.bmff.v2`／`v3`、`c2pa.hash.collection.data`、附錄 A 的各容器、`c2pa.actions.v2`、`c2pa.ingredient.v3`）、CAWG Identity Assertion 1.3（`cawg.identity`、`cawg.x509.cose`、`cawg.identity_claims_aggregation`）、CAWG Training and Data Mining 1.1（`cawg.training-mining`）、IPTC Digital Source Type 詞彙、C2PA 軟綁定演算法清單。
 
 ## 1. 簽署（`C2paWriter`）
 
-- 容器（`C2paContainers`，C2PA 2.2 附錄 A，存放位置與 c2pa-rs 相同）：
+- 容器（`C2paContainers`，C2PA 2.5 附錄 A；2.2 已有的容器存放位置與 c2pa-rs 相同）：
 
   | 格式 | 存放位置 | 硬綁定 |
   |---|---|---|
@@ -23,6 +23,20 @@
   | MP4、MOV、HEIF、HEIC、AVIF 等 BMFF | `ftyp` 之後的 C2PA `uuid` 盒；`stco`、`co64`、`iloc`、`tfhd`、`tfra`、`saio` 的位移一併調整 | `c2pa.hash.bmff.v3` |
   | PDF | 增量更新：內嵌檔案串流，型錄 `/AF` 的檔案規格（`/AFRelationship /C2PA_Manifest`）與 EmbeddedFiles 名稱樹 | 資料雜湊，排除串流內容 |
   | ZIP、OOXML、ODF、EPUB | `META-INF/content_credential.c2pa`，不壓縮，放在中央目錄之前 | `c2pa.hash.collection.data` |
+  | HTML | `<head>` 內唯一的 `<script type="application/c2pa">`（Base64），插在 `<head>` 之後（沒有時依序為 `<html>`、doctype 之後）；`<link rel="c2pa-manifest">` 是外部 store | 資料雜湊，排除整個 script 元素 |
+  | TTML | `/tt/head/metadata/c2pa:manifest`（Base64），根元素宣告 `xmlns:c2pa`，沒有 head 或 metadata 時建立 | 資料雜湊，排除整個元素 |
+  | 結構化文字（程式碼、Markdown、YAML、CSS、WebVTT 等） | 以該格式註解語法包住的 `-----BEGIN C2PA MANIFEST-----` 區塊：有 YAML／TOML front matter 時為其中的多行區塊，shebang 之後、XML 宣告的下一行、WebVTT 的 NOTE 區塊，其餘放在檔首 | 資料雜湊，排除區塊所在的行（在檔尾時從前一個換行起） |
+  | 非結構化文字（text/plain） | 檔尾的 U+FEFF 加變體選擇字元包裝（`C2PATXT\0`、版本、長度、JUMBF、補齊），長度只由 store 大小決定 | 資料雜湊，排除包裝；雜湊輸入為移除包裝後的 NFC UTF-8 |
+  | 只附加文字（log、JSON Lines） | 每次簽署在檔尾加一行檢查點（`-----BEGIN C2PA CHECKPOINT----- data:… -----END C2PA CHECKPOINT-----`，JSON Lines 為 `{"c2pa:checkpoint":"data:…"}`），沒有結尾換行時先補 | `c2pa.hash.segment`：上一個檢查點之後到這一行之前的區段，以 `predecessorSentinel` 記錄上一行的位置與雜湊 |
+  | MIDI | 指定音軌（format 1 為最後一軌，其他為第一軌）在 `FF 2F` 前的 `FF 7F` 事件（ID `00 43 32`），重算 MTrk 長度 | 資料雜湊，排除 store 位元組 |
+  | Ogg | 自己的邏輯位元流，第一個封包為 `\0c2pa` 加 store；它的 BOS 頁放在最前，其餘頁接在原有 BOS 頁之後 | 方塊雜湊：每個邏輯位元流一個方塊（`Stream-<serial>`，store 的為 `C2PA`），頁可不連續 |
+  | Parquet | 檔尾 Thrift footer 的 `key_value_metadata` 加 `c2pa:manifest`（Base64），其他項目保留；加密 footer（`PARE`）改外部清單 | 資料雜湊，排除 Base64 值 |
+  | ONNX | ModelProto 檔尾加一個 `metadata_props`（欄位 14）`c2pa:manifest` | 資料雜湊，排除 Base64 值 |
+  | SafeTensors | 標頭 `__metadata__["c2pa:manifest"]`（Base64），以空白補齊讓資料仍 8 位元組對齊 | 資料雜湊，排除 Base64 值；長度欄位與 JSON 不符為 `assertion.dataHash.malformed` |
+  | BlockFact（.facti、.facta、.factv） | 檔尾的 `C2PA` 擴充區塊，更新區塊數 | 資料雜湊，排除區塊內容 |
+  | WARC（含逐筆 gzip 與整檔 gzip） | 最後一筆 `WARC-Type: c2pa-provenance`、`Content-Type: application/c2pa` 的記錄，ID 由檔案雜湊導出；gzip 檔以 stored 的 gzip 成員附加 | `c2pa.hash.collection.data`：每筆記錄（解壓後從版本行到結尾兩個 CRLF）一項，URI 為不含角括號的 `WARC-Record-ID` |
+
+  文字容器以內容辨識有 manifest 的檔案，沒有 manifest 時依檔名的媒體類型（`C2paContainers.mediaTypeFor`）選容器；沒有註解語法的格式（CSV、JSON 等）、含單獨 CR 換行或不是 UTF-8 的文字改用外部清單。HTML、結構化文字與檢查點指向 URI 的外部 store 不下載，檢查報告加註。只附加文字已有檢查點時，新簽署一律記為 `c2pa.opened`，以上一個檢查點的 manifest 為成分，且不能簽更新 manifest。這些容器簽完都會讀回並檢查硬綁定。
 
   其他檔案與無法嵌入的檔案（加密 PDF、交叉參照損壞的 PDF、DocMDP 認證 PDF、ZIP64、分卷或中央目錄後還有資料的 ZIP 等）產生外部清單（`檔名.c2pa`，C2PA sidecar），原檔不變，App 會說明原因。PDF 採增量更新，既有的核准簽章仍有效（檢查結果會顯示簽章後有增量更新）。
 - 已有 manifest 的檔案：舊 manifest 保留在同一個 store，新 manifest 以 `c2pa.opened` 加 `parentOf` 成分指向它，成分的 `validationResults` 記錄錢包對舊 manifest 的檢查結果。
@@ -37,7 +51,9 @@
 - `c2pa.hash.boxes`（`C2paBoxHash`）：JPEG 標記區段、PNG 區塊、GIF 區塊、JPEG XL 盒依規格命名，store 為 `C2PA`，結尾多出的位元組為 `c2pa.after`；必須依序列出檔案的每個方塊。
 - `c2pa.hash.bmff`（`C2paBmff`）：v1、v2、v3 與排除條件（xpath、長度、版本、旗標、資料、子集）依 c2pa-rs 解讀，但 `exact=false` 的旗標以規格為先（box 必須設定排除條件指定的每個位元），雜湊不符時才改用 c2pa-rs 的解讀（box 不得設定排除條件以外的位元）重算，靠回退相符時另加說明（2026-11-28 使用者決定：標準優先、支援非標準回退）；Merkle 樹：分段 MP4（`moof` 到下一個 `moof`）必須有 `purpose` 為 `merkle` 的輔助 uuid 盒（CBOR `uniqueId`、`localId`、`location`、`hashes` 加零補齊），逐一以證明路徑驗證；初始化區段單獨驗證時另加說明，`initHash` 對只有初始化區段的檔案雜湊整個檔案。非分段檔案先依規格以 `mdat` 內容（略過 16 位元組標頭，整段或固定／可變區塊）為葉節點，`localId` 為 `mdat` 的序號；不符時再以 c2pa-rs 的解讀（`localId` 為 `track_ID`，葉節點為該軌每個 chunk 的樣本，依 `stsz`／`stz2`、`stsc`、`stco`／`co64` 取出，即以媒體時間劃分）重算，靠回退相符時另加說明；回退時 moov 的每條軌道都必須有自己的 Merkle 樹，且軌道的 chunk 數等於 `count`。`count` 大於 `hashes` 數量卻沒有輔助盒時為 `assertion.bmffHash.malformed`。
 - PDF：以空白密碼可開啟的加密 PDF 也讀取（與 c2pa-rs 相同），store 為解密後的串流，排除範圍是加密後的串流內容；簽署時加密 PDF 改用外部清單。JUMBF URI 寫成 `self#jumbf=c2pa/...`（沒有開頭斜線）時視為絕對路徑，與 c2pa-rs 相同。
-- `c2pa.hash.collection.data`：只檢查 ZIP 內的集合（中央目錄雜湊接受 c2pa-rs 的範圍、完整範圍與 CRC 歸零三種算法），其他檔案的集合列為未檢查。ZIP 內有兩個同名項目（或宣告列出重複的 URI）時判定為 `assertion.collectionHash.malformed`，簽署時改用外部清單。SVG 以每個位元組一個字元處理，不論宣告的編碼都逐位元組保留內容。
+- `c2pa.hash.segment`（只附加文字）：作用中的檢查點必須是最後一行且區段延伸到它之前（之後還有內容為 `assertion.segmentHash.partialCoverage`）；沿 `predecessorSentinel` 往前逐一核對每個區段的雜湊、區段彼此相接且第一段從檔首開始、上一行的位置與雜湊，失敗為 `mismatch`、`partialCoverage` 或 `predecessorMismatch`；上一個檢查點的 store 在外部時加註 `manifest.inaccessible` 並停止往前。只接受內嵌（data URI）形式，帶 `sentinelLength` 為 `malformed`。
+- WARC 的集合雜湊：記錄與項目必須一一對應，記錄 ID 重複、缺少記錄、多出的記錄或雜湊不符都是 `assertion.collectionHash.mismatch`；讀取也接受 c2pa-rs 的 `c2paprovenance` 記錄型別。
+- `c2pa.hash.collection.data`：只檢查 ZIP 與 WARC 內的集合（中央目錄雜湊接受 c2pa-rs 的範圍、完整範圍與 CRC 歸零三種算法），其他檔案的集合列為未檢查。ZIP 內有兩個同名項目（或宣告列出重複的 URI）時判定為 `assertion.collectionHash.malformed`，簽署時改用外部清單。SVG 以每個位元組一個字元處理，不論宣告的編碼都逐位元組保留內容。
 
 ### 更新 manifest、壓縮與多部分資產（C2PA 11.2.3、11.2.4、18.9）
 
@@ -116,8 +132,10 @@
 
 `test-servers` 的 `C2paValidationTest`：以手工組成的 store 驗 C2PA 2.5 規則（缺動作、開始動作位置、時間範圍、opened 的成分與清單位置、浮水印動作缺軟綁定、relatedAssertions、未宣告、CBOR 不合格、中繼資料時間、時戳宣告、外部參照、連結資源的 skipped／notCreated／`..`／缺 alg），AI 揭露與永續資料的讀取，ML-DSA-44 claim 簽章驗證通過，ESP256 搭 P-384 金鑰不通過，後續簽章有效的 claim 可遮蔽成分的宣告、簽章無效或較早的 claim 不能遮蔽。
 
+`test-servers` 的 `C2paContainers25Test`：C2PA 2.5 新增容器的簽驗往返、竄改、移除 store 與再次簽署（HTML、TTML、Python、Markdown front matter（CRLF）、JavaScript、CSS、WebVTT、純文字、MIDI format 0 與 1、兩條交錯位元流的 Ogg 與每頁 CRC、Parquet（保留其他 metadata、加密 footer 改外部清單）、ONNX、SafeTensors（對齊、保留 `__metadata__`、長度欄位不符）、BlockFact、WARC（未壓縮、逐筆 gzip、整檔 gzip、新增記錄、重複 ID 改外部清單））；只附加文字以規格測試向量（`alpha\nbravo\n` 的區段雜湊）、第二個檢查點的 `predecessorSentinel`、CRLF、JSON Lines、檔尾追加、改動第一段與檢查點行；非結構化文字的雜湊是 NFC 形式且包裝長度符合 3 + (13 + M) × 4 + 6；HTML 的 `<link>` 外部 store 加註；檢查畫面讀出 HTML、log、WARC 的 claim 簽章與綁定。
+
 `test-servers` 的 `C2paSigningTest`：JPEG、PNG、WebP 與外部清單的簽驗往返；GIF、單頁與多頁 TIFF、WAV、AVI、MP3、FLAC、SVG、JPEG XL（裸碼流、容器、方塊雜湊與資料雜湊）、MP4、AVIF、PDF、ZIP、DOCX、ODT 與 JPEG／PNG／GIF 方塊雜湊的簽驗往返、再次簽署、竄改內容與移除 store；BMFF 移動 `mdat` 後 `stco` 仍指向同一份樣本；無法嵌入的 PDF 改為外部清單；c2pa-rs 為 `boxhash.jpg` 算出的方塊雜湊（`boxhash.json`，方塊名稱與雜湊都相同）與分段 MP4 Merkle 樹樣本（`dashinit.mp4`）；設定 `DIW_C2PA_FIXTURES` 指向 c2pa-rs 的 `sdk/tests/fixtures` 時另驗較大的樣本（`video1.mp4`、`legacy.mp4` 的 BMFF v2 雜湊，Adobe Express 簽出的 `express-signed.pdf`、更新 manifest 的 `update_manifest.jpg`，均通過）；MPF 與 Motion Photo 的多部分資產雜湊（移除可選影片仍通過、改動部分失敗）、JPEG／PNG／MP4 的更新 manifest（BMFF 的 `original`／`update` 與合回）與更新後竄改內容、壓縮 manifest 往返與壞掉的 `brob`、Brotli 編碼往返、依規格的 `mdat` Merkle 樹與 c2pa-rs 媒體時間回退；RSA 改用 PS256、c2pa-rs 順序與分開的身分金鑰、沒有 CAWG 用途的憑證、未知根憑證、再次簽署保留舊 manifest、改動像素、AI 宣告、XMP 的 Google AI 宣告、軟綁定清單，以及 c2pa-rs 與 Adobe 的身分彙整樣本；錢包發行的身分彙整：ES256 與 EdDSA 的簽驗往返（信任與未信任 DID）、與 X.509 身分並存、`@context`、`type`、受保護標頭與欄位和 c2pa-rs 的 `success.jpg` 相同、did:jwk 不需補位、簽署前的欄位檢查與竄改偵測。EdDSA 簽出的檔案另以獨立的 Python 程式（`cryptography` 的 Ed25519、以要求補位的 base64url 解碼 DID）驗章並核對 `c2paAsset`，通過；c2pa-rs 本身未能在這個環境執行。簽出的檔案以 c2pa-python 0.39（c2pa-rs 0.92）交叉檢查：claim 簽章、資料雜湊與 hashed URI 都通過，c2pa-rs 順序的身分聲明通過，決定性編碼的身分聲明如第 1 節所述不通過。
 
 ## 5. 未做
 
-SynthID 的像素偵測；C2PA 2.5 新增的容器（只附加文字、WARC、MIDI、TTML、ONNX、SafeTensors、Parquet、BlockFact、HTML 與結構化文字）與直播媒體；外部資料（雲端資料、外部參照、連結資源）的下載與比對；`c2pa.session-keys`；ESP 與 ML-DSA 的簽署（只驗證）；字型（C2PA 附錄 A 的 OpenType 方式尚無參考實作）；簽署 BMFF 的 Merkle 樹（只驗證）；更新 manifest 用於 ZIP 集合雜湊與 TIFF／PDF 資料雜湊。新容器、更新 manifest、壓縮 manifest 與多部分資產雜湊與錢包發行的身分彙整簽出的檔案除 c2pa-rs 樣本外尚未以 c2pa-rs 交叉檢查（本次環境無法安裝 c2pa-python），列為實機項目。
+SynthID 的像素偵測；直播媒體；只附加文字以外部 URI 指向的檢查點（只讀內嵌形式，外部的加註不下載）；外部資料（雲端資料、外部參照、連結資源）的下載與比對；`c2pa.session-keys`；ESP 與 ML-DSA 的簽署（只驗證）；字型（C2PA 附錄 A 的 OpenType 方式尚無參考實作）；簽署 BMFF 的 Merkle 樹（只驗證）；更新 manifest 用於 ZIP 集合雜湊與 TIFF／PDF 資料雜湊。C2PA 2.5 新增的容器、2.2 的新容器、更新 manifest、壓縮 manifest 與多部分資產雜湊與錢包發行的身分彙整簽出的檔案除 c2pa-rs 樣本外尚未以 c2pa-rs 交叉檢查（本次環境無法安裝 c2pa-python），列為實機項目。

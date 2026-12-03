@@ -291,7 +291,7 @@ MyData 下載的壓縮檔會自動解壓、命名並解析。MyData 的 PDF 多�
    - 分離式簽章檔（.p7s）、包覆式簽章檔（.p7m）、ASiC-E 容器：適用任何檔案。
    - XML 簽章（XAdES）、OFD 數位簽章或電子印章、OpenPGP 分離式簽章（.asc）。
    - 電子公文簽核（線上簽核 .si）：在簽核檔加一個簽核點，公文與附件本身不改動。
-   - C2PA 內容憑證（CAWG 身分）：記錄誰製作或簽署這個檔案、如何製作，供 C2PA 檢視與驗證工具讀取。圖片（JPEG、PNG、WebP、GIF、TIFF、DNG、SVG、JPEG XL、HEIC、AVIF）、音訊（WAV、MP3、FLAC）、影片（MP4、MOV、AVI）、PDF、ZIP 與 Office 檔（Word、Excel、PowerPoint、ODF）會另存一份內嵌 manifest 的副本（檔名加「-c2pa」），原檔不變；PDF 以增量更新加入，原有的簽章仍有效。其他檔案，以及加密或已認證的 PDF 等無法內嵌的檔案，另存為「檔名.c2pa」，要和原檔放在一起才能檢查，App 會說明原因。選項見下方「C2PA 內容憑證的選項」。
+   - C2PA 內容憑證（CAWG 身分）：記錄誰製作或簽署這個檔案、如何製作，供 C2PA 檢視與驗證工具讀取。圖片（JPEG、PNG、WebP、GIF、TIFF、DNG、SVG、JPEG XL、HEIC、AVIF）、音訊（WAV、MP3、FLAC）、影片（MP4、MOV、AVI）、PDF、ZIP 與 Office 檔（Word、Excel、PowerPoint、ODF），以及網頁（HTML）、字幕（TTML、WebVTT）、程式碼與 Markdown、純文字、記錄檔（.log、.jsonl）、MIDI、Ogg、AI 模型與資料（Parquet、ONNX、SafeTensors）、BlockFact 與網頁封存（WARC）會另存一份內嵌 manifest 的副本（檔名加「-c2pa」），原檔不變；PDF 以增量更新加入，原有的簽章仍有效。文字檔依副檔名決定放法；記錄檔每簽一次就在檔尾加一行檢查點，之後新增的內容要再簽一次才涵蓋。其他檔案，以及加密或已認證的 PDF 等無法內嵌的檔案，另存為「檔名.c2pa」，要和原檔放在一起才能檢查，App 會說明原因。選項見下方「C2PA 內容憑證的選項」。
 2. **簽署者**：用哪一把金鑰簽。
    - 實體卡／硬體憑證：自然人憑證卡、PIV 卡、OpenPGP 卡（含 YubiKey）。手機以 NFC 感應或接 USB 讀卡機，電腦接 PC/SC 讀卡機。
    - 憑證檔（PKCS#12）、系統金鑰；電腦版另可使用 PKCS#11 程式庫。

@@ -14,11 +14,12 @@ import org.multipaz.cbor.Tstr
 /**
  * Checks the hard binding of a manifest over its asset (C2PA 15.12): the data hash with the rule that one exclusion
  * is exactly the store's location, the box hash, the BMFF hash (file hash, Merkle trees over mdat blocks and
- * fragments) and the collection hash of a ZIP. The first status is the result; informational ones follow
+ * fragments), the collection hash of a ZIP or WARC and the segment hash of append-only text (C2PA 2.5 18.15). The
+ * first status is the result; informational ones follow
  * (additional exclusions, what could not be checked).
  */
 object C2paBindings {
-    private val HARD = listOf("c2pa.hash.data", "c2pa.hash.boxes", "c2pa.hash.bmff", "c2pa.hash.collection.data")
+    private val HARD = listOf("c2pa.hash.data", "c2pa.hash.boxes", "c2pa.hash.bmff", "c2pa.hash.collection.data", C2paSegment.LABEL)
     const val MULTI_ASSET = "c2pa.hash.multi-asset"
 
     /** Actions an update manifest may record (C2PA 11.2.3). */
@@ -125,6 +126,11 @@ object C2paBindings {
         val asset = store.asset ?: return listOf(C2paStatus(if (kind == "c2pa.hash.data") "assertion.dataHash.notChecked" else "assertion.hardBinding.notChecked", u, false, ct("core_c2pa_sidecar_no_asset")))
         val d = runCatching { Cbor.decode(box.content("cbor") ?: throw IllegalArgumentException()) }.getOrNull()
         return when (kind) {
+            C2paSegment.LABEL -> when {
+                d == null -> listOf(C2paStatus("assertion.segmentHash.malformed", u, false))
+                store.format != C2paFormat.APPEND_ONLY -> listOf(C2paStatus("assertion.hardBinding.notChecked", u, false, ct("core_c2pa_segment_format", store.container)))
+                else -> C2paSegment.check(asset, store.region, d, m.algorithm, u)
+            }
             "c2pa.hash.data" -> d?.let { data(store, asset, it, m, u, adjusted) } ?: listOf(C2paStatus("assertion.dataHash.malformed", u, false))
             "c2pa.hash.boxes" -> d?.let { boxes(store, asset, it, m, u) } ?: listOf(C2paStatus("assertion.boxesHash.malformed", u, false))
             "c2pa.hash.bmff" -> d?.let { bmff(asset, it, label, m, u) } ?: listOf(C2paStatus("assertion.bmffHash.malformed", u, false))
@@ -226,6 +232,10 @@ object C2paBindings {
 
     private fun data(store: C2paStore, asset: ByteArray, d: DataItem, m: C2paManifest, u: String, adjusted: Boolean = false): List<C2paStatus> {
         val expected = (d.getOrNullAny("hash") as? Bstr)?.value ?: return listOf(C2paStatus("assertion.dataHash.malformed", u, false))
+        // A SafeTensors header whose length field does not match the JSON it holds hides bytes from every reader.
+        if (store.format == C2paFormat.SAFETENSORS && !C2paData.SafeTensors.lengthConsistent(asset)) {
+            return listOf(C2paStatus("assertion.dataHash.malformed", u, false, ct("core_c2pa_safetensors_length")))
+        }
         val listed = (d.getOrNullAny("exclusions") as? CborArray)?.items.orEmpty().map { e ->
             val start = (e.getOrNullAny("start") as? CborInt)?.asNumber ?: return listOf(C2paStatus("assertion.dataHash.malformed", u, false))
             val length = (e.getOrNullAny("length") as? CborInt)?.asNumber ?: return listOf(C2paStatus("assertion.dataHash.malformed", u, false))
@@ -251,13 +261,17 @@ object C2paBindings {
             return listOf(C2paStatus("assertion.dataHash.mismatch", u, false, ct("core_c2pa_exclusion_location", store.container)))
         }
         val alg = (d.getOrNullAny("alg") as? Tstr)?.value ?: m.algorithm
-        if (!DocCrypto.digest(C2paManifests.jcaHash(alg), without(asset, ranges)).contentEquals(expected)) {
+        if (!DocCrypto.digest(C2paManifests.jcaHash(alg), hashInput(store.format, asset, ranges)).contentEquals(expected)) {
             return listOf(C2paStatus("assertion.dataHash.mismatch", u, false, ct("core_c2pa_data_hash_mismatch")))
         }
         val out = arrayListOf(C2paStatus("assertion.dataHash.match", u, true))
         if (ranges.count { it.length > 0 && it != region } > 0) out += C2paStatus("assertion.dataHash.additionalExclusionsPresent", u, false, ct("core_c2pa_additional_exclusions"), informational = true)
         return out
     }
+
+    /** What a data hash of [format] covers: [b] without [ranges], NFC-normalized UTF-8 for unstructured text (A.9.4). */
+    internal fun hashInput(format: C2paFormat?, b: ByteArray, ranges: List<C2paRange>): ByteArray =
+        if (format == C2paFormat.TEXT_UNSTRUCTURED) C2paText.Unstructured.hashInput(b, ranges) else without(b, ranges)
 
     /** [b] without the sorted [ranges]. */
     fun without(b: ByteArray, ranges: List<C2paRange>): ByteArray {
@@ -481,6 +495,7 @@ object C2paBindings {
 
     private fun collection(store: C2paStore, asset: ByteArray, d: DataItem, m: C2paManifest, u: String): List<C2paStatus> {
         fun status(code: String, key: String, vararg args: Any?) = listOf(C2paStatus(code, u, false, ct(key, *args)))
+        if (store.format == C2paFormat.WARC) return C2paWarc.check(asset, d, m.algorithm, u)
         if (store.format != C2paFormat.ZIP) return listOf(C2paStatus("assertion.hardBinding.notChecked", u, false, ct("core_c2pa_collection_external")))
         val archive = runCatching { C2paZip.read(asset) }.getOrElse { return status("assertion.collectionHash.malformed", "core_c2pa_collection_malformed") }
         val alg = (d.getOrNullAny("alg") as? Tstr)?.value ?: m.algorithm ?: "sha256"

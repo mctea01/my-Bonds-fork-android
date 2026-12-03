@@ -290,6 +290,10 @@ object C2paManifests {
     /** The manifest superboxes of a store's JUMBF bytes, as stored (an empty list when it is not a store). */
     internal fun storeChildren(jumbf: ByteArray): List<JumbfSuperbox> = root(jumbf)?.children.orEmpty()
 
+    /** The active manifest of a store's JUMBF bytes (an earlier checkpoint of an append-only text file), or null. */
+    internal fun activeOf(jumbf: ByteArray): C2paManifest? =
+        root(jumbf)?.children.orEmpty().mapNotNull { m -> runCatching { manifest(m) }.getOrNull() }.lastOrNull()
+
     private fun root(jumbf: ByteArray): JumbfSuperbox? =
         runCatching { superboxes(jumbf, 0, jumbf.size, Budget(MAX_DECOMPRESSED.toLong())) }.getOrNull()?.firstOrNull { it.label == "c2pa" || it.uuid == STORE_UUID }
 

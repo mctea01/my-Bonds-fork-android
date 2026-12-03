@@ -119,8 +119,10 @@ class C2paSigned(
 /**
  * Writes C2PA 2.x manifests (claim v2, ES256 or PS256 COSE claim signature with an optional sigTst2 time stamp) into
  * every container of [C2paContainers] (JPEG, PNG, WebP, WAV, AVI, GIF, TIFF, DNG, SVG, MP3, FLAC, JPEG XL, BMFF, PDF,
- * ZIP) or as a sidecar store, with the hard binding of the format: a data hash, a box hash (JPEG XL, or on request
- * JPEG, PNG and GIF), a v3 BMFF hash or a ZIP collection hash. It adds a CAWG identity assertion 1.3
+ * ZIP and the C2PA 2.5 containers: HTML, TTML, structured and unstructured text, append-only text, MIDI, Ogg, Parquet,
+ * ONNX, SafeTensors, BlockFact, WARC) or as a sidecar store, with the hard binding of the format: a data hash, a box
+ * hash (JPEG XL and Ogg, or on request JPEG, PNG and GIF), a v3 BMFF hash, a ZIP or WARC collection hash, or the
+ * segment hash of a new checkpoint of append-only text. It adds a CAWG identity assertion 1.3
  * (cawg.x509.cose) signed by a person's X.509 key, and one of the wallet as identity claims aggregator
  * (cawg.identity_claims_aggregation, [CawgAggregation]). Space for the identity assertion and the claim signature is
  * reserved first and filled with zero padding (pad1/pad2, the COSE pad header), so the binding computed over the
@@ -143,11 +145,20 @@ object C2paWriter {
     const val IDENTITY_LABEL = "cawg.identity"
     const val X509_SIG_TYPE = "cawg.x509.cose"
 
-    /** Where a manifest for [bytes] goes: its container, or a sidecar store when it has none or cannot take one. */
-    fun formatOf(bytes: ByteArray): C2paFormat {
-        val f = C2paContainers.detect(bytes) ?: return C2paFormat.SIDECAR
-        return if (C2paContainers.cannotEmbed(bytes, f) == null) f else C2paFormat.SIDECAR
+    /**
+     * Where a manifest for [bytes] goes: its container, or a sidecar store when it has none or cannot take one.
+     * [mediaType] (from the file name) decides for text without a manifest ([C2paContainers.detect]).
+     */
+    fun formatOf(bytes: ByteArray, mediaType: String? = null): C2paFormat {
+        val f = C2paContainers.detect(bytes, mediaType) ?: return C2paFormat.SIDECAR
+        return if (C2paContainers.cannotEmbed(bytes, f, mediaType) == null) f else C2paFormat.SIDECAR
     }
+
+    /** The containers added in C2PA 2.5, whose written binding is read back and checked before the file is returned. */
+    private val CHECKED = setOf(
+        C2paFormat.HTML, C2paFormat.TTML, C2paFormat.TEXT_STRUCTURED, C2paFormat.TEXT_UNSTRUCTURED, C2paFormat.APPEND_ONLY,
+        C2paFormat.MIDI, C2paFormat.OGG, C2paFormat.PARQUET, C2paFormat.ONNX, C2paFormat.SAFETENSORS, C2paFormat.BLOCKFACT, C2paFormat.WARC,
+    )
 
     /**
      * Signs [asset]: [claimSigner] signs the claim (the claim generator's signature), [identitySigner] the CAWG
@@ -157,17 +168,22 @@ object C2paWriter {
      */
     suspend fun sign(
         asset: ByteArray,
-        request: C2paSignRequest,
+        request0: C2paSignRequest,
         claimSigner: DocumentSigner,
         identitySigner: DocumentSigner?,
         timestamper: Timestamper?,
         mediaType: String? = null,
     ): C2paSigned {
-        val detected = C2paContainers.detect(asset)
-        val reason = detected?.let { C2paContainers.cannotEmbed(asset, it) }
+        val detected = C2paContainers.detect(asset, mediaType)
+        val reason = detected?.let { C2paContainers.cannotEmbed(asset, it, mediaType) }
         val format = if (detected == null || reason != null) C2paFormat.SIDECAR else detected
         val sidecar = format == C2paFormat.SIDECAR
-        if (request.update) return signUpdate(asset, format, request, claimSigner, timestamper, mediaType)
+        if (request0.update) return signUpdate(asset, format, request0, claimSigner, timestamper, mediaType)
+        // A new checkpoint of append-only text continues the content its earlier checkpoints describe, so it records
+        // the file as opened with the previous checkpoint's manifest as its parent.
+        val request = if (format == C2paFormat.APPEND_ONLY && request0.authoring !is C2paAuthoring.Opened && C2paSegment.last(asset) != null) {
+            request0.copy(authoring = C2paAuthoring.Opened)
+        } else request0
         val binding = when {
             sidecar -> C2paBinding.DATA
             request.binding == C2paBinding.BOXES && C2paBoxHash.supports(format) -> C2paBinding.BOXES
@@ -203,6 +219,7 @@ object C2paWriter {
             C2paBinding.BOXES -> "c2pa.hash.boxes"
             C2paBinding.BMFF -> "c2pa.hash.bmff.v3"
             C2paBinding.COLLECTION -> "c2pa.hash.collection.data"
+            C2paBinding.SEGMENT -> C2paSegment.LABEL
         }
         fun bindingCbor(layout: C2paLayout, zero: Boolean): ByteArray = when (binding) {
             C2paBinding.DATA -> {
@@ -210,16 +227,17 @@ object C2paWriter {
                 val digest = when {
                     zero -> ByteArray(32)
                     sidecar -> DocCrypto.digest("SHA-256", base)
-                    else -> DocCrypto.digest("SHA-256", C2paBindings.without(layout.bytes, listOf(r)))
+                    else -> DocCrypto.digest("SHA-256", C2paBindings.hashInput(format, layout.bytes, listOf(r)))
                 }
                 dataHash(sidecar, r.start, r.length, digest, padFor(sidecar, r.start, r.length))
             }
             C2paBinding.BOXES -> C2paBoxHash.assertionCbor(layout.bytes, format, zero = zero)
             C2paBinding.BMFF -> C2paBmff.assertionCbor(if (zero) ByteArray(32) else C2paBmff.standardHash(layout.bytes))
-            C2paBinding.COLLECTION -> C2paZip.assertionCbor(layout.bytes, zero = zero)
+            C2paBinding.COLLECTION -> if (format == C2paFormat.WARC) C2paWarc.assertionCbor(layout.bytes, zero = zero) else C2paZip.assertionCbor(layout.bytes, zero = zero)
+            C2paBinding.SEGMENT -> C2paSegment.assertionCbor(base, zero = zero)
         }
         fun embed(store: ByteArray): C2paLayout = try {
-            C2paContainers.embed(base, format, store)
+            C2paContainers.embed(base, format, store, mediaType)
         } catch (e: C2paContainerException) {
             throw SigningException(ct("core_c2pa_embed_failed", format.title, e.message ?: ""), e)
         }
@@ -295,7 +313,7 @@ object C2paWriter {
         if (binding == C2paBinding.DATA && !sidecar) {
             check(C2paBindings.without(out.bytes, listOf(out.region)).contentEquals(C2paBindings.without(layout0.bytes, listOf(layout0.region)))) { "C2PA layout changed while signing" }
         }
-        if (multi) verifyBinding(out.bytes, label)
+        if (multi || format in CHECKED) verifyBinding(out.bytes, label)
         return C2paSigned(out.bytes, sidecar, label, format.title, reason, parts = if (multi) parts.size else 0)
     }
 
@@ -323,6 +341,8 @@ object C2paWriter {
         mediaType: String?,
     ): C2paSigned {
         if (format == C2paFormat.SIDECAR) throw SigningException(ct("core_c2pa_update_needs_manifest"))
+        // Each checkpoint of append-only text binds the segment before it; a new one is a standard manifest.
+        if (format == C2paFormat.APPEND_ONLY) throw SigningException(ct("core_c2pa_update_append_only"))
         if (request.authoring !is C2paAuthoring.Opened) throw SigningException(ct("core_c2pa_update_created"))
         val existing = runCatching { C2paManifests.read(asset) }.getOrNull()
         val parent = existing?.active ?: throw SigningException(ct("core_c2pa_update_needs_manifest"))
@@ -350,7 +370,7 @@ object C2paWriter {
             val store = superbox(STORE, "c2pa", kept.map { it.rawBytes } + manifest)
             val base = C2paContainers.strip(asset, format)
             val laid = try {
-                C2paContainers.embed(base, format, store)
+                C2paContainers.embed(base, format, store, mediaType)
             } catch (e: C2paContainerException) {
                 throw SigningException(ct("core_c2pa_embed_failed", format.title, e.message ?: ""), e)
             }

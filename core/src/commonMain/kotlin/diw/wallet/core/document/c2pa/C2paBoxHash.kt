@@ -19,12 +19,20 @@ object C2paBoxHash {
     const val C2PA = "C2PA"
     const val AFTER = "c2pa.after"
 
-    class SourceBox(val name: String, val start: Long, val length: Long) {
+    /**
+     * A box: its name and the bytes it spans. [parts] lists the byte ranges that make up a box that is not contiguous
+     * (an Ogg logical bitstream is all its pages, interleaved with other streams); null for a contiguous box.
+     */
+    class SourceBox(val name: String, val start: Long, val length: Long, val parts: List<C2paRange>? = null) {
         val end: Long get() = start + length
+
+        /** The box's bytes in order, without the [cut] ranges (offsets into the file). */
+        fun bytes(b: ByteArray, cut: List<C2paRange> = emptyList()): ByteArray =
+            C2paCbor.concat((parts ?: listOf(C2paRange(start, length))).flatMap { C2paBoxHash.subtract(it, cut) }.map { b.copyOfRange(it.start.toInt(), it.end.toInt()) })
     }
 
     /** Formats whose box layout is defined. */
-    fun supports(f: C2paFormat) = f in setOf(C2paFormat.JPEG, C2paFormat.PNG, C2paFormat.GIF, C2paFormat.JXL)
+    fun supports(f: C2paFormat) = f in setOf(C2paFormat.JPEG, C2paFormat.PNG, C2paFormat.GIF, C2paFormat.JXL, C2paFormat.OGG)
 
     /** The boxes of [b] in file order, then c2pa.after for trailing bytes. */
     fun boxes(b: ByteArray, f: C2paFormat): List<SourceBox> {
@@ -37,6 +45,7 @@ object C2paBoxHash {
             C2paFormat.JXL -> C2paContainers.Jxl.boxes(b).map { x ->
                 SourceBox(if (C2paContainers.Jxl.isStoreBox(b, x)) C2PA else x.type, x.start.toLong(), (x.end - x.start).toLong())
             }
+            C2paFormat.OGG -> C2paOgg.boxes(b)
             else -> throw IllegalArgumentException("no box layout for $f")
         }
         val covered = list.maxOfOrNull { it.end } ?: 0L
@@ -133,33 +142,30 @@ object C2paBoxHash {
             if (exclusions is CborArray && exclusions.items.isEmpty()) return Result("assertion.boxesHash.malformed")
             val excluded = e.getOrNullAny("excluded") == Simple.TRUE
             if (isC2pa || excluded) { if (excluded && !isC2pa) extra = true; continue }
-            val start = ranges.first().start
-            val end = ranges.last().end
-            var included = listOf(C2paRange(start, end - start))
+            val cuts = HashMap<Int, MutableList<C2paRange>>()
             if (exclusions is CborArray) {
-                val cut = ArrayList<C2paRange>()
                 for (x in exclusions.items) {
                     val xs = (x.getOrNullAny("start") as? CborInt)?.asNumber ?: return Result("assertion.boxesHash.malformed")
                     val xl = (x.getOrNullAny("length") as? CborInt)?.asNumber ?: return Result("assertion.boxesHash.malformed")
                     val bi = (x.getOrNullAny("boxIndex") as? CborInt)?.asNumber ?: if (ranges.size == 1) 0 else return Result("assertion.boxesHash.malformed")
                     val box = ranges.getOrNull(bi.toInt()) ?: return Result("assertion.boxesHash.malformed")
                     if (xs < 0 || xl < 0 || xs + xl > box.length) return Result("assertion.boxesHash.malformed")
-                    cut.add(C2paRange(box.start + xs, xl))
+                    if (box.parts != null) return Result("assertion.boxesHash.malformed")
+                    cuts.getOrPut(bi.toInt()) { ArrayList() }.add(C2paRange(box.start + xs, xl))
                 }
-                included = subtract(included.first(), cut)
                 extra = true
             }
             val alg = (e.getOrNullAny("alg") as? Tstr)?.value ?: (d.getOrNullAny("alg") as? Tstr)?.value ?: defaultAlg
                 ?: return Result("assertion.boxesHash.malformed")
             val expected = (e.getOrNullAny("hash") as? Bstr)?.value ?: return Result("assertion.boxesHash.malformed")
-            val data = C2paCbor.concat(included.map { b.copyOfRange(it.start.toInt(), it.end.toInt()) })
+            val data = C2paCbor.concat(ranges.mapIndexed { j, r -> r.bytes(b, cuts[j].orEmpty()) })
             if (!DocCrypto.digest(C2paManifests.jcaHash(alg), data).contentEquals(expected)) return Result("assertion.boxesHash.mismatch", detail = names[k].joinToString(","))
         }
         if (index != source.size) return Result("assertion.boxesHash.unknownBox", detail = source.getOrNull(index)?.name)
         return Result("assertion.boxesHash.match", extra)
     }
 
-    private fun subtract(r: C2paRange, cut: List<C2paRange>): List<C2paRange> {
+    internal fun subtract(r: C2paRange, cut: List<C2paRange>): List<C2paRange> {
         val out = ArrayList<C2paRange>()
         var pos = r.start
         for (c in cut.sortedBy { it.start }) {
@@ -183,8 +189,7 @@ object C2paBoxHash {
         val groups = listOf(list.subList(0, at), list.subList(at + 1, list.size)).map { it.toList() }
         val size = DocCrypto.digest(C2paManifests.jcaHash(alg), ByteArray(0)).size
         fun entry(g: List<SourceBox>): ByteArray {
-            val start = g.first().start
-            val data = b.copyOfRange(start.toInt(), g.last().end.toInt())
+            val data = C2paCbor.concat(g.map { it.bytes(b) })
             val hash = if (zero) ByteArray(size) else DocCrypto.digest(C2paManifests.jcaHash(alg), data)
             return C2paCbor.map(listOf(
                 "names" to C2paCbor.array(g.map { C2paCbor.tstr(it.name) }),
