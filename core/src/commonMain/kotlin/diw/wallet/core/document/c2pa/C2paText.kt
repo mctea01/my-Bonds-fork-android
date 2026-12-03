@@ -565,7 +565,7 @@ internal object C2paText {
         /** The UTF-8 byte order mark as the text of [text] (ISO 8859-1) shows it. */
         private const val BOM = "\u00EF\u00BB\u00BF"
 
-        private val CODING = Regex("^[ \\t\\u000C]*#.*?coding[:=]")
+        private val CODING = Regex("^[ \\t\\u000C]*#.*?coding[=:]")
 
         /**
          * An encoding declaration in the first or second line (Python PEP 263, Ruby magic comments), which a line
