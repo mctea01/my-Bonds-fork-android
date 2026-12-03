@@ -391,7 +391,8 @@ internal object C2paText {
             if (t.indexOf(BEGIN, afterEnd) >= 0) return null
             val reference = t.substring(afterBegin, end).trim(' ', '\t', '\n', '\r')
             if (reference.isEmpty()) return null
-            val lineStart = t.lastIndexOf('\n', begin - 1).let { if (begin == 0) 0 else it + 1 }
+            // A UTF-8 byte order mark stays first in the file, before the block's line.
+            val lineStart = t.lastIndexOf('\n', begin - 1).let { if (begin == 0) 0 else it + 1 }.let { if (it == 0 && begin >= 3 && t.startsWith(BOM)) 3 else it }
             val lineEnd = t.indexOf('\n', afterEnd).let { if (it < 0) t.length else it + 1 }
             val before = t.substring(lineStart, begin).trim(' ', '\t')
             val after = t.substring(afterEnd, lineEnd).trim(' ', '\t', '\r', '\n')
@@ -405,6 +406,7 @@ internal object C2paText {
             return when {
                 !blk.wellFormed -> C2paRange(blk.begin.toLong(), (blk.afterEnd - blk.begin).toLong())
                 blk.lineStart == 0 -> C2paRange(0, blk.lineEnd.toLong())
+                blk.lineStart == 3 && t.startsWith(BOM) -> C2paRange(3, (blk.lineEnd - 3).toLong())
                 blk.lineEnd == len -> {
                     var s = blk.lineStart - 1
                     if (s > 0 && t[s - 1] == '\r') s--
@@ -507,9 +509,13 @@ internal object C2paText {
                     val m = Regex("\r?\n\r?\n").find(t) ?: return atEnd()
                     if (m.range.last + 1 >= t.length) atEnd() else after(m.range.last + 1, e)
                 }
-                else -> after(0, "")
+                // After a UTF-8 byte order mark, which must stay first.
+                else -> after(if (t.startsWith(BOM)) 3 else 0, "")
             }
         }
+
+        /** The UTF-8 byte order mark as the text of [text] (ISO 8859-1) shows it. */
+        private const val BOM = "\u00EF\u00BB\u00BF"
     }
 
     // ---------------------------------------------------------------- unstructured text (A.8)

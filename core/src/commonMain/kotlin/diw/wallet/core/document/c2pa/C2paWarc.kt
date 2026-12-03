@@ -25,7 +25,8 @@ internal object C2paWarc {
     private const val TYPE_RS = "c2paprovenance"
 
     /** The most one gzip member may decompress to. */
-    private const val MAX_MEMBER = 256L * 1024 * 1024
+    /** What a gzip WARC may expand to, all members together: each member takes from the same budget. */
+    private const val MAX_EXPANDED = 128L * 1024 * 1024
 
     /** A record: its headers, its uncompressed bytes, its block, and the stored bytes it takes up in the file. */
     class Record(val headers: Map<String, String>, val bytes: ByteArray, val blockStart: Int, val blockEnd: Int, val stored: C2paRange) {
@@ -41,7 +42,7 @@ internal object C2paWarc {
 
     fun isWarc(b: ByteArray): Boolean = when {
         B.at(b, 0, "WARC/1.") -> true
-        isGzip(b) -> runCatching { B.at(C2paPlatform.gunzipMember(b, 0, MAX_MEMBER).first, 0, "WARC/1.") }.getOrDefault(false)
+        isGzip(b) -> runCatching { B.at(C2paPlatform.gunzipMember(b, 0, MAX_EXPANDED).first, 0, "WARC/1.") }.getOrDefault(false)
         else -> false
     }
 
@@ -79,8 +80,11 @@ internal object C2paWarc {
         if (!isGzip(b)) return Archive(records(b) { s, e -> C2paRange(s.toLong(), (e - s).toLong()) }, false)
         val out = ArrayList<Record>()
         var off = 0
+        var budget = MAX_EXPANDED
         while (off < b.size) {
-            val (data, next) = C2paPlatform.gunzipMember(b, off, MAX_MEMBER)
+            if (budget <= 0) C2paContainers.fail("WARC expands beyond ${MAX_EXPANDED / (1024 * 1024)} MB")
+            val (data, next) = C2paPlatform.gunzipMember(b, off, budget)
+            budget -= data.size
             // A member holds whole records (per-record or whole-file gzip): each takes up the member it is in.
             val member = C2paRange(off.toLong(), (next - off).toLong())
             out += records(data) { _, _ -> member }

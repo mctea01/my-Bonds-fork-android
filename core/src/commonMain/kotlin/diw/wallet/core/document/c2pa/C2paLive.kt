@@ -707,8 +707,9 @@ object C2paLive {
         val labels = ArrayList<String?>()
         val segments = stream.segments.mapIndexed { i, given ->
             val seq = numbers[i]
-            // Verifiable segment info of an earlier signing is replaced.
-            val seg0 = withoutVsi(given)
+            // Verifiable segment info of an earlier signing is replaced; signed by VSI alone, a segment keeps no manifest
+            // of its own, since its verifiable segment info names the initialization segment's.
+            val seg0 = withoutVsi(given).let { if (method == C2paLiveMethod.VSI && hasManifestBox(it)) C2paContainers.strip(it, C2paFormat.BMFF) else it }
             val duration = if (init != null) duration(seg0) else 0L
             // The emsg box goes in first at its final size, so the offsets the manifest's hash mixes in do not move.
             val placeholder = session?.let { emsgBox(vsiCose(it, seq, ByteArray(32), initLabel!!, iat), timescale, duration, seq and 0xFFFFFFFFL) }

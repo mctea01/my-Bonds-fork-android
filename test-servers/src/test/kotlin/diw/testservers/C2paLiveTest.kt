@@ -257,6 +257,10 @@ class C2paLiveTest {
         val again = C2paLive.sign(out.stream, request(), signer, null, null, C2paLiveMethod.BOTH)
         assertTrue(again.stream.segments.all { C2paLive.vsiBoxes(it).size == 1 })
         assertAllPass(live(inspect(again.stream.bytes())), "both again")
+        // Signing a stream signed with both methods again by verifiable segment info alone drops the segment manifests.
+        val vsiOnly = C2paLive.sign(out.stream, request(), signer, null, null, C2paLiveMethod.VSI)
+        assertTrue(vsiOnly.stream.segments.none { C2paBmff.c2paBoxes(it).any { b -> b.purpose == "manifest" } })
+        assertAllPass(live(inspect(vsiOnly.stream.bytes())), "both, then vsi")
     }
 
     @Test

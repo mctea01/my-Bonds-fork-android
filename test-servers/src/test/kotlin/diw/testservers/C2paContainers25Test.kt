@@ -192,6 +192,9 @@ class C2paContainers25Test {
         assertFails(replace(css, "-----END C2PA MANIFEST----- */", "-----END C2PA MANIFEST-----*/a"), "assertion.dataHash.mismatch", "css comment closed early")
         assertFails(replace(css, "/* -----BEGIN C2PA MANIFEST-----", "a{} -----BEGIN C2PA MANIFEST-----"), "assertion.dataHash.mismatch", "css text before the block")
         roundTrip(utf8("WEBVTT\n\n00:00.000 --> 00:01.000\n字幕\n"), "a.vtt", "text/vtt", C2paFormat.TEXT_STRUCTURED, "assertion.dataHash.match", "assertion.dataHash.mismatch") { replace(it, "01.000", "02.000") }
+        // A UTF-8 byte order mark stays first.
+        val bomPy = roundTrip(byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) + utf8("print('ok')\n"), "bom.py", "text/x-python", C2paFormat.TEXT_STRUCTURED, "assertion.dataHash.match", "assertion.dataHash.mismatch") { replace(it, "'ok'", "'no'") }
+        assertEquals(listOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte(), '#'.code.toByte()), bomPy.take(4))
         // PHP: inside the PHP region, on the line after the opening tag; text before the tag would be output.
         val php = roundTrip(utf8("<?php\necho 1;\n"), "a.php", "text/x-php", C2paFormat.TEXT_STRUCTURED, "assertion.dataHash.match", "assertion.dataHash.mismatch") { replace(it, "echo 1;", "echo 2;") }
         val phpLines = php.toString(Charsets.UTF_8).lines()
