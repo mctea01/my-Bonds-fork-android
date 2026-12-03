@@ -68,10 +68,11 @@ import kotlin.time.Instant
 class C2paLiveTest {
     private fun ecKeys(): KeyPair = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
 
-    private fun cert(subject: String, key: KeyPair, issuer: String, issuerKey: KeyPair, ca: Boolean): X509Certificate {
+    private fun cert(subject: String, key: KeyPair, issuer: String, issuerKey: KeyPair, ca: Boolean, expired: Boolean = false): X509Certificate {
         val now = Date()
         val ext = JcaX509ExtensionUtils()
-        val b = JcaX509v3CertificateBuilder(X500Name(issuer), BigInteger.valueOf(System.nanoTime()), Date(now.time - 86_400_000), Date(now.time + 86_400_000L * 30), X500Name(subject), key.public)
+        val notAfter = if (expired) Date(now.time - 3_600_000) else Date(now.time + 86_400_000L * 30)
+        val b = JcaX509v3CertificateBuilder(X500Name(issuer), BigInteger.valueOf(System.nanoTime()), Date(now.time - 86_400_000L * 2), notAfter, X500Name(subject), key.public)
         b.addExtension(Extension.subjectKeyIdentifier, false, ext.createSubjectKeyIdentifier(key.public))
         b.addExtension(Extension.authorityKeyIdentifier, false, ext.createAuthorityKeyIdentifier(issuerKey.public))
         b.addExtension(Extension.basicConstraints, true, BasicConstraints(ca))
@@ -256,6 +257,30 @@ class C2paLiveTest {
         val again = C2paLive.sign(out.stream, request(), signer, null, null, C2paLiveMethod.BOTH)
         assertTrue(again.stream.segments.all { C2paLive.vsiBoxes(it).size == 1 })
         assertAllPass(live(inspect(again.stream.bytes())), "both again")
+    }
+
+    @Test
+    fun segmentSignersAndMissingAssertion() = runBlocking<Unit> {
+        val out = signed(C2paLiveMethod.MANIFEST)
+        val streamId = "urn:uuid:3f2a6c9e-1b7d-4e55-9c1a-0d8e7f6a5b4c"
+        fun withLast(seg: ByteArray) = C2paLive.Stream(out.stream.init, out.stream.segments.dropLast(1) + listOf(seg))
+
+        // The last segment re-signed by an expired certificate keeps the chain, but the stream is judged by that signer.
+        val oldKey = ecKeys()
+        val old = JcaDocumentSigner(oldKey.private, listOf(cert("CN=Expired Live Signer", oldKey, "CN=C2PA Live Test Root", rootKey, false, expired = true)), SignerSource.PKCS12)
+        val segRequest = request().copy(identity = false, roles = emptyList(), extraAssertions = listOf(C2paLive.SEGMENT_LABEL to C2paLive.segmentCbor(3, streamId, out.segmentManifests[1])))
+        val resigned = C2paWriter.sign(segment(3), segRequest, old, null, null, "video/mp4").bytes
+        val r = inspect(withLast(resigned).bytes())
+        assertAllPass(live(r), "re-signed by another certificate")
+        val sig = assertNotNull(r.signatures.firstOrNull { it.format.name == "C2PA" }, "${r.signatures}")
+        assertEquals(DocumentVerdict.INVALID, sig.verdict, "${sig.problems}")
+        assertTrue(sig.problems.any { "Expired Live Signer" in it }, "${sig.problems}")
+        assertTrue(sig.notes.any { it == ct("core_c2pa_live_signers", 2) }, "${sig.notes}")
+
+        // A segment manifest without the live media segment assertion and without verifiable segment info.
+        val plain = C2paWriter.sign(segment(3), request().copy(identity = false, roles = emptyList()), signer, null, null, "video/mp4").bytes
+        val info = live(inspect(withLast(plain).bytes()))
+        assertTrue("livevideo.assertion.invalid" in codes(info, 3), "${codes(info, 3)}")
     }
 
     @Test

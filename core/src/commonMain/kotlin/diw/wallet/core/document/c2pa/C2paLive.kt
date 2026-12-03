@@ -414,8 +414,12 @@ object C2paLive {
                         segStream = (a?.getOrNullAny("streamId") as? Tstr)?.value
                         if (assertionSeq == null || segStream == null) out += fail("livevideo.assertion.invalid", ct("core_c2pa_live_assertion_malformed"))
                         else out += segmentRules(a!!, assertionSeq, segStream)
-                        bindingProblem(m.manifest)?.let { out += fail("livevideo.assertion.invalid", it) }
+                    } else if (emsgs.isEmpty()) {
+                        // The per-segment method requires the live media segment assertion (C2PA 15.4.1, 15.4.2); without
+                        // it and without verifiable segment info nothing ties the segment to this stream or its order.
+                        out += fail("livevideo.assertion.invalid", ct("core_c2pa_live_assertion_missing"))
                     }
+                    bindingProblem(m.manifest)?.let { out += fail("livevideo.assertion.invalid", it) }
                     if (m.valid) activeManifest = m.manifest.label
                     seq = assertionSeq
                 }

@@ -5503,4 +5503,8 @@
     <string name="msg_live_joined">已把 %1$s 個直播區段合併成一個串流檔</string>
     <string name="tech_c2pa_live">直播串流：初始化區段的 manifest 涵蓋 moov（使用可驗證區段資訊時含 c2pa.session-keys）；每個區段加上含 c2pa.livevideo.segment 與區段 v3 BMFF 雜湊的 manifest box、以 ES256 session key 簽署的可驗證區段資訊 emsg box，或兩者</string>
     <string name="core_c2pa_segment_unchecked">只檢查了最後 %1$s 個檢查點：第 %2$s 位元組之前的內容由外部 manifest 涵蓋，未下載，未驗證</string>
+    <string name="core_c2pa_live_assertion_missing">區段的 manifest 沒有直播區段宣告（c2pa.livevideo.segment），區段也沒有可驗證區段資訊</string>
+    <string name="core_c2pa_live_signers">串流的各部分以 %1$s 張不同的憑證簽署</string>
+    <string name="core_c2pa_live_weaker_signer">有區段由 %1$s 簽署，其憑證信任較低或無效；整個串流依此判定</string>
+    <string name="core_c2pa_sidecar_text_php">PHP 檔第一行必須只有開頭標籤 &lt;?php 才能以註解內嵌 manifest（標籤之前的文字會被輸出）</string>
 </resources>

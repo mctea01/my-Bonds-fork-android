@@ -412,6 +412,7 @@ internal object C2paText {
         fun cannotEmbed(b: ByteArray, mediaType: String?): String? = when {
             bareCr(b) -> ct("core_c2pa_sidecar_text_cr")
             b.any { it == 0.toByte() } -> ct("core_c2pa_sidecar_text_encoding")
+            isPhp(mediaType) && frontMatter(text(b)) == null && phpOpen(text(b)) == null -> ct("core_c2pa_sidecar_text_php")
             styleFor(b, mediaType) == null && frontMatter(text(b)) == null -> ct("core_c2pa_sidecar_text_syntax", mediaType ?: "text")
             else -> null
         }
@@ -419,6 +420,16 @@ internal object C2paText {
         /** The comment syntax for [b]: by its media type, or XML comments for a file that starts with an XML declaration. */
         private fun styleFor(b: ByteArray, mediaType: String?): Style? =
             style(mediaType) ?: if (B.at(b, 0, "<?xml") || B.at(b, 3, "<?xml")) XML else if (B.at(b, 0, "WEBVTT")) NOTE else null
+
+        private fun isPhp(mediaType: String?) =
+            mediaType?.substringBefore(';')?.trim()?.lowercase() in setOf("text/x-php", "application/x-httpd-php", "application/x-php")
+
+        /**
+         * The end of a first line that is only the PHP opening tag, or null. Text before the opening tag is output, not
+         * a comment, so a PHP file takes the block on the line after it (a required header line, A.9.4.1).
+         */
+        private fun phpOpen(t: String): Int? =
+            Regex("^(?:\u00EF\u00BB\u00BF)?<\\?php[ \t]*\r?\n").find(t)?.range?.let { it.last + 1 }
 
         /** The end of the opening fence line of a YAML (---) or TOML (+++) front matter, or null. */
         private fun frontMatter(t: String): Int? {
@@ -467,6 +478,7 @@ internal object C2paText {
                 val ins = line + e + extra
                 return C2paLayout(bytes(t.substring(0, at) + ins + t.substring(at)), C2paRange(at.toLong(), (line.length + e.length).toLong()))
             }
+            if (isPhp(mediaType)) return after(phpOpen(t) ?: C2paContainers.fail(ct("core_c2pa_sidecar_text_php")), "")
             return when {
                 t.startsWith("#!") -> atEnd()
                 t.startsWith("<?xml") || t.startsWith("\u00EF\u00BB\u00BF<?xml") -> {

@@ -5503,4 +5503,8 @@
     <string name="msg_live_joined">Joined %1$s live media segments into one stream file</string>
     <string name="tech_c2pa_live">Live stream: the initialization segment's manifest covers moov (with c2pa.session-keys for verifiable segment info); each segment gets a manifest box with c2pa.livevideo.segment and a v3 BMFF hash over the segment, an emsg box with verifiable segment info signed by an ES256 session key, or both</string>
     <string name="core_c2pa_segment_unchecked">Only the last %1$s checkpoints were checked: the content before byte %2$s is covered by an external manifest, which is not downloaded</string>
+    <string name="core_c2pa_live_assertion_missing">The segment's manifest has no live media segment assertion (c2pa.livevideo.segment) and the segment has no verifiable segment info</string>
+    <string name="core_c2pa_live_signers">The parts of the stream are signed with %1$s different certificates</string>
+    <string name="core_c2pa_live_weaker_signer">A segment is signed by %1$s, whose certificate is less trusted or not valid; the stream is judged by it</string>
+    <string name="core_c2pa_sidecar_text_php">A PHP file must start with the opening tag &lt;?php alone on its first line to take the manifest as a comment (text before it would be output)</string>
 </resources>
