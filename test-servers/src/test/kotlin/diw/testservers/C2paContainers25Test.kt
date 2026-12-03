@@ -48,6 +48,7 @@ import java.util.Base64
 import java.util.Date
 import java.util.zip.GZIPOutputStream
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
@@ -85,18 +86,18 @@ class C2paContainers25Test {
         C2paWriter.sign(asset, request(title, authoring), signer, null, null, type)
 
     /** The hard binding statuses of the active manifest of [b]. */
-    private fun binding(b: ByteArray): List<C2paStatus> {
-        val store = assertNotNull(C2paManifests.read(b), "no manifest store")
+    private fun binding(b: ByteArray, type: String? = null): List<C2paStatus> {
+        val store = assertNotNull(C2paManifests.read(b, type), "no manifest store")
         return C2paBindings.check(store, assertNotNull(store.active))
     }
 
-    private fun assertBinding(b: ByteArray, code: String, what: String) {
-        val r = binding(b)
+    private fun assertBinding(b: ByteArray, code: String, what: String, type: String? = null) {
+        val r = binding(b, type)
         assertEquals(code, r.first().code, "$what: $r")
     }
 
-    private fun assertFails(b: ByteArray, code: String, what: String) {
-        val r = binding(b)
+    private fun assertFails(b: ByteArray, code: String, what: String, type: String? = null) {
+        val r = binding(b, type)
         assertFalse(r.first().success, "$what: $r")
         assertEquals(code, r.first().code, "$what: $r")
     }
@@ -109,13 +110,13 @@ class C2paContainers25Test {
         assertFalse(signed.sidecar, "$name: ${signed.sidecarReason}")
         assertEquals(format.title, signed.container)
         assertEquals(format, C2paContainers.detect(signed.bytes), name)
-        assertBinding(signed.bytes, match, name)
-        assertFails(tamper(signed.bytes), mismatch, "$name changed")
+        assertBinding(signed.bytes, match, name, type)
+        assertFails(tamper(signed.bytes), mismatch, "$name changed", type)
         // The store comes out whole, so the file is the asset again.
         assertTrue(C2paWriter.strip(signed.bytes).let { C2paContainers.detect(it) != format || C2paManifests.read(it) == null }, "$name strip")
         val again = sign(signed.bytes, name, type, C2paAuthoring.Opened)
-        assertBinding(again.bytes, match, "$name again")
-        val store = assertNotNull(C2paManifests.read(again.bytes))
+        assertBinding(again.bytes, match, "$name again", type)
+        val store = assertNotNull(C2paManifests.read(again.bytes, type))
         assertEquals(2, store.manifests.size, "$name keeps the first manifest")
         assertEquals(again.manifestLabel, store.active?.label)
         return signed.bytes
@@ -189,9 +190,22 @@ class C2paContainers25Test {
         val css = roundTrip(utf8("body { color: red; }\n"), "a.css", "text/css", C2paFormat.TEXT_STRUCTURED, "assertion.dataHash.match", "assertion.dataHash.mismatch") { replace(it, "color: red", "color: tan") }
         // Text moved out of the comment on the manifest line is not excluded: the same length, but the line no longer
         // is only the comment, so the exclusion does not match the block.
-        assertFails(replace(css, "-----END C2PA MANIFEST----- */", "-----END C2PA MANIFEST-----*/a"), "assertion.dataHash.mismatch", "css comment closed early")
-        assertFails(replace(css, "/* -----BEGIN C2PA MANIFEST-----", "a{} -----BEGIN C2PA MANIFEST-----"), "assertion.dataHash.mismatch", "css text before the block")
+        assertFails(replace(css, "-----END C2PA MANIFEST----- */", "-----END C2PA MANIFEST-----*/a"), "assertion.dataHash.mismatch", "css comment closed early", "text/css")
+        assertFails(replace(css, "/* -----BEGIN C2PA MANIFEST-----", "a{} -----BEGIN C2PA MANIFEST-----"), "assertion.dataHash.mismatch", "css text before the block", "text/css")
+        // Another language's comment introducer of the same length: no longer a comment in Python, so not excluded.
+        assertFails(replace(signedPy, "# -----BEGIN C2PA MANIFEST-----", "; -----BEGIN C2PA MANIFEST-----"), "assertion.dataHash.mismatch", "py with ; comment", "text/x-python")
+        // Without the file's type the comment syntax cannot be confirmed: only the delimiters are the block.
+        assertFails(signedPy, "assertion.dataHash.mismatch", "py without a media type")
         roundTrip(utf8("WEBVTT\n\n00:00.000 --> 00:01.000\n字幕\n"), "a.vtt", "text/vtt", C2paFormat.TEXT_STRUCTURED, "assertion.dataHash.match", "assertion.dataHash.mismatch") { replace(it, "01.000", "02.000") }
+        // WebVTT with a byte order mark: the header stays the first line, the manifest a NOTE block after it.
+        val bomVtt = roundTrip(byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) + utf8("WEBVTT\n\n00:00.000 --> 00:01.000\n字幕\n"), "bom.vtt", "text/vtt",
+            C2paFormat.TEXT_STRUCTURED, "assertion.dataHash.match", "assertion.dataHash.mismatch") { replace(it, "01.000", "02.000") }
+        val vttLines = bomVtt.toString(Charsets.UTF_8).lines()
+        assertEquals("\uFEFFWEBVTT", vttLines[0])
+        assertEquals("", vttLines[1])
+        assertTrue(vttLines[2].startsWith("NOTE -----BEGIN C2PA MANIFEST-----"), vttLines[2].take(60))
+        assertEquals("", vttLines[3])
+        assertContentEquals(byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) + utf8("WEBVTT\n\n00:00.000 --> 00:01.000\n字幕\n"), C2paWriter.strip(bomVtt), "strip removes the NOTE block and its blank line")
         // A UTF-8 byte order mark stays first.
         val bomPy = roundTrip(byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) + utf8("print('ok')\n"), "bom.py", "text/x-python", C2paFormat.TEXT_STRUCTURED, "assertion.dataHash.match", "assertion.dataHash.mismatch") { replace(it, "'ok'", "'no'") }
         assertEquals(listOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte(), '#'.code.toByte()), bomPy.take(4))

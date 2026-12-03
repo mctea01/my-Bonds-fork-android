@@ -184,8 +184,11 @@ object C2paContainers {
         else -> f.mediaType
     }
 
-    /** The manifest store of [b] and where it is, or null when there is none. */
-    fun locate(b: ByteArray): C2paLocated? {
+    /**
+     * The manifest store of [b] and where it is, or null when there is none. [mediaType] (from the file name) decides
+     * which comment syntax structured text may use around its manifest block.
+     */
+    fun locate(b: ByteArray, mediaType: String? = null): C2paLocated? {
         val f = detect(b) ?: return if (isSidecar(b)) C2paLocated(C2paFormat.SIDECAR, b, null, C2paFormat.SIDECAR.mediaType) else null
         val found = runCatching {
             when (f) {
@@ -202,7 +205,7 @@ object C2paContainers {
                 C2paFormat.ZIP -> C2paZip.locate(b)
                 C2paFormat.HTML -> C2paText.Html.locate(b)
                 C2paFormat.TTML -> C2paText.Ttml.locate(b)
-                C2paFormat.TEXT_STRUCTURED -> C2paText.Structured.locate(b)
+                C2paFormat.TEXT_STRUCTURED -> C2paText.Structured.locate(b, mediaType)
                 C2paFormat.TEXT_UNSTRUCTURED -> C2paText.Unstructured.locate(b)
                 C2paFormat.APPEND_ONLY -> C2paSegment.locate(b)
                 C2paFormat.MIDI -> C2paData.Midi.locate(b)

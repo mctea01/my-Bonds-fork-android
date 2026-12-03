@@ -70,13 +70,13 @@ actual object DocumentInspector {
                 DocumentFormat.EMRTD -> MrtdInspection.inspect(data, base, checks, pki, now)
                 DocumentFormat.OPENPGP -> OpenPgpInspection.inspect(data, detachedContent, base, trust, now)
                 DocumentFormat.OFFICE -> base.copy(format = DocumentFormat.OFFICE, notes = officeNotes(data, fileName))
-                DocumentFormat.IMAGE -> contentCredentials(data, base.copy(format = DocumentFormat.IMAGE, notes = listOfNotNull(imageNote(data))), pki, checks, trust, now, external = externalData)
-                else -> if (C2paManifests.isSidecar(data)) contentCredentials(data, base.copy(format = format), pki, checks, trust, now, detachedContent, externalData)
+                DocumentFormat.IMAGE -> contentCredentials(data, base.copy(format = DocumentFormat.IMAGE, notes = listOfNotNull(imageNote(data))), pki, checks, trust, now, external = externalData, mediaType = fileName?.let(C2paContainers::mediaTypeFor))
+                else -> if (C2paManifests.isSidecar(data)) contentCredentials(data, base.copy(format = format), pki, checks, trust, now, detachedContent, externalData, fileName?.let(C2paContainers::mediaTypeFor))
                     else base.copy(format = format, notes = listOfNotNull(certificateNote(data)))
             }.let { r ->
                 // Other containers of C2PA (PDF, ZIP and Office files, SVG, audio and video): the store next to the
                 // format's own findings, with the claim signature after the document's signatures.
-                if (r.c2pa == null && format != DocumentFormat.IMAGE && C2paContainers.detect(data) != null) contentCredentials(data, r, pki, checks, trust, now, external = externalData) else r
+                if (r.c2pa == null && format != DocumentFormat.IMAGE && C2paContainers.detect(data) != null) contentCredentials(data, r, pki, checks, trust, now, external = externalData, mediaType = fileName?.let(C2paContainers::mediaTypeFor)) else r
             }
             if (decodedNote != null) report.copy(notes = listOf(decodedNote) + report.notes) else report
         } catch (e: Exception) {
@@ -206,6 +206,8 @@ actual object DocumentInspector {
         /** The file a sidecar manifest was made for, when the holder has it: the data hash is checked over it. */
         sidecarAsset: ByteArray? = null,
         external: C2paFetch? = null,
+        /** The media type by the file name: the comment syntax structured text may use around its manifest. */
+        mediaType: String? = null,
     ): DocumentReport {
         // A live media stream (an initialization segment and media segments, or one segment): every part is checked.
         val stream = if (sidecarAsset != null) null else runCatching { C2paLive.split(b) }.getOrNull()?.takeIf { C2paLive.isLive(it) }
@@ -217,7 +219,7 @@ actual object DocumentInspector {
             return report.copy(c2pa = info, signatures = report.signatures + listOfNotNull(signature), title = report.title ?: info.manifests.firstOrNull()?.title,
                 notes = report.notes + note, problems = report.problems + problems)
         }
-        val store = runCatching { C2paManifests.read(b) }.getOrNull()?.let { s ->
+        val store = runCatching { C2paManifests.read(b, mediaType) }.getOrNull()?.let { s ->
             if (s.asset == null && sidecarAsset != null) C2paStore(s.container, s.root, s.manifests, sidecarAsset, C2paContainers.detect(sidecarAsset)) else s
         }
         if (store == null) {

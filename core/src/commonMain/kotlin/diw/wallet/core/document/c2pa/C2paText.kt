@@ -383,7 +383,12 @@ internal object C2paText {
         /** Comment introducers of A.9.4.1 and the terminator each needs (empty: none, or the front matter form). */
         private val DELIMITERS = mapOf("" to "", "#" to "", "//" to "", "--" to "", "%" to "", ";" to "", "NOTE" to "", "/*" to "*/", "/*!" to "*/", "<!--" to "-->")
 
-        fun block(t: String): Block? {
+        /**
+         * The manifest block of [t]. With [strict], the line counts as a comment only when its introducer is one the
+         * format allows ([introducers]: by [mediaType], else by content); otherwise any introducer of A.9.4.1 does
+         * (finding and removing a block).
+         */
+        fun block(t: String, mediaType: String? = null, strict: Boolean = false): Block? {
             val begin = t.indexOf(BEGIN).takeIf { it >= 0 } ?: return null
             val afterBegin = begin + BEGIN.length
             val end = t.indexOf(END, afterBegin).takeIf { it >= 0 } ?: return null
@@ -396,7 +401,8 @@ internal object C2paText {
             val lineEnd = t.indexOf('\n', afterEnd).let { if (it < 0) t.length else it + 1 }
             val before = t.substring(lineStart, begin).trim(' ', '\t')
             val after = t.substring(afterEnd, lineEnd).trim(' ', '\t', '\r', '\n')
-            val wellFormed = DELIMITERS[before] == after && reference.none { it.isWhitespace() }
+            val allowed = if (strict) introducers(t, mediaType, begin) else DELIMITERS.keys
+            val wellFormed = before in allowed && DELIMITERS[before] == after && reference.none { it.isWhitespace() }
             return Block(reference, lineStart, lineEnd, begin, afterEnd, wellFormed)
         }
 
@@ -418,9 +424,33 @@ internal object C2paText {
 
         fun has(b: ByteArray): Boolean = B.indexOf(b, BEGIN.encodeToByteArray()) >= 0 && B.indexOf(b, END.encodeToByteArray()) >= 0
 
-        fun locate(b: ByteArray): Pair<ByteArray, C2paRange>? {
+        /**
+         * The comment introducers the format of [t] allows for a block at [begin] (A.9.4.1): those of the media type's
+         * comment syntax, else of the content (XML declaration, WebVTT header); the bare form only inside YAML or TOML
+         * front matter. Empty when the format is unknown: a line in another language's comment syntax may be code.
+         */
+        private fun introducers(t: String, mediaType: String?, begin: Int): Set<String> {
+            val out = HashSet<String>()
+            frontMatterBody(t)?.let { if (begin in it) out += "" }
+            out += when (style(mediaType) ?: contentStyle(t)) {
+                HASH -> setOf("#")
+                SLASH -> setOf("//", "/*", "/*!")
+                BLOCK -> setOf("/*", "/*!")
+                XML -> setOf("<!--")
+                DASH -> setOf("--")
+                PERCENT -> setOf("%")
+                SEMI -> setOf(";")
+                NOTE -> setOf("NOTE")
+                else -> emptySet()
+            }
+            if (isPhp(mediaType)) out += "#"
+            return out
+        }
+
+        /** The manifest store and its exclusion; [mediaType] (from the file name) decides the comment syntax. */
+        fun locate(b: ByteArray, mediaType: String? = null): Pair<ByteArray, C2paRange>? {
             val t = text(b)
-            val blk = block(t) ?: return null
+            val blk = block(t, mediaType, strict = true) ?: return null
             val jumbf = dataUri(blk.reference) ?: return null
             return jumbf to region(t, blk)
         }
@@ -436,8 +466,16 @@ internal object C2paText {
         }
 
         /** The comment syntax for [b]: by its media type, or XML comments for a file that starts with an XML declaration. */
-        private fun styleFor(b: ByteArray, mediaType: String?): Style? =
-            style(mediaType) ?: if (B.at(b, 0, "<?xml") || B.at(b, 3, "<?xml")) XML else if (B.at(b, 0, "WEBVTT")) NOTE else null
+        private fun styleFor(b: ByteArray, mediaType: String?): Style? = style(mediaType) ?: contentStyle(text(b))
+
+        /** XML comments after an XML declaration, NOTE blocks after a WebVTT header (a byte order mark may come first). */
+        private fun contentStyle(t: String): Style? = when {
+            t.startsWith("<?xml") || t.startsWith("$BOM<?xml") -> XML
+            isVtt(t) -> NOTE
+            else -> null
+        }
+
+        private fun isVtt(t: String) = t.startsWith("WEBVTT") || t.startsWith("${BOM}WEBVTT")
 
         private fun isPhp(mediaType: String?) =
             mediaType?.substringBefore(';')?.trim()?.lowercase() in setOf("text/x-php", "application/x-httpd-php", "application/x-php")
@@ -448,6 +486,13 @@ internal object C2paText {
          */
         private fun phpOpen(t: String): Int? =
             Regex("^(?:\u00EF\u00BB\u00BF)?<\\?php[ \t]*\r?\n").find(t)?.range?.let { it.last + 1 }
+
+        /** Where the content of a YAML or TOML front matter lies: after the opening fence line, before the closing one. */
+        private fun frontMatterBody(t: String): IntRange? {
+            val open = frontMatter(t) ?: return null
+            val close = Regex("(?m)^" + Regex.escape(t.substring(0, 3)) + "\r?$").find(t, open) ?: return null
+            return open until close.range.first
+        }
 
         /** The end of the opening fence line of a YAML (---) or TOML (+++) front matter, or null. */
         private fun frontMatter(t: String): Int? {
@@ -467,7 +512,7 @@ internal object C2paText {
             val r = region(t, blk)
             var out = t.removeRange(r.start.toInt(), r.end.toInt())
             // WebVTT: the blank line that separated the NOTE block goes with it.
-            if (B.at(b, 0, "WEBVTT") && r.start > 0 && r.end < t.length) {
+            if (isVtt(t) && r.start > 0 && r.end < t.length) {
                 val s = r.start.toInt()
                 if (out.startsWith("\r\n", s)) out = out.removeRange(s, s + 2) else if (out.startsWith("\n", s)) out = out.removeRange(s, s + 1)
             }
@@ -504,7 +549,7 @@ internal object C2paText {
                     val nl = t.indexOf('\n')
                     if (close >= 0 && nl > close && t.substring(close + 2, nl).trimEnd('\r').isEmpty()) after(nl + 1, "") else atEnd()
                 }
-                t.startsWith("WEBVTT") -> {
+                isVtt(t) -> {
                     // After the header block and the blank line that ends it, as a NOTE block of its own.
                     val m = Regex("\r?\n\r?\n").find(t) ?: return atEnd()
                     if (m.range.last + 1 >= t.length) atEnd() else after(m.range.last + 1, e)

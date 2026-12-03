@@ -201,7 +201,7 @@ object C2paWriter {
             request.binding == C2paBinding.DATA && format.binding == C2paBinding.BOXES -> C2paBinding.DATA
             else -> format.binding
         }
-        val existing = if (sidecar) null else runCatching { C2paManifests.read(asset) }.getOrNull()
+        val existing = if (sidecar) null else runCatching { C2paManifests.read(asset, mediaType) }.getOrNull()
         val base = if (sidecar) asset else C2paContainers.strip(asset, format)
         val oldManifests = existing?.root?.children.orEmpty().filter { m -> existing!!.manifests.any { it.box === m } }.map { it.rawBytes }
         val parent = existing?.active
@@ -317,7 +317,7 @@ object C2paWriter {
             // inside its uuid box (C2PA A.5.3), so no hashed offset moves.
             val out = if (binding == C2paBinding.BMFF) embed(packed + ByteArray(store.size - packed.size)) else embed(packed)
             if (binding == C2paBinding.BMFF) check(out.region == layout0.region && out.bytes.size == layout0.bytes.size) { "C2PA layout changed while signing" }
-            verifyBinding(out.bytes, label)
+            verifyBinding(out.bytes, label, mediaType)
             return C2paSigned(out.bytes, sidecar, label, format.title, reason, compressed = true)
         }
         val out = embed(store)
@@ -325,13 +325,13 @@ object C2paWriter {
         if (binding == C2paBinding.DATA && !sidecar) {
             check(C2paBindings.without(out.bytes, listOf(out.region)).contentEquals(C2paBindings.without(layout0.bytes, listOf(layout0.region)))) { "C2PA layout changed while signing" }
         }
-        if (multi || format in CHECKED) verifyBinding(out.bytes, label)
+        if (multi || format in CHECKED) verifyBinding(out.bytes, label, mediaType)
         return C2paSigned(out.bytes, sidecar, label, format.title, reason, parts = if (multi) parts.size else 0)
     }
 
     /** Reads back [bytes] and checks the hard binding of the manifest [label] ([C2paBindings.check]). */
-    private fun verifyBinding(bytes: ByteArray, label: String) {
-        val store = C2paManifests.read(bytes) ?: throw SigningException(ct("core_c2pa_written_unreadable"))
+    private fun verifyBinding(bytes: ByteArray, label: String, mediaType: String?) {
+        val store = C2paManifests.read(bytes, mediaType) ?: throw SigningException(ct("core_c2pa_written_unreadable"))
         val m = store.manifest(label) ?: throw SigningException(ct("core_c2pa_written_unreadable"))
         val first = C2paBindings.check(store, m).firstOrNull()
         // A checkpoint chain that reaches an external manifest is checked up to it: the part this signature added is.
@@ -357,7 +357,7 @@ object C2paWriter {
         // Each checkpoint of append-only text binds the segment before it; a new one is a standard manifest.
         if (format == C2paFormat.APPEND_ONLY) throw SigningException(ct("core_c2pa_update_append_only"))
         if (request.authoring !is C2paAuthoring.Opened) throw SigningException(ct("core_c2pa_update_created"))
-        val existing = runCatching { C2paManifests.read(asset) }.getOrNull()
+        val existing = runCatching { C2paManifests.read(asset, mediaType) }.getOrNull()
         val parent = existing?.active ?: throw SigningException(ct("core_c2pa_update_needs_manifest"))
         val before = C2paBindings.check(existing, parent).firstOrNull()
         val label = "urn:c2pa:" + uuid()
@@ -390,7 +390,7 @@ object C2paWriter {
             if (existing.region != null && laid.region.start != existing.region.start) throw SigningException(ct("core_c2pa_update_moved", format.title))
             laid.bytes
         }
-        val after = C2paManifests.read(out)?.let { s -> s.manifest(label)?.let { C2paBindings.check(s, it).firstOrNull() } }
+        val after = C2paManifests.read(out, mediaType)?.let { s -> s.manifest(label)?.let { C2paBindings.check(s, it).firstOrNull() } }
         if (before?.success == true && after?.success != true) throw SigningException(ct("core_c2pa_update_binding", format.title, after?.code ?: "-"))
         return C2paSigned(out, false, label, format.title, update = true, compressed = request.compress)
     }

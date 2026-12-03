@@ -277,8 +277,8 @@ object C2paManifests {
     private const val STORE_UUID = C2paContainers.STORE_UUID
 
     /** The manifest store of [bytes], or null when there is none (or the file is not a supported container). */
-    fun read(bytes: ByteArray): C2paStore? {
-        val located = C2paContainers.locate(bytes) ?: return null
+    fun read(bytes: ByteArray, mediaType: String? = null): C2paStore? {
+        val located = C2paContainers.locate(bytes, mediaType) ?: return null
         val first = root(located.jumbf)
         // BMFF with an update manifest store (C2PA A.5.3): the original store and the update store appended at the end
         // of the file are one logical store, the update manifests after the original ones.

@@ -25,7 +25,7 @@
   | ZIP、OOXML、ODF、EPUB | `META-INF/content_credential.c2pa`，不壓縮，放在中央目錄之前 | `c2pa.hash.collection.data` |
   | HTML | `<head>` 內唯一的 `<script type="application/c2pa">`（Base64），插在 `<head>` 之後（沒有時依序為 `<html>`、doctype 之後）；`<link rel="c2pa-manifest">` 是外部 store | 資料雜湊，排除整個 script 元素 |
   | TTML | `/tt/head/metadata/c2pa:manifest`（Base64），根元素宣告 `xmlns:c2pa`，沒有 head 或 metadata 時建立 | 資料雜湊，排除整個元素 |
-  | 結構化文字（程式碼、Markdown、YAML、CSS、WebVTT 等） | 以該格式註解語法包住的 `-----BEGIN C2PA MANIFEST-----` 區塊：有 YAML／TOML front matter 時為其中的多行區塊，shebang 之後、XML 宣告的下一行、WebVTT 的 NOTE 區塊、PHP 第一行只有 `<?php` 時的下一行（否則外部清單，標籤前的文字會被輸出），其餘放在檔首 | 資料雜湊，排除區塊所在的行（在檔尾時從前一個換行起）；驗證時這些行除了區塊只能有註解開頭與對應的結尾（`/*` 配 `*/`、`<!--` 配 `-->`，front matter 內不得有其他字），否則只把分隔符號之間當作區塊，排除範圍對不上而判為不符，避免註解外的內容落在排除範圍 |
+  | 結構化文字（程式碼、Markdown、YAML、CSS、WebVTT 等） | 以該格式註解語法包住的 `-----BEGIN C2PA MANIFEST-----` 區塊：有 YAML／TOML front matter 時為其中的多行區塊，shebang 之後、XML 宣告的下一行、WebVTT 的 NOTE 區塊、PHP 第一行只有 `<?php` 時的下一行（否則外部清單，標籤前的文字會被輸出），其餘放在檔首 | 資料雜湊，排除區塊所在的行（在檔尾時從前一個換行起）；驗證時這些行除了區塊只能有註解開頭與對應的結尾（`/*` 配 `*/`、`<!--` 配 `-->`，front matter 內不得有其他字），否則只把分隔符號之間當作區塊，排除範圍對不上而判為不符，避免註解外的內容落在排除範圍；註解開頭必須是該檔案類型（依檔名的媒體類型，沒有時依 XML 宣告或 WebVTT 標頭）的語法，裸區塊只能在 front matter 內，無法得知類型時同樣只把分隔符號之間當作區塊（例如 Python 檔的 `#` 改成 `;` 會讓該行變成程式碼）；UTF-8 BOM 留在檔首，帶 BOM 的 WebVTT 仍把 NOTE 區塊放在標頭區塊之後 |
   | 非結構化文字（text/plain） | 檔尾的 U+FEFF 加變體選擇字元包裝（`C2PATXT\0`、版本、長度、JUMBF、補齊），長度只由 store 大小決定 | 資料雜湊，排除包裝；雜湊輸入為移除包裝後的 NFC UTF-8 |
   | 只附加文字（log、JSON Lines） | 每次簽署在檔尾加一行檢查點（`-----BEGIN C2PA CHECKPOINT----- data:… -----END C2PA CHECKPOINT-----`，JSON Lines 為 `{"c2pa:checkpoint":"data:…"}`），沒有結尾換行時先補 | `c2pa.hash.segment`：上一個檢查點之後到這一行之前的區段，以 `predecessorSentinel` 記錄上一行的位置與雜湊 |
   | MIDI | 指定音軌（format 1 為最後一軌，其他為第一軌）在 `FF 2F` 前的 `FF 7F` 事件（ID `00 43 32`），重算 MTrk 長度 | 資料雜湊，排除 store 位元組 |
