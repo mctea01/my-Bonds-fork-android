@@ -41,7 +41,7 @@ Google 建議兩件事都要做：
 
 | 權限 | 用途 | Play 申報 |
 |---|---|---|
-| `INTERNET`、`ACCESS_NETWORK_STATE` | 領卡、出示、時戳、撤銷資訊 | 不需要 |
+| `INTERNET`、`ACCESS_NETWORK_STATE` | 領卡、出示、時戳、撤銷資訊、使用者要求時下載 C2PA 外部資料 | 不需要 |
 | `CAMERA` | 掃描 QR Code；以 Tesseract 在本機辨識護照機讀區並填入讀取晶片所需欄位，不保存影像；回應要求人臉比對的 zkPassport 請求時，把持有者的臉與護照晶片照片在本機比對（Multipaz FaceNet 與 LiteRT），影像、特徵與分數不保存也不傳送 | 不需要（只在裝置上處理） |
 | `NFC` | 自然人憑證卡、mdoc 感應出示與查驗（HCE） | 不需要 |
 | `BLUETOOTH_SCAN`（`neverForLocation`）、`BLUETOOTH_CONNECT`、`BLUETOOTH_ADVERTISE`；舊版的 `BLUETOOTH`、`BLUETOOTH_ADMIN`、`ACCESS_FINE_LOCATION`（只到 API 30） | ISO 18013-5 與 Bonds 近距離傳輸 | 不需要；不取得位置 |
@@ -55,6 +55,7 @@ Google 建議兩件事都要做：
 
 - **32 位元裝置**：armeabi-v7a 與 x86 只有 AndroidX、CameraX、JNA 與 LiteRT（人臉比對）的程式庫，沒有零知識程式庫。Play 會照樣提供給 32 位元裝置；零知識功能在這些裝置上無法使用，要確認 App 能正常降級（P4 的 D3：低運算不阻擋）。若不想支援，可在 `android.defaultConfig` 加 `ndk { abiFilters += setOf("arm64-v8a", "x86_64") }`。
 - **執行時下載的資產**：zkPDF 電路與 OpenAC 的資料檔從 GitHub Release 下載並核對雜湊；zkPassport 人臉比對的金鑰證明電路（Noir 編譯後的電路描述，每台裝置只用到一個，50 KB 到 12 MB）也從 GitHub Release 下載，使用前由電路算出驗證金鑰並核對內建的雜湊。Play 禁止從 Play 以外下載可執行程式碼（dex、jar、.so）；電路與 CRS 是資料，不是可執行程式碼，應不違反，但商店說明與審查備註要寫清楚是「核對雜湊的密碼學參數」。不可改成下載 `.so`。
+- **C2PA 外部資料**（2026-12-03 起）：使用者在某個檔案的內容憑證區按「下載並比對外部資料」後，該檔案之後每次檢查都會向 manifest 指定的主機下載雲端資料宣告、外部參照、連結資源、其他 hashed_ext_uri 與直播的 `manifestUri`，比對大小、媒體類型與雜湊後只用於判定，不保存也不執行。下載只走 https（`C2paSecureFetch`：不接受私有與保留位址、不帶憑證或 cookie、最多 5 次轉址、大小與 30 秒期限、每個檔案最多 32 次），送出的只有 GET 請求與裝置 IP，不含文件內容；下載的是資料（JUMBF、圖片等），不是可執行程式碼。預設關閉，可隨時在同一處停止。
 - **加密傳輸**：Bonds 相容的 BLE 與區網連線依 Bonds 協定沒有工作階段加密（真實性靠簽章出示與查驗方挑戰，見 `BondsTransport.kt`），OCSP、CRL 與 RFC 3161 時戳依 PKI 慣例使用 HTTP。因此資料安全表單的「傳輸時加密」要回答「否」（第 6.6 節）。
 
 ## 3. Play Console 一次性設定
@@ -257,6 +258,7 @@ Play 的「收集」是指資料由 App 傳出裝置，不論對象是開發者�
 - Play Integrity：只在回應要求「平台完整性」人臉比對的 zkPassport 請求時呼叫，請求內容是 App 算出的 nonce（聲明雜湊與簽章的 SHA-256），不含證件或人臉資料；Play Integrity 的條款禁止以它追蹤使用者或裝置，本專案也不保存權杖。
 - 相機畫面、生物辨識、自然人憑證卡讀出的資料：只在裝置上處理；zkPassport 人臉比對的相機影像與臉部特徵只在記憶體，不保存、不傳出裝置，請求方只收到「比對通過」的證明，所以不申報相片或生物特徵的收集；開啟「朗讀人臉比對的指示」時交給手機文字轉語音引擎的只有 App 固定的提示文字，不含個人資料；簽章傳給使用者選擇的服務時，傳的是簽章值與文件雜湊，不是檔案。
 - 時戳、OCSP、CRL：傳的是文件雜湊與憑證序號，不屬於上表的使用者資料類型。
+- C2PA 外部資料（使用者對單一檔案開啟後）：向 manifest 指定的 https 主機送出 GET 請求下載宣告資料，只含網址與 IP，不含文件內容或上表的資料類型；下載的資料只用於比對雜湊，不保存。
 - OpenCerts 線上查驗：以 DNS over HTTPS 查發證機構網域、向公開區塊鏈節點查文件庫的 Merkle root，不含證書欄位。
 - 取件入口（MyData（數位發展部）、移民署等網站）：在 App 內 WebView 瀏覽政府網站，屬於 Play 豁免的「在網頁檢視中瀏覽開放網路」；下載的檔案只存在裝置上。
 
