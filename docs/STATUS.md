@@ -1,6 +1,6 @@
 # 專案現況
 
-最後更新：2026-12-03（C2PA 2.5：驗證規則（宣告清單、遮蔽、動作、參照、外部資料結構）、新宣告（AI 揭露、環境永續、儲存庫收據、外部參照、連結資源完整性）的讀取與顯示、ESP 與 ML-DSA claim 簽章；Kotlin 2.5.0、Compose Multiplatform 與 Material3 1.13.0、TLSNotary v0.1.0-beta.1、zkPassport Rust 核心同步到上游 1aa9d00；zkPassport 人臉比對的平台完整性等級：官方 Android 電路以本 App 身分與服務端保存的 Play Integrity 金鑰產生與查驗；錢包自己當 CAWG 身分彙整服務，簽 C2PA 時可發 `cawg.identity_claims_aggregation`；C2PA 其他容器：GIF、TIFF／DNG、SVG、WAV、AVI、MP3、FLAC、JPEG XL、BMFF（MP4、MOV、HEIF、HEIC、AVIF）、PDF 與 ZIP／Office 的讀取與簽署，`c2pa.hash.boxes`、`c2pa.hash.bmff` 與 `c2pa.hash.collection.data` 的驗證與寫入，更新 manifest（含 BMFF update store）、`brob` 壓縮 manifest、多部分資產雜湊與 BMFF Merkle 樹（依規格以 `mdat` 建樹，c2pa-rs 的媒體時間解讀為回退）；加密的 request object：`request_uri_method=post` 時錢包以 `wallet_metadata.jwks` 登錄每次新產生的解密金鑰，並解開先簽後加密的 Nested JWT；關於頁第三方元件清單由建置產生；zkPDF 支援多頁文件；Google Play 商店資訊納入翻譯管理；main 到 PR #205）。
+最後更新：2026-12-03（C2PA 2.5：驗證規則（宣告清單、遮蔽、動作、參照、外部資料結構）、新宣告（AI 揭露、環境永續、儲存庫收據、外部參照、連結資源完整性）的讀取與顯示、ESP 與 ML-DSA claim 簽章；Compose Multiplatform 與 Material3 1.13.0、TLSNotary v0.1.0-beta.1（CodeQL 目前只支援 Kotlin 2.4.30 以前的版本，Kotlin 維持 2.4.21，待 CodeQL 支援後再升 2.5）、zkPassport Rust 核心同步到上游 1aa9d00；zkPassport 人臉比對的平台完整性等級：官方 Android 電路以本 App 身分與服務端保存的 Play Integrity 金鑰產生與查驗；錢包自己當 CAWG 身分彙整服務，簽 C2PA 時可發 `cawg.identity_claims_aggregation`；C2PA 其他容器：GIF、TIFF／DNG、SVG、WAV、AVI、MP3、FLAC、JPEG XL、BMFF（MP4、MOV、HEIF、HEIC、AVIF）、PDF 與 ZIP／Office 的讀取與簽署，`c2pa.hash.boxes`、`c2pa.hash.bmff` 與 `c2pa.hash.collection.data` 的驗證與寫入，更新 manifest（含 BMFF update store）、`brob` 壓縮 manifest、多部分資產雜湊與 BMFF Merkle 樹（依規格以 `mdat` 建樹，c2pa-rs 的媒體時間解讀為回退）；加密的 request object：`request_uri_method=post` 時錢包以 `wallet_metadata.jwks` 登錄每次新產生的解密金鑰，並解開先簽後加密的 Nested JWT；關於頁第三方元件清單由建置產生；zkPDF 支援多頁文件；Google Play 商店資訊納入翻譯管理；main 到 PR #205）。
 
 這一頁是專案狀態的唯一來源：各階段、各功能目前做到哪裡、還缺什麼、哪些等實機驗證。其他文件不再各自寫「目前狀態」，需要時連到這裡。
 
@@ -173,7 +173,7 @@ P4 之後合併的工作：
 
 | 項目 | 版本 |
 |---|---|
-| Kotlin、AGP、Compose Multiplatform | 2.5.0、9.5.3（`android.builtInKotlin=false`、`android.newDsl=false`）、1.13.0（Material3 1.13.0） |
+| Kotlin、AGP、Compose Multiplatform | 2.4.21（CodeQL 支援前不升 2.5）、9.5.3（`android.builtInKotlin=false`、`android.newDsl=false`）、1.13.0（Material3 1.13.0） |
 | Gradle | 9.9.3 |
 | Multipaz | 0.102.0 |
 | Ktor | 3.6.2（OkHttp 5.5） |
