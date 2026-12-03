@@ -30,6 +30,7 @@
     "LicenseRef-BouncyCastle": { "name": "Bouncy Castle License (MIT)", "url": "https://www.bouncycastle.org/licence.html" },
     "LicenseRef-Android-SDK": { "name": "Android Software Development Kit License Agreement", "url": "https://developer.android.com/studio/terms" },
     "LicenseRef-PlayCore": { "name": "Play Core Software Development Kit Terms of Service", "url": "https://developer.android.com/guide/playcore/license" },
+    "LicenseRef-PlayIntegrity": { "name": "Play Integrity API Terms of Service", "url": "https://developer.android.com/google/play/integrity/terms" },
     "LicenseRef-Public-Domain": { "name": "Public domain", "url": "" },
     "LicenseRef-Public-Data": { "name": "Published data, reproduced unchanged", "url": "" }
   },
@@ -37,6 +38,7 @@
     { "match": "bouncy ?castle", "license": "LicenseRef-BouncyCastle" },
     { "match": "android software development kit|studio/terms", "license": "LicenseRef-Android-SDK" },
     { "match": "play core|playcore/license", "license": "LicenseRef-PlayCore" },
+    { "match": "play integrity api terms|play/integrity", "license": "LicenseRef-PlayIntegrity" },
     { "match": "classpath|gpl2 w/ cpe", "license": "GPL-2.0-only WITH Classpath-exception-2.0" },
     { "match": "lgpl|lesser general public", "license": "LGPL-2.1-or-later" },
     { "match": "eclipse public license.*2\\.0|epl[- ]?2\\.0|epl-2\\.0", "license": "EPL-2.0" },
