@@ -79,6 +79,17 @@ Play 一律以「應用程式簽署金鑰」重新簽署給使用者的 APK；CI
 
 已決定採用 A（2026-11-05）：這個專案以 GitHub 發佈為主，使用者會在兩個來源之間切換，而錢包資料不能因為換來源而遺失。CI 不用新增 secret。建立第一個版本時，在「Play 應用程式簽署」選擇上傳自己的金鑰，依畫面下載 PEPK 工具，以 `diw-release.jks` 與別名 `diw` 產生加密後的金鑰檔上傳；上傳金鑰也使用同一把。PEPK 先問 keystore 密碼、再問金鑰密碼：`diw-release.jks` 是 PKCS12，兩次都輸入 keystore 密碼（`ANDROID_KEYSTORE_PASSWORD`）。金鑰密碼打錯時 PEPK 只會回 `Given final block not properly padded`。PEPK 要用 OpenJDK 執行（例如 Android Studio 內附的 `jbr\bin\java.exe` 或 Temurin）：它在執行時加入未簽章的 Bouncy Castle 提供 `RSA/NONE/OAEPWithSHA1AndMGF1Padding`，Oracle JDK 不接受未簽章的 JCE 提供者，會回 `Cannot find any provider supporting`。
 
+### 3.2 Play Integrity（zkPassport 人臉比對的平台完整性）
+
+zkPassport 的官方 Android 人臉比對電路要驗證 Google 對 Play Integrity 權杖的簽章，所以要使用「自行管理回應加密金鑰」的傳統要求（classic request）。一次性設定：
+
+1. Play Console「受 Play 保護 > Play Integrity API」：連結一個 Google Cloud 專案（記下專案編號），並在該專案啟用 Play Integrity API。
+2. 同一頁「回應加密」的「傳統要求」選「管理及下載我的回應加密金鑰」，上傳自己的公開金鑰後下載加密的金鑰檔，解出**解密金鑰**（AES，base64）與**驗證金鑰**（EC P-256 公開金鑰，base64）。
+3. 三個值只放服務端的 secret：`DIW_PLAY_INTEGRITY_CLOUD_PROJECT`、`DIW_PLAY_INTEGRITY_DECRYPTION_KEY`、`DIW_PLAY_INTEGRITY_VERIFICATION_KEY`，並在 `DIW_FEATURES` 加上 `play-integrity`（服務端 README）。不貼到對話、不進 repo、不寫進 APK。
+4. 服務端 `/info` 會公布 `playIntegrity.appId` 與金鑰雜湊；本錢包的查驗端只接受這把金鑰下的證明。
+
+限制：傳統要求每個 App 執行個體每分鐘 5 次、每天 1 萬次（標準方案）；只有從 Google Play 安裝、裝置達到裝置完整性的版本會得到正式等級。
+
 ## 4. 自動提交 workflow
 
 檔案：`.github/workflows/google-play.yml`（代理無法推送 workflow，修改時由使用者手動貼上）；`github-actions-ci.yml` 的 release 建置把 R8 mapping 一起發佈到 nightly（`DIW-MY-WALLET-<版本>-mapping.txt`）。
@@ -234,7 +245,7 @@ Play 的「收集」是指資料由 App 傳出裝置，不論對象是開發者�
 | 財務資訊 | 其他財務資訊 | MyData 所得衍生憑證（mydata-income）出示所得年度、扣繳單位數與「所得在門檻內」；所得文件也可能作為 zkPDF 證據或衍生憑證附件送出 |
 | 檔案和文件 | 檔案和文件 | 文件衍生憑證與 zkPDF 證據可能附上文件的簽署版本；OpenCerts 證書選擇「以發證機構樣式顯示」時，整份證書送到證書指定的發證機構顯示程式（`OpenCertRenderer`） |
 | 個人資訊 | 姓名、使用者 ID、其他資訊（zkPassport） | 回應 zkPassport 請求時，請求方收到同意畫面列出的揭露欄位與條件結果；使用者選擇自己的證明器（自架服務端或內網的臨時證明器）時，護照的 SOD 與 DG1（姓名、護照號碼、出生日期、國籍、效期等機讀區資料，不含照片）送到該證明器，送出前有強提示確認 |
-| 裝置或其他 ID | 裝置或其他 ID | 領卡時送出持有者公鑰、DID 與 Android 金鑰證明；TWDIW 與 Verified ID 卡片共用持有者金鑰，持有者 DID 是跨查驗方固定的識別碼。zkPassport 人臉比對的金鑰證明版證明讓請求方知道 App 的套件名稱、簽署憑證雜湊與裝置系統是否通過驗證（三種等級），不含裝置序號或金鑰證明憑證鏈；使用者選擇自己的證明器時，該次新產生金鑰的證明憑證鏈會送到該證明器 |
+| 裝置或其他 ID | 裝置或其他 ID | 領卡時送出持有者公鑰、DID 與 Android 金鑰證明；TWDIW 與 Verified ID 卡片共用持有者金鑰，持有者 DID 是跨查驗方固定的識別碼。zkPassport 人臉比對的金鑰證明版證明讓請求方知道 App 的套件名稱、簽署憑證雜湊與裝置系統是否通過驗證（三種等級），不含裝置序號或金鑰證明憑證鏈；使用者選擇自己的證明器時，該次新產生金鑰的證明憑證鏈會送到該證明器。請求方接受「平台完整性」時，App 向 Google Play Integrity API 要求綁定該次聲明的權杖（Google 收到 App 與裝置的完整性資訊，見 Play Integrity 的資料處理說明），權杖送到使用者設定的服務端解密與驗證簽章；證明讓請求方知道套件名稱與 Play 是否認得這個 App 與裝置，不含裝置識別碼 |
 
 不申報的類別與原因：
 
@@ -243,6 +254,7 @@ Play 的「收集」是指資料由 App 傳出裝置，不論對象是開發者�
 - 財務資訊的其他類型（付款資訊、信用評分等）、訊息、通訊錄、日曆、App 活動、網頁瀏覽記錄、App 資訊與效能：沒有傳出裝置。
 - 背景的狀態與信任查詢：只送出清單請求與 IP，不含上表的資料類型。
 - zkPassport 的傳送服務、電路與憑證包下載、以太坊節點：只送出加密的請求與證明、下載清單與查詢，不含上表以外的資料類型；護照資料只在上表兩種情況送出。
+- Play Integrity：只在回應要求「平台完整性」人臉比對的 zkPassport 請求時呼叫，請求內容是 App 算出的 nonce（聲明雜湊與簽章的 SHA-256），不含證件或人臉資料；Play Integrity 的條款禁止以它追蹤使用者或裝置，本專案也不保存權杖。
 - 相機畫面、生物辨識、自然人憑證卡讀出的資料：只在裝置上處理；zkPassport 人臉比對的相機影像與臉部特徵只在記憶體，不保存、不傳出裝置，請求方只收到「比對通過」的證明，所以不申報相片或生物特徵的收集；開啟「朗讀人臉比對的指示」時交給手機文字轉語音引擎的只有 App 固定的提示文字，不含個人資料；簽章傳給使用者選擇的服務時，傳的是簽章值與文件雜湊，不是檔案。
 - 時戳、OCSP、CRL：傳的是文件雜湊與憑證序號，不屬於上表的使用者資料類型。
 - OpenCerts 線上查驗：以 DNS over HTTPS 查發證機構網域、向公開區塊鏈節點查文件庫的 Merkle root，不含證書欄位。

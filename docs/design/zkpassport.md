@@ -238,10 +238,17 @@ zkPassport 的這兩項只能被它自己的查驗端接受，這裡做的是同
 **FaceMatch**（`facematch/android` 電路）【確認：電路參數】：
 
 - 電路驗證 Android 金鑰證明鏈（Google 根金鑰）、裝置金鑰對 client data 的簽章（含 DG2 雜湊與比對模式）、Play Integrity 權杖的簽章，並把 app id、Play Integrity 驗證公鑰、環境、模式放進參數承諾。
-- 本專案的值：app id 為本 App 的套件名稱；Play Integrity 驗證公鑰是本專案在 Play Console 取得的值（公開常數，寫進查驗端）；權杖的解密金鑰是私密值，存在 diw-wallet-server 的 secret（例如 `DIW_PLAY_INTEGRITY_DECRYPTION_KEY`，Cloud Run 用 Secret Manager、Cloudflare 用 secret），由伺服器解密後把 Google 簽署的權杖交回手機放進電路，不放進 APK。
+- 本專案的值：app id 為本 App 的套件名稱；Play Integrity 的 Cloud 專案編號、解密金鑰與驗證金鑰都是 diw-wallet-server 的 secret（`DIW_PLAY_INTEGRITY_CLOUD_PROJECT`、`DIW_PLAY_INTEGRITY_DECRYPTION_KEY`、`DIW_PLAY_INTEGRITY_VERIFICATION_KEY`，2026-11-28 使用者決定：不進 repo、不寫進 APK）。伺服器解密並驗證 Google 的簽章後，把簽署的內容、簽章與驗證公鑰交回持有權杖的手機放進電路；`/info` 只公布驗證公鑰的雜湊（`playIntegrity.keyHash`，即電路的完整性公鑰雜湊，算法對上 SDK 的常數），查驗端以它核對。
 - 人臉比對在手機上做：DG2（JPEG 2000）與現場自拍以 Multipaz `multipaz-facenet` 比對，活體檢查沿用 zkPassport 的「轉頭」流程概念。比對結果與模式由裝置金鑰簽進 client data，電路只證明簽章與承諾，不證明比對演算法本身；這與 zkPassport 的信任假設相同（信任 App 與裝置）。
 - 前提（2026-11-13 更正）：Play Integrity 不限 Google Play 安裝的版本，裝置有 Google Play 服務就能取得權杖。電路對權杖的判定不是通過或失敗：`appRecognitionVerdict` 不是 `PLAY_RECOGNIZED`，或裝置未達 `MEETS_DEVICE_INTEGRITY` 時，電路把 environment 承諾為 development，由查驗端決定是否接受【確認：`circuits/src/noir/lib/facematch/src/android/token.nr` 的 `verify_integrity_token`】。所以 GitHub Release 或側載的 APK 也能產生這種證明，查驗結果標示「非 Play 安裝」；與 Play 版同簽章、同版本號的 APK 是否得到 `PLAY_RECOGNIZED` 未實測。沒有 Google Play 服務的環境（桌面、AOSP）拿不到權杖，改用第 5.6 節的替代電路。
 - iOS 版（P6）用 App Attest 的同一套電路，屆時再補。
+
+實作狀態（2026-11-28，等級「平台完整性」，種類 `platform`）：
+
+- 電路：直接用 zkPassport 發佈的 `facematch_android_*`（78 個，與本專案金鑰證明版一一對應），依清單的雜湊從 zkPassport 的電路來源下載並核對驗證金鑰，不另外發佈。
+- 手機：比對通過後照常以新的硬體金鑰簽聲明，再以原生 `zkpassport_facematch_nonce` 算出 nonce（SHA-256(聲明雜湊 ‖ 簽章 r‖s)，URL-safe base64），向自己的服務端（存取權杖）取 Cloud 專案編號，以 `com.google.android.play:integrity` 送傳統要求；權杖交給服務端 `/integrity/v1/decode` 解開（A256KW、A256GCM）並驗證 ES256 簽章、套件名稱與 15 分鐘內的時間戳。電路輸入由 `zkpassport_facematch_inputs`（`kind=platform`）組成，先核對權杖裡的套件名稱與 nonce。取不到權杖時退回金鑰證明版，再退回自我聲明版（依請求方接受的種類），都不接受時報 `facematch_integrity`。
+- 查驗端：請求勾選「平台完整性」時，App 從自己服務端的 `/info` 讀 `playIntegrity`（app id 與金鑰雜湊）放進請求的 `diw` 擴充與 FaceMatch 政策；原生查驗把 app id 不是官方的官方 Android 證明改判為 `platform`，要求根金鑰是 Google 的、app id 與金鑰雜湊符合，environment 為正式（測試模式除外）。服務端沒有提供時，只勾這一種的請求無法建立。
+- 未實測：實機取得的權杖（Play 安裝與側載的判定差異）、Play Console 的金鑰設定。
 
 **加鹽唯一識別碼（OPRF）**【確認：`oprf-auth` 電路與 `zkpassport-utils/src/oprf`】：
 

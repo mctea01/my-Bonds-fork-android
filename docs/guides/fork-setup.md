@@ -59,6 +59,8 @@ push 到 main 後，CI 會建立「nightly」預先發行版。沒有 secret 時
 | 桌面安裝檔 | `app/build.gradle.kts` 的 `nativeDistributions`：`packageName`、`vendor`、`menuGroup`、`upgradeUuid` | `upgradeUuid` 一定要換成新的 UUID，否則你的 .msi 會被 Windows 當成上游 App 的升級版 |
 | App 名稱與圖示 | `app/src/commonMain/composeResources` 的字串、`app/src/androidMain/res` | Apache-2.0 不授予商標使用權；對外發佈的修改版建議換名稱與圖示，避免被當成上游的版本 |
 
+zkPassport 人臉比對的「平台完整性」等級用你自己的 Play Integrity 金鑰：在 Play Console 為你的 App 下載回應加密金鑰（[google-play.md](../google-play.md) 第 3.2 節），把 Cloud 專案編號與兩把金鑰設在你的服務端（`play-integrity` 功能，服務端 repo 的 `docs/fork-setup.md` 第 4 節）。這些值只放服務端的 secret，不進 repo 也不寫進 App；查驗端從服務端 `/info` 讀到的只有金鑰雜湊，所以只接受同一把金鑰下的證明。
+
 App 註冊的連結 scheme（`diw-wallet://`、`diw-zktls://`、`diw-server://`、`diw-prover://`）是協定的一部分，與正式服務端互通，不要改。
 
 ### 3.2 原始碼與開發者資訊
