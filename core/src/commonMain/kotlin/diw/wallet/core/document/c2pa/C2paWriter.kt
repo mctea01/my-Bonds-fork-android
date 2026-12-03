@@ -327,7 +327,8 @@ object C2paWriter {
         val store = C2paManifests.read(bytes) ?: throw SigningException(ct("core_c2pa_written_unreadable"))
         val m = store.manifest(label) ?: throw SigningException(ct("core_c2pa_written_unreadable"))
         val first = C2paBindings.check(store, m).firstOrNull()
-        if (first != null && !first.success) throw SigningException(ct("core_c2pa_written_binding", first.code))
+        // A checkpoint chain that reaches an external manifest is checked up to it: the part this signature added is.
+        if (first != null && !first.success && first.code != "assertion.segmentHash.notChecked") throw SigningException(ct("core_c2pa_written_binding", first.code))
     }
 
     /**

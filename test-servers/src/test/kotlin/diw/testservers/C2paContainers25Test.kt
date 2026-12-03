@@ -180,7 +180,11 @@ class C2paContainers25Test {
         assertFalse(Regex("[^\r]\n").containsMatchIn(signedMd.toString(Charsets.UTF_8)), "CRLF only")
         // JavaScript, CSS and WebVTT.
         roundTrip(utf8("const a = 1;\n"), "a.js", "text/javascript", C2paFormat.TEXT_STRUCTURED, "assertion.dataHash.match", "assertion.dataHash.mismatch") { replace(it, "= 1;", "= 2;") }
-        roundTrip(utf8("body { color: red; }\n"), "a.css", "text/css", C2paFormat.TEXT_STRUCTURED, "assertion.dataHash.match", "assertion.dataHash.mismatch") { replace(it, "color: red", "color: tan") }
+        val css = roundTrip(utf8("body { color: red; }\n"), "a.css", "text/css", C2paFormat.TEXT_STRUCTURED, "assertion.dataHash.match", "assertion.dataHash.mismatch") { replace(it, "color: red", "color: tan") }
+        // Text moved out of the comment on the manifest line is not excluded: the same length, but the line no longer
+        // is only the comment, so the exclusion does not match the block.
+        assertFails(replace(css, "-----END C2PA MANIFEST----- */", "-----END C2PA MANIFEST-----*/a"), "assertion.dataHash.mismatch", "css comment closed early")
+        assertFails(replace(css, "/* -----BEGIN C2PA MANIFEST-----", "a{} -----BEGIN C2PA MANIFEST-----"), "assertion.dataHash.mismatch", "css text before the block")
         roundTrip(utf8("WEBVTT\n\n00:00.000 --> 00:01.000\n字幕\n"), "a.vtt", "text/vtt", C2paFormat.TEXT_STRUCTURED, "assertion.dataHash.match", "assertion.dataHash.mismatch") { replace(it, "01.000", "02.000") }
     }
 
@@ -263,6 +267,15 @@ class C2paContainers25Test {
         assertFails(replace(second.bytes, "alpha", "ALPHA"), "assertion.segmentHash.mismatch", "first segment changed")
         assertFails(replace(second.bytes, "-----END C2PA CHECKPOINT-----\n", "-----END C2PA CHECKPOINT----- \n"), "assertion.segmentHash.mismatch", "sentinel changed")
         assertFailsWith<SigningException> { C2paWriter.sign(second.bytes, request("app.log", C2paAuthoring.Opened, update = true), signer, null, null, "text/x-log") }
+
+        // A predecessor whose manifest is external is not fetched: the chain before it is not checked, so the binding
+        // is not reported as covering the whole file.
+        val external = utf8("alpha\n-----BEGIN C2PA CHECKPOINT----- https://example.com/m.c2pa -----END C2PA CHECKPOINT-----\nbravo\n")
+        val after = sign(external, "app.log", "text/x-log")
+        val rx = binding(after.bytes)
+        assertEquals("assertion.segmentHash.notChecked", rx.first().code, rx.toString())
+        assertTrue(rx.any { it.code == "manifest.inaccessible" && it.informational }, rx.toString())
+        assertFalse(rx.first().failsIntegrity)
     }
 
     @Test

@@ -356,8 +356,16 @@ internal object C2paText {
             }
         }
 
-        /** The manifest block: its reference, and the start and end (after its line ending) of its lines. */
-        class Block(val reference: String, val lineStart: Int, val lineEnd: Int)
+        /**
+         * The manifest block: its reference, the start and end (after its line ending) of its lines, and where the
+         * delimiters start and end. [wellFormed] is false when the rest of those lines is not just a comment introducer
+         * and its terminator: then only the delimiters are the block, and the data hash exclusion of the whole lines no
+         * longer matches it, since excluding them would leave content outside the comment unhashed.
+         */
+        class Block(val reference: String, val lineStart: Int, val lineEnd: Int, val begin: Int, val afterEnd: Int, val wellFormed: Boolean)
+
+        /** Comment introducers of A.9.4.1 and the terminator each needs (empty: none, or the front matter form). */
+        private val DELIMITERS = mapOf("" to "", "#" to "", "//" to "", "--" to "", "%" to "", ";" to "", "NOTE" to "", "/*" to "*/", "/*!" to "*/", "<!--" to "-->")
 
         fun block(t: String): Block? {
             val begin = t.indexOf(BEGIN).takeIf { it >= 0 } ?: return null
@@ -369,13 +377,17 @@ internal object C2paText {
             if (reference.isEmpty()) return null
             val lineStart = t.lastIndexOf('\n', begin - 1).let { if (begin == 0) 0 else it + 1 }
             val lineEnd = t.indexOf('\n', afterEnd).let { if (it < 0) t.length else it + 1 }
-            return Block(reference, lineStart, lineEnd)
+            val before = t.substring(lineStart, begin).trim(' ', '\t')
+            val after = t.substring(afterEnd, lineEnd).trim(' ', '\t', '\r', '\n')
+            val wellFormed = DELIMITERS[before] == after && reference.none { it.isWhitespace() }
+            return Block(reference, lineStart, lineEnd, begin, afterEnd, wellFormed)
         }
 
         /** The exclusion of a block (A.9.5.1): at the start, at the end (with the line ending before it), or in between. */
         fun region(t: String, blk: Block): C2paRange {
             val len = t.length
             return when {
+                !blk.wellFormed -> C2paRange(blk.begin.toLong(), (blk.afterEnd - blk.begin).toLong())
                 blk.lineStart == 0 -> C2paRange(0, blk.lineEnd.toLong())
                 blk.lineEnd == len -> {
                     var s = blk.lineStart - 1

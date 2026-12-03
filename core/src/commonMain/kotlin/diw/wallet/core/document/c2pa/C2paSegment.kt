@@ -162,7 +162,6 @@ internal object C2paSegment {
         var f = fields(d, defaultAlg).getOrElse { return listOf(C2paStatus("assertion.segmentHash.malformed", u, false, it.message)) }
         var sentinel = C2paRange(region.start, region.length)
         var count = 0
-        val notes = ArrayList<C2paStatus>()
         while (true) {
             count++
             // The inline form carries no sentinelLength; this validator never fetches an external store.
@@ -186,8 +185,12 @@ internal object C2paSegment {
                 ?: return fail("assertion.segmentHash.predecessorMismatch", "core_c2pa_segment_predecessor", count + 1)
             val store = C2paText.dataUri(prev.reference)
             if (store == null) {
-                notes += C2paStatus("manifest.inaccessible", u, false, ct("core_c2pa_segment_external", count + 1), informational = true)
-                break
+                // Content before this predecessor is covered only by the external manifest, which is not fetched: the
+                // checked part is not the whole file (C2PA 14.5.3, offline).
+                return listOf(
+                    C2paStatus("assertion.segmentHash.notChecked", u, false, ct("core_c2pa_segment_unchecked", count, p.first + p.second)),
+                    C2paStatus("manifest.inaccessible", u, false, ct("core_c2pa_segment_external", count + 1), informational = true),
+                )
             }
             val m = C2paManifests.activeOf(store) ?: return fail("assertion.segmentHash.predecessorMismatch", "core_c2pa_segment_predecessor", count + 1)
             val box = C2paManifests.signedAssertions(m).firstOrNull { it.label?.substringBefore("__") == LABEL }
@@ -197,6 +200,6 @@ internal object C2paSegment {
             f = fields(pd, m.algorithm).getOrElse { return listOf(C2paStatus("assertion.segmentHash.malformed", u, false, it.message)) }
             sentinel = C2paRange(p.first, p.second)
         }
-        return listOf(C2paStatus("assertion.segmentHash.match", u, true, ct("core_c2pa_segment_chain", count))) + notes
+        return listOf(C2paStatus("assertion.segmentHash.match", u, true, ct("core_c2pa_segment_chain", count)))
     }
 }

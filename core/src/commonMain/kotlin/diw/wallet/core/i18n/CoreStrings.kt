@@ -257,6 +257,7 @@ object CoreStrings {
         "core_c2pa_segment_mismatch" to "第 %1\$s 個檢查點涵蓋的內容已被修改",
         "core_c2pa_segment_position" to "第 %1\$s 個檢查點不在它涵蓋的區段之後",
         "core_c2pa_segment_predecessor" to "第 %1\$s 個檢查點與下一個檢查點記錄的不符",
+        "core_c2pa_segment_unchecked" to "只檢查了最後 %1\$s 個檢查點：第 %2\$s 位元組之前的內容由外部 manifest 涵蓋，未下載，未驗證",
         "core_c2pa_self_redacted" to "聲明遮蔽了自己的宣告 %1\$s",
         "core_c2pa_sidecar_avi_parts" to "含後續 RIFF 區段的 OpenDML AVI，其索引使用絕對位址",
         "core_c2pa_sidecar_id3_unsync" to "ID3 標籤使用 unsynchronisation",
