@@ -179,7 +179,7 @@ P4 之後合併的工作：
 | Ktor | 3.6.2（OkHttp 5.5） |
 | Bouncy Castle | 1.87 |
 | JDK | 21（Android 目標為 17） |
-| Android | compileSdk 37、minSdk 29、targetSdk 37、NDK 28.2.13676358 |
+| Android | compileSdk 37.1（App 與功能模組，Compose 1.13 需要；core 37）、minSdk 29、targetSdk 37、NDK 28.2.13676358 |
 | Rust | 1.100.1（`native/rust-toolchain.toml`） |
 | Barretenberg、Noir | 6.0.0（另有 5.0.0 選用元件）、1.0.0-rc.3 |
 | TLSNotary | 0.1.0-beta.1（查驗方與證明方必須同版） |

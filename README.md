@@ -145,7 +145,7 @@ App 在 Google Play 還在測試階段，只有測試人員可以安裝：
 
 ## 建置與測試
 
-需求：JDK 21、Android SDK（compileSdk 37）。
+需求：JDK 21、Android SDK（App compileSdk 37.1，core 37）。
 
 ```bash
 ./gradlew :app:assembleDebug          # Android debug APK

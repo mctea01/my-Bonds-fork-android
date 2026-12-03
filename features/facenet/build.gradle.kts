@@ -7,7 +7,10 @@ plugins {
 
 android {
     namespace = "diw.wallet.app.facenet"
-    compileSdk = 36
+    compileSdk {
+        // Compose 1.13 (androidx 1.13) needs the Android 37.1 APIs to compile against.
+        version = release(37) { minorApiLevel = 1 }
+    }
     defaultConfig {
         minSdk = 29
     }

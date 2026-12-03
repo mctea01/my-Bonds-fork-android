@@ -14,6 +14,12 @@ import kotlin.test.assertTrue
 
 /** OFD pages drawn with Compose graphics: text, paths, the seal picture where it was stamped. */
 class OfdRenderTest {
+    init {
+        // Compose 1.13 registers its Skiko text implementation when the application or a scene starts; these tests
+        // draw without a window, so a scene is opened (and closed) first, as the app's window does.
+        androidx.compose.ui.ImageComposeScene(1, 1).close()
+    }
+
     private val renderer = OfdRenderer(createFontFamilyResolver()) { decodeImageBytes(it.bytes) }
 
     private fun pixels(image: ImageBitmap): IntArray = IntArray(image.width * image.height).also { image.readPixels(it) }
