@@ -36,8 +36,9 @@ import java.util.Base64
  * only fetches, checks and proves. Every fetched file is checked before use: the certificate package must hash to
  * the registry's latest root, the manifest to a circuit root the registry lists, and each circuit's key, derived
  * here, to its manifest leaf, so no circuit outside the registry runs on the chip data. The FaceMatch proof of a
- * request is this project's own circuit (docs/design/zkpassport.md 5.6): its key must hash to the list built into
- * the native library, and it is proved after zkPassport's proofs with the same salts, so it joins their commitment.
+ * request is zkPassport's Android circuit under this app's Play Integrity key (5.5), whose key must be the manifest's,
+ * or this project's own circuit (5.6), whose key must hash to the list built into the native library; it is proved
+ * after zkPassport's proofs with the same salts, so it joins their commitment.
  */
 class ZkPassportProver(
     http: HttpClient,
@@ -198,7 +199,7 @@ class ZkPassportProver(
                         (p as JsonObject).text("name").orEmpty() to p["committedInputs"]
                     }
                     val proved = Proved(proofs.map { it.copy(committedInputs = committed[it.name]) }, messages, queryResult)
-                    return@withContext job.faceMatch?.let { faceMatch(proved, it, chip, salt, job, version, crs, cancel, progress) } ?: proved
+                    return@withContext job.faceMatch?.let { faceMatch(proved, it, chip, salt, job, version, crs, cancel, progress, hashes) } ?: proved
                 }
                 "error" -> throw Failure("driver:" + command.text("message").orEmpty().take(120))
                 else -> throw Failure("driver")
@@ -284,10 +285,10 @@ class ZkPassportProver(
     }
 
     /**
-     * Adds the FaceMatch proof to [proved]: this project's circuit for [face], on the document and with the salts of
-     * the session, so its `comm_in` is the commitment zkPassport's proofs carry. The circuit hides the private
-     * nullifier, so the proof holds no identifier of its own. [salt] is the session's master salt and [version] the
-     * circuit version of its proofs.
+     * Adds the FaceMatch proof to [proved]: the circuit for [face], on the document and with the salts of the session,
+     * so its `comm_in` is the commitment zkPassport's proofs carry. The circuit hides the private nullifier, so the
+     * proof holds no identifier of its own. [salt] is the session's master salt, [version] the circuit version of its
+     * proofs and [hashes] that version's manifest (name to key hash), which zkPassport's Android circuits come from.
      */
     suspend fun faceMatch(
         proved: Proved,
@@ -299,6 +300,7 @@ class ZkPassportProver(
         crs: String,
         cancel: ZkCancelToken = ZkCancelToken(),
         progress: (Progress) -> Unit = {},
+        hashes: Map<String, String> = emptyMap(),
     ): Proved = withContext(Dispatchers.IO) {
         val b64 = Base64.getEncoder()
         val mode = if (face.strict) "strict" else "regular"
@@ -319,6 +321,11 @@ class ZkPassportProver(
                 put("signature", b64.encodeToString(a.signature))
                 put("signer_digest", a.signerDigest.lowercase())
             }
+            face.integrity?.let { i ->
+                put("integrity_payload", b64.encodeToString(i.payload))
+                put("integrity_signature", b64.encodeToString(i.signature))
+                put("integrity_key", b64.encodeToString(i.key))
+            }
         }
         val built = try {
             Json.parseToJsonElement(zkpassportFacematchInputs(request.toString())).jsonObject
@@ -330,12 +337,16 @@ class ZkPassportProver(
         }
         val name = built.text("name") ?: throw Failure("facematch")
         val inputs = built["inputs"] as? JsonObject ?: throw Failure("facematch")
-        val hash = runCatching {
+        // zkPassport's own circuit: its key is the manifest's, as for every other proof of the session.
+        val official = face.kind == ZkPassportFaceMatchKind.PLATFORM
+        val hash = if (official) hashes[name] ?: throw Failure("vkey:$name") else runCatching {
             (Json.parseToJsonElement(zkpassportFacematchCircuits()).jsonObject["circuits"] as? JsonObject)?.text(name)
         }.getOrNull() ?: throw Failure("vkey:$name")
         val index = proved.proofs.size
         progress(Progress.Proving(index, index + 1, name))
-        val circuit = built.text("circuit") ?: (faceMatchCircuit ?: registry::projectCircuit)(name)
+        val officialUrl = registry.packagedCircuitUrl(ZkPassport.chain(job.devMode), hash)
+        val circuit = built.text("circuit")
+            ?: if (official) registry.file(officialUrl, "circuit_unavailable") else (faceMatchCircuit ?: registry::projectCircuit)(name)
         val command = buildJsonObject {
             put("circuit", circuit)
             put("inputs", inputs)
@@ -346,7 +357,7 @@ class ZkPassportProver(
             throw kotlinx.coroutines.CancellationException("cancelled")
         } catch (e: ZkException.InvalidInput) {
             if (e.reason == "circuit_vkey_mismatch") {
-                if (built["circuit"] == null) registry.forgetProjectCircuit(name)
+                if (official) registry.forgetFile(officialUrl) else if (built["circuit"] == null) registry.forgetProjectCircuit(name)
                 throw Failure("circuit_backend:$name")
             }
             throw Failure("proof:$name:" + (e.reason.takeIf { REASON.matches(it) } ?: "other"))
@@ -372,7 +383,7 @@ class ZkPassportProver(
             put("vkeyHash", hash)
             put("version", version)
             // Not in zkPassport's registry: the verifier hashes this key against this project's list.
-            put("vkey", vkey)
+            if (!official) put("vkey", vkey)
         }
         val messages = ArrayList<Pair<String, JsonElement>>()
         for ((method, params) in proved.messages) {

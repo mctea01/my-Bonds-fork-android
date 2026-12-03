@@ -1,6 +1,6 @@
 # 專案現況
 
-最後更新：2026-12-03（身分彙整改以共用狀態政策篩選憑證、姓名只取持有人本身的欄位；2026-11-28 錢包自己當 CAWG 身分彙整服務，簽 C2PA 時可發 `cawg.identity_claims_aggregation`；C2PA 其他容器：GIF、TIFF／DNG、SVG、WAV、AVI、MP3、FLAC、JPEG XL、BMFF（MP4、MOV、HEIF、HEIC、AVIF）、PDF 與 ZIP／Office 的讀取與簽署，`c2pa.hash.boxes`、`c2pa.hash.bmff` 與 `c2pa.hash.collection.data` 的驗證與寫入，更新 manifest（含 BMFF update store）、`brob` 壓縮 manifest、多部分資產雜湊與 BMFF Merkle 樹（依規格以 `mdat` 建樹，c2pa-rs 的媒體時間解讀為回退）；加密的 request object：`request_uri_method=post` 時錢包以 `wallet_metadata.jwks` 登錄每次新產生的解密金鑰，並解開先簽後加密的 Nested JWT；關於頁第三方元件清單由建置產生；zkPDF 支援多頁文件；Google Play 商店資訊納入翻譯管理；main 到 PR #188）。
+最後更新：2026-12-03（zkPassport 人臉比對的平台完整性等級：官方 Android 電路以本 App 身分與服務端保存的 Play Integrity 金鑰產生與查驗；錢包自己當 CAWG 身分彙整服務，簽 C2PA 時可發 `cawg.identity_claims_aggregation`；C2PA 其他容器：GIF、TIFF／DNG、SVG、WAV、AVI、MP3、FLAC、JPEG XL、BMFF（MP4、MOV、HEIF、HEIC、AVIF）、PDF 與 ZIP／Office 的讀取與簽署，`c2pa.hash.boxes`、`c2pa.hash.bmff` 與 `c2pa.hash.collection.data` 的驗證與寫入，更新 manifest（含 BMFF update store）、`brob` 壓縮 manifest、多部分資產雜湊與 BMFF Merkle 樹（依規格以 `mdat` 建樹，c2pa-rs 的媒體時間解讀為回退）；加密的 request object：`request_uri_method=post` 時錢包以 `wallet_metadata.jwks` 登錄每次新產生的解密金鑰，並解開先簽後加密的 Nested JWT；關於頁第三方元件清單由建置產生；zkPDF 支援多頁文件；Google Play 商店資訊納入翻譯管理；main 到 PR #188）。
 
 這一頁是專案狀態的唯一來源：各階段、各功能目前做到哪裡、還缺什麼、哪些等實機驗證。其他文件不再各自寫「目前狀態」，需要時連到這裡。
 
@@ -37,7 +37,7 @@ P4 之後合併的工作：
 | i18n：英文與繁體中文（PR #89）；簡體中文與新增語言的方法（PR #173） | 完成；簡體中文由繁體中文轉換（OpenCC），法律文件顯示繁體原文 | [i18n.md](design/i18n.md)、[translation.md](guides/translation.md) |
 | Google Play 上架準備（PR #84）；商店資訊翻譯與版本資訊（2026-11-27） | 封閉測試中（Google 群組 `test-soyokaze`、`my-diw-walllet`，回饋走 GitHub Issues），預計直接發布正式版；商店文字、版本資訊範本與截圖依語言放在 `distribution/play/listing`（zh-TW、en-US、zh-CN，簡體由 `i18n.py play-hans` 轉換，`LocalizationTest` 檢查字數）；版本資訊與 GitHub Release 的變更清單相同（每語言 500 字內）；`google-play.yml` 改用 `tools/play-store.py`（可勾選寫入商店資訊，同版本重跑只更新版本資訊；寫商店資訊時服務帳戶需有「管理商店資訊」權限）；實際上架進度以 Play Console 為準 | [google-play.md](google-play.md) |
 | 電子護照讀取與 zkPassport（Z1 到 Z4、PR #121、#127） | 完成 | [zkpassport.md](design/zkpassport.md) |
-| zkPassport 人臉比對（PR #134） | Android 版完成：相機比對、本專案電路（金鑰證明版、自我聲明版）、查驗與等級；金鑰證明版的 78 個電路已於 2026-11-15 發佈到 `zkpassport-facematch-v1` release（金鑰雜湊與 `circuits.json` 相同）；2026-11-21 實機回報提示是英文、比對一直失敗：提示改為 App 的語言，失敗改報原因與最高相似度，JPEG 2000 照片改由錢包解碼；重測最高相似度 0.46；2026-11-26 門檻以 LFW 校準為誤接受十萬分之一（`tools/facematch-eval`）：MobileFaceNet 0.47（同一人 90% 通過），每次比對取 5 幀正臉特徵平均（`AveragedFaceSession`）；FaceNet-512 做成選用隨選模組 `features/facenet`（門檻 0.74，同一人 65% 通過），在 zkPassport 設定切換與安裝；2026-11-27 實機回報 0.47 能通過、戴眼鏡時失敗：新增「朗讀人臉比對的指示」開關（手機文字轉語音），比對畫面的提示字放大；語音與 Play 隨選安裝待實機驗證 | [zkpassport.md](design/zkpassport.md) 第 5.6 節 |
+| zkPassport 人臉比對（PR #134） | Android 版完成：相機比對、本專案電路（金鑰證明版、自我聲明版）、查驗與等級；金鑰證明版的 78 個電路已於 2026-11-15 發佈到 `zkpassport-facematch-v1` release（金鑰雜湊與 `circuits.json` 相同）；2026-11-21 實機回報提示是英文、比對一直失敗：提示改為 App 的語言，失敗改報原因與最高相似度，JPEG 2000 照片改由錢包解碼；重測最高相似度 0.46；2026-11-26 門檻以 LFW 校準為誤接受十萬分之一（`tools/facematch-eval`）：MobileFaceNet 0.47（同一人 90% 通過），每次比對取 5 幀正臉特徵平均（`AveragedFaceSession`）；FaceNet-512 做成選用隨選模組 `features/facenet`（門檻 0.74，同一人 65% 通過），在 zkPassport 設定切換與安裝；2026-11-27 實機回報 0.47 能通過、戴眼鏡時失敗：新增「朗讀人臉比對的指示」開關（手機文字轉語音），比對畫面的提示字放大；語音與 Play 隨選安裝待實機驗證；2026-11-28 加入最高等級「平台完整性」：zkPassport 官方 Android 電路以本 App 身分與本專案的 Play Integrity 金鑰證明（服務端 `play-integrity` 功能解開權杖，金鑰只放 secret，`/info` 只公布雜湊），取不到權杖時退回金鑰證明版 | [zkpassport.md](design/zkpassport.md) 第 5.5、5.6 節 |
 | 原生依賴跨平台：Windows zkPDF（無 GPL 執行階段）、Linux ARM64、Android 32 位元（PR #121） | 完成 | [native-dependencies](research/native-dependencies/README.md) |
 | OFD 預覽、發票欄位、簽署與 SES 電子印章（PR #122） | 完成 | [AGENTS.md](../AGENTS.md) 規則 3 與 P3 要點 |
 | OFD 寫錯元素或屬性名稱的檔案還原（`OfdRepair`） | 完成；以一份真實檔案在本機核對過，與同一份文件的 PDF 版一致 | [AGENTS.md](../AGENTS.md) 的 `document/ofd` |
@@ -128,7 +128,7 @@ P4 之後合併的工作：
 | TWDIW 新版夥伴卡 | 應用簽章格式已照 1.0.14 實作（appHash 為 `tw.gov.moda.diw`，簽章金鑰是本錢包自己的應用配對），官方平台准入與端到端領卡沒有驗收 | 合法的應用金鑰或官方契約 |
 | P4 驗收文件 | P4 沒有寫獨立的驗收文件，結果記在 [p4-work-packages.md](design/p4-work-packages.md) 第 2.1 節與 [p4-benchmarks.md](research/p4-benchmarks.md) | 視需要補 |
 | zkPDF 手機效能 | 一次實測在 611 秒逾時、峰值約 2.5 GB；完整時間未量到 | 實機量測（可選） |
-| zkPassport 官方人臉比對電路與加鹽唯一識別碼 | 產生官方 Android FaceMatch 證明需要 Play Integrity 與 zkPassport 的 App 身分，不做；本專案電路已接進錢包。本專案 OPRF 的服務端已實作 | Play Integrity 金鑰、排程 |
+| zkPassport 官方人臉比對電路與加鹽唯一識別碼 | 以 zkPassport 的 App 身分產生證明不做；官方 Android 電路以本 App 身分與本專案 Play Integrity 金鑰產生的「平台完整性」證明已實作（只有本錢包查驗端接受，金鑰值只放服務端 secret）。本專案 OPRF 的服務端已實作，FaceMatch 授權未接 | 使用者在 Play Console 下載回應加密金鑰並設定服務端 secret；實機驗證 |
 | CSC `authorization_details` | RFC 9396 | 可測的服務 |
 | CAWG 身分聲明的預設編碼 | 規格要求決定性編碼，c2pa-rs 0.92 以自己的欄位順序驗證；預設照規格，互通選項可改 | c2pa-rs 修正或使用者決定 |
 | France Identité 互通 | 協定已具備，缺合作夥伴登錄 | 使用者決定是否申請 |
@@ -154,7 +154,7 @@ P4 之後合併的工作：
 | 零知識 | 兩機年齡證明（藍牙、區網、動態 QR）、zkTLS 手機查驗方（區網與中繼）、Longfellow 近距離、release APK 的原生函式庫載入、zkPDF 手機完整時間 |
 | 失敗、取消與返回 | 文件簽署與文件庫的操作可按「取消」停止，返回會停止在該畫面進行中的簽署（等卡片、行動自然人憑證或 CSC 授權時）且不儲存；已簽好的結果一定保存；離開畫面後才完成的操作不再把畫面拉回去。卡片、生物辨識、PIN 對話框被關閉時顯示「已取消」。憑證領取與 Verified ID 返回後，舊流程不覆蓋新流程，晚到的憑證照樣保存並提示；TWDIW 取件與條碼在離開後停止，不再跳頁或保持螢幕常亮 |
 | Android 17 | targetSdk 37 的區域網路權限：年齡證明、zkTLS、zkPassport、線上查驗與 TWDIW 出示的區網直連第一次使用時會跳出「附近的裝置」權限並等待回覆，允許後同一次操作繼續，不必重試；拒絕或按返回關閉對話框時改走中繼、藍牙或顯示原因，再試一次會重新詢問；系統不再詢問時提示到系統設定開啟；離開畫面會停止等待 |
-| 電子護照 | 實體護照與台胞證的完整流程、zkPassport 官方網站查驗揭露日期的回應（修正後重測）、zkPassport 與官方 App 互通（含官方 App 是否忽略請求的 `diw` 與連結的 `diw_*` 參數）、兩支本錢包的 zkPassport 區網與藍牙交換及預先下載後的離線查驗、人臉比對的相機與轉頭檢查（語音提示與放大的提示字、選用 FaceNet-512 的 Play 隨選安裝與比對）、實機金鑰證明憑證鏈的形狀與讀取、金鑰證明版在手機上的證明時間 |
+| 電子護照 | 實體護照與台胞證的完整流程、zkPassport 官方網站查驗揭露日期的回應（修正後重測）、zkPassport 與官方 App 互通（含官方 App 是否忽略請求的 `diw` 與連結的 `diw_*` 參數）、兩支本錢包的 zkPassport 區網與藍牙交換及預先下載後的離線查驗、人臉比對的相機與轉頭檢查（平台完整性的 Play Integrity 權杖，Play 安裝與側載的判定差異；語音提示與放大的提示字、選用 FaceNet-512 的 Play 隨選安裝與比對）、實機金鑰證明憑證鏈的形狀與讀取、金鑰證明版在手機上的證明時間 |
 | 桌面 | PC/SC 讀卡機、PKCS#11、Windows 與 Linux 安裝檔、原生版的中文輸入法與讀取 JVM 版留下的資料 |
 
 已有實機紀錄：D1 裝置的金鑰證明與 NFC 讀取自然人憑證（[device-results-D1-2026-10-10.md](research/device-results-D1-2026-10-10.md)）。開發期間使用者回報過的實機結果（TWDIW 舊版發證端領卡、DC API 選擇器、Verified ID 出示的修正）記在各階段的驗收與後續文件，沒有整理成完整的實機紀錄，平台改版後要重測。

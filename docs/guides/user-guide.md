@@ -420,6 +420,7 @@ MyData 下載的壓縮檔會自動解壓、命名並解析。MyData 的 PDF 多�
 - 設定的 zkPassport「人臉比對」可開啟「改用 FaceNet-512，不用內建的 MobileFaceNet」。FaceNet-512 是備用模型，安全標準相同（約十萬次比對誤接受一次），但本人通過的比例較低，只建議在內建模型一直比對不過時試用。
 - GitHub 的完整 APK 已內含 FaceNet-512；Google Play 版要先在同一處按「安裝 FaceNet-512」（約 24 MB）。分割 APK 組（.apks）若沒有安裝這個模組，畫面會顯示「這個 App 安裝檔沒有附 FaceNet-512」。
 - 開啟 FaceNet-512 卻沒有安裝時，回應會失敗並提示模型尚未安裝，請求方不會收到任何資料；安裝後再試，或關閉這個開關改回內建模型。
+- 請求方接受「平台完整性」時，App 會透過你在設定填入的服務端取得 Google Play Integrity 的結果，證明這個 App 與手機沒有被改過；服務端需要開啟 Play Integrity 並設定存取權杖。取不到時（沒有 Google Play 服務、服務端沒有開啟）會改用硬體金鑰證明。這是本錢包的等級，zkPassport 官方的查驗端不接受。
 
 ### 查驗他人的護照
 

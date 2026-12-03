@@ -323,6 +323,7 @@ kotlin {
             implementation(libs.androidx.credentials.registry)
             implementation(libs.play.services.identity.credentials)
             implementation(libs.play.feature.delivery)
+            implementation(libs.play.integrity)
             implementation(libs.ktor.client.okhttp)
             implementation(libs.coroutines.android)
             implementation(libs.bcprov)

@@ -1,6 +1,7 @@
-//! FaceMatch proofs. zkPassport's own prove that its attested app signed the statement (mode, photo hash); this
-//! project's alternatives (native/circuits-zkpassport) prove the same statement signed under an Android key
-//! attestation without Play Integrity, or carry it as the wallet's own unattested claim. All share one public
+//! FaceMatch proofs. zkPassport's own prove that its attested app signed the statement (mode, photo hash); the same
+//! Android circuits proved by another app with its own Play Integrity key are the `platform` kind; this project's
+//! alternatives (native/circuits-zkpassport) prove the same statement signed under an Android key attestation
+//! without Play Integrity, or carry it as the wallet's own unattested claim. All share one public
 //! interface and one commitment formula; what the committed values mean and who vouches for them differs, so
 //! [check] reports the `kind` and a verifier accepts only the kinds its policy lists.
 
@@ -30,6 +31,8 @@ const PLAY_INTEGRITY_KEY: &str = "8544227306600425492560068004835614964118871262
 pub(crate) enum Kind {
     /// zkPassport's circuits: App Attest or key attestation with Play Integrity, of the official app.
     Official,
+    /// zkPassport's Android circuits proved by another app: key attestation and that app's Play Integrity key.
+    Platform,
     /// This project's key attestation circuits: a hardware key of a named app, without Play Integrity.
     KeyAttestation,
     /// This project's self-declared circuit: nothing attests the app or the device.
@@ -40,6 +43,7 @@ impl Kind {
     fn label(self) -> &'static str {
         match self {
             Kind::Official => "official",
+            Kind::Platform => "platform",
             Kind::KeyAttestation => "keyattest",
             Kind::SelfDeclared => "self",
         }
@@ -80,12 +84,29 @@ pub struct FaceMatchApp {
     pub signers: Vec<String>,
 }
 
+/// An app a verifier trusts for `platform` proofs: its package name and the hash of its Play Integrity verification
+/// key as the circuits commit to it (a field element, 0x hex or decimal; [integrity_key_hash] computes it).
+#[derive(Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct FaceMatchPlatformApp {
+    pub app_id: String,
+    pub integrity_key_hash: String,
+}
+
+/// The hash zkPassport's Android circuits commit to for a Play Integrity verification key: the packed Poseidon2 hash
+/// of its point (x and y, 32 bytes each), 0x and 64 hex digits; None for another length.
+pub fn integrity_key_hash(point: &[u8]) -> Option<String> {
+    (point.len() == 64).then(|| hex32(&hash_packed(point)))
+}
+
 /// What a verifier accepts as FaceMatch. Without a policy only zkPassport's own proofs are accepted.
 #[derive(Deserialize, Clone, Debug, Default)]
 #[serde(rename_all = "camelCase", default)]
 pub struct FaceMatchPolicy {
-    /// Accepted kinds: `official`, `keyattest`, `self`.
+    /// Accepted kinds: `official`, `platform`, `keyattest`, `self`.
     pub accept: Vec<String>,
+    /// The apps accepted for `platform`; a proof of any other app or key is refused.
+    pub platform: Vec<FaceMatchPlatformApp>,
     /// The apps accepted for `keyattest`; a proof of any other app is refused.
     pub apps: Vec<FaceMatchApp>,
     /// Accept a locked device whose system is signed with the owner's key (no Google-verified boot).
@@ -113,6 +134,17 @@ struct Stated<'a> {
     fourth: Option<BigUint>,
 }
 
+/// The kind of a proof of circuit kind [kind]: zkPassport's circuits proved by an app other than the official ones
+/// are `platform`.
+pub(crate) fn refine(kind: Kind, committed: &Value) -> Kind {
+    let stated = Stated::read(kind, committed);
+    if kind == Kind::Official && !among(stated.app.as_ref(), &[OFFICIAL_IOS_APP, OFFICIAL_ANDROID_APP]) && stated.app_id.is_some() {
+        Kind::Platform
+    } else {
+        kind
+    }
+}
+
 impl<'a> Stated<'a> {
     fn read(kind: Kind, committed: &'a Value) -> Self {
         let text = |key: &str| committed.get(key).and_then(Value::as_str);
@@ -134,13 +166,15 @@ impl<'a> Stated<'a> {
         };
         let app_id = text("appId").filter(|a| !a.is_empty() && a.len() <= 100);
         let app = match kind {
-            Kind::Official => text("appIdHash").and_then(field),
+            Kind::Official => text("appIdHash").and_then(field).or_else(|| app_id.map(|a| hash_packed(a.as_bytes()))),
             _ => app_id.map(|a| hash_packed(a.as_bytes())),
         };
         let signer = text("signerDigest").and_then(|d| hex::decode(d).ok()).filter(|d| d.len() == 32);
         let fourth = match kind {
             // As the SDK does: Android proofs of the official app commit to Play Integrity's key.
             Kind::Official if among(app.as_ref(), &[OFFICIAL_ANDROID_APP]) => PLAY_INTEGRITY_KEY.parse().ok(),
+            // Another app's Android proof commits to that app's own key, which the proof states.
+            Kind::Official | Kind::Platform if text("integrityKeyHash").is_some() => text("integrityKeyHash").and_then(field),
             Kind::KeyAttestation => signer.as_deref().map(hash_packed),
             _ => Some(big(0)),
         };
@@ -158,13 +192,15 @@ impl<'a> Stated<'a> {
 /// The parameter commitment a proof of circuit `name` must return for [check] to accept these committed inputs
 /// (0x and 64 hex digits), or None when they are incomplete: what a holder compares its own proof with.
 pub fn expected_commitment(name: &str, committed: &Value) -> Option<String> {
-    Stated::read(kind(name)?, committed).commitment().map(|c| hex32(&c))
+    let kind = refine(kind(name)?, committed);
+    Stated::read(kind, committed).commitment().map(|c| hex32(&c))
 }
 
 /// Checks a FaceMatch proof's committed inputs against its parameter commitment and the verifier's policy,
 /// adding error codes, and returns what the proof states. `committed` is the proof's `facematch` object:
 /// `mode`, `environment`, and for zkPassport's circuits `rootKeyLeaf` and `appIdHash`; this project's circuits
-/// carry the app id itself (`appId`), and the key attestation ones `rootKeyLeaf` and `signerDigest`.
+/// carry the app id itself (`appId`), and the key attestation ones `rootKeyLeaf` and `signerDigest`. zkPassport's
+/// Android circuits proved by another app carry `appId`, `rootKeyLeaf` and `integrityKeyHash`.
 pub(crate) fn check(
     name: &str,
     kind: Kind,
@@ -175,7 +211,8 @@ pub(crate) fn check(
     errors: &mut Vec<String>,
 ) -> Value {
     let text = |key: &str| committed.get(key).and_then(Value::as_str);
-    let Stated { environment, root, app_id, app, signer, .. } = Stated::read(kind, committed);
+    let kind = refine(kind, committed);
+    let Stated { environment, root, app_id, app, signer, fourth, .. } = Stated::read(kind, committed);
     if Stated::read(kind, committed).commitment().as_ref() != Some(proven) {
         errors.push(format!("parameters:{name}"));
     }
@@ -191,6 +228,21 @@ pub(crate) fn check(
                 errors.push("facematch_root".into());
             }
             if !among(app.as_ref(), &[OFFICIAL_IOS_APP, OFFICIAL_ANDROID_APP]) {
+                errors.push("facematch_app".into());
+            }
+            if environment != Some(1) && !dev_mode {
+                errors.push("facematch_environment".into());
+            }
+        }
+        Kind::Platform => {
+            // Play Integrity exists on Android only, and the circuits take Google's attestation roots.
+            if !among(root.as_ref(), &[GOOGLE_RSA_ROOT, GOOGLE_P384_ROOT]) {
+                errors.push("facematch_root".into());
+            }
+            let trusted = policy.platform.iter().any(|a| {
+                Some(a.app_id.as_str()) == app_id && field(&a.integrity_key_hash).is_some_and(|h| Some(&h) == fourth.as_ref())
+            });
+            if !trusted {
                 errors.push("facematch_app".into());
             }
             if environment != Some(1) && !dev_mode {
@@ -238,6 +290,11 @@ pub(crate) fn check(
         Kind::Official => {
             let platform = if among(root.as_ref(), &[APPLE_ROOT]) { "ios" } else { "android" };
             report["platform"] = json!(platform);
+        }
+        Kind::Platform => {
+            report["platform"] = json!("android");
+            report["appId"] = json!(app_id);
+            report["integrityKeyHash"] = json!(fourth.as_ref().map(hex32));
         }
         _ => {
             report["appId"] = json!(app_id);

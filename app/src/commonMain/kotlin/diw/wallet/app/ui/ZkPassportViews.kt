@@ -69,6 +69,7 @@ internal fun ZkPassportSetupView(model: WalletModel, s: OfflineUi.ZkPassportSetu
     var face by remember { mutableStateOf(false) }
     var faceStrict by remember { mutableStateOf(false) }
     var faceKey by remember { mutableStateOf(false) }
+    var facePlatform by remember { mutableStateOf(false) }
     var faceSelf by remember { mutableStateOf(false) }
     var faceSelfSigned by remember { mutableStateOf(false) }
     val settings by model.settingsFlow.collectAsState()
@@ -145,6 +146,13 @@ internal fun ZkPassportSetupView(model: WalletModel, s: OfflineUi.ZkPassportSetu
             }
             Text(stringResource(Res.string.zkp_face_official), style = MaterialTheme.typography.bodySmall)
             Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = facePlatform, onCheckedChange = { facePlatform = it })
+                Column {
+                    Text(stringResource(Res.string.zkp_face_platform))
+                    Text(stringResource(Res.string.zkp_face_platform_note), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = faceKey, onCheckedChange = { faceKey = it })
                 Column {
                     Text(stringResource(Res.string.zkp_face_keyattest))
@@ -209,7 +217,7 @@ internal fun ZkPassportSetupView(model: WalletModel, s: OfflineUi.ZkPassportSetu
                             devMode = s.test && dev,
                             faceMatch = if (face) {
                                 ZkPassportFaceMatchRequest(
-                                    strict = faceStrict, keyAttestation = faceKey, selfDeclared = faceSelf,
+                                    strict = faceStrict, keyAttestation = faceKey, selfDeclared = faceSelf, platform = facePlatform,
                                     apps = if (faceKey) faceAppList else emptyList(), allowSelfSigned = faceKey && faceSelfSigned,
                                 )
                             } else {

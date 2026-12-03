@@ -61,6 +61,8 @@ libraries and third-party/components.json (see third-party/README.md).
 - Play Feature Delivery (com.google.android.play:feature-delivery, on-demand
   delivery of the optional Barretenberg 5 component) - Play Core Software
   Development Kit Terms of Service
+- Play Integrity (com.google.android.play:integrity, tokens for zkPassport's
+  Android face match circuits) - Play Integrity API Terms of Service
 - OkHttp and Okio (Square) - Apache License 2.0
 - Coil 3 (io.coil-kt.coil3) and Accompanist (com.google.accompanist) - Apache
   License 2.0

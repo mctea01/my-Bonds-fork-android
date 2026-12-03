@@ -16,7 +16,7 @@
 
 ## 授權
 
-`components.json` 的 `licenses` 是唯一允許的授權表（SPDX 識別碼，非 SPDX 的用 `LicenseRef-`），每一個都要有 `licenses/<識別碼>.txt` 全文。SPDX 授權的全文取自 [spdx/license-list-data](https://github.com/spdx/license-list-data) 的 `text/`；`LicenseRef-BouncyCastle` 取自 bcprov jar 的 `META-INF/LICENSE.md`；`LicenseRef-Android-SDK`、`LicenseRef-PlayCore` 取自 developer.android.com 的條款頁（檔尾註明來源）。
+`components.json` 的 `licenses` 是唯一允許的授權表（SPDX 識別碼，非 SPDX 的用 `LicenseRef-`），每一個都要有 `licenses/<識別碼>.txt` 全文。SPDX 授權的全文取自 [spdx/license-list-data](https://github.com/spdx/license-list-data) 的 `text/`；`LicenseRef-BouncyCastle` 取自 bcprov jar 的 `META-INF/LICENSE.md`；`LicenseRef-Android-SDK`、`LicenseRef-PlayCore`、`LicenseRef-PlayIntegrity` 取自 developer.android.com 的條款頁（檔尾註明來源）。
 
 - Maven 的 POM 授權文字以 `mavenLicenseAliases`（不分大小寫的正規表示式，比對「名稱 | 網址」，第一個符合的生效）對應到識別碼；POM 沒寫授權的模組用 `mavenOverrides`（`群組:名稱` 或 `群組:*`）。
 - crate 的授權用 Cargo 宣告的 SPDX 運算式（`MIT/Apache-2.0` 視為 `MIT OR Apache-2.0`）；沒有宣告的用 `crateOverrides`（名稱可含 `*`）。

@@ -21,9 +21,11 @@ import diw.wallet.core.zkpassport.ZkPassportFaceMatchApp
 import diw.wallet.core.zkpassport.ZkPassportFaceMatchAttestation
 import diw.wallet.core.zkpassport.ZkPassportFaceMatchEvidence
 import diw.wallet.core.zkpassport.ZkPassportFaceMatchKind
+import diw.wallet.core.zkpassport.ZkPassportHolder
 import diw.wallet.core.zkpassport.ZkPassportField
 import diw.wallet.core.zkpassport.ZkPassportIncoming
 import diw.wallet.core.zkpassport.ZkPassportPairedProver
+import diw.wallet.core.zkpassport.ZkPassportPlayIntegrity
 import diw.wallet.core.zkpassport.ZkPassportProverTarget
 import diw.wallet.core.zkpassport.ZkPassportRequest
 import diw.wallet.core.zkpassport.ZkPassportResult
@@ -236,6 +238,11 @@ class ZkPassportFlow(private val model: WalletModel, private val ui: MutableStat
         // Another copy of this wallet may answer through the user's relay (DIW extension, 5.7).
         val relay = model.server.relaysForVerifier().firstOrNull()?.let { runCatching { ZkTlsTransport.relayAddress(it) }.getOrNull() }
         job = model.scope.launch {
+            val asked = withPlatformApps(request) ?: run {
+                model.platform.keepScreenOn(false)
+                show(request, null, tr(Res.string.zkp_face_platform_unavailable))
+                return@launch
+            }
             coroutineScope {
                 val ready = CompletableDeferred<ZkPassportSession>()
                 val nearby = if (settings.zkPassportNearby) listenNearby(ready) else null
@@ -245,7 +252,7 @@ class ZkPassportFlow(private val model: WalletModel, private val ui: MutableStat
                     nearby?.ble?.let { tr(Res.string.zkp_route_ble) },
                 )
                 val opened = engine.open(
-                    request,
+                    asked,
                     config.copy(cscaAnchors = cscaAnchors(), oprfKeyHash = oprfKeyHash(), diwRelay = relay, diwNearby = nearby),
                     model.scope,
                 )
@@ -260,17 +267,17 @@ class ZkPassportFlow(private val model: WalletModel, private val ui: MutableStat
                             else -> {}
                         }
                         when (s) {
-                            is ZkPassportState.Done -> show(request, s.result, null)
-                            ZkPassportState.Rejected -> show(request, null, tr(Res.string.zkp_rejected))
-                            is ZkPassportState.Failed -> show(request, null, failure(s.code, s.detail))
-                            else -> ui.value = OfflineUi.ZkPassportWaiting(request, url, s, routes, nearby?.lan.orEmpty())
+                            is ZkPassportState.Done -> show(asked, s.result, null)
+                            ZkPassportState.Rejected -> show(asked, null, tr(Res.string.zkp_rejected))
+                            is ZkPassportState.Failed -> show(asked, null, failure(s.code, s.detail))
+                            else -> ui.value = OfflineUi.ZkPassportWaiting(asked, url, s, routes, nearby?.lan.orEmpty())
                         }
                         s !is ZkPassportState.Done && s != ZkPassportState.Rejected && s !is ZkPassportState.Failed
                     }.collect {}
                 } finally {
                     opened.close()
                     model.platform.keepScreenOn(false)
-                    // The local network listener and the BLE scan end with the request.
+                    // The local network listener and the BLE scan end with the asked.
                     coroutineContext.cancelChildren()
                 }
             }
@@ -339,6 +346,18 @@ class ZkPassportFlow(private val model: WalletModel, private val ui: MutableStat
         listOf(TrustEnvironment.PRODUCTION, TrustEnvironment.USER).flatMap { env ->
             runCatching { model.trust.travelDocumentAnchors(env) }.getOrDefault(emptyList()).map { it.encoded.toByteArray() }
         }.distinctBy { it.toList() }
+
+    /**
+     * [request] with the app and Play Integrity key hash this wallet's server publishes (5.5) when it takes zkPassport's
+     * Android circuits, read fresh at each request. Null when that is the only kind it takes and the server offers
+     * none; otherwise the kind is left out.
+     */
+    private suspend fun withPlatformApps(request: ZkPassportRequest): ZkPassportRequest? {
+        val face = request.faceMatch?.takeIf { it.platform } ?: return request
+        val app = model.server.base()?.let { runCatching { model.server.playIntegrity(it) }.getOrNull() }
+        if (app == null && !face.keyAttestation && !face.selfDeclared) return null
+        return request.copy(faceMatch = face.copy(platformApps = listOfNotNull(app), platform = app != null))
+    }
 
     /**
      * The OPRF key hash this wallet's server publishes (5.5), read fresh at each request; salted identifiers are
@@ -461,8 +480,10 @@ class ZkPassportFlow(private val model: WalletModel, private val ui: MutableStat
     /**
      * FaceMatch for an answer (docs/design/zkpassport.md 5.6): the holder's face is compared with the photo of
      * [chip] on this device, then a new hardware key signs the statement of that comparison where the requester
-     * takes key attested proofs and the device attests its keys; otherwise the proof is the self-declared kind,
-     * when the requester takes that. Nothing is claimed without a comparison that passed.
+     * takes key attested proofs and the device attests its keys. Where the requester takes zkPassport's Android
+     * circuits as well, a Play Integrity token bound to that signature is asked for through this wallet's server
+     * (5.5); without one the proof falls back to key attestation, then to the self-declared kind, when the requester
+     * takes those. Nothing is claimed without a comparison that passed.
      */
     private suspend fun faceEvidence(chip: ZkPassportChip, incoming: ZkPassportIncoming, strict: Boolean): ZkPassportFaceMatchEvidence {
         val service = model.platform.faceMatch ?: throw ZkPassportAnswerFailure("facematch_unsupported")
@@ -478,14 +499,32 @@ class ZkPassportFlow(private val model: WalletModel, private val ui: MutableStat
             throw ZkPassportAnswerFailure("facematch_" + e.code)
         }
         ui.value = OfflineUi.ZkPassportAnswerProving(incoming, null)
-        val attestation = if (ZkPassportFaceMatchKind.KEY_ATTESTATION in kinds) {
+        val platform = ZkPassportFaceMatchKind.PLATFORM in kinds
+        val attestation = if (platform || ZkPassportFaceMatchKind.KEY_ATTESTATION in kinds) {
             val statement = holder.faceMatchStatement(chip, service.appVersion, strict, comparison.embedding, comparison.cosine, comparison.threshold)
             service.attest(statement.toSign)?.let { ZkPassportFaceMatchAttestation(statement.clientData, it.chain, it.signature, it.signerDigest) }
         } else {
             null
         }
-        if (attestation == null && ZkPassportFaceMatchKind.SELF !in kinds) throw ZkPassportAnswerFailure("facematch_attestation")
-        return ZkPassportFaceMatchEvidence(strict, service.appId, attestation)
+        val integrity = if (platform && attestation != null) playIntegrity(holder, service, attestation) else null
+        if (integrity != null) return ZkPassportFaceMatchEvidence(strict, service.appId, attestation, integrity)
+        if (attestation != null && ZkPassportFaceMatchKind.KEY_ATTESTATION in kinds) return ZkPassportFaceMatchEvidence(strict, service.appId, attestation)
+        if (ZkPassportFaceMatchKind.SELF in kinds) return ZkPassportFaceMatchEvidence(strict, service.appId, null)
+        throw ZkPassportAnswerFailure(if (attestation != null) "facematch_integrity" else "facematch_attestation")
+    }
+
+    /** A Play Integrity token for [attestation]'s signed statement, opened by this wallet's server; null without one. */
+    private suspend fun playIntegrity(
+        holder: ZkPassportHolder,
+        service: FaceMatchService,
+        attestation: ZkPassportFaceMatchAttestation,
+    ): ZkPassportPlayIntegrity? = try {
+        val nonce = holder.faceMatchNonce(attestation.clientData, attestation.signature)
+        model.server.integrity { project -> service.integrity(nonce, project) }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        null
     }
 
     /** Tells the requester the holder declined. */
@@ -726,6 +765,7 @@ class ZkPassportFlow(private val model: WalletModel, private val ui: MutableStat
         /** A FaceMatch kind in words. */
         fun faceKind(kind: String): String = when (kind) {
             ZkPassportFaceMatchKind.OFFICIAL -> tr(Res.string.zkp_facematch_kind_official)
+            ZkPassportFaceMatchKind.PLATFORM -> tr(Res.string.zkp_facematch_kind_platform)
             ZkPassportFaceMatchKind.KEY_ATTESTATION -> tr(Res.string.zkp_facematch_kind_keyattest)
             ZkPassportFaceMatchKind.SELF -> tr(Res.string.zkp_facematch_kind_self)
             else -> kind
@@ -737,6 +777,10 @@ class ZkPassportFlow(private val model: WalletModel, private val ui: MutableStat
         fun faceCaveats(f: ZkPassportFaceMatch): List<String> = buildList {
             when (f.kind) {
                 ZkPassportFaceMatchKind.OFFICIAL -> add(tr(Res.string.zkp_facematch_official_note, f.platform ?: "-"))
+                ZkPassportFaceMatchKind.PLATFORM -> {
+                    add(tr(Res.string.zkp_facematch_platform_note, f.appId ?: "-"))
+                    if (f.environment != "production") add(tr(Res.string.zkp_facematch_env_development))
+                }
                 ZkPassportFaceMatchKind.KEY_ATTESTATION -> {
                     add(tr(Res.string.zkp_facematch_keyattest_note, f.appId ?: "-"))
                     when (f.environment) {
@@ -867,6 +911,7 @@ class ZkPassportFlow(private val model: WalletModel, private val ui: MutableStat
             code == "facematch_liveness" -> tr(Res.string.zkp_answer_err_facematch_liveness)
             code == "facematch_timeout" -> tr(Res.string.zkp_answer_err_facematch_timeout)
             code == "facematch_attestation" -> tr(Res.string.zkp_answer_err_facematch_attestation)
+            code == "facematch_integrity" -> tr(Res.string.zkp_answer_err_facematch_integrity)
             code.startsWith("facematch") -> tr(Res.string.zkp_answer_err_facematch, code)
             code == "native_unavailable" -> tr(Res.string.zkp_answer_no_engine)
             code == "crs_missing" -> tr(Res.string.zkp_answer_err_crs)

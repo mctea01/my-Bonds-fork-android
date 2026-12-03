@@ -37,6 +37,9 @@ class ZkPassportRegistry(private val http: HttpClient, private val cache: File) 
 
     private fun base(chain: Long) = if (chain == ZkPassport.MAINNET) MAINNET_CIRCUITS else TESTNET_CIRCUITS
 
+    /** The packaged circuit of the manifest leaf (key hash) [hash], for [file]. */
+    fun packagedCircuitUrl(chain: Long, hash: String): String = "${base(chain)}/by-hash/$hash.json"
+
     private suspend fun bytes(response: HttpResponse, code: String): ByteArray {
         if (!response.status.isSuccess()) throw Unreachable(code)
         val raw = response.readRawBytes()

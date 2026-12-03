@@ -4745,11 +4745,13 @@
     <string name="zkp_facematch_line">Face match with the passport photo: passed (%1$s, %2$s)</string>
     <string name="zkp_facematch_kind_official">zkPassport app</string>
     <string name="zkp_facematch_kind_keyattest">hardware key attestation</string>
+    <string name="zkp_facematch_kind_platform">zkPassport's Android circuit with Play Integrity</string>
     <string name="zkp_facematch_kind_self">self-declared</string>
     <string name="zkp_facematch_mode_regular">regular mode</string>
     <string name="zkp_facematch_mode_strict">strict mode</string>
     <string name="zkp_facematch_official_note">Face match: made by zkPassport's own app (%1$s) and attested by the platform.</string>
     <string name="zkp_facematch_keyattest_note">Face match: made by the app %1$s, vouched for by a hardware key of that device. This is not zkPassport's own attestation.</string>
+    <string name="zkp_facematch_platform_note">Face match: made by the app %1$s; Google Play Integrity vouches for the app and the device under the key your server publishes. zkPassport's own verifier does not accept this proof.</string>
     <string name="zkp_facematch_env_production">The system of that device is verified by its manufacturer.</string>
     <string name="zkp_facematch_env_self_signed">That device runs a system signed with its owner's key, which you chose to accept.</string>
     <string name="zkp_facematch_env_development">The system of that device is not verified; accepted in test mode only.</string>
@@ -4762,6 +4764,9 @@
     <string name="zkp_face_mode_regular">Regular mode</string>
     <string name="zkp_face_mode_strict">Strict mode (a stricter liveness check)</string>
     <string name="zkp_face_official">Proofs of zkPassport's own app are always accepted.</string>
+    <string name="zkp_face_platform">Also accept zkPassport's Android circuits under this wallet's Play Integrity key (platform integrity)</string>
+    <string name="zkp_face_platform_note">The highest level: Google Play vouches for the app and the device. Needs your server with Play Integrity; only copies installed from Google Play pass.</string>
+    <string name="zkp_face_platform_unavailable">Your server offers no Play Integrity, so zkPassport's Android circuits cannot be asked for. Choose another kind, or turn on play-integrity on the server.</string>
     <string name="zkp_face_keyattest">Also accept proofs vouched for by an Android hardware key</string>
     <string name="zkp_face_keyattest_note">For wallets such as this one, which do not use Google Play Integrity. Only the apps listed below are accepted.</string>
     <string name="zkp_face_apps">Accepted apps</string>
@@ -4790,6 +4795,7 @@
     <string name="zkp_answer_err_facematch_liveness">The liveness check did not pass. Use the camera in good light without a photo or screen in view. The requester received nothing.</string>
     <string name="zkp_answer_err_facematch_timeout">The face match timed out before your face was held straight at the camera. The requester received nothing.</string>
     <string name="zkp_answer_err_facematch_attestation">This device gives no hardware key attestation the proof can use, and the requester does not accept self-declared proofs.</string>
+    <string name="zkp_answer_err_facematch_integrity">No Play Integrity token could be had through your server (Google Play services, the access token or the server's play-integrity feature), and the requester accepts no other kind.</string>
     <string name="zkp_answer_err_facematch">The face match proof could not be made (%1$s).</string>
     <string name="derive_chip_file">Chip file, %1$d bytes. Lets a verifier repeat passive authentication; it holds the whole zone, so present it only when needed.</string>
     <string name="zk_asset_list">Files</string>

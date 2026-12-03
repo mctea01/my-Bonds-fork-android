@@ -922,6 +922,10 @@ internal open class UniffiVTableCallbackInterfaceZkTlsRevealChooser(
 
 
 
+
+
+
+
 // For large crates we prevent `MethodTooLargeException` (see #2340)
 // N.B. the name of the extension is very misleading, since it is 
 // rather `InterfaceTooLargeException`, caused by too many methods 
@@ -1013,9 +1017,13 @@ fun uniffi_diw_zk_checksum_func_zkpassport_facematch_circuits(
 ): Short
 fun uniffi_diw_zk_checksum_func_zkpassport_facematch_inputs(
 ): Short
+fun uniffi_diw_zk_checksum_func_zkpassport_facematch_nonce(
+): Short
 fun uniffi_diw_zk_checksum_func_zkpassport_facematch_statement(
 ): Short
 fun uniffi_diw_zk_checksum_func_zkpassport_inspect(
+): Short
+fun uniffi_diw_zk_checksum_func_zkpassport_integrity_key_hash(
 ): Short
 fun uniffi_diw_zk_checksum_func_zkpassport_legacy_backend(
 ): Short
@@ -1212,9 +1220,13 @@ fun uniffi_diw_zk_fn_func_zkpassport_facematch_circuits(uniffi_out_err: UniffiRu
 ): RustBuffer.ByValue
 fun uniffi_diw_zk_fn_func_zkpassport_facematch_inputs(`requestJson`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
+fun uniffi_diw_zk_fn_func_zkpassport_facematch_nonce(`requestJson`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
 fun uniffi_diw_zk_fn_func_zkpassport_facematch_statement(`requestJson`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 fun uniffi_diw_zk_fn_func_zkpassport_inspect(`proofsJson`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_diw_zk_fn_func_zkpassport_integrity_key_hash(`key`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 fun uniffi_diw_zk_fn_func_zkpassport_legacy_backend(`library`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
@@ -1471,13 +1483,19 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_diw_zk_checksum_func_zkpassport_facematch_circuits() != 2176.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_diw_zk_checksum_func_zkpassport_facematch_inputs() != 34464.toShort()) {
+    if (lib.uniffi_diw_zk_checksum_func_zkpassport_facematch_inputs() != 36705.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_zkpassport_facematch_nonce() != 10555.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_diw_zk_checksum_func_zkpassport_facematch_statement() != 32256.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_diw_zk_checksum_func_zkpassport_inspect() != 36238.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_zkpassport_integrity_key_hash() != 47351.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_diw_zk_checksum_func_zkpassport_legacy_backend() != 42527.toShort()) {
@@ -4942,16 +4960,31 @@ public object FfiConverterSequenceTypeZkTlsCommitment: FfiConverterRustBuffer<Li
     
 
         /**
-         * The inputs of a FaceMatch circuit for a document. The request carries `kind` (`self` or `keyattest`), the
+         * The inputs of a FaceMatch circuit for a document. The request carries `kind` (`self`, `keyattest` or `platform`), the
          * document and service fields of the proof session (`sod`, `dg1`, `dg2`, `salt`, `service_scope`,
          * `service_subscope`, `current_date_timestamp`), `mode` and `app_id`; for `keyattest` also `chain` (base64 DER,
-         * leaf first), `client_data`, `signature` and `signer_digest`. The answer names the circuit (and holds the
+         * leaf first), `client_data`, `signature` and `signer_digest`; for `platform` the chain, `client_data` and
+         * `signature`, and `integrity_payload`, `integrity_signature` and `integrity_key`. The answer names the circuit (and holds the
          * self-declared one), its `inputs`, the `committed` inputs and the commitment per `environments`.
          */
     @Throws(ZkException::class) fun `zkpassportFacematchInputs`(`requestJson`: kotlin.String): kotlin.String {
             return FfiConverterString.lift(
     uniffiRustCallWithError(ZkException) { _status ->
     UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_zkpassport_facematch_inputs(
+        FfiConverterString.lower(`requestJson`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * The Play Integrity nonce for a signed statement: the request carries `client_data` and `signature` (base64, the
+         * signature DER as the keystore makes it); the answer `nonce`, for a classic integrity request.
+         */
+    @Throws(ZkException::class) fun `zkpassportFacematchNonce`(`requestJson`: kotlin.String): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_zkpassport_facematch_nonce(
         FfiConverterString.lower(`requestJson`),_status)
 }
     )
@@ -4981,6 +5014,20 @@ public object FfiConverterSequenceTypeZkTlsCommitment: FfiConverterRustBuffer<Li
     uniffiRustCallWithError(ZkException) { _status ->
     UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_zkpassport_inspect(
         FfiConverterString.lower(`proofsJson`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * The hash a verifier pins for a Play Integrity verification key: `key` is the point as base64 of x and y (64
+         * bytes); the answer is the field's hex, as the platform kind's `integrityKeyHash`.
+         */
+    @Throws(ZkException::class) fun `zkpassportIntegrityKeyHash`(`key`: kotlin.String): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_zkpassport_integrity_key_hash(
+        FfiConverterString.lower(`key`),_status)
 }
     )
     }
