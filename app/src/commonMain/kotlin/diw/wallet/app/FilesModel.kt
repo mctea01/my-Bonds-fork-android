@@ -33,7 +33,7 @@ import diw.wallet.core.document.c2pa.CawgVerifiedIdentity
 import diw.wallet.core.document.c2pa.IcaSigner
 import diw.wallet.core.credential.ClaimReader
 import diw.wallet.core.oid4vci.issuanceRecord
-import org.multipaz.revocation.RevocationCheckState
+import diw.wallet.core.status.StatusVerdict
 import diw.wallet.core.document.c2pa.SignerPayloadOrder
 import diw.wallet.core.document.DocCrypto
 import diw.wallet.core.document.DocCryptoUtil
@@ -2444,15 +2444,16 @@ class FilesModel(private val model: WalletModel) {
     }
 
     /**
-     * Held credentials of highly trusted issuers (T1, T2) that the wallet did not issue itself and that are not known
-     * to be revoked, with the holder's name where a claim gives it: what an identity claims aggregation may list.
+     * Held credentials of highly trusted issuers (T1, T2) that the wallet did not issue itself and whose status the
+     * shared status policy does not reject at the credential's risk (revoked, or suspended or unchecked where the risk
+     * forbids it), with the holder's name where a claim gives it: what an identity claims aggregation may list.
      */
     suspend fun icaCandidates(): List<IcaCandidate> = model.documents.value.mapNotNull { doc ->
         val record = doc.issuanceRecord ?: return@mapNotNull null
         val tier = runCatching { TrustTier.valueOf(record.tier) }.getOrNull() ?: return@mapNotNull null
         if (tier != TrustTier.T1 && tier != TrustTier.T2) return@mapNotNull null
         if (TrustLabel.SELF_ISSUED.name in record.labels || record.profile == PROFILE) return@mapNotNull null
-        if (model.status.statuses.value[doc.identifier]?.status?.state == RevocationCheckState.INVALID) return@mapNotNull null
+        if (model.status.decision(doc).verdict == StatusVerdict.REJECT) return@mapNotNull null
         val credential = runCatching { doc.getCertifiedCredentials().firstOrNull() }.getOrNull() ?: return@mapNotNull null
         val claims = runCatching { ClaimReader.read(credential, model.documentTypes) }.getOrDefault(emptyList())
         val issuer = record.credentialIssuer
@@ -3083,11 +3084,25 @@ class FilesModel(private val model: WalletModel) {
         private val NAME_LABELS = setOf("姓名", "名字", "全名", "name", "full name")
 
         /**
-         * The holder's name from (path, label, value) claims: a whole-name claim, else family and given name (written
-         * together for names in CJK characters, given name first otherwise); null when none is given.
+         * Whether [path] names a claim about the holder itself: a top-level SD-JWT VC claim, an mdoc element (namespace
+         * and element), or a direct member of a W3C credentialSubject. Claims nested in other objects (a parent, an
+         * address) and W3C envelope members such as vc.name (the credential's own title) are not.
          */
-        fun holderName(claims: List<Triple<List<String>, String?, String>>): String? {
+        private fun holderClaim(path: List<String>): Boolean = when {
+            path.size == 1 -> true
+            path.size == 2 && '.' in path[0] -> true
+            path.size in 2..3 && path[path.size - 2] == "credentialSubject" && (path.size == 2 || path[0] == "vc") -> true
+            else -> false
+        }
+
+        /**
+         * The holder's name from (path, label, value) claims about the holder ([holderClaim]): a whole-name claim, else
+         * family and given name (written together for names in CJK characters, given name first otherwise); null when
+         * none is given.
+         */
+        fun holderName(all: List<Triple<List<String>, String?, String>>): String? {
             fun last(t: Triple<List<String>, String?, String>) = t.first.lastOrNull()?.lowercase().orEmpty()
+            val claims = all.filter { holderClaim(it.first) }
             claims.firstOrNull { (last(it) in NAME_CLAIMS || it.second?.trim()?.lowercase() in NAME_LABELS) && it.third.isNotBlank() }?.let { return it.third.trim() }
             val family = claims.firstOrNull { last(it) in setOf("family_name", "familyname", "surname", "last_name") }?.third?.trim()?.takeIf { it.isNotEmpty() }
             val given = claims.firstOrNull { last(it) in setOf("given_name", "givenname", "first_name") }?.third?.trim()?.takeIf { it.isNotEmpty() }

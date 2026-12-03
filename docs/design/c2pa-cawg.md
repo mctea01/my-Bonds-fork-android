@@ -74,7 +74,7 @@
 - 保護方式：VC-JOSE-COSE 3.3.1，帶標籤 18 的 COSE_Sign1，受保護標頭 `{1: alg, 3: "application/vc", 4: kid}`（kid 為 `<did>#0`），憑證 JSON 直接放在 payload。
 - 發行者 DID：金鑰公開 JWK 加上 `alg` 的 JCS 形式做成 did:jwk。加 `alg` 也讓 Ed25519 的 JSON 剛好 93 位元組，base64url 不需補 `=`；c2pa-rs 以要求補位的解碼器讀 did:jwk，長度不對會無法解析（c2pa-rs 樣本的 DID 同樣帶 `alg`）。
 - 金鑰：預設是裝置安全硬體中的 P-256（ES256，持有者身分 `identity-aggregator`）。c2pa-rs 目前只驗 EdDSA 且只支援 OKP 金鑰，簽署選項可改用軟體安全區的 Ed25519（以 App PIN 保護，身分 `identity-aggregator-eddsa`）；兩者都是規格允許的演算法。
-- 可列入的身分：錢包持有、發行者為 T1 或 T2、不是錢包自己發的、狀態查詢未顯示撤銷的憑證。類型可選 `cawg.document_verification`（身分文件，需有姓名；姓名取整個姓名欄位，否則以姓與名組成，中日韓文字不加空格）或 `cawg.affiliation`（所屬組織）。`provider.id` 是發行者識別（URL 或 DID），`provider.name` 是信任錨點名稱，`verifiedAt` 是錢包收到並驗證該憑證的時間。
+- 可列入的身分：錢包持有、發行者為 T1 或 T2、不是錢包自己發的、共用狀態政策（`StatusPolicy`，依憑證風險）不拒絕的憑證（撤銷一律排除，暫停或未查詢依風險排除）。類型可選 `cawg.document_verification`（身分文件，需有姓名；姓名只取持有人本身的欄位：SD-JWT VC 的頂層、mdoc 的元素、W3C 的 `credentialSubject` 直屬欄位，不取 `vc.name` 等憑證本身的名稱或其他物件內的名稱；取整個姓名欄位，否則以姓與名組成，中日韓文字不加空格）或 `cawg.affiliation`（所屬組織）。`provider.id` 是發行者識別（URL 或 DID），`provider.name` 是信任錨點名稱，`verifiedAt` 是錢包收到並驗證該憑證的時間。
 - 與 X.509 身分並存時，X.509 為 `cawg.identity`、身分彙整為 `cawg.identity__1`，兩者引用相同的宣告。身分彙整的大小在簽章前就能算出（簽章固定 64 位元組），先保留空間，簽完再以 `pad1`／`pad2` 補齊。
 - 簽署前檢查第 9.1.2.4 節的欄位規則，不符合就不簽。
 - 自己的 DID 不在任何信任清單，驗證端（包括錢包自己）會顯示 `cawg.ica.untrusted_issuer` 與「格式正確」，信任這個 DID 後才是可信。

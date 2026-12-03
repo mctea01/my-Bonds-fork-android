@@ -366,7 +366,7 @@
     <string name="c2pa_sign_compress">Compress the manifest (Brotli)</string>
     <string name="c2pa_sign_compress_text">Stores the manifest in a brob box (C2PA 2.2 and later); JPEG, PNG and GIF then use a box hash binding. Validators older than C2PA 2.2 cannot read it</string>
     <string name="c2pa_sign_ica_title">Identity claims aggregation by this wallet</string>
-    <string name="c2pa_sign_ica_text">The wallet issues a credential (cawg.identity_claims_aggregation) with its own DID, stating which of your held credentials it verified. Only credentials of highly trusted issuers (T1, T2) that are not revoked are listed. Validators trust it only if they trust this wallet's DID.</string>
+    <string name="c2pa_sign_ica_text">The wallet issues a credential (cawg.identity_claims_aggregation) with its own DID, stating which of your held credentials it verified. Only credentials of highly trusted issuers (T1, T2) whose status is acceptable are listed (never a revoked one; an important document that is suspended or was never checked is left out too). Validators trust it only if they trust this wallet's DID.</string>
     <string name="c2pa_sign_ica_none">No held credential of a highly trusted issuer can be listed.</string>
     <string name="c2pa_sign_ica_entry">%1$s, issued by %2$s (%3$s)</string>
     <string name="c2pa_sign_ica_no_name">no name in the credential</string>
