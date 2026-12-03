@@ -33,6 +33,27 @@ data class C2paAction(
     val softwareAgent: String? = null,
     val digitalSourceType: String? = null,
     val description: String? = null,
+    /** The bounded time of the action (C2PA 2.5 whenStart and whenEnd), "lowerBound" or "upperBound" noted after the time. */
+    val timeStart: String? = null,
+    val timeEnd: String? = null,
+    /** An action C2PA 16.4.1.13 deprecates (c2pa.removed, c2pa.saved...). */
+    val deprecated: Boolean = false,
+    /** Labels of the assertions the action's relatedAssertions name. */
+    val related: List<String> = emptyList(),
+    /** The reason of a redaction (c2pa.PII.present...). */
+    val reason: String? = null,
+)
+
+/**
+ * A C2PA 2.3 to 2.5 assertion shown as it declares itself: AI disclosure, environmental sustainability, repository
+ * receipt, external reference, linked resource integrity or cloud data, with its fields as label and value lines.
+ */
+@Serializable
+data class C2paDeclaration(
+    /** The assertion's base label (c2pa.ai-disclosure...). */
+    val kind: String,
+    val label: String,
+    val lines: List<String>,
 )
 
 /** An ingredient: a file the asset was made from, with its relationship and the manifest it carried. */
@@ -95,7 +116,15 @@ data class C2paStatus(
     val explanation: String? = null,
     /** An informational code (neither success nor failure), such as cawg.x509.ocsp.skipped. */
     val informational: Boolean = false,
-)
+    /** The entry of a linked resource integrity assertion the code is about (C2PA 2.5 resourceUrl). */
+    val resourceUrl: String? = null,
+) {
+    /**
+     * A failure that makes the manifest invalid (C2PA 13.3): not a success, not informational, not a check that could
+     * not be made (notChecked), and not about the signing credential, whose trust is judged on its own.
+     */
+    val failsIntegrity: Boolean get() = !success && !informational && !code.endsWith(".notChecked") && !code.startsWith("signingCredential.")
+}
 
 /** What one manifest says about the asset, with the results of checking it. */
 @Serializable
@@ -117,6 +146,12 @@ data class C2paManifestInfo(
     val training: List<String> = emptyList(),
     val assertions: List<String> = emptyList(),
     val statuses: List<C2paStatus> = emptyList(),
+    /** The C2PA version the claim generator followed (claim_generator_info specVersion, or the deprecated claim field). */
+    val specVersion: String? = null,
+    /** allActionsIncluded of the actions assertions: true when one says every action is listed, false when one says not. */
+    val allActionsIncluded: Boolean? = null,
+    /** AI disclosure, sustainability, repository receipt, external reference, linked resource and cloud data assertions. */
+    val declarations: List<C2paDeclaration> = emptyList(),
 )
 
 /** The content credentials of a file: every manifest of its store, the active one first. */
@@ -418,14 +453,35 @@ object C2paManifests {
         else -> "SHA-256"
     }
 
-    /** The hashed URIs of [m]'s claim, each with whether the assertion box it names is there and matches. */
-    fun assertionStatuses(store: C2paStore, m: C2paManifest): List<C2paStatus> = m.assertionRefs.map { r ->
-        val box = store.resolve(r.url, m)
-        val abs = absolute(m, r.url)
-        when {
-            box == null -> C2paStatus("assertion.missing", abs, false, ct("core_c2pa_assertion_missing", r.url))
-            DocCrypto.digest(jcaHash(r.algorithm ?: m.algorithm), box.hashedBytes).contentEquals(r.hash) -> C2paStatus("assertion.hashedURI.match", abs, true)
-            else -> C2paStatus("assertion.hashedURI.mismatch", abs, false, ct("core_c2pa_assertion_hash", r.url))
+    /**
+     * The hashed URIs of [m]'s claim (C2PA 14.10.4.1), each with whether the assertion box it names is in the same
+     * manifest, is there and matches. An assertion a later claim redacts is valid without its content, except an
+     * actions assertion or a hard binding; the hash algorithm must be an allowed one.
+     */
+    fun assertionStatuses(store: C2paStore, m: C2paManifest): List<C2paStatus> {
+        val redacted = C2paValidation.redactions(store)
+        return m.assertionRefs.map { r ->
+            val abs = absolute(m, r.url)
+            val path = abs.substringAfter("jumbf=")
+            val label = path.substringAfterLast('/')
+            val alg = r.algorithm ?: m.algorithm
+            when {
+                C2paValidation.owner(path) != m.label -> C2paStatus("assertion.outsideManifest", abs, false, ct("core_c2pa_assertion_outside", r.url))
+                path in redacted -> when {
+                    C2paValidation.isActions(label) -> C2paStatus("assertion.action.redacted", abs, false, ct("core_c2pa_actions_redacted", label))
+                    C2paValidation.isHardBinding(label) -> C2paStatus("assertion.hardBinding.redacted", abs, false, ct("core_c2pa_hard_binding_redacted", label))
+                    else -> C2paStatus("assertion.redacted", abs, false, ct("core_c2pa_assertion_redacted", label), informational = true)
+                }
+                !C2paValidation.hashAllowed(alg) -> C2paStatus("algorithm.unsupported", abs, false, ct("core_c2pa_hash_alg_unsupported", alg ?: "-"))
+                else -> {
+                    val box = store.resolve(r.url, m)
+                    when {
+                        box == null -> C2paStatus("assertion.missing", abs, false, ct("core_c2pa_assertion_missing", r.url))
+                        DocCrypto.digest(jcaHash(alg), box.hashedBytes).contentEquals(r.hash) -> C2paStatus("assertion.hashedURI.match", abs, true)
+                        else -> C2paStatus("assertion.hashedURI.mismatch", abs, false, ct("core_c2pa_assertion_hash", r.url))
+                    }
+                }
+            }
         }
     }
 
@@ -487,17 +543,103 @@ object C2paManifests {
     }
 
     fun actions(m: C2paManifest): List<C2paAction> = assertion(m, "c2pa.actions.v2", "c2pa.actions").flatMap { (_, v) ->
-        ((v as? JsonObject)?.get("actions") as? JsonArray).orEmpty().mapNotNull { a ->
+        val body = v as? JsonObject
+        val agents = (body?.get("softwareAgents") as? JsonArray).orEmpty()
+        (body?.get("actions") as? JsonArray).orEmpty().mapNotNull { a ->
             val o = a as? JsonObject ?: return@mapNotNull null
-            val agent = o["softwareAgent"]
+            val action = o.str("action") ?: return@mapNotNull null
+            val index = (o["softwareAgentIndex"] as? JsonPrimitive)?.contentOrNull?.toIntOrNull()
+            val agent = o["softwareAgent"] ?: index?.let { agents.getOrNull(it) }
+            val params = o["parameters"] as? JsonObject
             C2paAction(
-                action = o.str("action") ?: return@mapNotNull null,
+                action = action,
                 time = o.str("when"),
                 softwareAgent = (agent as? JsonObject)?.let { listOfNotNull(it.str("name"), it.str("version")).joinToString(" ") } ?: (agent as? JsonPrimitive)?.contentOrNull,
                 digitalSourceType = o.str("digitalSourceType")?.substringAfterLast('/'),
-                description = (o["parameters"] as? JsonObject)?.str("description") ?: o.str("reason"),
+                description = o.str("description") ?: params?.str("description"),
+                timeStart = boundTime(o["whenStart"]),
+                timeEnd = boundTime(o["whenEnd"]),
+                deprecated = action in C2paValidation.DEPRECATED_ACTIONS,
+                related = (params?.get("relatedAssertions") as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.str("url")?.substringAfterLast('/') },
+                reason = o.str("reason"),
             )
         }
+    }
+
+    /** A whenStart or whenEnd: the time, with its bound type when it is not absolute. */
+    private fun boundTime(v: JsonElement?): String? = when (v) {
+        is JsonPrimitive -> v.contentOrNull
+        is JsonObject -> v.str("value")?.let { t -> v.str("timeStampType")?.takeIf { it != "absolute" }?.let { "$t ($it)" } ?: t }
+        else -> null
+    }
+
+    /** The C2PA version the claim generator says it followed: claim_generator_info specVersion (2.4), or the claim's own. */
+    fun specVersion(m: C2paManifest): String? {
+        val info = m.claim["claim_generator_info"]
+        val first = (info as? JsonArray)?.firstOrNull() as? JsonObject ?: info as? JsonObject
+        return first?.str("specVersion") ?: m.claim.str("specVersion")
+    }
+
+    /** allActionsIncluded of [m]'s actions assertions: true when all that state it say true, null when none states it. */
+    fun allActionsIncluded(m: C2paManifest): Boolean? {
+        val values = assertion(m, "c2pa.actions.v2", "c2pa.actions").mapNotNull { (_, v) -> ((v as? JsonObject)?.get("allActionsIncluded") as? JsonPrimitive)?.contentOrNull?.toBooleanStrictOrNull() }
+        return if (values.isEmpty()) null else values.all { it }
+    }
+
+    /** The C2PA 2.3 to 2.5 declarations of [m] with their fields as text lines ([C2paDeclaration]). */
+    fun declarations(m: C2paManifest): List<C2paDeclaration> = assertion(
+        m, "c2pa.ai-disclosure", "c2pa.environmental-sustainability", "c2pa.repository-receipt", "c2pa.external-reference",
+        "c2pa.linked-resource-integrity", "c2pa.cloud-data",
+    ).mapNotNull { (label, v) ->
+        val o = v as? JsonObject ?: return@mapNotNull null
+        val kind = C2paValidation.base(label)
+        val lines = when (kind) {
+            "c2pa.ai-disclosure" -> listOfNotNull(
+                o.str("modelType")?.let { ct("core_label_value", ct("core_c2pa_model_type"), it) },
+                o.str("modelName")?.let { ct("core_label_value", ct("core_c2pa_model_name"), it) },
+                o.str("modelIdentifier")?.let { ct("core_label_value", ct("core_c2pa_model_id"), it) },
+                (o["contentProfile"] as? JsonObject)?.str("humanOversightLevel")?.let { ct("core_label_value", ct("core_c2pa_oversight"), oversight(it)) },
+                (o["scientificDomain"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }?.takeIf { it.isNotEmpty() }
+                    ?.let { ct("core_label_value", ct("core_c2pa_domain"), it.joinToString(", ")) },
+            )
+            "c2pa.environmental-sustainability" -> listOf("energy_kwh" to "kWh", "carbon_kgco2e" to "kg CO2e", "water_litres" to "L").mapNotNull { (key, unit) ->
+                val e = o[key] as? JsonObject ?: return@mapNotNull null
+                val value = (e["value"] as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null
+                val name = when (key) { "energy_kwh" -> ct("core_c2pa_energy"); "carbon_kgco2e" -> ct("core_c2pa_carbon"); else -> ct("core_c2pa_water") }
+                ct("core_label_value", name, "$value $unit" + (e.str("measurementMethod")?.let { " ($it)" } ?: ""))
+            }
+            "c2pa.repository-receipt" -> listOfNotNull(
+                (o["repository"] as? JsonObject)?.str("uri")?.let { ct("core_label_value", ct("core_c2pa_repository"), it) },
+                (o["repository"] as? JsonObject)?.str("manifestId")?.let { ct("core_label_value", "manifestId", it) },
+                (o["anchor"] as? JsonObject)?.str("uri")?.let { ct("core_label_value", ct("core_c2pa_receipt_anchor"), it) },
+            )
+            "c2pa.external-reference", "c2pa.cloud-data" -> {
+                val loc = o["location"] as? JsonObject
+                listOfNotNull(
+                    o.str("description"),
+                    o.str("label")?.let { ct("core_label_value", ct("core_c2pa_referenced_label"), it) },
+                    loc?.str("url")?.let { ct("core_label_value", "URL", it) },
+                    loc?.str("dc:format")?.let { ct("core_label_value", ct("core_c2pa_media_type"), it) },
+                    ((loc?.get("data_types") as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.str("type") }).takeIf { it.isNotEmpty() }
+                        ?.let { ct("core_label_value", ct("core_c2pa_data_types"), it.joinToString(", ")) },
+                    if (loc?.containsKey("hash") == true) ct("core_c2pa_hashed_reference") else ct("core_c2pa_unhashed_reference"),
+                )
+            }
+            else -> {
+                val res = o["resources"] as? JsonObject
+                val entries = (res?.get("externalResources") as? JsonArray ?: res?.get("relativeResources") as? JsonArray).orEmpty()
+                entries.mapNotNull { e -> (e as? JsonObject)?.let { it.str("url") ?: it.str("uri") }?.let { u -> u + ((e as JsonObject).str("dc:format")?.let { " ($it)" } ?: "") } } +
+                    listOfNotNull((o["allURIsIncluded"] as? JsonPrimitive)?.contentOrNull?.toBooleanStrictOrNull()?.let { if (it) ct("core_c2pa_all_uris") else ct("core_c2pa_some_uris") })
+            }
+        }
+        C2paDeclaration(kind, label, lines)
+    }
+
+    private fun oversight(level: String): String = when (level) {
+        "fully_autonomous" -> ct("core_c2pa_oversight_none")
+        "prompt_guided" -> ct("core_c2pa_oversight_prompt")
+        "human_validated" -> ct("core_c2pa_oversight_human")
+        else -> level
     }
 
     fun ingredients(store: C2paStore, m: C2paManifest): List<C2paIngredient> =

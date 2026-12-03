@@ -1,6 +1,6 @@
 # 專案現況
 
-最後更新：2026-12-03（zkPassport 人臉比對的平台完整性等級：官方 Android 電路以本 App 身分與服務端保存的 Play Integrity 金鑰產生與查驗；錢包自己當 CAWG 身分彙整服務，簽 C2PA 時可發 `cawg.identity_claims_aggregation`；C2PA 其他容器：GIF、TIFF／DNG、SVG、WAV、AVI、MP3、FLAC、JPEG XL、BMFF（MP4、MOV、HEIF、HEIC、AVIF）、PDF 與 ZIP／Office 的讀取與簽署，`c2pa.hash.boxes`、`c2pa.hash.bmff` 與 `c2pa.hash.collection.data` 的驗證與寫入，更新 manifest（含 BMFF update store）、`brob` 壓縮 manifest、多部分資產雜湊與 BMFF Merkle 樹（依規格以 `mdat` 建樹，c2pa-rs 的媒體時間解讀為回退）；加密的 request object：`request_uri_method=post` 時錢包以 `wallet_metadata.jwks` 登錄每次新產生的解密金鑰，並解開先簽後加密的 Nested JWT；關於頁第三方元件清單由建置產生；zkPDF 支援多頁文件；Google Play 商店資訊納入翻譯管理；main 到 PR #188）。
+最後更新：2026-12-03（C2PA 2.5：驗證規則（宣告清單、遮蔽、動作、參照、外部資料結構）、新宣告（AI 揭露、環境永續、儲存庫收據、外部參照、連結資源完整性）的讀取與顯示、ESP 與 ML-DSA claim 簽章；Kotlin 2.5.0、Compose Multiplatform 與 Material3 1.13.0、TLSNotary v0.1.0-beta.1、zkPassport Rust 核心同步到上游 1aa9d00；zkPassport 人臉比對的平台完整性等級：官方 Android 電路以本 App 身分與服務端保存的 Play Integrity 金鑰產生與查驗；錢包自己當 CAWG 身分彙整服務，簽 C2PA 時可發 `cawg.identity_claims_aggregation`；C2PA 其他容器：GIF、TIFF／DNG、SVG、WAV、AVI、MP3、FLAC、JPEG XL、BMFF（MP4、MOV、HEIF、HEIC、AVIF）、PDF 與 ZIP／Office 的讀取與簽署，`c2pa.hash.boxes`、`c2pa.hash.bmff` 與 `c2pa.hash.collection.data` 的驗證與寫入，更新 manifest（含 BMFF update store）、`brob` 壓縮 manifest、多部分資產雜湊與 BMFF Merkle 樹（依規格以 `mdat` 建樹，c2pa-rs 的媒體時間解讀為回退）；加密的 request object：`request_uri_method=post` 時錢包以 `wallet_metadata.jwks` 登錄每次新產生的解密金鑰，並解開先簽後加密的 Nested JWT；關於頁第三方元件清單由建置產生；zkPDF 支援多頁文件；Google Play 商店資訊納入翻譯管理；main 到 PR #205）。
 
 這一頁是專案狀態的唯一來源：各階段、各功能目前做到哪裡、還缺什麼、哪些等實機驗證。其他文件不再各自寫「目前狀態」，需要時連到這裡。
 
@@ -84,8 +84,8 @@ P4 之後合併的工作：
 
 | 功能 | 狀態 | 備註 |
 |---|---|---|
-| 檢查：PAdES、CAdES、XAdES、ASiC、.si、OFD 與 SES、RFC 3161、OpenCerts、SM2、OpenPGP、C2PA | 可用 | C2PA 讀取 C2PA 2.2 附錄 A 的各容器（字型除外）與資料、方塊、BMFF（含 Merkle 樹：規格優先，c2pa-rs 的媒體時間解讀為回退）、集合、多部分資產雜湊，更新 manifest 與 `brob` 壓縮 manifest；CAWG 1.3 身分（X.509 與身分彙整憑證）依規格驗證 |
-| C2PA 內容憑證簽署與 CAWG 身分聲明 | 可用 | JPEG、PNG、WebP、GIF、TIFF、DNG、SVG、WAV、AVI、MP3、FLAC、JPEG XL、BMFF、PDF（增量更新）、ZIP 與 Office 內嵌，其他檔案與無法嵌入的檔案（加密或認證 PDF、ZIP64 等）為外部清單；可只加更新 manifest（ZIP、TIFF、PDF 除外）、壓縮 manifest，MPF 與 Motion Photo 的 JPEG 自動加多部分資產雜湊；新容器尚未以 c2pa-rs 交叉檢查；RSA 金鑰改用 PS256。身分聲明預設以標準的決定性編碼簽署，c2pa-rs（含 contentcredentials.org）目前只接受它自己的欄位順序，可在簽署選項改用。錢包也能自己當身分彙整服務：以自己的 did:jwk 發行 `cawg.identity_claims_aggregation`，列出高可信發行者（T1、T2）發給你、狀態政策不拒絕的憑證中的姓名，可與 X.509 身分並存；預設以裝置安全硬體的 P-256 金鑰（ES256）簽，c2pa-rs 只驗 EdDSA，可改用以 App PIN 保護的 Ed25519 軟體金鑰；以 c2pa-rs 樣本的格式與獨立的 Ed25519 驗章核對，未以 c2pa-rs 實際驗證；見 [c2pa-cawg.md](design/c2pa-cawg.md) |
+| 檢查：PAdES、CAdES、XAdES、ASiC、.si、OFD 與 SES、RFC 3161、OpenCerts、SM2、OpenPGP、C2PA | 可用 | C2PA 依 2.5 的驗證規則（宣告清單、遮蔽、動作、hashed URI 參照、外部資料只檢查結構不下載），claim 簽章另接受 ESP256／384／512 與 ML-DSA，讀取並顯示 AI 揭露、環境永續、儲存庫收據、外部參照與連結資源完整性宣告；讀取 C2PA 2.2 附錄 A 的各容器（字型除外，2.5 新增的容器未做）與資料、方塊、BMFF（含 Merkle 樹：規格優先，c2pa-rs 的媒體時間解讀為回退）、集合、多部分資產雜湊，更新 manifest 與 `brob` 壓縮 manifest；CAWG 1.3 身分（X.509 與身分彙整憑證）依規格驗證 |
+| C2PA 內容憑證簽署與 CAWG 身分聲明 | 可用 | JPEG、PNG、WebP、GIF、TIFF、DNG、SVG、WAV、AVI、MP3、FLAC、JPEG XL、BMFF、PDF（增量更新）、ZIP 與 Office 內嵌，其他檔案與無法嵌入的檔案（加密或認證 PDF、ZIP64 等）為外部清單；可只加更新 manifest（ZIP、TIFF、PDF 除外）、壓縮 manifest，MPF 與 Motion Photo 的 JPEG 自動加多部分資產雜湊；新容器尚未以 c2pa-rs 交叉檢查；RSA 金鑰改用 PS256；依 2.5 寫入 `allActionsIncluded` 與 `specVersion`。身分聲明預設以標準的決定性編碼簽署，c2pa-rs（含 contentcredentials.org）目前只接受它自己的欄位順序，可在簽署選項改用。錢包也能自己當身分彙整服務：以自己的 did:jwk 發行 `cawg.identity_claims_aggregation`，列出高可信發行者（T1、T2）發給你、狀態政策不拒絕的憑證中的姓名，可與 X.509 身分並存；預設以裝置安全硬體的 P-256 金鑰（ES256）簽，c2pa-rs 只驗 EdDSA，可改用以 App PIN 保護的 Ed25519 軟體金鑰；以 c2pa-rs 樣本的格式與獨立的 Ed25519 驗章核對，未以 c2pa-rs 實際驗證；見 [c2pa-cawg.md](design/c2pa-cawg.md) |
 | AI 生成與浮水印宣告（IPTC 來源類型、軟綁定、SynthID） | 可用 | 只讀宣告、不偵測浮水印；SynthID 沒有公開偵測器，提供 Google 官方查驗頁連結（需登入、有每日次數） |
 | 簽署：自然人憑證卡、PIV、OpenPGP 卡、PKCS#11、PKCS#12、系統金鑰、錢包金鑰、CSC、行動自然人憑證 | 可用 | CSC 的 `authorization_details`（RFC 9396）未做；RSA-PSS 供 C2PA 使用（卡片以原始 RSA 加錢包端 PSS 編碼） |
 | 保證層級 B-B 到 B-LTA、PDF 認證簽章、可見簽章、延長保存 | 可用 | |
@@ -173,16 +173,16 @@ P4 之後合併的工作：
 
 | 項目 | 版本 |
 |---|---|
-| Kotlin、AGP、Compose Multiplatform | 2.4.21、9.5.3（`android.builtInKotlin=false`、`android.newDsl=false`）、1.12.2（Material3 1.9.0） |
-| Gradle | 9.9.2 |
+| Kotlin、AGP、Compose Multiplatform | 2.5.0、9.5.3（`android.builtInKotlin=false`、`android.newDsl=false`）、1.13.0（Material3 1.13.0） |
+| Gradle | 9.9.3 |
 | Multipaz | 0.102.0 |
 | Ktor | 3.6.2（OkHttp 5.5） |
 | Bouncy Castle | 1.87 |
 | JDK | 21（Android 目標為 17） |
 | Android | compileSdk 37、minSdk 29、targetSdk 37、NDK 28.2.13676358 |
-| Rust | 1.100.0（`native/rust-toolchain.toml`） |
+| Rust | 1.100.1（`native/rust-toolchain.toml`） |
 | Barretenberg、Noir | 6.0.0（另有 5.0.0 選用元件）、1.0.0-rc.3 |
-| TLSNotary | 0.1.0-alpha.15 |
+| TLSNotary | 0.1.0-beta.1（查驗方與證明方必須同版） |
 
 版本以 `gradle/libs.versions.toml`、根目錄 `build.gradle.kts` 與 `native/Cargo.lock` 為準；升級由 Renovate 開 PR。函式庫帶入的 Guava 由根目錄 `build.gradle.kts` 提高到版本目錄的 `guava` 下限（保留 -android／-jre；22 版以前沒有後綴的版本，例如 Android lint 工具經 jimfs 1.1 要求的 18.0，改用 -jre，由 Gradle 模組中繼資料在 Android 上選 Android 版），以避開 GHSA-xxph-c9ww-hj94。
 
@@ -192,6 +192,6 @@ P4 之後合併的工作：
 |---|---|---|
 | bincode 1.3（zktls） | Renovate 限制在 2 以下 | 3.0.0 是只會編譯失敗的空版本，專案已停止維護（RUSTSEC-2025-0141）；之後改用其他格式時再換 |
 | LiteRT 1.4 | Renovate 限制在 2 以下 | Multipaz FaceNet 以 LiteRT 1.4 建置，2.x 可以編譯但臉部比對要實機確認 |
-| Noir（acvm 等）、TLSNotary、Spartan2 的 git 版本 | digest 更新要在儀表板核准 | Noir 版本跟著 `native/circuits/VERSIONS` 與已編譯的電路；TLSNotary 仍是 alpha 協定；Spartan2 對應 OpenAC 年齡電路金鑰 |
+| Noir（acvm 等）、TLSNotary、Spartan2 的 git 版本 | digest 更新要在儀表板核准 | Noir 版本跟著 `native/circuits/VERSIONS` 與已編譯的電路；TLSNotary 仍是 beta 協定，版本間不互通；Spartan2 對應 OpenAC 年齡電路金鑰 |
 | crypto-bigint 0.5.5（RUSTSEC-2026-0387，部分運算時間不固定） | 等上游 | 由 elliptic-curve 0.13 帶入（TLSNotary 的 k256／p256 0.13、zkryptium 的 bls12_381_plus）；修正在 0.7.6，要等它們改用 elliptic-curve 0.14。本專案自己的 P-256 用 p256 0.14 |
 | tracing-subscriber 0.2.25（CVE-2025-58160，記錄中的 ANSI 跳脫字元） | 未編譯進產物 | 只是 ark-relations 的選用相依留在 `Cargo.lock`，`cargo tree` 沒有任何建置路徑用到；Dependabot 告警可標為不受影響 |

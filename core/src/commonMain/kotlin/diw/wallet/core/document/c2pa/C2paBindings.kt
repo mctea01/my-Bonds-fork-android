@@ -116,7 +116,7 @@ object C2paBindings {
             return listOf(C2paStatus("claim.hardBindings.missing", url(m, unsigned.label), false, ct("core_c2pa_hard_binding_unsigned", unsigned.label)))
         }
         if (hard.size > 1) {
-            return listOf(C2paStatus("claim.hardBindings.multiple", url(m, hard[1].label), false, ct("core_c2pa_multiple_bindings", hard.joinToString(", ") { it.label.orEmpty() })))
+            return listOf(C2paStatus("assertion.multipleHardBindings", url(m, hard[1].label), false, ct("core_c2pa_multiple_bindings", hard.joinToString(", ") { it.label.orEmpty() })))
         }
         val box = hard.first()
         val label = box.label!!

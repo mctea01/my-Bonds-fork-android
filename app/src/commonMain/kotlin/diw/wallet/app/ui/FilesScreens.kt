@@ -1854,7 +1854,7 @@ private fun C2paSection(model: WalletModel, f: StoredFile, c: C2paInfo) {
     SectionTitle(stringResource(Res.string.c2pa_title))
     Text(stringResource(Res.string.c2pa_text, c.container), style = MaterialTheme.typography.bodySmall)
     c.manifests.forEach { m ->
-        val failed = m.statuses.any { !it.success && !it.informational && (it.code.endsWith("mismatch") || it.code == "assertion.missing" || it.code == "claimSignature.missing") }
+        val failed = m.statuses.any { it.failsIntegrity }
         val trusted = m.statuses.any { it.code == "signingCredential.trusted" }
         CollapsibleSection(if (m.active) stringResource(Res.string.c2pa_active) else stringResource(Res.string.c2pa_ingredient_manifest), initiallyExpanded = m.active, key = "c2pa-${f.id}-${m.label}") {
             VerdictPill(
@@ -1868,16 +1868,23 @@ private fun C2paSection(model: WalletModel, f: StoredFile, c: C2paInfo) {
             m.format?.let { LabelValue(stringResource(Res.string.credential_format), it, small = true) }
             if (m.authors.isNotEmpty()) LabelValue(stringResource(Res.string.c2pa_author), m.authors.joinToString(stringResource(Res.string.sep_list)), small = true)
             m.actions.forEach { a ->
-                LabelValue(stringResource(Res.string.c2pa_actions), listOfNotNull(a.action, a.digitalSourceType?.let { stringResource(Res.string.c2pa_source, it) }, a.softwareAgent, a.description, a.time).joinToString(stringResource(Res.string.sep_comma)), small = true)
+                val range = if (a.timeStart != null || a.timeEnd != null) "${a.timeStart ?: "?"} - ${a.timeEnd ?: "?"}" else null
+                LabelValue(stringResource(Res.string.c2pa_actions), listOfNotNull(
+                    a.action, if (a.deprecated) stringResource(Res.string.c2pa_action_deprecated) else null, a.digitalSourceType?.let { stringResource(Res.string.c2pa_source, it) },
+                    a.softwareAgent, a.description, a.reason, a.time ?: range, a.related.takeIf { it.isNotEmpty() }?.let { stringResource(Res.string.c2pa_related, it.joinToString(", ")) },
+                ).joinToString(stringResource(Res.string.sep_comma)), small = true)
             }
+            m.allActionsIncluded?.let { LabelValue(stringResource(Res.string.c2pa_action_record), if (it) stringResource(Res.string.c2pa_all_actions) else stringResource(Res.string.c2pa_some_actions), small = true) }
             m.ingredients.forEach { i ->
                 LabelValue(stringResource(Res.string.c2pa_ingredients), listOfNotNull(i.title, i.relationship, i.format).joinToString(stringResource(Res.string.sep_comma)) + if (i.manifest != null) stringResource(Res.string.c2pa_has_manifest) else "", small = true)
             }
             m.identities.forEach { id -> CawgIdentityCard(model, f, m.label, id) }
             m.training.forEach { LabelValue(stringResource(Res.string.c2pa_training), it, small = true) }
+            m.declarations.forEach { d -> LabelValue(c2paDeclarationTitle(d.kind), d.lines.joinToString(stringResource(Res.string.sep_list)).ifEmpty { d.label }, small = true) }
             CollapsibleSection(stringResource(Res.string.technical_details), m.statuses.size, key = "c2pa-detail-${f.id}-${m.label}") {
                 LabelValue("Manifest", m.label, small = true)
                 LabelValue(stringResource(Res.string.c2pa_claim_version), "v${m.claimVersion}", small = true)
+                m.specVersion?.let { LabelValue(stringResource(Res.string.c2pa_spec_version), it, small = true) }
                 m.instanceId?.let { LabelValue("instanceID", it, small = true) }
                 LabelValue(stringResource(Res.string.c2pa_assertions), m.assertions.joinToString(stringResource(Res.string.sep_list)), small = true)
                 m.statuses.forEach { StatusLine(it) }
@@ -1886,10 +1893,22 @@ private fun C2paSection(model: WalletModel, f: StoredFile, c: C2paInfo) {
     }
 }
 
+/** The name of a C2PA 2.3 to 2.5 declaration by its assertion label. */
+@Composable
+private fun c2paDeclarationTitle(kind: String): String = when (kind) {
+    "c2pa.ai-disclosure" -> stringResource(Res.string.c2pa_decl_ai)
+    "c2pa.environmental-sustainability" -> stringResource(Res.string.c2pa_decl_sustainability)
+    "c2pa.repository-receipt" -> stringResource(Res.string.c2pa_decl_receipt)
+    "c2pa.external-reference" -> stringResource(Res.string.c2pa_decl_external)
+    "c2pa.linked-resource-integrity" -> stringResource(Res.string.c2pa_decl_linked)
+    "c2pa.cloud-data" -> stringResource(Res.string.c2pa_decl_cloud)
+    else -> kind
+}
+
 /** One C2PA or CAWG status code with its explanation: failures in the error colour, informational codes plain. */
 @Composable
 private fun StatusLine(s: diw.wallet.core.document.c2pa.C2paStatus) {
-    Text(s.code + (s.explanation?.let { stringResource(Res.string.colon_value, it) } ?: ""), style = MaterialTheme.typography.bodySmall,
+    Text(s.code + (s.explanation?.let { stringResource(Res.string.colon_value, it) } ?: "") + (s.resourceUrl?.let { " ($it)" } ?: ""), style = MaterialTheme.typography.bodySmall,
         color = if (s.success || s.informational) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error)
 }
 
@@ -1974,7 +1993,7 @@ private fun cawgIdentityType(type: String): String = when (type) {
 private fun AiProvenanceSection(model: WalletModel, ai: diw.wallet.core.document.c2pa.AiProvenance?) {
     SectionTitle(stringResource(Res.string.ai_title))
     InfoPill(stringResource(Res.string.ai_declared_only))
-    if (ai == null || (ai.declarations.isEmpty() && ai.softBindings.isEmpty() && ai.synthIdHints.isEmpty())) {
+    if (ai == null || (ai.declarations.isEmpty() && ai.softBindings.isEmpty() && ai.synthIdHints.isEmpty() && ai.models.isEmpty())) {
         Text(stringResource(Res.string.ai_nothing), style = MaterialTheme.typography.bodySmall)
     } else {
         when {
@@ -1990,6 +2009,17 @@ private fun AiProvenanceSection(model: WalletModel, ai: diw.wallet.core.document
                     null -> ""
                 }
             LabelValue(stringResource(Res.string.ai_source_type), listOfNotNull(d.code, d.tool, where).joinToString(stringResource(Res.string.sep_comma)), small = true)
+        }
+        ai.models.forEach { d ->
+            val oversight = when (d.humanOversight) {
+                "fully_autonomous" -> stringResource(Res.string.core_c2pa_oversight_none)
+                "prompt_guided" -> stringResource(Res.string.core_c2pa_oversight_prompt)
+                "human_validated" -> stringResource(Res.string.core_c2pa_oversight_human)
+                else -> d.humanOversight
+            }
+            LabelValue(stringResource(Res.string.c2pa_decl_ai), listOfNotNull(d.modelName, d.modelType, d.modelIdentifier, oversight, d.domains.takeIf { it.isNotEmpty() }?.joinToString(", "),
+                stringResource(Res.string.ai_source_c2pa, d.manifest) + if (d.signed) stringResource(Res.string.ai_signed) else stringResource(Res.string.ai_unsigned),
+            ).joinToString(stringResource(Res.string.sep_comma)), small = true)
         }
         if (ai.aiTools.isNotEmpty()) LabelValue(stringResource(Res.string.ai_tools), ai.aiTools.joinToString(stringResource(Res.string.sep_list)), small = true)
         ai.softBindings.forEach { b ->

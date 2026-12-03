@@ -1,10 +1,10 @@
 # C2PA 簽署、CAWG 身分與 AI 來源宣告
 
-狀態：規格（2026-11-28）。目前完成度見 [STATUS.md](../STATUS.md) 第 3.3 節。
+狀態：規格（2026-12-03）。目前完成度見 [STATUS.md](../STATUS.md) 第 3.3 節。
 
 本文記錄錢包怎麼在使用者的檔案加上 C2PA 內容憑證與 CAWG 身分聲明、怎麼驗證 CAWG 身分，以及怎麼讀取檔案對 AI 生成與浮水印的宣告（含 Google SynthID）。讀取 C2PA manifest 與 claim 簽章的部分見 [AGENTS.md](../../AGENTS.md) 的 C2PA 段落。
 
-參考規格：C2PA 2.2（claim v2、`c2pa.hash.data`、`c2pa.hash.boxes`、`c2pa.hash.bmff.v2`／`v3`、`c2pa.hash.collection.data`、附錄 A 的各容器、`c2pa.actions.v2`、`c2pa.ingredient.v3`）、CAWG Identity Assertion 1.3（`cawg.identity`、`cawg.x509.cose`、`cawg.identity_claims_aggregation`）、CAWG Training and Data Mining 1.1（`cawg.training-mining`）、IPTC Digital Source Type 詞彙、C2PA 軟綁定演算法清單。
+參考規格：C2PA 2.5（2026-10；驗證規則與新宣告見第 1.1 節，容器仍依 2.2 附錄 A；claim v2、`c2pa.hash.data`、`c2pa.hash.boxes`、`c2pa.hash.bmff.v2`／`v3`、`c2pa.hash.collection.data`、附錄 A 的各容器、`c2pa.actions.v2`、`c2pa.ingredient.v3`）、CAWG Identity Assertion 1.3（`cawg.identity`、`cawg.x509.cose`、`cawg.identity_claims_aggregation`）、CAWG Training and Data Mining 1.1（`cawg.training-mining`）、IPTC Digital Source Type 詞彙、C2PA 軟綁定演算法清單。
 
 ## 1. 簽署（`C2paWriter`）
 
@@ -33,7 +33,7 @@
 
 ### 驗證硬綁定（`C2paBindings`）
 
-- 作用中的 manifest 只能有一個硬綁定（`claim.hardBindings.multiple`），且必須在簽署的 claim 中（`claim.hardBindings.missing`）。
+- 作用中的 manifest 只能有一個硬綁定（`assertion.multipleHardBindings`，2.5 的代碼），且必須在簽署的 claim 中（`claim.hardBindings.missing`）。
 - `c2pa.hash.boxes`（`C2paBoxHash`）：JPEG 標記區段、PNG 區塊、GIF 區塊、JPEG XL 盒依規格命名，store 為 `C2PA`，結尾多出的位元組為 `c2pa.after`；必須依序列出檔案的每個方塊。
 - `c2pa.hash.bmff`（`C2paBmff`）：v1、v2、v3 與排除條件（xpath、長度、版本、旗標、資料、子集）依 c2pa-rs 解讀，但 `exact=false` 的旗標以規格為先（box 必須設定排除條件指定的每個位元），雜湊不符時才改用 c2pa-rs 的解讀（box 不得設定排除條件以外的位元）重算，靠回退相符時另加說明（2026-11-28 使用者決定：標準優先、支援非標準回退）；Merkle 樹：分段 MP4（`moof` 到下一個 `moof`）必須有 `purpose` 為 `merkle` 的輔助 uuid 盒（CBOR `uniqueId`、`localId`、`location`、`hashes` 加零補齊），逐一以證明路徑驗證；初始化區段單獨驗證時另加說明，`initHash` 對只有初始化區段的檔案雜湊整個檔案。非分段檔案先依規格以 `mdat` 內容（略過 16 位元組標頭，整段或固定／可變區塊）為葉節點，`localId` 為 `mdat` 的序號；不符時再以 c2pa-rs 的解讀（`localId` 為 `track_ID`，葉節點為該軌每個 chunk 的樣本，依 `stsz`／`stz2`、`stsc`、`stco`／`co64` 取出，即以媒體時間劃分）重算，靠回退相符時另加說明；回退時 moov 的每條軌道都必須有自己的 Merkle 樹，且軌道的 chunk 數等於 `count`。`count` 大於 `hashes` 數量卻沒有輔助盒時為 `assertion.bmffHash.malformed`。
 - PDF：以空白密碼可開啟的加密 PDF 也讀取（與 c2pa-rs 相同），store 為解密後的串流，排除範圍是加密後的串流內容；簽署時加密 PDF 改用外部清單。JUMBF URI 寫成 `self#jumbf=c2pa/...`（沒有開頭斜線）時視為絕對路徑，與 c2pa-rs 相同。
@@ -79,6 +79,21 @@
 - 簽署前檢查第 9.1.2.4 節的欄位規則，不符合就不簽。
 - 自己的 DID 不在任何信任清單，驗證端（包括錢包自己）會顯示 `cawg.ica.untrusted_issuer` 與「格式正確」，信任這個 DID 後才是可信。
 
+### 1.1 C2PA 2.5 的驗證規則與新宣告（`C2paValidation`）
+
+2026-12-03 依 C2PA 2.5（2.3、2.4 的新增一併）補上，不需金鑰、不連網；外部資料一律不下載。
+
+- 宣告清單（14.10.4.1）：claim 的 hashed URI 必須指向同一份 manifest（`assertion.outsideManifest`）；後續 claim 的 `redacted_assertions` 遮蔽的宣告不比對雜湊（`assertion.redacted` 資訊），但遮蔽動作宣告（`assertion.action.redacted`）或硬綁定（`assertion.hardBinding.redacted`）為失敗；claim 遮蔽自己的宣告為 `assertion.selfRedacted`；store 有 claim 沒列的宣告為 `assertion.undeclared`；`c2pa.` 宣告的 CBOR／JSON 不合格為 `assertion.cbor.invalid`／`assertion.json.invalid`；雜湊演算法只接受 sha256、sha384、sha512（`algorithm.unsupported`）；宣告中繼資料 `processStart` 晚於 `processEnd` 為 `assertion.metadata.malformed`。
+- 標準 manifest（14.10.1.2）：沒有硬綁定為 `claim.hardBindings.missing`，非作用中 manifest 有多個硬綁定為 `assertion.multipleHardBindings`，多個 `parentOf` 成分為 `manifest.multipleParents`；claim v2 必須有動作宣告（`claim.actions.missing`），`c2pa.created`／`c2pa.opened` 在第一個 created 與 gathered 動作宣告中合計恰好一次。
+- 動作（14.10.4.2.4）：`actions` 欄位、`when` 不得與 `whenStart`／`whenEnd` 並存且 `whenStart` 不晚於 `whenEnd`（時間可為 RFC 3339 字串、tag 0 或 `{value, timeStampType}`）、`c2pa.created`／`c2pa.opened` 只能是第一個動作宣告的第一個動作、`c2pa.opened`／`placed`／`removed`／`deleted`／`transcoded`／`repackaged` 的成分參照（關係、所在 manifest、雜湊，或遮蔽的成分；v2 claim 中 opened／placed 的成分與動作宣告不在同一清單時為資訊 `ingredientLocationMismatch`）、`c2pa.redacted` 的 `redacted` 指到被遮蔽的宣告、`relatedAssertions` 非空且只指向本 manifest 的非成分、非動作宣告、`c2pa.watermarked(.bound)` 必須有 `c2pa.soft-binding`。v1 claim 也套用（規格的寫法），c2pa-rs 的 v1 樣本通過。
+- 參照（14.10.4.3）：`c2pa.` 宣告內帶雜湊的 `self#jumbf=` hashed URI（`icon`、`relatedAssertions`、成分縮圖等）逐一比對，找不到為 `hashedURI.missing`、不符或缺雜湊為 `hashedURI.mismatch`；演算法取最近一層的 `alg`，否則 claim 的。成分的 `activeManifest`、`c2pa_manifest`、`claimSignature` 與 `validationResults` 不在此檢查。
+- 新宣告只檢查結構：`c2pa.cloud-data`（label、size、location；不得放硬綁定、動作與成分）、`c2pa.external-reference`（location 的 url，alg 與 hash 同時有或同時沒有，不得指向動作、成分、硬綁定等）、`c2pa.linked-resource-integrity`（必須在 created_assertions，`externalResources` 或 `relativeResources` 加 `alg`，相對 URI 解碼後不得有 `..` 段；每個資源回報資訊 `skipped` 並帶 `resourceUrl`）、`c2pa.time-stamp`（非空 CBOR map）、`c2pa.alternative-content-representation` 的 Exif 原始保存影像（索引或內嵌二擇一、多部分資產索引範圍、內嵌雜湊）。
+- 顯示：動作的 `whenStart`／`whenEnd`、`softwareAgentIndex`、`reason`、`relatedAssertions` 與已淘汰的動作（`c2pa.removed` 等）；`allActionsIncluded`；`claim_generator_info.specVersion`；`c2pa.ai-disclosure`（模型類型、名稱、識別碼、人工監督程度、科學領域，也列入 AI 來源宣告並視為 AI 宣告）、`c2pa.environmental-sustainability`、`c2pa.repository-receipt`、外部參照、連結資源與雲端資料。
+- claim 簽章演算法（12.3.1）：另接受 ESP256／384／512（RFC 9864，必須是 P-256／384／521）與 ML-DSA-44／65／87（RFC 9964，參數組必須相同）；PSS 的 RSA 金鑰至少 2048 位元；不在清單為 `algorithm.unsupported`，金鑰與演算法不符時簽章不驗證。ES256／384／512 與曲線的配對規格允許不檢查，維持接受。
+- 時戳（14.8）：`timeStamp.mismatch`、`timeStamp.untrusted`、同一標頭多個時戳（`timeStamp.malformed`）改為資訊碼，不使 manifest 無效。
+- 判定：`C2paStatus.failsIntegrity`（非成功、非資訊、非 `notChecked`、非簽署憑證信任）的任何代碼都使簽章完整性失敗，畫面顯示「無效」。
+- 簽署：`c2pa.actions.v2` 寫入 `allActionsIncluded: true`（2.5 必填），`claim_generator_info` 寫入 `specVersion: "2.5.0"`。
+
 ## 2. CAWG 驗證（`CawgIdentities`）
 
 依 CAWG 1.3 第 8 章，狀態代碼照規格原文，`url` 為身分聲明的標籤。
@@ -99,8 +114,10 @@
 
 ## 4. 測試
 
+`test-servers` 的 `C2paValidationTest`：以手工組成的 store 驗 C2PA 2.5 規則（缺動作、開始動作位置、時間範圍、opened 的成分與清單位置、浮水印動作缺軟綁定、relatedAssertions、未宣告、CBOR 不合格、中繼資料時間、時戳宣告、外部參照、連結資源的 skipped／notCreated／`..`／缺 alg），AI 揭露與永續資料的讀取，ML-DSA-44 claim 簽章驗證通過，ESP256 搭 P-384 金鑰不通過。
+
 `test-servers` 的 `C2paSigningTest`：JPEG、PNG、WebP 與外部清單的簽驗往返；GIF、單頁與多頁 TIFF、WAV、AVI、MP3、FLAC、SVG、JPEG XL（裸碼流、容器、方塊雜湊與資料雜湊）、MP4、AVIF、PDF、ZIP、DOCX、ODT 與 JPEG／PNG／GIF 方塊雜湊的簽驗往返、再次簽署、竄改內容與移除 store；BMFF 移動 `mdat` 後 `stco` 仍指向同一份樣本；無法嵌入的 PDF 改為外部清單；c2pa-rs 為 `boxhash.jpg` 算出的方塊雜湊（`boxhash.json`，方塊名稱與雜湊都相同）與分段 MP4 Merkle 樹樣本（`dashinit.mp4`）；設定 `DIW_C2PA_FIXTURES` 指向 c2pa-rs 的 `sdk/tests/fixtures` 時另驗較大的樣本（`video1.mp4`、`legacy.mp4` 的 BMFF v2 雜湊，Adobe Express 簽出的 `express-signed.pdf`、更新 manifest 的 `update_manifest.jpg`，均通過）；MPF 與 Motion Photo 的多部分資產雜湊（移除可選影片仍通過、改動部分失敗）、JPEG／PNG／MP4 的更新 manifest（BMFF 的 `original`／`update` 與合回）與更新後竄改內容、壓縮 manifest 往返與壞掉的 `brob`、Brotli 編碼往返、依規格的 `mdat` Merkle 樹與 c2pa-rs 媒體時間回退；RSA 改用 PS256、c2pa-rs 順序與分開的身分金鑰、沒有 CAWG 用途的憑證、未知根憑證、再次簽署保留舊 manifest、改動像素、AI 宣告、XMP 的 Google AI 宣告、軟綁定清單，以及 c2pa-rs 與 Adobe 的身分彙整樣本；錢包發行的身分彙整：ES256 與 EdDSA 的簽驗往返（信任與未信任 DID）、與 X.509 身分並存、`@context`、`type`、受保護標頭與欄位和 c2pa-rs 的 `success.jpg` 相同、did:jwk 不需補位、簽署前的欄位檢查與竄改偵測。EdDSA 簽出的檔案另以獨立的 Python 程式（`cryptography` 的 Ed25519、以要求補位的 base64url 解碼 DID）驗章並核對 `c2paAsset`，通過；c2pa-rs 本身未能在這個環境執行。簽出的檔案以 c2pa-python 0.39（c2pa-rs 0.92）交叉檢查：claim 簽章、資料雜湊與 hashed URI 都通過，c2pa-rs 順序的身分聲明通過，決定性編碼的身分聲明如第 1 節所述不通過。
 
 ## 5. 未做
 
-SynthID 的像素偵測；字型（C2PA 附錄 A 的 OpenType 方式尚無參考實作）；簽署 BMFF 的 Merkle 樹（只驗證）；更新 manifest 用於 ZIP 集合雜湊與 TIFF／PDF 資料雜湊。新容器、更新 manifest、壓縮 manifest 與多部分資產雜湊與錢包發行的身分彙整簽出的檔案除 c2pa-rs 樣本外尚未以 c2pa-rs 交叉檢查（本次環境無法安裝 c2pa-python），列為實機項目。
+SynthID 的像素偵測；C2PA 2.5 新增的容器（只附加文字、WARC、MIDI、TTML、ONNX、SafeTensors、Parquet、BlockFact、HTML 與結構化文字）與直播媒體；外部資料（雲端資料、外部參照、連結資源）的下載與比對；`c2pa.session-keys`；ESP 與 ML-DSA 的簽署（只驗證）；字型（C2PA 附錄 A 的 OpenType 方式尚無參考實作）；簽署 BMFF 的 Merkle 樹（只驗證）；更新 manifest 用於 ZIP 集合雜湊與 TIFF／PDF 資料雜湊。新容器、更新 manifest、壓縮 manifest 與多部分資產雜湊與錢包發行的身分彙整簽出的檔案除 c2pa-rs 樣本外尚未以 c2pa-rs 交叉檢查（本次環境無法安裝 c2pa-python），列為實機項目。

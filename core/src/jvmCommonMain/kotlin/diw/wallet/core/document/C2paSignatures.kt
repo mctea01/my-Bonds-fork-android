@@ -8,6 +8,7 @@ import diw.wallet.core.document.c2pa.C2paManifestInfo
 import diw.wallet.core.document.c2pa.C2paManifests
 import diw.wallet.core.document.c2pa.C2paStatus
 import diw.wallet.core.document.c2pa.C2paStore
+import diw.wallet.core.document.c2pa.C2paValidation
 import diw.wallet.core.trust.TrustRole
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -17,8 +18,8 @@ import kotlin.time.Instant
 /**
  * Verifies the content credentials of a file (any container of C2paContainers, or a sidecar with its asset): every manifest's COSE claim signature with its certificate chain
  * (judged with [TrustRole.CONTENT], whose built-in anchors are the C2PA trust list) and time stamps, the hashed URIs
- * of the assertions, the active manifest's hard binding over the file, and CAWG identity assertions ([CawgIdentities]).
- * Results use the C2PA and CAWG specifications' status codes.
+ * of the assertions, the structural rules of C2PA 2.5 ([C2paValidation]), the active manifest's hard binding over the
+ * file, and CAWG identity assertions ([CawgIdentities]). Results use the C2PA and CAWG specifications' status codes.
  */
 internal class C2paSignatures(private val pki: PkiSupport, private val checks: CmsChecks, trust: DocumentTrustSource) {
     private val cawg = CawgIdentities(pki, checks, trust)
@@ -31,6 +32,7 @@ internal class C2paSignatures(private val pki: PkiSupport, private val checks: C
             val statuses = ArrayList<C2paStatus>()
             val isActive = m === active
             statuses += C2paManifests.assertionStatuses(store, m)
+            statuses += C2paValidation.check(store, m, isActive)
             statuses += C2paBindings.updateRules(m)
             if (isActive) statuses += store.problems
             val bindings = if (isActive) C2paManifests.bindingStatuses(store, m) else emptyList()
@@ -55,6 +57,9 @@ internal class C2paSignatures(private val pki: PkiSupport, private val checks: C
                 training = C2paManifests.training(m),
                 assertions = C2paManifests.labels(m),
                 statuses = statuses,
+                specVersion = C2paManifests.specVersion(m),
+                allActionsIncluded = C2paManifests.allActionsIncluded(m),
+                declarations = C2paManifests.declarations(m),
             )
         }.sortedByDescending { it.active }
         return C2paInfo(active?.label, infos, store.container) to activeSignature
@@ -73,13 +78,29 @@ internal class C2paSignatures(private val pki: PkiSupport, private val checks: C
         val signer = holders.firstOrNull()
         // The signature always covers the claim as parsed; an embedded payload that is not that claim is a mismatch.
         val payloadMismatch = cose.payload != null && !cose.payload.contentEquals(m.claimBytes)
-        val valid = signer != null && !payloadMismatch && CoseCrypto.verify(cose.algorithm, cose.signature, C2paManifests.toBeSigned(cose.protectedBytes, m.claimBytes), signer)
-        val why = when { signer == null -> ct("core_sig_no_signing_cert"); payloadMismatch -> ct("core_c2pa_payload_other"); else -> ct("core_c2pa_claim_sig_invalid") }
+        // C2PA 12.3.1: only the listed algorithms, each with a key of its own kind (curve, RSA size, ML-DSA parameter set).
+        val allowed = cose.algorithm in CoseCrypto.ALLOWED
+        val keyFits = signer == null || CoseCrypto.keyFits(cose.algorithm, signer)
+        val valid = signer != null && allowed && keyFits && !payloadMismatch &&
+            CoseCrypto.verify(cose.algorithm, cose.signature, C2paManifests.toBeSigned(cose.protectedBytes, m.claimBytes), signer)
+        val algName = CoseCrypto.algorithmName(cose.algorithm) ?: "-"
+        val why = when {
+            signer == null -> ct("core_sig_no_signing_cert")
+            !allowed -> ct("core_cawg_alg_unsupported", algName)
+            !keyFits -> ct("core_c2pa_key_alg_mismatch", algName)
+            payloadMismatch -> ct("core_c2pa_payload_other")
+            else -> ct("core_c2pa_claim_sig_invalid")
+        }
+        if (!allowed) statuses += C2paStatus("algorithm.unsupported", url, false, why)
         statuses += if (valid) C2paStatus("claimSignature.validated", url, true)
         else C2paStatus("claimSignature.mismatch", url, false, why)
         if (!valid) problems.add(if (signer == null) ct("core_c2pa_no_x5chain") else "C2PA $why")
 
-        val timestamp = cose.timestamps.firstOrNull()?.let { (header, token) ->
+        // C2PA 14.8.1.1: a header with more than one token is malformed and its time stamps are ignored. Time stamp
+        // problems are informational: the claim is then judged at the current time.
+        val tokens = cose.timestamps.groupBy { it.first }
+        tokens.filterValues { it.size > 1 }.keys.forEach { statuses += C2paStatus("timeStamp.malformed", url, false, ct("core_c2pa_tst_multiple", it), informational = true) }
+        val timestamp = tokens.values.firstOrNull { it.size == 1 }?.single()?.let { (header, token) ->
             val tok = CmsChecks.tokenOf(token)
             val covered = buildList {
                 if (header == "sigTst2") addAll(CoseCrypto.v2Covered(cose))
@@ -90,15 +111,14 @@ internal class C2paSignatures(private val pki: PkiSupport, private val checks: C
         }
         if (timestamp != null) {
             statuses += if (timestamp.imprint == Check.PASS && timestamp.signature == Check.PASS) C2paStatus("timeStamp.validated", url, true, timestamp.tsa)
-            else C2paStatus("timeStamp.mismatch", url, false, timestamp.problems.firstOrNull())
+            else C2paStatus("timeStamp.mismatch", url, false, timestamp.problems.firstOrNull(), informational = true)
             statuses += if (timestamp.trusted) C2paStatus("timeStamp.trusted", url, true, timestamp.tsa)
-            else C2paStatus("timeStamp.untrusted", url, false, timestamp.tsa)
+            else C2paStatus("timeStamp.untrusted", url, false, timestamp.tsa, informational = true)
         }
 
-        val failedHashes = statuses.filter {
-            !it.success && !it.informational && (it.code.endsWith(".mismatch") || it.code == "assertion.missing" || it.code.startsWith("manifest.")) &&
-                !it.code.startsWith("claimSignature") && !it.code.startsWith("timeStamp")
-        }
+        // Every failure code of the manifest's content (hashes, structure, actions, hard binding) makes it invalid; a
+        // binding that could not be checked only lowers the result.
+        val failedHashes = statuses.filter { it.failsIntegrity && !(it.url == url && (it.code.startsWith("claimSignature") || it.code == "algorithm.unsupported")) }
         failedHashes.forEach { problems.add(it.explanation ?: it.code) }
         val integrity = when {
             !valid || failedHashes.isNotEmpty() -> Check.FAIL

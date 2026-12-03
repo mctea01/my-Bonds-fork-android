@@ -493,7 +493,8 @@ object C2paWriter {
                 "when" to C2paCbor.tstr(whenText(r)),
             ))
         }
-        return C2paCbor.map(listOf("actions" to C2paCbor.array(listOf(action))))
+        // C2PA 2.5 requires allActionsIncluded: the manifest lists the only action taken.
+        return C2paCbor.map(listOf("actions" to C2paCbor.array(listOf(action)), "allActionsIncluded" to byteArrayOf(0xF5.toByte())))
     }
 
     /** The file as it was, as the parent ingredient: its active manifest and that manifest's validation results. */
@@ -525,12 +526,17 @@ object C2paWriter {
         return C2paCbor.map(listOf("entries" to C2paCbor.map(TRAINING_KEYS.map { it to use })))
     }
 
+    /** The C2PA version the manifests this writer makes follow (claim_generator_info specVersion, C2PA 2.4). */
+    const val SPEC_VERSION = "2.5.0"
+
     val TRAINING_KEYS = listOf("cawg.ai_inference", "cawg.ai_generative_training", "cawg.ai_training", "cawg.data_mining")
 
     private fun claim(r: C2paSignRequest, label: String, created: List<ByteArray>, gathered: List<ByteArray>): ByteArray =
         C2paCbor.map(listOfNotNull(
             "instanceID" to C2paCbor.tstr("xmp:iid:" + label.removePrefix("urn:c2pa:")),
-            "claim_generator_info" to softwareAgent(r),
+            "claim_generator_info" to C2paCbor.map(listOfNotNull(
+                "name" to C2paCbor.tstr(r.generatorName), r.generatorVersion?.let { "version" to C2paCbor.tstr(it) }, "specVersion" to C2paCbor.tstr(SPEC_VERSION),
+            )),
             "signature" to C2paCbor.tstr("self#jumbf=c2pa.signature"),
             "created_assertions" to C2paCbor.array(created.map { hashedUriCbor(hashedUri(it)) }),
             gathered.takeIf { it.isNotEmpty() }?.let { g -> "gathered_assertions" to C2paCbor.array(g.map { hashedUriCbor(hashedUri(it)) }) },
