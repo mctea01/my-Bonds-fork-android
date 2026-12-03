@@ -455,11 +455,12 @@ object C2paManifests {
 
     /**
      * The hashed URIs of [m]'s claim (C2PA 14.10.4.1), each with whether the assertion box it names is in the same
-     * manifest, is there and matches. An assertion a later claim redacts is valid without its content, except an
+     * manifest, is there and matches. An assertion a later signed claim redacts ([C2paValidation.redactions], with
+     * [verified] the labels of the manifests whose claim signature is valid) is valid without its content, except an
      * actions assertion or a hard binding; the hash algorithm must be an allowed one.
      */
-    fun assertionStatuses(store: C2paStore, m: C2paManifest): List<C2paStatus> {
-        val redacted = C2paValidation.redactions(store)
+    fun assertionStatuses(store: C2paStore, m: C2paManifest, verified: Set<String>): List<C2paStatus> {
+        val redacted = C2paValidation.redactions(store, verified)
         return m.assertionRefs.map { r ->
             val abs = absolute(m, r.url)
             val path = abs.substringAfter("jumbf=")

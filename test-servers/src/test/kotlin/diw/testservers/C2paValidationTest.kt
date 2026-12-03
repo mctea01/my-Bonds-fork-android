@@ -91,25 +91,37 @@ class C2paValidationTest {
     private fun store(
         created: List<ByteArray>, gathered: List<ByteArray> = emptyList(), stored: List<ByteArray> = emptyList(),
         sign: ((ByteArray) -> ByteArray)? = null,
+    ): ByteArray = superbox("6332706100110010800000aa00389b71", "c2pa", manifest(manifestLabel, created, gathered, stored, sign))
+
+    /** One standard manifest box [label]; [claimExtra] adds claim fields (redacted_assertions). */
+    private fun manifest(
+        label: String, created: List<ByteArray>, gathered: List<ByteArray> = emptyList(), stored: List<ByteArray> = emptyList(),
+        sign: ((ByteArray) -> ByteArray)? = null, claimExtra: List<Pair<String, ByteArray>> = emptyList(),
     ): ByteArray {
-        val claim = map(
-            "instanceID" to t("xmp:iid:test"),
-            "claim_generator_info" to map("name" to t("diw-test"), "specVersion" to t("2.5.0")),
-            "signature" to t("self#jumbf=c2pa.signature"),
-            "created_assertions" to C2paCbor.array(created.map { hashedUri(it) }),
-            "gathered_assertions" to C2paCbor.array(gathered.map { hashedUri(it) }),
-            "alg" to t("sha256"),
-        )
-        val assertions = superbox("6332617300110010800000aa00389b71", "c2pa.assertions", *(created + gathered + stored).toTypedArray())
+        val entries = ArrayList<Pair<String, ByteArray>>()
+        entries.add("instanceID" to t("xmp:iid:test"))
+        entries.add("claim_generator_info" to map("name" to t("diw-test"), "specVersion" to t("2.5.0")))
+        entries.add("signature" to t("self#jumbf=c2pa.signature"))
+        entries.add("created_assertions" to C2paCbor.array(created.map { hashedUri(it) }))
+        entries.add("gathered_assertions" to C2paCbor.array(gathered.map { hashedUri(it) }))
+        entries.add("alg" to t("sha256"))
+        entries.addAll(claimExtra)
+        val claim: ByteArray = C2paCbor.map(entries)
+        val boxes = ArrayList<ByteArray>()
+        boxes.addAll(created)
+        boxes.addAll(gathered)
+        boxes.addAll(stored)
+        val assertions = superbox("6332617300110010800000aa00389b71", "c2pa.assertions", *boxes.toTypedArray())
         val claimBox = superbox("6332636c00110010800000aa00389b71", "c2pa.claim.v2", box("cbor", claim))
-        val signature = sign?.let { superbox("6332637300110010800000aa00389b71", "c2pa.signature", box("cbor", it(claim))) }
-        val manifest = superbox(C2paManifests.STANDARD_UUID, manifestLabel, assertions, claimBox, *listOfNotNull(signature).toTypedArray())
-        return superbox("6332706100110010800000aa00389b71", "c2pa", manifest)
+        val parts = arrayListOf(assertions, claimBox)
+        if (sign != null) parts.add(superbox("6332637300110010800000aa00389b71", "c2pa.signature", box("cbor", sign(claim))))
+        return superbox(C2paManifests.STANDARD_UUID, label, *parts.toTypedArray())
     }
 
     private fun statuses(bytes: ByteArray): List<C2paStatus> {
         val s = C2paManifests.read(bytes)!!
-        return C2paManifests.assertionStatuses(s, s.active!!) + C2paValidation.check(s, s.active!!, active = true)
+        val all = s.manifests.map { it.label }.toSet()
+        return C2paManifests.assertionStatuses(s, s.active!!, all) + C2paValidation.check(s, s.active!!, active = true, verified = all)
     }
 
     private fun failures(bytes: ByteArray) = statuses(bytes).filter { it.failsIntegrity }.map { it.code }
@@ -240,6 +252,84 @@ class C2paValidationTest {
             "relativeResources" to arr(map("uri" to t("a.png"), "hash" to C2paCbor.bstr(ByteArray(32)))),
         )))
         assertTrue("assertion.linkedResourceIntegrity.malformed" in failures(store(listOf(actions(created()), hardBinding, noAlg))))
+    }
+
+    // ---------------------------------------------------------------- redactions
+
+    private val earlierLabel = "urn:c2pa:0b5e1c7a-0000-4000-8000-00000000000a"
+
+    /**
+     * An earlier manifest A with an AI disclosure and the active manifest B that opens A as its parent. [bRedacts] makes
+     * B redact A's disclosure (the box is then removed from A's store, its claim unchanged); [aRedacts] makes A claim to
+     * redact B's disclosure, whose content in B is then changed.
+     */
+    private fun redactionStore(bRedacts: Boolean, aRedacts: Boolean): ByteArray {
+        val a = earlierLabel
+        val b = manifestLabel
+        val disclosure = assertion("c2pa.ai-disclosure", map("modelType" to t("c2pa.types.model.pytorch"), "modelName" to t("Hidden")))
+        val aExtra: List<Pair<String, ByteArray>> =
+            if (aRedacts) listOf("redacted_assertions" to arr(t("self#jumbf=/c2pa/$b/c2pa.assertions/c2pa.ai-disclosure"))) else emptyList()
+        val aBox = manifest(a, listOf(actions(created()), hardBinding, disclosure), claimExtra = aExtra)
+        val aStored = if (bRedacts) replaceAssertions(aBox, manifest(a, listOf(actions(created()), hardBinding), claimExtra = aExtra)) else aBox
+        val parentRef = map("url" to t("self#jumbf=/c2pa/$a"), "hash" to C2paCbor.bstr(sha256(aStored.copyOfRange(8, aStored.size))))
+        val parent = assertion("c2pa.ingredient.v3", map("dc:title" to t("a.jpg"), "relationship" to t("parentOf"), "activeManifest" to parentRef))
+        val opened = actions(map("action" to t("c2pa.opened"), "parameters" to map("ingredients" to arr(hashedUri(parent)))))
+        val own = assertion("c2pa.ai-disclosure", map("modelType" to t("c2pa.types.model.pytorch"), "modelName" to t("Signed")))
+        val bExtra: List<Pair<String, ByteArray>> =
+            if (bRedacts) listOf("redacted_assertions" to arr(t("self#jumbf=/c2pa/$a/c2pa.assertions/c2pa.ai-disclosure"))) else emptyList()
+        val bClaimed = manifest(b, listOf(opened, parent, hardBinding, own), claimExtra = bExtra)
+        val bBox = if (aRedacts) {
+            val changed = assertion("c2pa.ai-disclosure", map("modelType" to t("c2pa.types.model.pytorch"), "modelName" to t("Changed")))
+            replaceAssertions(bClaimed, manifest(b, listOf(opened, parent, hardBinding, changed), claimExtra = bExtra))
+        } else bClaimed
+        return superbox("6332706100110010800000aa00389b71", "c2pa", aStored, bBox)
+    }
+
+    /** The manifest box [claimed] with the assertion store of [other]: its own description, claim and signature. */
+    private fun replaceAssertions(claimed: ByteArray, other: ByteArray): ByteArray {
+        fun parts(m: ByteArray): List<ByteArray> {
+            val out = ArrayList<ByteArray>()
+            var i = 8
+            while (i < m.size) {
+                val n = java.nio.ByteBuffer.wrap(m, i, 4).int
+                out.add(m.copyOfRange(i, i + n))
+                i += n
+            }
+            return out
+        }
+        val c = parts(claimed)
+        val o = parts(other)
+        // The parts are the description box, the assertion store, the claim and the signature, if any.
+        val body = ArrayList<ByteArray>()
+        body.add(c[0])
+        body.add(o[1])
+        body.addAll(c.drop(2))
+        return box("jumb", C2paCbor.concat(body))
+    }
+
+    private fun statusesOf(bytes: ByteArray, label: String, unsigned: String? = null): List<C2paStatus> {
+        val s = C2paManifests.read(bytes)!!
+        val verified = s.manifests.map { it.label }.filter { it != unsigned }.toSet()
+        val m = s.manifest(label)!!
+        return C2paManifests.assertionStatuses(s, m, verified) + C2paValidation.check(s, m, m === s.active, verified)
+    }
+
+    @Test
+    fun laterSignedClaimRedactsItsIngredient() {
+        val bytes = redactionStore(bRedacts = true, aRedacts = false)
+        val codes = statusesOf(bytes, earlierLabel)
+        assertTrue(codes.any { it.code == "assertion.redacted" && it.informational }, codes.toString())
+        assertTrue(codes.none { it.failsIntegrity }, codes.toString())
+        // When the redacting claim's signature does not verify, the removed box is missing.
+        val unsigned = statusesOf(bytes, earlierLabel, unsigned = manifestLabel)
+        assertTrue(unsigned.any { it.code == "assertion.missing" }, unsigned.toString())
+    }
+
+    @Test
+    fun earlierClaimCannotRedactALaterOne() {
+        val codes = statusesOf(redactionStore(bRedacts = false, aRedacts = true), manifestLabel)
+        assertTrue(codes.any { it.code == "assertion.hashedURI.mismatch" }, codes.toString())
+        assertTrue(codes.none { it.code == "assertion.redacted" }, codes.toString())
     }
 
     // ---------------------------------------------------------------- claim signature algorithms

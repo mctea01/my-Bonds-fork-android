@@ -28,11 +28,13 @@ internal class C2paSignatures(private val pki: PkiSupport, private val checks: C
     suspend fun inspect(store: C2paStore, now: Instant): Pair<C2paInfo, SignatureInfo?> {
         val active = store.active
         var activeSignature: SignatureInfo? = null
+        // Only claims whose signature is valid may redact assertions of their ingredients (C2PA 14.10.2).
+        val verified = store.manifests.filter { claimValid(it) }.map { it.label }.toSet()
         val infos = store.manifests.map { m ->
             val statuses = ArrayList<C2paStatus>()
             val isActive = m === active
-            statuses += C2paManifests.assertionStatuses(store, m)
-            statuses += C2paValidation.check(store, m, isActive)
+            statuses += C2paManifests.assertionStatuses(store, m, verified)
+            statuses += C2paValidation.check(store, m, isActive, verified)
             statuses += C2paBindings.updateRules(m)
             if (isActive) statuses += store.problems
             val bindings = if (isActive) C2paManifests.bindingStatuses(store, m) else emptyList()
@@ -65,6 +67,15 @@ internal class C2paSignatures(private val pki: PkiSupport, private val checks: C
         return C2paInfo(active?.label, infos, store.container) to activeSignature
     }
 
+    /** Whether [m]'s claim signature verifies with an allowed algorithm and a key of its kind (C2PA 12.3.1). */
+    private fun claimValid(m: C2paManifest): Boolean {
+        val cose = m.cose ?: return false
+        val signer = cose.chain.firstNotNullOfOrNull { Bc.holder(it) } ?: return false
+        if (cose.payload != null && !cose.payload.contentEquals(m.claimBytes)) return false
+        return cose.algorithm in CoseCrypto.ALLOWED && CoseCrypto.keyFits(cose.algorithm, signer) &&
+            CoseCrypto.verify(cose.algorithm, cose.signature, C2paManifests.toBeSigned(cose.protectedBytes, m.claimBytes), signer)
+    }
+
     private suspend fun claimSignature(m: C2paManifest, statuses: MutableList<C2paStatus>, binding: C2paStatus?, now: Instant): SignatureInfo? {
         val url = C2paManifests.absolute(m, "self#jumbf=c2pa.signature")
         val label = ct("core_c2pa_prefix") + (m.claim.text("dc:title") ?: m.label)
@@ -81,8 +92,7 @@ internal class C2paSignatures(private val pki: PkiSupport, private val checks: C
         // C2PA 12.3.1: only the listed algorithms, each with a key of its own kind (curve, RSA size, ML-DSA parameter set).
         val allowed = cose.algorithm in CoseCrypto.ALLOWED
         val keyFits = signer == null || CoseCrypto.keyFits(cose.algorithm, signer)
-        val valid = signer != null && allowed && keyFits && !payloadMismatch &&
-            CoseCrypto.verify(cose.algorithm, cose.signature, C2paManifests.toBeSigned(cose.protectedBytes, m.claimBytes), signer)
+        val valid = claimValid(m)
         val algName = CoseCrypto.algorithmName(cose.algorithm) ?: "-"
         val why = when {
             signer == null -> ct("core_sig_no_signing_cert")

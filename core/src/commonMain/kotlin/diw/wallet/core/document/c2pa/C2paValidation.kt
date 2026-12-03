@@ -63,12 +63,42 @@ object C2paValidation {
     fun isHardBinding(label: String?): Boolean = base(label) in HARD
 
     /**
-     * The assertions the claims of [store] redact (14.10.2): absolute JUMBF paths (/c2pa/manifest/c2pa.assertions/label)
-     * from every claim's redacted_assertions, except those a claim lists of its own manifest (assertion.selfRedacted).
+     * The assertions the claims of [store] redact (14.10.2): absolute JUMBF paths (/c2pa/manifest/c2pa.assertions/label).
+     * A redaction counts only when its claim is the active manifest's or one of its ingredients' (reached through
+     * hashed URIs that match), its claim signature is valid ([verified] manifest labels), and the assertion belongs to
+     * a manifest in that claim's own ingredients: an earlier or unsigned claim can never redact a later one. A claim
+     * listing its own assertions is assertion.selfRedacted instead.
      */
-    fun redactions(store: C2paStore): Set<String> = store.manifests.flatMap { m ->
-        redactedBy(m).filter { owner(it) != m.label }
-    }.toSet()
+    fun redactions(store: C2paStore, verified: Set<String>): Set<String> {
+        val active = store.active ?: return emptySet()
+        val chain = reach(store, active) + active.label
+        return store.manifests.filter { it.label in chain && it.label in verified }.flatMap { r ->
+            val below = reach(store, r)
+            redactedBy(r).filter { owner(it) in below }
+        }.toSet()
+    }
+
+    /** The labels of the manifests [from] reaches through its ingredients, transitively, without [from] itself. */
+    private fun reach(store: C2paStore, from: C2paManifest): Set<String> {
+        val seen = LinkedHashSet<String>()
+        val todo = ArrayDeque(ingredientManifests(store, from))
+        while (todo.isNotEmpty()) {
+            val m = todo.removeFirst()
+            if (m.label == from.label || !seen.add(m.label)) continue
+            todo += ingredientManifests(store, m)
+        }
+        return seen
+    }
+
+    /** The manifests [m]'s signed ingredient assertions name (activeManifest, or c2pa_manifest) with a matching hash. */
+    fun ingredientManifests(store: C2paStore, m: C2paManifest): List<C2paManifest> =
+        C2paManifests.signedAssertions(m).filter { base(it.label) in INGREDIENTS }.mapNotNull { b ->
+            val d = b.content("cbor")?.let { runCatching { Cbor.decode(it) }.getOrNull() } ?: return@mapNotNull null
+            val ref = C2paManifests.hashedUri(d.getOrNullAny("activeManifest") ?: d.getOrNullAny("c2pa_manifest") ?: return@mapNotNull null)
+                ?: return@mapNotNull null
+            val target = owner(path(m, ref.url))?.let { store.manifest(it) } ?: return@mapNotNull null
+            target.takeIf { DocCrypto.digest(C2paManifests.jcaHash(ref.algorithm ?: m.algorithm), it.box.hashedBytes).contentEquals(ref.hash) }
+        }
 
     private fun redactedBy(m: C2paManifest): List<String> =
         (m.claim["redacted_assertions"] as? JsonArray).orEmpty().mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }
@@ -85,9 +115,12 @@ object C2paValidation {
         (m.claim[key] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.str("url") }
             .map { path(m, it) }.filter { owner(it) == m.label && it.contains("/c2pa.assertions/") }.map { it.substringAfterLast('/') }
 
-    /** Every check of this object for [m]; [active] for the active manifest, whose hard binding [C2paBindings] checks. */
-    fun check(store: C2paStore, m: C2paManifest, active: Boolean): List<C2paStatus> {
-        val ctx = Context(store, m, redactions(store))
+    /**
+     * Every check of this object for [m]; [active] for the active manifest, whose hard binding [C2paBindings] checks;
+     * [verified] the labels of the manifests whose claim signature is valid ([redactions]).
+     */
+    fun check(store: C2paStore, m: C2paManifest, active: Boolean, verified: Set<String>): List<C2paStatus> {
+        val ctx = Context(store, m, redactions(store, verified))
         val out = ArrayList<C2paStatus>()
         out += ctx.selfRedactions()
         out += ctx.undeclared()
