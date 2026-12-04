@@ -11,7 +11,7 @@ P4 要讓錢包與查驗端都能產生與驗證四種零知識證據，全部�
 | 證據 | 證明什麼 | 證明系統 | 第一批對象 | 產生時機 |
 |---|---|---|---|---|
 | zkPDF | 某機關簽章的 PDF，指定的頁在指定標籤之間寫著這些值（或值滿足述詞），不交出整份文件 | Noir 電路，Barretenberg UltraHonk（零知識版本） | 福州大學學籍（在學）證明；大陸國家移民管理局出入境記錄、通行證與居住證關聯證明 | 產生衍生憑證時做一次，之後每次出示重用 |
-| zkTLS | 官方查驗頁在一次真實的 TLS 連線中回了這些內容 | TLSNotary（alpha.15，Proxy 模式為預設） | 學信網學籍在線驗證報告；台灣移民署入出國日期證明書查驗頁 | 出示當下由查驗方一起執行（即時模式） |
+| zkTLS | 官方查驗頁在一次真實的 TLS 連線中回了這些內容 | TLSNotary（v0.1.0-beta.1，Proxy 模式為預設） | 學信網學籍在線驗證報告；台灣移民署入出國日期證明書查驗頁 | 出示當下由查驗方一起執行（即時模式） |
 | 年齡證明（OpenAC） | 隱藏的出生日期不晚於查驗方給的日期 | 引用 Bonds 的 OpenAC 年齡述詞（zkID `jwt_2k` 與 `show`，Spartan2）；是可替換的後端之一，也是第一個端對端測試 | TWDIW 有生日欄位的卡片、Bonds 身分證卡 | 出示當下 |
 | mdoc ZK（Longfellow） | ISO mdoc 的指定欄位（如 age\_over\_18）由發行端簽過，隱藏 MSO 與簽章 | Multipaz `multipaz-longfellow` | 測試發行端的 mDL、PID | 出示當下 |
 
@@ -285,7 +285,7 @@ Kotlin 介面以 p4-work-packages.md 為準，這裡只列共同規則：
 ## 14. 參考
 
 - 既有研究：[document-credentials.md](document-credentials.md)、[architecture-and-roadmap.md](architecture-and-roadmap.md)、[../research/zkp-verifier.md](../research/zkp-verifier.md)、[../research/bonds.md](../research/bonds.md) 第 7 節。
-- [TLSNotary releases](https://github.com/tlsnotary/tlsn/releases)：v0.1.0-alpha.15 加入 Proxy 模式；alpha.13 移除 notary-server，attestation 移到不再新增功能的獨立 crate；alpha.11 起有 SHA-256 承諾。
+- [TLSNotary releases](https://github.com/tlsnotary/tlsn/releases)：v0.1.0-beta.1 修正查驗方的轉錄承諾範圍檢查與 GHASH 位元組順序（與 alpha 不相容），`PartialTranscript` 改為壓縮表示；v0.1.0-alpha.15 加入 Proxy 模式；alpha.13 移除 notary-server，attestation 移到不再新增功能的獨立 crate；alpha.11 起有 SHA-256 承諾。
 - [TLSNotary Proxy mode](https://tlsnotary.org/blog/2026/04/22/proxy-mode/)、[TLSNotary 介紹](https://tlsnotary.org/docs/intro/)（只支援 TLS 1.2）。
 - [GovBind，eprint 2026/2206](https://eprint.iacr.org/2026/2206)：對私密區段分別承諾、公開其餘位元組、要求完整分割，並在版型專用的證明內約束 DEFLATE 解壓縮。
 - [Noir 黑箱函式](https://noir-lang.org/docs/libraries/standard_library/black_box_fns)：`sha256_compression(input: [u32; 16], state: [u32; 8])`。

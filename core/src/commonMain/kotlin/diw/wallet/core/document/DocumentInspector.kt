@@ -70,6 +70,11 @@ expect object DocumentInspector {
         now: Instant = Clock.System.now(),
         /** Files of the same case by name, for the signing points of an online approval file (.si). */
         related: Map<String, ByteArray> = emptyMap(),
+        /**
+         * Retrieval of the external data of content credentials (C2PA 14.10.5) and of the manifests of live streams
+         * (manifestUri), only when the user asked; null retrieves nothing.
+         */
+        externalData: diw.wallet.core.document.c2pa.C2paFetch? = null,
     ): DocumentReport
 
     /**

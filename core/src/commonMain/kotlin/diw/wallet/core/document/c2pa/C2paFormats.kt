@@ -5,11 +5,11 @@ import diw.wallet.core.document.DocCryptoUtil
 import diw.wallet.core.document.c2pa.C2paBytes as B
 import kotlin.io.encoding.Base64
 
-/** The hard binding a container uses (C2PA 2.x, 9.2 and 18): data hash, box hash, BMFF hash or collection hash. */
-enum class C2paBinding { DATA, BOXES, BMFF, COLLECTION }
+/** The hard binding a container uses (C2PA 2.x, 9.2 and 18): data hash, box hash, BMFF hash, collection hash or segment hash. */
+enum class C2paBinding { DATA, BOXES, BMFF, COLLECTION, SEGMENT }
 
 /**
- * A file format that can carry a C2PA manifest store (C2PA 2.2 Appendix A), with the place the store goes, the
+ * A file format that can carry a C2PA manifest store (C2PA 2.5 Appendix A), with the place the store goes, the
  * default media type and the hard binding the writer uses for it.
  */
 enum class C2paFormat(val title: String, val mediaType: String, val binding: C2paBinding) {
@@ -28,6 +28,18 @@ enum class C2paFormat(val title: String, val mediaType: String, val binding: C2p
     BMFF("BMFF uuid", "video/mp4", C2paBinding.BMFF),
     PDF("PDF C2PA_Manifest", "application/pdf", C2paBinding.DATA),
     ZIP("ZIP META-INF", "application/zip", C2paBinding.COLLECTION),
+    HTML("HTML script application/c2pa", "text/html", C2paBinding.DATA),
+    TTML("TTML c2pa:manifest", "application/ttml+xml", C2paBinding.DATA),
+    TEXT_STRUCTURED("structured text manifest block", "text/plain", C2paBinding.DATA),
+    TEXT_UNSTRUCTURED("text variation selectors", "text/plain", C2paBinding.DATA),
+    APPEND_ONLY("append-only text checkpoint", "text/plain", C2paBinding.SEGMENT),
+    MIDI("MIDI FF 7F", "audio/midi", C2paBinding.DATA),
+    OGG("Ogg C2PA stream", "audio/ogg", C2paBinding.BOXES),
+    PARQUET("Parquet c2pa:manifest", "application/vnd.apache.parquet", C2paBinding.DATA),
+    ONNX("ONNX metadata_props", "application/onnx", C2paBinding.DATA),
+    SAFETENSORS("SafeTensors __metadata__", "application/safetensors", C2paBinding.DATA),
+    BLOCKFACT("BlockFact C2PA block", "image/vnd.blockfact.facti", C2paBinding.DATA),
+    WARC("WARC c2pa-provenance", "application/warc", C2paBinding.COLLECTION),
     SIDECAR("sidecar", "application/c2pa", C2paBinding.DATA),
 }
 
@@ -54,10 +66,12 @@ class C2paLayout(val bytes: ByteArray, val region: C2paRange)
 class C2paContainerException(message: String) : Exception(message)
 
 /**
- * Finds, removes and embeds C2PA manifest stores in every container of C2PA 2.2 Appendix A: JPEG, PNG, RIFF (WebP,
- * WAV, AVI), GIF, TIFF and DNG, SVG, MP3 and FLAC (ID3v2 GEOB), JPEG XL, ISO BMFF (MP4, MOV, HEIF, AVIF, M4A),
- * PDF and ZIP (including OOXML, ODF and EPUB). The layouts follow the specification and match where the c2pa-rs
- * SDK puts the store, so stores written here validate there and the other way round.
+ * Finds, removes and embeds C2PA manifest stores in every container of C2PA 2.5 Appendix A but fonts and live media:
+ * JPEG, PNG, RIFF (WebP, WAV, AVI), GIF, TIFF and DNG, SVG, MP3 and FLAC (ID3v2 GEOB), JPEG XL, ISO BMFF (MP4, MOV,
+ * HEIF, AVIF, M4A), PDF, ZIP (including OOXML, ODF and EPUB), and the containers 2.5 added: HTML, TTML, structured
+ * and unstructured text, append-only text, MIDI, Ogg, Parquet, ONNX, SafeTensors, BlockFact and WARC. The layouts
+ * follow the specification and, where the c2pa-rs SDK or the reference crates support a format, match where they put
+ * the store, so stores written here validate there and the other way round.
  */
 object C2paContainers {
     internal const val STORE_UUID = "6332706100110010800000aa00389b71"
@@ -80,8 +94,83 @@ object C2paContainers {
         b.size > 8 && C2paPdf.isPdf(b) -> C2paFormat.PDF
         b.size > 22 && C2paZip.isZip(b) -> C2paFormat.ZIP
         b.size > 16 && Svg.isSvg(b) -> C2paFormat.SVG
+        b.size > 14 && C2paData.Midi.isMidi(b) -> C2paFormat.MIDI
+        b.size > 27 && C2paOgg.isOgg(b) -> C2paFormat.OGG
+        b.size > 12 && C2paData.Parquet.isParquet(b) -> C2paFormat.PARQUET
+        b.size > 8 && C2paWarc.isWarc(b) -> C2paFormat.WARC
+        b.size > 8 && C2paData.BlockFact.isBlockFact(b) -> C2paFormat.BLOCKFACT
+        b.size > 10 && C2paData.SafeTensors.isSafeTensors(b) -> C2paFormat.SAFETENSORS
+        b.size > 16 && C2paText.Html.isHtml(b) -> C2paFormat.HTML
+        b.size > 16 && C2paText.Ttml.isTtml(b) -> C2paFormat.TTML
+        C2paSegment.has(b) && C2paSegment.last(b) != null -> C2paFormat.APPEND_ONLY
+        C2paText.Structured.has(b) && C2paText.Structured.block(C2paText.text(b)) != null -> C2paFormat.TEXT_STRUCTURED
+        C2paText.Unstructured.has(b) && C2paText.Unstructured.wrappers(b).isNotEmpty() -> C2paFormat.TEXT_UNSTRUCTURED
+        b.size > 4 && C2paData.Onnx.isOnnx(b) -> C2paFormat.ONNX
         else -> null
     }
+
+    /**
+     * The container of [b], with [mediaType] (from the file name or the caller) deciding for text without a manifest:
+     * HTML, TTML, logs and JSON Lines (append-only), plain text (variation selectors) and other text with a comment
+     * syntax (a manifest block). Null when neither the content nor the media type names a container.
+     */
+    fun detect(b: ByteArray, mediaType: String?): C2paFormat? {
+        detect(b)?.let { return it }
+        val m = mediaType?.substringBefore(';')?.trim()?.lowercase() ?: return null
+        if (!C2paText.isUtf8(b) && b.isNotEmpty()) return null
+        return when {
+            m == "text/html" || m == "application/xhtml+xml" && C2paText.Html.isHtml(b) -> C2paFormat.HTML
+            m == "application/ttml+xml" -> C2paFormat.TTML
+            m == "text/x-log" || C2paSegment.jsonLines(m) -> C2paFormat.APPEND_ONLY
+            m == "text/plain" -> C2paFormat.TEXT_UNSTRUCTURED
+            m in C2paText.Structured.NO_SYNTAX -> null
+            C2paText.Structured.style(m) != null -> C2paFormat.TEXT_STRUCTURED
+            else -> null
+        }
+    }
+
+    /** The media type of a file by its name, for the formats C2PA 2.5 binds by content type (text, models, archives). */
+    fun mediaTypeFor(name: String): String? {
+        val lower = name.lowercase()
+        if (lower.endsWith(".warc.gz")) return "application/warc"
+        if (lower.endsWith(".log.gz")) return null
+        return EXTENSIONS[lower.substringAfterLast('.', "")]
+    }
+
+    private val EXTENSIONS = mapOf(
+        "html" to "text/html", "htm" to "text/html", "xhtml" to "application/xhtml+xml",
+        "ttml" to "application/ttml+xml", "dfxp" to "application/ttml+xml",
+        "txt" to "text/plain", "text" to "text/plain", "log" to "text/x-log", "jsonl" to "application/jsonl", "ndjson" to "application/x-ndjson",
+        "md" to "text/markdown", "markdown" to "text/markdown", "py" to "text/x-python", "sh" to "application/x-sh", "bash" to "application/x-sh",
+        "yaml" to "application/yaml", "yml" to "application/yaml", "toml" to "application/toml", "rb" to "text/x-ruby", "pl" to "text/x-perl",
+        "r" to "text/x-r", "ps1" to "text/x-powershell", "properties" to "text/x-properties", "ini" to "text/x-ini", "cfg" to "text/x-ini",
+        "js" to "text/javascript", "mjs" to "text/javascript", "cjs" to "text/javascript", "ts" to "application/typescript", "java" to "text/x-java",
+        "kt" to "text/x-kotlin", "kts" to "text/x-kotlin", "c" to "text/x-c", "h" to "text/x-c", "cpp" to "text/x-c++", "cc" to "text/x-c++",
+        "hpp" to "text/x-c++", "cs" to "text/x-csharp", "go" to "text/x-go", "rs" to "text/x-rust", "swift" to "text/x-swift",
+        "scala" to "text/x-scala", "dart" to "text/x-dart", "groovy" to "text/x-groovy", "gradle" to "text/x-groovy", "php" to "text/x-php",
+        "proto" to "text/x-protobuf", "css" to "text/css", "scss" to "text/x-scss", "less" to "text/x-less",
+        "xml" to "application/xml", "rss" to "application/rss+xml", "atom" to "application/atom+xml", "xsl" to "application/xslt+xml",
+        "sql" to "application/sql", "lua" to "text/x-lua", "hs" to "text/x-haskell", "tex" to "application/x-tex", "ps" to "application/postscript",
+        "m" to "text/x-matlab", "lisp" to "text/x-lisp", "clj" to "text/x-clojure", "asm" to "text/x-asm", "vtt" to "text/vtt",
+        "csv" to "text/csv", "tsv" to "text/tab-separated-values", "json" to "application/json",
+        "mid" to "audio/midi", "midi" to "audio/midi", "ogg" to "audio/ogg", "oga" to "audio/ogg",
+        "parquet" to "application/vnd.apache.parquet", "onnx" to "application/onnx", "safetensors" to "application/safetensors",
+        "facti" to "image/vnd.blockfact.facti", "facta" to "audio/vnd.blockfact.facta", "factv" to "video/vnd.blockfact.factv",
+        "warc" to "application/warc",
+    )
+
+    /**
+     * An external manifest store the file refers to (an HTML link element, a manifest block or checkpoint with a URI),
+     * which this reader does not fetch; null when there is none.
+     */
+    fun externalReference(b: ByteArray): String? = runCatching {
+        when (detect(b)) {
+            C2paFormat.HTML -> C2paText.Html.reference(b)
+            C2paFormat.TEXT_STRUCTURED -> C2paText.Structured.reference(b)
+            C2paFormat.APPEND_ONLY -> C2paSegment.reference(b)
+            else -> null
+        }
+    }.getOrNull()
 
     /** True when [b] starts like a sidecar manifest store (a JUMBF superbox). */
     fun isSidecar(b: ByteArray): Boolean = b.size > 16 && B.at(b, 4, "jumb")
@@ -90,11 +179,16 @@ object C2paContainers {
     fun mediaType(b: ByteArray, f: C2paFormat): String = when (f) {
         C2paFormat.BMFF -> C2paBmff.mediaType(b)
         C2paFormat.ZIP -> C2paZip.mediaType(b)
+        C2paFormat.BLOCKFACT -> C2paData.BlockFact.mediaType(b)
+        C2paFormat.APPEND_ONLY -> if (C2paSegment.last(b)?.json == true) "application/jsonl" else f.mediaType
         else -> f.mediaType
     }
 
-    /** The manifest store of [b] and where it is, or null when there is none. */
-    fun locate(b: ByteArray): C2paLocated? {
+    /**
+     * The manifest store of [b] and where it is, or null when there is none. [mediaType] (from the file name) decides
+     * which comment syntax structured text may use around its manifest block.
+     */
+    fun locate(b: ByteArray, mediaType: String? = null): C2paLocated? {
         val f = detect(b) ?: return if (isSidecar(b)) C2paLocated(C2paFormat.SIDECAR, b, null, C2paFormat.SIDECAR.mediaType) else null
         val found = runCatching {
             when (f) {
@@ -109,6 +203,18 @@ object C2paContainers {
                 C2paFormat.BMFF -> C2paBmff.locate(b)
                 C2paFormat.PDF -> C2paPdf.locate(b)
                 C2paFormat.ZIP -> C2paZip.locate(b)
+                C2paFormat.HTML -> C2paText.Html.locate(b)
+                C2paFormat.TTML -> C2paText.Ttml.locate(b)
+                C2paFormat.TEXT_STRUCTURED -> C2paText.Structured.locate(b, mediaType)
+                C2paFormat.TEXT_UNSTRUCTURED -> C2paText.Unstructured.locate(b)
+                C2paFormat.APPEND_ONLY -> C2paSegment.locate(b)
+                C2paFormat.MIDI -> C2paData.Midi.locate(b)
+                C2paFormat.OGG -> C2paOgg.locate(b)
+                C2paFormat.PARQUET -> C2paData.Parquet.locate(b)
+                C2paFormat.ONNX -> C2paData.Onnx.locate(b)
+                C2paFormat.SAFETENSORS -> C2paData.SafeTensors.locate(b)
+                C2paFormat.BLOCKFACT -> C2paData.BlockFact.locate(b)
+                C2paFormat.WARC -> C2paWarc.locate(b)
                 C2paFormat.SIDECAR -> null
             }
         }.getOrNull() ?: return null
@@ -116,7 +222,10 @@ object C2paContainers {
         return C2paLocated(f, found.first, found.second, mediaType(b, f), update)
     }
 
-    /** [b] without its manifest store (a PDF keeps it: a new store replaces it by incremental update). */
+    /**
+     * [b] without its manifest store (a PDF keeps it: a new store replaces it by incremental update; an append-only
+     * text file keeps its checkpoints: a new one is appended after them).
+     */
     fun strip(b: ByteArray, f: C2paFormat): ByteArray = when (f) {
         C2paFormat.JPEG -> Jpeg.strip(b)
         C2paFormat.PNG -> Png.strip(b)
@@ -128,6 +237,18 @@ object C2paContainers {
         C2paFormat.JXL -> Jxl.strip(b)
         C2paFormat.BMFF -> C2paBmff.strip(b)
         C2paFormat.ZIP -> C2paZip.strip(b)
+        C2paFormat.HTML -> C2paText.Html.strip(b)
+        C2paFormat.TTML -> C2paText.Ttml.strip(b)
+        C2paFormat.TEXT_STRUCTURED -> C2paText.Structured.strip(b)
+        C2paFormat.TEXT_UNSTRUCTURED -> C2paText.Unstructured.strip(b)
+        C2paFormat.APPEND_ONLY -> C2paSegment.base(b)
+        C2paFormat.MIDI -> C2paData.Midi.strip(b)
+        C2paFormat.OGG -> C2paOgg.strip(b)
+        C2paFormat.PARQUET -> C2paData.Parquet.strip(b)
+        C2paFormat.ONNX -> C2paData.Onnx.strip(b)
+        C2paFormat.SAFETENSORS -> C2paData.SafeTensors.strip(b)
+        C2paFormat.BLOCKFACT -> C2paData.BlockFact.strip(b)
+        C2paFormat.WARC -> C2paWarc.strip(b)
         C2paFormat.PDF, C2paFormat.SIDECAR -> b
     }
 
@@ -135,13 +256,20 @@ object C2paContainers {
      * Why [b] cannot take an embedded store (a sidecar is written instead), or null when it can: an encrypted or
      * certified PDF, an ID3 tag the writer would have to rewrite in another version, a ZIP64 archive.
      */
-    fun cannotEmbed(b: ByteArray, f: C2paFormat): String? = when (f) {
+    fun cannotEmbed(b: ByteArray, f: C2paFormat, mediaType: String? = null): String? = when (f) {
         C2paFormat.PDF -> C2paPdf.cannotEmbed(b)
         C2paFormat.MP3, C2paFormat.FLAC -> Id3.cannotEmbed(b)
         C2paFormat.ZIP -> C2paZip.cannotEmbed(b)
         C2paFormat.SVG -> Svg.cannotEmbed(b)
         C2paFormat.TIFF, C2paFormat.DNG -> Tiff.cannotEmbed(b)
         C2paFormat.AVI -> Riff.cannotEmbedAvi(b)
+        C2paFormat.TTML -> C2paText.Ttml.cannotEmbed(b)
+        C2paFormat.TEXT_STRUCTURED -> C2paText.Structured.cannotEmbed(C2paText.Structured.strip(b), mediaType)
+        C2paFormat.TEXT_UNSTRUCTURED -> C2paText.Unstructured.cannotEmbed(C2paText.Unstructured.strip(b))
+        C2paFormat.APPEND_ONLY -> C2paSegment.cannotEmbed(b)
+        C2paFormat.MIDI -> C2paData.Midi.cannotEmbed(b)
+        C2paFormat.PARQUET -> C2paData.Parquet.cannotEmbed(b)
+        C2paFormat.WARC -> if (runCatching { C2paWarc.uniqueIds(b) }.getOrDefault(false)) null else ct("core_c2pa_sidecar_warc")
         else -> null
     }
 
@@ -149,7 +277,7 @@ object C2paContainers {
      * [base] (without a store, as [strip] returns it) with [store] embedded. The layout depends only on the size of
      * the store, so a placeholder of the final size gives the final positions.
      */
-    fun embed(base: ByteArray, f: C2paFormat, store: ByteArray): C2paLayout = when (f) {
+    fun embed(base: ByteArray, f: C2paFormat, store: ByteArray, mediaType: String? = null): C2paLayout = when (f) {
         C2paFormat.JPEG -> Jpeg.embed(base, store)
         C2paFormat.PNG -> Png.embed(base, store)
         C2paFormat.WEBP, C2paFormat.WAV, C2paFormat.AVI -> Riff.embed(base, store)
@@ -161,6 +289,18 @@ object C2paContainers {
         C2paFormat.BMFF -> C2paBmff.embed(base, store)
         C2paFormat.PDF -> C2paPdf.embed(base, store)
         C2paFormat.ZIP -> C2paZip.embed(base, store)
+        C2paFormat.HTML -> C2paText.Html.embed(base, store)
+        C2paFormat.TTML -> C2paText.Ttml.embed(base, store)
+        C2paFormat.TEXT_STRUCTURED -> C2paText.Structured.embed(base, store, mediaType)
+        C2paFormat.TEXT_UNSTRUCTURED -> C2paText.Unstructured.embed(base, store)
+        C2paFormat.APPEND_ONLY -> C2paSegment.embed(base, store, mediaType)
+        C2paFormat.MIDI -> C2paData.Midi.embed(base, store)
+        C2paFormat.OGG -> C2paOgg.embed(base, store)
+        C2paFormat.PARQUET -> C2paData.Parquet.embed(base, store)
+        C2paFormat.ONNX -> C2paData.Onnx.embed(base, store)
+        C2paFormat.SAFETENSORS -> C2paData.SafeTensors.embed(base, store)
+        C2paFormat.BLOCKFACT -> C2paData.BlockFact.embed(base, store)
+        C2paFormat.WARC -> C2paWarc.embed(base, store)
         C2paFormat.SIDECAR -> C2paLayout(store, C2paRange(0, 0))
     }
 
@@ -674,9 +814,9 @@ object C2paContainers {
          * back keeps every byte of the document whatever its declared encoding (UTF-8, ISO-8859-x, Big5...); the
          * markup C2PA needs is ASCII. A UTF-16 or UTF-32 SVG has no ASCII root tag and gets a sidecar instead.
          */
-        private fun text(b: ByteArray): String = buildString(b.size) { for (x in b) append((x.toInt() and 0xFF).toChar()) }
+        internal fun text(b: ByteArray): String = buildString(b.size) { for (x in b) append((x.toInt() and 0xFF).toChar()) }
 
-        private fun bytes(s: String): ByteArray = ByteArray(s.length) { s[it].code.toByte() }
+        internal fun bytes(s: String): ByteArray = ByteArray(s.length) { s[it].code.toByte() }
 
         /** The root svg start tag: (start, end after '>', qualified name). */
         fun rootStart(text: String): Triple<Int, Int, String>? {
@@ -699,7 +839,7 @@ object C2paContainers {
             }
         }
 
-        private fun doctypeEnd(t: String, from: Int): Int? {
+        internal fun doctypeEnd(t: String, from: Int): Int? {
             var depth = 0
             for (k in from until t.length) when (t[k]) {
                 '[' -> depth++
@@ -710,7 +850,7 @@ object C2paContainers {
         }
 
         /** The index after the '>' that closes a tag, skipping quoted attribute values. */
-        private fun tagEnd(t: String, from: Int): Int? {
+        internal fun tagEnd(t: String, from: Int): Int? {
             var q: Char? = null
             for (k in from until t.length) {
                 val c = t[k]
@@ -721,13 +861,13 @@ object C2paContainers {
         }
 
         /** A tag of the markup: its '<', the index after its '>', its name, and whether it closes or is empty. */
-        private class Tag(val start: Int, val end: Int, val name: String, val closing: Boolean, val empty: Boolean)
+        internal class Tag(val start: Int, val end: Int, val name: String, val closing: Boolean, val empty: Boolean)
 
         /**
          * The element tags of [text] in order. Comments, CDATA sections, processing instructions and the DOCTYPE
          * are skipped, so markup that only appears inside them (as text) is never taken for an element.
          */
-        private fun tags(text: String): List<Tag> {
+        internal fun tags(text: String): List<Tag> {
             val out = ArrayList<Tag>()
             var k = text.indexOf('<')
             while (k >= 0) {
@@ -753,7 +893,7 @@ object C2paContainers {
         }
 
         /** The namespace declarations among the attributes of a start tag ("" is the default namespace). */
-        private fun declarations(text: String, t: Tag): Map<String, String> {
+        internal fun declarations(text: String, t: Tag): Map<String, String> {
             val out = HashMap<String, String>()
             var k = t.start + 1 + t.name.length
             val end = t.end - 1
