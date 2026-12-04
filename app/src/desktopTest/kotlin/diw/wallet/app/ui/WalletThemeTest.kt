@@ -55,11 +55,12 @@ class WalletThemeTest {
     fun theStoreKeepsOnlyChangesFromTheDefault() {
         val store = MemoryAppearanceStore()
         assertEquals(Appearance(), store.appearance.value)
+        assertEquals(ThemeColor.DYNAMIC, store.appearance.value.color)
         val chosen = Appearance(ThemeMode.DARK, ThemeColor.DYNAMIC, ThemeContrast.HIGH)
         store.set(chosen)
         assertEquals(chosen, store.appearance.value)
         assertEquals(ThemeMode.SYSTEM, ThemeMode.of("unknown"))
-        assertEquals(ThemeColor.INDIGO, ThemeColor.of(null))
+        assertEquals(ThemeColor.DYNAMIC, ThemeColor.of(null))
         assertEquals(ThemeContrast.STANDARD, ThemeContrast.of(""))
         ThemeColor.entries.forEach { assertEquals(it, ThemeColor.of(it.id)) }
     }

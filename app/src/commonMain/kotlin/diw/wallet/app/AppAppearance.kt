@@ -17,9 +17,9 @@ enum class ThemeMode(val id: String) {
 
 /**
  * Where the colour scheme comes from. [DYNAMIC] follows the system: the wallpaper colours on Android 12 and later
- * (Material You), the accent colour on the desktop; [seed] is the source colour of every preset, from which the whole
- * scheme is built. [INDIGO] is the Bonds accent and the default. None of the presets is green, orange or red, the
- * colours reserved for verdicts.
+ * (Material You), the accent colour on the desktop, and it is the default; where the platform has no system colours it
+ * shows [INDIGO], the Bonds accent. [seed] is the source colour of every preset, from which the whole scheme is built.
+ * None of the presets is green, orange or red, the colours reserved for verdicts.
  */
 enum class ThemeColor(val id: String, val seed: Int?) {
     DYNAMIC("dynamic", null),
@@ -30,7 +30,7 @@ enum class ThemeColor(val id: String, val seed: Int?) {
     GRAPHITE("graphite", 0xFF5F6B7A.toInt());
 
     companion object {
-        fun of(id: String?): ThemeColor = entries.firstOrNull { it.id == id } ?: INDIGO
+        fun of(id: String?): ThemeColor = entries.firstOrNull { it.id == id } ?: DYNAMIC
     }
 }
 
@@ -45,10 +45,10 @@ enum class ThemeContrast(val id: String, val level: Double) {
     }
 }
 
-/** How the interface looks. The default is the Bonds indigo, following the system's light or dark choice. */
+/** How the interface looks. The default follows the system: its colours and its light or dark choice. */
 data class Appearance(
     val mode: ThemeMode = ThemeMode.SYSTEM,
-    val color: ThemeColor = ThemeColor.INDIGO,
+    val color: ThemeColor = ThemeColor.DYNAMIC,
     val contrast: ThemeContrast = ThemeContrast.STANDARD,
 )
 

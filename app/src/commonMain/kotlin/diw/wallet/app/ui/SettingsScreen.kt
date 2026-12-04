@@ -146,7 +146,7 @@ fun SettingsScreen(model: WalletModel) {
                     stringResource(Res.string.settings_msvid_prefix) + onOff(model.legal.enabled(Integration.MS_VERIFIED_ID)) +
                     stringResource(Res.string.settings_provider_prefix) + if (s.walletProviderUrl.isNullOrBlank()) stringResource(Res.string.state_not_set) else stringResource(Res.string.state_set)
                 SettingsSection.DEVELOPER -> stringResource(Res.string.settings_test_server_prefix) + onOff(s.testEnvironment) + if (s.manualMobileMoicaSp) stringResource(Res.string.settings_manual_sp) else ""
-                SettingsSection.GENERAL -> stringResource(Res.string.settings_theme_summary, themeColorName(appearance.color), themeModeName(appearance.mode)) +
+                SettingsSection.GENERAL -> stringResource(Res.string.settings_theme_summary, themeColorName(effectiveColor(appearance.color)), themeModeName(appearance.mode)) +
                     "・" + stringResource(Res.string.settings_language_prefix) + languageName(AppLanguage.of(lang)) + stringResource(Res.string.settings_show_details_middle) + onOff(s.showDetails)
                 SettingsSection.LEGAL -> legalSummary(model)
                 SettingsSection.ABOUT -> stringResource(Res.string.settings_version_prefix) + appVersion() + stringResource(Res.string.settings_about_summary)
@@ -582,6 +582,7 @@ private fun AppearanceSection(model: WalletModel) {
     val dark = isDark(appearance.mode)
     val systemKind = SystemColors.kind
     val systemScheme = if (systemKind == SystemColorKind.NONE) null else SystemColors.scheme(dark, appearance.contrast)
+    val shown = effectiveColor(appearance.color)
     SectionTitle(stringResource(Res.string.settings_appearance))
     Text(stringResource(Res.string.settings_theme_mode), style = MaterialTheme.typography.titleSmall)
     WrapRow() {
@@ -595,7 +596,7 @@ private fun AppearanceSection(model: WalletModel) {
             val swatch = if (c == ThemeColor.DYNAMIC) systemScheme?.primary
             else remember(c, dark, appearance.contrast) { presetColorScheme(c, dark, appearance.contrast).primary }
             FilterChip(
-                selected = appearance.color == c,
+                selected = shown == c,
                 enabled = c != ThemeColor.DYNAMIC || systemKind != SystemColorKind.NONE,
                 onClick = { model.setAppearance { it.copy(color = c) } },
                 label = { Text(themeColorName(c)) },
@@ -605,13 +606,13 @@ private fun AppearanceSection(model: WalletModel) {
     }
     val colorNote = when {
         systemKind == SystemColorKind.NONE -> stringResource(SystemColors.unavailableReason)
-        appearance.color != ThemeColor.DYNAMIC -> null
+        shown != ThemeColor.DYNAMIC -> null
         systemKind == SystemColorKind.WALLPAPER -> stringResource(Res.string.theme_dynamic_wallpaper_text)
         else -> stringResource(Res.string.theme_dynamic_accent_text)
     }
     colorNote?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
     // The system applies its own contrast setting to the wallpaper colours.
-    val contrastBySystem = appearance.color == ThemeColor.DYNAMIC && systemKind == SystemColorKind.WALLPAPER
+    val contrastBySystem = shown == ThemeColor.DYNAMIC && systemKind == SystemColorKind.WALLPAPER
     Text(stringResource(Res.string.settings_theme_contrast), style = MaterialTheme.typography.titleSmall)
     WrapRow() {
         ThemeContrast.entries.forEach { c ->

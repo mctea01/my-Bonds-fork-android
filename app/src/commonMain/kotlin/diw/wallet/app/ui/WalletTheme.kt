@@ -73,6 +73,10 @@ fun WalletTheme(appearance: Appearance = Appearance(), content: @Composable () -
     MaterialTheme(colorScheme = colors, content = content)
 }
 
+/** The colour in use: following the system where it has no colours is the Bonds indigo. */
+fun effectiveColor(color: ThemeColor): ThemeColor =
+    if (color == ThemeColor.DYNAMIC && SystemColors.kind == SystemColorKind.NONE) ThemeColor.INDIGO else color
+
 @Composable
 fun isDark(mode: ThemeMode): Boolean = when (mode) {
     ThemeMode.SYSTEM -> isSystemInDarkTheme()
