@@ -39,6 +39,7 @@ import diw.wallet.core.document.c2pa.C2paZip
 import diw.wallet.core.document.c2pa.SignerPayloadOrder
 import diw.wallet.core.document.c2pa.SoftBindingAlgorithms
 import diw.wallet.core.document.sign.DocumentSigner
+import diw.wallet.core.document.sign.DocumentSigning
 import diw.wallet.core.document.sign.JcaDocumentSigner
 import diw.wallet.core.document.sign.SignerKeyType
 import diw.wallet.core.document.sign.SignerSource
@@ -104,6 +105,7 @@ import javax.sound.sampled.AudioInputStream
 import javax.sound.sampled.AudioSystem
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -282,6 +284,49 @@ class C2paSigningTest {
         assertSignedAndTrusted(r, "rsa")
         assertEquals("PS256", r.signatures.single().algorithm)
         assertEquals("PS256", r.active().identities.single().x509?.algorithm)
+    }
+
+    @Test
+    fun espEcCurvesAndMlDsa() = runBlocking<Unit> {
+        trustRoot()
+        fun pair(alg: String, spec: String? = null) = KeyPairGenerator.getInstance(alg, bc).apply { spec?.let { initialize(ECGenParameterSpec(it)) } }.generateKeyPair()
+        fun keySigner(k: KeyPair, name: String) = signer(k, cert("CN=$name,O=DIW Test", "CN=C2PA Signing Test Root", k, rootKey.private, false, listOf(DOCUMENT_SIGNING), rootKey.public))
+        val cases = listOf(
+            Triple(signer(ecKey, ecCert), false, "ES256"),
+            Triple(signer(ecKey, ecCert), true, "ESP256"),
+            Triple(keySigner(pair("EC", "secp384r1"), "Test P-384"), false, "ES384"),
+            Triple(keySigner(pair("EC", "secp384r1"), "Test P-384 ESP"), true, "ESP384"),
+            Triple(keySigner(pair("EC", "secp521r1"), "Test P-521"), false, "ES512"),
+            Triple(keySigner(pair("EC", "secp521r1"), "Test P-521 ESP"), true, "ESP512"),
+            Triple(keySigner(pair("ML-DSA-44"), "Test ML-DSA-44"), false, "ML-DSA-44"),
+            Triple(keySigner(pair("ML-DSA-65"), "Test ML-DSA-65"), false, "ML-DSA-65"),
+            Triple(keySigner(pair("ML-DSA-87"), "Test ML-DSA-87"), true, "ML-DSA-87"),
+        )
+        for ((key, esp, alg) in cases) {
+            val signed = sign(picture("png"), request("$alg.png").copy(esp = esp), claim = key)
+            val r = inspect(signed.bytes, "$alg.png")
+            assertSignedAndTrusted(r, alg)
+            assertEquals(alg, r.signatures.single().algorithm, alg)
+            assertEquals(alg, r.active().identities.single().x509?.algorithm, alg)
+            // A changed picture fails the hash, not the signature.
+            val bad = inspect(tamper(picture("png"), signed.bytes), "$alg.png")
+            assertTrue("assertion.dataHash.mismatch" in bad.codes(), "$alg: ${bad.codes()}")
+        }
+        // Keys that sign only COSE refuse the other formats with a message.
+        val ml = keySigner(pair("ML-DSA-44"), "Test ML-DSA only")
+        assertEquals(SignerKeyType.ML_DSA_44, ml.keyType)
+        assertFalse(ml.keyType.general)
+        assertFailsWith<SigningException> { ml.sign(byteArrayOf(1, 2, 3)) }
+        assertNull(signer(ecKey, ecCert).signCose(-35, byteArrayOf(1)), "ES384 does not fit a P-256 key")
+        // A PKCS#12 file with an ML-DSA key opens and signs.
+        val mlKey = pair("ML-DSA-65")
+        val mlCert = JcaX509CertificateConverter().getCertificate(cert("CN=Test ML-DSA P12", "CN=C2PA Signing Test Root", mlKey, rootKey.private, false, listOf(DOCUMENT_SIGNING), rootKey.public))
+        val ks = java.security.KeyStore.getInstance("PKCS12", bc).apply { load(null, null); setKeyEntry("k", mlKey.private, "pw".toCharArray(), arrayOf(mlCert)) }
+        val p12 = java.io.ByteArrayOutputStream().also { ks.store(it, "pw".toCharArray()) }.toByteArray()
+        val fromP12 = DocumentSigning.pkcs12Signer(p12, "pw")
+        assertEquals(SignerKeyType.ML_DSA_65, fromP12.keyType)
+        val p12Signed = sign(picture("jpg"), request("p12.jpg"), claim = fromP12)
+        assertSignedAndTrusted(inspect(p12Signed.bytes, "p12.jpg"), "ML-DSA-65 PKCS#12")
     }
 
     @Test

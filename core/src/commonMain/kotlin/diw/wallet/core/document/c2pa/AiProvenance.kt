@@ -1,7 +1,10 @@
 package diw.wallet.core.document.c2pa
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 
 /** One declared IPTC digital source type: where it was written and whether it names generative AI or other algorithms. */
 @Serializable
@@ -33,8 +36,26 @@ data class C2paSoftBinding(
 )
 
 /**
+ * A c2pa.ai-disclosure assertion (C2PA 2.4): the AI model a manifest says was used, with the human oversight of its
+ * output.
+ */
+@Serializable
+data class AiModelDisclosure(
+    val manifest: String,
+    val signed: Boolean,
+    /** A C2PA model type (c2pa.types.model.pytorch...) or an entity-specific one. */
+    val modelType: String,
+    val modelName: String? = null,
+    val modelIdentifier: String? = null,
+    /** fully_autonomous, prompt_guided or human_validated. */
+    val humanOversight: String? = null,
+    /** arXiv taxonomy domains (cs.AI...). */
+    val domains: List<String> = emptyList(),
+)
+
+/**
  * What a file declares, read offline, about being made or changed with AI: IPTC digital source types in C2PA actions
- * and XMP, soft binding (watermark) assertions, and mentions of Google SynthID. Nothing here detects a watermark in
+ * and XMP, AI disclosure assertions, soft binding (watermark) assertions, and mentions of Google SynthID. Nothing here detects a watermark in
  * the pixels: SynthID has no public detector, so the app offers Google's own checking site instead.
  */
 @Serializable
@@ -47,8 +68,10 @@ data class AiProvenance(
     val googleAi: Boolean = false,
     /** Tools named for the AI actions and in the metadata. */
     val aiTools: List<String> = emptyList(),
+    /** The AI models the manifests disclose (c2pa.ai-disclosure). */
+    val models: List<AiModelDisclosure> = emptyList(),
 ) {
-    val aiDeclared: Boolean get() = declarations.any { it.ai }
+    val aiDeclared: Boolean get() = declarations.any { it.ai } || models.isNotEmpty()
     val syntheticDeclared: Boolean get() = declarations.any { it.synthetic }
     val synthIdDeclared: Boolean get() = synthIdHints.isNotEmpty()
 
@@ -70,6 +93,7 @@ object AiProvenanceReader {
         val bindings = ArrayList<C2paSoftBinding>()
         val hints = LinkedHashSet<String>()
         val tools = LinkedHashSet<String>()
+        val models = ArrayList<AiModelDisclosure>()
         var google = false
         val active = store?.active
 
@@ -94,6 +118,18 @@ object AiProvenanceReader {
                 bindings += C2paSoftBinding(title, alg, known?.type, known?.description, known != null, synth)
                 if (synth) hints += "$label: $alg"
             }
+            for ((_, value) in C2paManifests.assertion(m, "c2pa.ai-disclosure")) {
+                val o = value as? JsonObject ?: continue
+                val type = o.str("modelType") ?: continue
+                val d = AiModelDisclosure(
+                    title, m.label in signedManifests, type, o.str("modelName"), o.str("modelIdentifier"),
+                    (o["contentProfile"] as? JsonObject)?.str("humanOversightLevel"),
+                    (o["scientificDomain"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull },
+                )
+                models += d
+                listOfNotNull(d.modelName, d.modelIdentifier).firstOrNull()?.let { tools += it }
+                if (listOfNotNull(d.modelName, d.modelIdentifier).any { GOOGLE_AI.containsMatchIn(it) }) google = true
+            }
             C2paManifests.labels(m).filter { SYNTHID.containsMatchIn(it) }.forEach { hints += it }
         }
 
@@ -111,8 +147,8 @@ object AiProvenanceReader {
             if (SYNTHID.containsMatchIn(xmp)) hints += "XMP"
         }
 
-        if (declarations.isEmpty() && bindings.isEmpty() && hints.isEmpty()) return null
-        return AiProvenance(declarations.distinct(), bindings.distinct(), hints.toList(), google, tools.toList())
+        if (declarations.isEmpty() && bindings.isEmpty() && hints.isEmpty() && models.isEmpty()) return null
+        return AiProvenance(declarations.distinct(), bindings.distinct(), hints.toList(), google, tools.toList(), models.distinct())
     }
 
     /** The XMP packet (x:xmpmeta) of a JPEG APP1, PNG iTXt (uncompressed), WebP XMP chunk or any file that embeds one. */

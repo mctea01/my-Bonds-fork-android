@@ -94,6 +94,7 @@ class PivCard(private val channel: CardChannel) {
             SignerKeyType.RSA -> pkcs1Block(GpkiCard.SHA256_DIGEST_INFO + sha256, key.rsaBytes)
             SignerKeyType.EC_P256 -> sha256
             SignerKeyType.SM2 -> throw SigningException(ct("core_key_sm2_unsupported"))
+            else -> throw SigningException(ct("core_key_c2pa_only"))
         }
         return authenticate(pin, key, payload)
     }
@@ -113,6 +114,7 @@ class PivCard(private val channel: CardChannel) {
             SignerKeyType.RSA -> rsaAlgId(key.rsaBytes * 8)
             SignerKeyType.EC_P256 -> 0x11
             SignerKeyType.SM2 -> throw SigningException(ct("core_key_sm2_unsupported"))
+            else -> throw SigningException(ct("core_key_c2pa_only"))
         }
         // Dynamic authentication template: 7C { 82 (empty response) 81 (data to sign) }.
         val inner = berTag(0x82, ByteArray(0)) + berTag(0x81, payload)
@@ -355,6 +357,7 @@ class PivTapSigner(
                 }
             }
             SignerKeyType.SM2 -> throw SigningException(ct("core_key_sm2_unsupported"))
+            else -> throw SigningException(ct("core_key_c2pa_only"))
         }
     }
 

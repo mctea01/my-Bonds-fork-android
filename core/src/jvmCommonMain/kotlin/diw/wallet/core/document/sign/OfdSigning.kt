@@ -182,6 +182,7 @@ internal object OfdSigning {
         SignerKeyType.SM2 -> SM3_WITH_SM2
         SignerKeyType.RSA -> RSA_SHA256
         SignerKeyType.EC_P256 -> ECDSA_SHA256
+        else -> throw SigningException(ct("core_key_c2pa_only"))
     }
 
     /** The signature algorithm of the SignerInfo: sm2sign (GB/T 35276), else the PKCS#1 or X9.62 OIDs. */
@@ -189,6 +190,7 @@ internal object OfdSigning {
         SignerKeyType.SM2 -> SM2_SIGN
         SignerKeyType.RSA -> RSA_SHA256
         SignerKeyType.EC_P256 -> ECDSA_SHA256
+        else -> throw SigningException(ct("core_key_c2pa_only"))
     }
 
     private fun digestOid(sm2: Boolean) = if (sm2) SM3 else SHA256

@@ -318,32 +318,9 @@ actual object DocumentSigning {
         }
         val alias = ks.aliases().toList().firstOrNull { ks.isKeyEntry(it) } ?: throw SigningException(ct("core_p12_no_key"))
         val key = ks.getKey(alias, password.toCharArray()) as? PrivateKey ?: throw SigningException(ct("core_p12_no_key"))
-        val chain = ks.getCertificateChain(alias)?.map { (it as X509Certificate).encoded } ?: throw SigningException(ct("core_p12_no_cert"))
-        val type = when (key.algorithm) {
-            "RSA" -> SignerKeyType.RSA
-            "EC", "ECDSA", "SM2" -> if (OfdSigning.isSm2Key(ks.getCertificate(alias).publicKey.encoded)) SignerKeyType.SM2 else SignerKeyType.EC_P256
-            else -> throw SigningException(ct("core_key_type_unsupported", key.algorithm))
-        }
-        return object : DocumentSigner {
-            override val certificateChain = chain
-            override val keyType = type
-            override val source = SignerSource.PKCS12
-            override suspend fun sign(data: ByteArray): ByteArray {
-                val s = Signature.getInstance(when (type) { SignerKeyType.RSA -> "SHA256withRSA"; SignerKeyType.SM2 -> "SM3withSM2"; else -> "SHA256withECDSA" }, Bc.provider)
-                s.initSign(key)
-                s.update(data)
-                return s.sign()
-            }
-
-            override suspend fun signRsaPss(data: ByteArray): ByteArray? {
-                if (type != SignerKeyType.RSA) return null
-                val s = Signature.getInstance("RSASSA-PSS", Bc.provider)
-                s.setParameter(JcaDocumentSigner.PSS_SHA256)
-                s.initSign(key)
-                s.update(data)
-                return s.sign()
-            }
-        }
+        val chain = ks.getCertificateChain(alias)?.map { it as X509Certificate } ?: throw SigningException(ct("core_p12_no_cert"))
+        // Software keys sign with Bouncy Castle (SM2 with SM3, ML-DSA, PSS); every signature is checked against the certificate.
+        return JcaDocumentSigner(key, chain, SignerSource.PKCS12, Bc.provider)
     }
 
     actual suspend fun selfIssuedCertificate(

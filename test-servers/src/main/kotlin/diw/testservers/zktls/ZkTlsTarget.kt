@@ -86,7 +86,7 @@ class ZkTlsTarget(
         }
     }
 
-    private fun serve(socket: SSLSocket) = socket.use { s ->
+    private fun serve(socket: SSLSocket): Unit = socket.use { s ->
         s.soTimeout = 120_000
         val input = s.inputStream
         val head = ByteArrayOutputStream()

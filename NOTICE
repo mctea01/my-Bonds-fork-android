@@ -171,10 +171,11 @@ Age proof (OpenAC)
 
 zkTLS (TLSNotary)
 
-- TLSNotary 0.1.0-alpha.15, revision
-  47aee45b53e06648c1b2ad3689b367b8c923fdec - MIT or Apache License 2.0
-- mpz 0.1.0-alpha.6 (TLSNotary MPC dependencies), tlsn-utils / futures-plex -
-  MIT or Apache License 2.0 (repository README license declarations)
+- TLSNotary 0.1.0-beta.1, revision
+  40a069565a2eaecbb5e691dbc634be20e8498daf - MIT or Apache License 2.0
+- mpz 0.1.0-beta.1 (tlsnotary/mpz2, TLSNotary MPC dependencies), tlsn-utils /
+  futures-plex - MIT or Apache License 2.0 (repository README license
+  declarations); bcs - Apache License 2.0
 - snow (Noise) - MIT or Apache License 2.0
 - Tokio, tokio-util, tracing and bincode - MIT License
 - rustls and TLSNotary TLS forks - Apache License 2.0, MIT or ISC;
@@ -199,12 +200,12 @@ zkPDF and zkPassport (Noir, Barretenberg)
   1.0), libdeflate 1.24 (MIT License) and Tracy headers (BSD 3-Clause);
   details in native/zkpdf-prover/NOTICE
 - zkPassport zkpassport-packages Rust crates (zkpassport-core, zkpassport-ffi,
-  zkpassport-bridge), revision dae2129a0722e9391a4a243c6d53df0a134a74f8,
+  zkpassport-bridge), revision 1aa9d007601433e1c0c63d1bde4f260cbae6bd39,
   vendored in native/vendor/zkpassport - MIT License (as declared in the
   crates' Cargo manifests; see native/vendor/zkpassport/README.md)
 - TACEO taceo-oprf-core, taceo-ark-babyjubjub, taceo-ark-serde-compat and
   taceo-poseidon2 (the project OPRF and Poseidon2), arkworks 0.6 - MIT or
-  Apache License 2.0
+  Apache License 2.0; foldhash (through hashbrown) - Zlib License
 - The project's self-declared FaceMatch circuit (native/circuits-zkpassport/
   artifacts/diw_facematch_self.json, compiled Noir embedded in the native
   library) is built from the project's own source and the zkPassport circuits

@@ -55,7 +55,7 @@ class CertificateJwsSigner(
     chain: List<ByteArray> = signer.certificateChain,
 ) : JwsSigner {
     init {
-        if (signer.keyType == SignerKeyType.SM2) throw ProtocolException("unsupported_key", "SM2 keys cannot sign a JWS")
+        if (signer.keyType == SignerKeyType.SM2 || !signer.keyType.general) throw ProtocolException("unsupported_key", "Only RSA and EC P-256 keys sign a JWS")
         if (signer.certificateChain.isEmpty()) throw ProtocolException("unsupported_key", "The signer has no certificate")
         if (chain.isEmpty() || !chain.first().contentEquals(signer.certificateChain.first())) {
             throw ProtocolException("unsupported_key", "The chain must start with the signer's certificate")

@@ -416,7 +416,10 @@ val debugKey: Result<ReleaseKey?> = runCatching {
 
 android {
     namespace = "diw.wallet.app"
-    compileSdk = 37
+    compileSdk {
+        // Compose 1.13 (androidx 1.13) needs the Android 37.1 APIs to compile against.
+        version = release(37) { minorApiLevel = 1 }
+    }
     ndkVersion = zkNdkVersion
     sourceSets.getByName("main").jniLibs.srcDir(rootProject.file("native/dist/android"))
     defaultConfig {

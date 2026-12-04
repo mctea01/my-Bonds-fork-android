@@ -2,7 +2,7 @@
 
 `zkpassport-core`, `zkpassport-ffi` and `zkpassport-bridge` from
 https://github.com/zkpassport/zkpassport-packages at revision
-`dae2129a0722e9391a4a243c6d53df0a134a74f8` (directory `rust/crates`).
+`1aa9d007601433e1c0c63d1bde4f260cbae6bd39` (directory `rust/crates`, 2026-12-03).
 
 They give the wallet zkPassport's own circuit input generation and its sans-IO
 session driver, so the circuits, their order and their inputs are the ones the
@@ -20,8 +20,7 @@ Changes from upstream, all in the `Cargo.toml` files only:
   and `repository` values taken from the upstream workspace manifest;
 - `[lib] crate-type` removed, so the crates build as plain Rust libraries.
 
-Changes in `src/`, two in `zkpassport-core/src/input_gen.rs`, two in `zkpassport-core/src/query.rs` and one in
-`zkpassport-core/src/registry.rs`:
+Changes in `src/`, two in `zkpassport-core/src/input_gen.rs` and one in `zkpassport-core/src/query.rs`:
 
 - `get_public_salt` reduces its SHA-256 digest modulo the BN254 scalar field. The
   digest is at or above the modulus about four times in five, and the circuits'
@@ -32,27 +31,13 @@ Changes in `src/`, two in `zkpassport-core/src/input_gen.rs`, two in `zkpassport
   `id_data.rs` already does for the ID-data circuit: the integrity circuit checks
   a commitment over the private nullifier that the ID-data circuit computed from
   the padded signature.
+- `resolve_date_bounds` is public, so `diw-zk-ffi` can test that a bare
+  `disclose` of a date makes no date proof.
 
-- `build_query_result` sends a disclosed `birthdate` or `expiry_date` as an ISO
-  date (`parseDate(YYMMDD).toISOString()`, the century from the proof's current
-  date) instead of the MRZ's YYMMDD. The SDK's checker reads the value as a date,
-  so a YYMMDD string made zkPassport's verifier fail with "Cannot read properties
-  of null (reading 'getFullYear')". Upstream main has the same change (it adds
-  `current_date` to `build_query_result`); `input_gen.rs` passes
-  `current_date_timestamp`.
-
-- `build_disclosures` makes no `compare_birthdate` or `compare_expiry` proof for a
-  bare `disclose` of that date (`resolve_date_bounds`, now public, returns none):
-  `disclose_bytes` proves the value, and the SDK's checker rejects a date proof
-  whose bounds the query did not set ("Minimum expiry date should be equal to
-  default date value").
-
-- Packaged certificates carry a `type` (`"uidai"` for Aadhaar signing keys,
-  `@zkpassport/utils` 0.41). `get_certificate_leaf_hashes` hashes each leaf
-  with its own type byte (UIDAI is 3) and `match_csca` only considers CSCAs.
-  The packages published from 2026-11-16 hold UIDAI keys, so with the CSCA
-  byte on every leaf the certificate tree no longer reached the registry root.
-  Upstream main has the same change (`get_certificate_type`).
+Upstream has since made the wallet's other earlier changes itself: the ISO dates
+of a disclosed `birthdate` or `expiry_date` in `build_query_result`, no
+`compare_birthdate` or `compare_expiry` proof for a bare `disclose`, and the
+certificate type byte of each registry leaf (`get_certificate_type`).
 
 Keep these changes when updating unless upstream has made them.
 

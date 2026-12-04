@@ -5,7 +5,6 @@ import java.security.PrivateKey
 import java.security.Provider
 import java.security.Signature
 import java.security.cert.X509Certificate
-import java.security.interfaces.ECPublicKey
 import java.security.spec.MGF1ParameterSpec
 import java.security.spec.PSSParameterSpec
 
@@ -26,6 +25,7 @@ class JcaDocumentSigner(
     override val keyType: SignerKeyType = typeOf(certificate)
 
     override suspend fun sign(data: ByteArray): ByteArray {
+        if (!keyType.general) throw SigningException(ct("core_key_c2pa_only"))
         val alg = when (keyType) { SignerKeyType.RSA -> "SHA256withRSA"; SignerKeyType.SM2 -> "SM3withSM2"; else -> "SHA256withECDSA" }
         val signature = try {
             val s = if (provider != null) Signature.getInstance(alg, provider) else Signature.getInstance(alg)
@@ -73,23 +73,13 @@ class JcaDocumentSigner(
         throw SigningException(ct("core_jds_sign_failed") + (last?.message ?: last?.let { it::class.simpleName } ?: "RSASSA-PSS"), last)
     }
 
+    override suspend fun signCose(algorithm: Int, data: ByteArray): ByteArray? = JcaCose.sign(key, provider, certificate, keyType, algorithm, data)
+
     companion object {
         /** RSASSA-PSS parameters of PS256 (RFC 8017, RFC 8230): SHA-256, MGF1 with SHA-256, 32-byte salt, trailer 1. */
         val PSS_SHA256 = PSSParameterSpec("SHA-256", "MGF1", MGF1ParameterSpec.SHA256, 32, 1)
 
-        /** RSA, or EC on P-256; other keys are refused with a message. */
-        fun typeOf(certificate: X509Certificate): SignerKeyType {
-            val pub = certificate.publicKey
-            return when (pub.algorithm) {
-                "RSA" -> SignerKeyType.RSA
-                "EC", "ECDSA", "SM2" -> {
-                    if (OfdSigning.isSm2Key(pub.encoded)) return SignerKeyType.SM2
-                    val bits = (pub as? ECPublicKey)?.params?.curve?.field?.fieldSize
-                    if (bits != null && bits != 256) throw SigningException(ct("core_jds_p256_only", bits))
-                    SignerKeyType.EC_P256
-                }
-                else -> throw SigningException(ct("core_key_type_unsupported", pub.algorithm))
-            }
-        }
+        /** RSA, EC on P-256, P-384 or P-521, SM2 or ML-DSA; other keys are refused with a message. */
+        fun typeOf(certificate: X509Certificate): SignerKeyType = JcaCose.typeOf(certificate)
     }
 }

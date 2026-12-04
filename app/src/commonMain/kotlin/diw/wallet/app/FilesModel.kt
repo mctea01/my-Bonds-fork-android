@@ -1,5 +1,6 @@
 package diw.wallet.app
 
+import diw.wallet.core.document.c2pa.secureExternalFetch
 import diw.wallet.app.res.*
 import diw.wallet.app.res.Res
 import diw.wallet.core.i18n.CoreText
@@ -25,6 +26,8 @@ import diw.wallet.core.document.c2pa.C2paAuthoring
 import diw.wallet.core.document.c2pa.C2paBinding
 import diw.wallet.core.document.c2pa.C2paContainers
 import diw.wallet.core.document.c2pa.C2paFormat
+import diw.wallet.core.document.c2pa.C2paLive
+import diw.wallet.core.document.c2pa.C2paLiveMethod
 import diw.wallet.core.document.c2pa.C2paSignRequest
 import diw.wallet.core.document.c2pa.C2paWriter
 import diw.wallet.core.document.c2pa.C2paIdentityAggregation
@@ -243,6 +246,11 @@ data class StoredFile(
     val signatureValidation: ValidationData? = null,
     /** A zkPDF proof request exported for the desktop wallet, waiting for its proof file. */
     val zkPdfPending: ZkPdfPending? = null,
+    /**
+     * The user asked to download the external data of this file's content credentials (C2PA 14.10.5) and the
+     * manifests its live segments name (manifestUri): each check of the file downloads them again.
+     */
+    val fetchExternal: Boolean = false,
 )
 
 /**
@@ -440,6 +448,13 @@ data class C2paChoice(
     val aggregation: Map<String, String> = emptyMap(),
     /** The aggregator signs with an Ed25519 software key (EdDSA, the only algorithm c2pa-rs verifies) instead of P-256. */
     val aggregationEdDsa: Boolean = false,
+    /**
+     * Sign a fragmented BMFF file as a live media stream (C2PA 2.5 chapter 15): the initialization segment and each
+     * media segment by the chosen method. Null signs the file as a whole.
+     */
+    val live: C2paLiveMethod? = null,
+    /** EC keys sign with ESP256, ESP384 or ESP512 (RFC 9864) instead of ES256, ES384 or ES512. */
+    val esp: Boolean = false,
 )
 
 /**
@@ -745,6 +760,9 @@ class FilesModel(private val model: WalletModel) {
             0 -> return@run
             1 -> importNow(picked.single(), FileOrigin.IMPORTED, null)
             else -> {
+                // The initialization segment and media segments of one live stream become one stream file, with the
+                // segments in order; each segment stays byte for byte as it was.
+                liveStream(picked)?.let { importNow(it, FileOrigin.IMPORTED, null); return@run }
                 val before = files.value.size
                 val stored = ArrayList<StoredFile>()
                 picked.forEachIndexed { i, p ->
@@ -757,6 +775,16 @@ class FilesModel(private val model: WalletModel) {
                 model.showTab(HomeTab.FILES)
             }
         }
+    }
+
+    /** The picked files as one live stream file (C2PA 2.5 live media), or null when they are not one stream. */
+    private fun liveStream(picked: List<PickedFile>): PickedFile? {
+        val stream = runCatching { C2paLive.assemble(picked.map { it.bytes }) }.getOrNull() ?: return null
+        val first = stream.init?.let { i -> picked.first { it.bytes === i } } ?: picked.first { it.bytes === stream.segments.first() }
+        val base = first.name.substringBeforeLast('.')
+        val ext = first.name.substringAfterLast('.', "mp4").lowercase().let { if (it in setOf("m4s", "cmfv", "cmfa", "cmft")) "mp4" else it }
+        model.message.value = tr(Res.string.msg_live_joined, stream.segments.size)
+        return PickedFile("$base-live.$ext", stream.bytes(), "video/mp4")
     }
 
     /**
@@ -852,7 +880,8 @@ class FilesModel(private val model: WalletModel) {
     /** Checks the file again with the current time and trust anchors and stores the new report. */
     suspend fun refreshed(f: StoredFile): StoredFile {
         val data = data(f.id)
-        val report = DocumentInspector.inspect(data, f.name, trustSource, f.contentId?.let { data(it) }, related = relatedFor(data))
+        val external = if ((file(f.id) ?: f).fetchExternal) secureExternalFetch() else null
+        val report = DocumentInspector.inspect(data, f.name, trustSource, f.contentId?.let { data(it) }, related = relatedFor(data), externalData = external)
         // Apply the report to the latest copy so changes made meanwhile (a new time stamp) are kept; the time stamps
         // are checked again too, since the trusted authorities may have changed.
         val latest = file(f.id) ?: f
@@ -1183,6 +1212,16 @@ class FilesModel(private val model: WalletModel) {
 
     /** Checks the file again with the current trust anchors. */
     fun reinspect(f: StoredFile) = run(tr(Res.string.step_recheck)) { refreshed(f) }
+
+    /**
+     * Turns the download of [f]'s external content credential data on or off (C2PA 14.10.5: only at the user's
+     * request) and checks the file again.
+     */
+    fun setFetchExternal(f: StoredFile, on: Boolean) = run(tr(if (on) Res.string.step_c2pa_external else Res.string.step_recheck)) {
+        val latest = (file(f.id) ?: f).copy(fetchExternal = on)
+        save(latest)
+        refreshed(latest)
+    }
 
     /** Pairs a detached signature (.p7s) with the file it signs and checks it again. */
     fun attachContent(signature: StoredFile, content: StoredFile) = run(tr(Res.string.step_check_detached)) {
@@ -1924,6 +1963,7 @@ class FilesModel(private val model: WalletModel) {
         // A CSC service that offers signatures/timestamp time-stamps its own signatures (falling back to the chosen authority).
         val cscTs = (signer as? CscSigner)?.let { runCatching { it.timestamper() }.getOrNull() }
         if (signer.keyType == SignerKeyType.SM2 && form != SignForm.OFD) throw SigningException(tr(Res.string.msg_sm2_ofd_only))
+        if (!signer.keyType.general && form != SignForm.C2PA) throw SigningException(tr(Res.string.core_key_c2pa_only))
         // OFD signatures and C2PA manifests carry a time stamp when asked ([timestamp]); they have no long-term levels.
         val ts = if (form == SignForm.OFD || form == SignForm.C2PA) (if (timestamp) cscTs?.let { remote -> fallbackTimestamper(remote, timestamper()) } ?: timestamper() else null)
         else if (form != SignForm.APPROVAL && level.timestamp) cscTs?.let { remote -> fallbackTimestamper(remote, timestamper()) } ?: timestamper() else null
@@ -2013,7 +2053,9 @@ class FilesModel(private val model: WalletModel) {
         val aggregation = if (update || c.aggregation.isEmpty()) null else identityAggregation(c)
         val claimSigner = if (c.walletClaim && identity) walletSigner(C2PA_GENERATOR) else signer
         val previous = f.report?.c2pa?.manifests?.firstOrNull { it.active }?.statuses.orEmpty()
-        val format = C2paContainers.detect(data)
+        // Text, models and archives of C2PA 2.5 are told apart by their file name as well as their content.
+        val named = C2paContainers.mediaTypeFor(f.name)
+        val format = C2paContainers.detect(data, named)
         val request = C2paSignRequest(
             title = f.name,
             authoring = c.sourceType?.takeUnless { update }?.let { C2paAuthoring.Created(it) } ?: C2paAuthoring.Opened,
@@ -2030,16 +2072,24 @@ class FilesModel(private val model: WalletModel) {
             update = update,
             compress = c.compress,
             aggregation = aggregation,
+            esp = c.esp,
         )
         // The container's own media type (SVG, audio and video are not told apart by the document format).
-        val type = format?.let { C2paContainers.mediaType(data, it) } ?: f.report?.let { mediaTypeOf(it, f.name) }
+        val type = format?.let { if (it in NAMED_TEXT_FORMATS && named != null) named else C2paContainers.mediaType(data, it) }
+            ?: named ?: f.report?.let { mediaTypeOf(it, f.name) }
+        val base = f.name.substringBeforeLast('.')
+        val ext = f.name.substringAfterLast('.', "")
+        c.live?.takeUnless { update }?.let { method ->
+            val stream = C2paLive.split(data)?.takeIf { it.segments.isNotEmpty() } ?: throw SigningException(tr(Res.string.msg_c2pa_live_not_stream))
+            val out = C2paLive.sign(stream, request, claimSigner, if (identity) signer else null, ts, method)
+            c2paNote = tr(Res.string.msg_c2pa_live_signed, out.stream.segments.size)
+            return out.stream.bytes() to if (ext.isEmpty()) "$base-c2pa" else "$base-c2pa.$ext"
+        }
         val out = C2paWriter.sign(data, request, claimSigner, if (identity) signer else null, ts, type)
         c2paNote = listOfNotNull(
             out.sidecarReason?.let { tr(Res.string.msg_c2pa_sidecar_reason, it) },
             tr(Res.string.msg_c2pa_not_compressed).takeIf { c.compress && !out.compressed },
         ).joinToString("").ifEmpty { null }
-        val base = f.name.substringBeforeLast('.')
-        val ext = f.name.substringAfterLast('.', "")
         return out.bytes to if (out.sidecar) "$base.c2pa" else if (ext.isEmpty()) "$base-c2pa" else "$base-c2pa.$ext"
     }
 
@@ -3113,6 +3163,9 @@ class FilesModel(private val model: WalletModel) {
 
         /** Containers whose default data hash becomes a box hash when the manifest is to be compressed. */
         private val BOX_HASH_FORMATS = setOf(C2paFormat.JPEG, C2paFormat.PNG, C2paFormat.GIF)
+
+        /** Text containers whose media type (comment syntax, JSON Lines) comes from the file name. */
+        private val NAMED_TEXT_FORMATS = setOf(C2paFormat.TEXT_STRUCTURED, C2paFormat.TEXT_UNSTRUCTURED, C2paFormat.APPEND_ONLY, C2paFormat.HTML, C2paFormat.TTML)
 
         fun mediaTypeOf(report: DocumentReport, name: String): String = when (report.format) {
             DocumentFormat.IMAGE -> ImageKind.ofExtension(name)?.mediaType ?: "image/*"
