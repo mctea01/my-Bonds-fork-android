@@ -81,6 +81,25 @@ mod imp {
         taceo_poseidon2::bn254::t4::permutation(&[p.x, p.y, Fq::zero(), iv])[0]
     }
 
+    /// `poseidon2_hash_packed` of zkPassport's circuits over a Play Integrity verification key (x and y, 64 bytes):
+    /// Noir's Poseidon2 sponge over the 31-byte little-endian chunks, as `zkpassport-verify` computes it with the
+    /// Noir permutation. Here with TACEO's, so servers without Barretenberg can publish it.
+    pub fn integrity_key_hash(point: &[u8]) -> Option<String> {
+        if point.len() != 64 {
+            return None;
+        }
+        let inputs: Vec<Fq> = point.chunks(31).map(Fq::from_le_bytes_mod_order).collect();
+        let mut state = [Fq::zero(); 4];
+        state[3] = Fq::from(inputs.len() as u64) * Fq::from(1u128 << 64);
+        for chunk in inputs.chunks(3) {
+            for (s, x) in state.iter_mut().zip(chunk) {
+                *s += *x;
+            }
+            state = taceo_poseidon2::bn254::t4::permutation(&state);
+        }
+        Some(format!("0x{:0>64}", BigUint::from(state[0]).to_str_radix(16)))
+    }
+
     /// `{x, y, hash}` of the key behind [secret].
     pub fn public_key(secret: &str) -> Result<Value, String> {
         let k = scalar(secret)?;
@@ -174,6 +193,46 @@ fn disabled() -> ZkError {
     }
 }
 
+/// The hash a verifier pins for a Play Integrity verification key: `key` is the point as base64 of x and y (64
+/// bytes); the answer is the field's hex, as the platform FaceMatch kind's `integrityKeyHash`. Needs only the
+/// light `oprf` feature, so servers on the compatible library can publish it.
+#[uniffi::export]
+pub fn zkpassport_integrity_key_hash(key: String) -> Result<String, ZkError> {
+    #[cfg(feature = "oprf")]
+    {
+        let point = decode_base64(key.trim()).unwrap_or_default();
+        imp::integrity_key_hash(&point).ok_or_else(|| ZkError::InvalidInput { reason: "integrity_key".into() })
+    }
+    #[cfg(not(feature = "oprf"))]
+    {
+        let _ = key;
+        Err(disabled())
+    }
+}
+
+/// Standard base64 with padding; the `oprf` feature carries no base64 crate.
+#[cfg(feature = "oprf")]
+fn decode_base64(s: &str) -> Option<Vec<u8>> {
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let body = s.trim_end_matches('=');
+    if s.len() % 4 != 0 || s.len() - body.len() > 2 {
+        return None;
+    }
+    let mut out = Vec::with_capacity(body.len() * 3 / 4);
+    let (mut acc, mut bits) = (0u32, 0u32);
+    for c in body.bytes() {
+        let v = ALPHABET.iter().position(|&a| a == c)? as u32;
+        acc = (acc << 6) | v;
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((acc >> bits) as u8);
+            acc &= (1 << bits) - 1;
+        }
+    }
+    Some(out)
+}
+
 /// The public key `{x, y, hash}` of the OPRF secret key [secret] (a nonzero BabyJubJub scalar); `hash` is the
 /// `oprf_pk_hash` the disclosure circuits output for it.
 #[uniffi::export]
@@ -262,6 +321,32 @@ pub fn oprf_finalize(request_json: String) -> Result<String, ZkError> {
 mod tests {
     use super::*;
     use serde_json::Value;
+
+    #[test]
+    fn the_integrity_key_hash_is_the_sdks() {
+        // zkPassport's own Play Integrity key (lib/facematch/src/android/constants.nr) hashes to the SDK's constant.
+        let point: Vec<u8> = vec![
+            107, 48, 114, 237, 199, 76, 241, 189, 65, 24, 76, 66, 69, 105, 215, 118, 99, 120, 95, 228, 115, 59, 132, 26,
+            127, 164, 243, 248, 131, 236, 116, 92, 128, 65, 122, 29, 121, 206, 219, 126, 163, 96, 28, 35, 13, 89, 99, 254,
+            38, 211, 6, 124, 148, 77, 5, 49, 23, 104, 193, 198, 191, 90, 73, 156,
+        ];
+        let sdk: num_bigint::BigUint = "8544227306600425492560068004835614964118871262589609739238120993689090208159".parse().unwrap();
+        let expected = format!("0x{:0>64}", sdk.to_str_radix(16));
+        assert_eq!(imp::integrity_key_hash(&point).as_deref(), Some(expected.as_str()));
+        #[cfg(feature = "zkpdf")]
+        assert_eq!(zkpassport_verify::integrity_key_hash(&point).as_deref(), Some(expected.as_str()));
+        const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        let encoded: String = point
+            .chunks(3)
+            .flat_map(|c| {
+                let n = c.iter().fold(0u32, |a, b| (a << 8) | *b as u32) << (8 * (3 - c.len()));
+                (0..4).map(move |i| if i <= c.len() { B64[(n >> (18 - 6 * i) & 63) as usize] as char } else { '=' })
+            })
+            .collect();
+        assert_eq!(zkpassport_integrity_key_hash(encoded).unwrap(), expected);
+        assert!(zkpassport_integrity_key_hash("AAAA".into()).is_err());
+        assert!(imp::integrity_key_hash(&point[..63]).is_none());
+    }
 
     fn json(s: Result<String, ZkError>) -> Value {
         serde_json::from_str(&s.unwrap()).unwrap()

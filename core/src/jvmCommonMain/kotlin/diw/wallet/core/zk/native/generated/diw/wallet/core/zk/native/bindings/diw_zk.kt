@@ -1495,7 +1495,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_diw_zk_checksum_func_zkpassport_inspect() != 36238.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_diw_zk_checksum_func_zkpassport_integrity_key_hash() != 47351.toShort()) {
+    if (lib.uniffi_diw_zk_checksum_func_zkpassport_integrity_key_hash() != 16219.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_diw_zk_checksum_func_zkpassport_legacy_backend() != 42527.toShort()) {
@@ -5021,7 +5021,8 @@ public object FfiConverterSequenceTypeZkTlsCommitment: FfiConverterRustBuffer<Li
 
         /**
          * The hash a verifier pins for a Play Integrity verification key: `key` is the point as base64 of x and y (64
-         * bytes); the answer is the field's hex, as the platform kind's `integrityKeyHash`.
+         * bytes); the answer is the field's hex, as the platform FaceMatch kind's `integrityKeyHash`. Needs only the
+         * light `oprf` feature, so servers on the compatible library can publish it.
          */
     @Throws(ZkException::class) fun `zkpassportIntegrityKeyHash`(`key`: kotlin.String): kotlin.String {
             return FfiConverterString.lift(
