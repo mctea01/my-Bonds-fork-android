@@ -125,9 +125,13 @@ fun ZkSettingsHub(model: WalletModel) {
     }
 }
 
-/** One page of the zero-knowledge settings. */
+/**
+ * One page of the zero-knowledge settings. Every page reads the device again, as the single page did, since a page
+ * can open directly (a shared server link opens the hosts page) and what it shows depends on the device.
+ */
 @Composable
 fun ZkSettingsScreen(model: WalletModel, part: ZkPart) {
+    LaunchedEffect(Unit) { model.zk.refresh() }
     ScreenColumn(spacing = 14.dp) {
         when (part) {
             ZkPart.DEVICE -> ZkDevicePage(model)
