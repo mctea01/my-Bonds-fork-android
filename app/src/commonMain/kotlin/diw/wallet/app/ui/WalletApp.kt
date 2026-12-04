@@ -147,7 +147,7 @@ private fun WalletAppContent(
     val scan = ScanActions(camera = scanQr?.let { { scanning = true } }, image = { scanning = false })
     val readQr: suspend () -> String? = scanQr ?: { model.qrFromImage() }
 
-    WalletTheme {
+    WalletTheme(model) {
         CompositionLocalProvider(LocalQrReader provides readQr) {
             if (ready && onboarding) {
                 Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { padding ->
@@ -201,7 +201,7 @@ private fun WalletAppContent(
                                 Screen.TrustList -> TrustListScreen(model)
                                 Screen.TrustAnchors -> TrustAnchorsScreen(model)
                                 Screen.CustomTrust -> CustomTrustScreen(model)
-                                Screen.ZkSettings -> ZkSettingsScreen(model)
+                                is Screen.ZkSettings -> ZkSettingsScreen(model, s.part)
                                 is Screen.OpenPgpKeys -> OpenPgpKeysScreen(model, s)
                                 Screen.Offline -> OfflineScreen(model, readQr, hasCamera = scanQr != null, streamQr = scanQrStream)
                                 Screen.MsIssuance -> MsIssuanceScreen(model)
@@ -269,7 +269,7 @@ private fun titleFor(s: Screen, tab: HomeTab) = when (s) {
     Screen.TrustList -> stringResource(Res.string.screen_trust_list)
     Screen.TrustAnchors -> stringResource(Res.string.screen_trust_anchors)
     Screen.CustomTrust -> stringResource(Res.string.screen_custom_trust)
-    Screen.ZkSettings -> stringResource(Res.string.screen_zk_settings)
+    is Screen.ZkSettings -> stringResource(s.part.title)
     is Screen.OpenPgpKeys -> stringResource(Res.string.screen_openpgp_keys)
     Screen.Offline -> stringResource(Res.string.screen_offline)
     Screen.MsIssuance -> stringResource(Res.string.screen_ms_issuance)

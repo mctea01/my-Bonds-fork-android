@@ -61,7 +61,7 @@
 
 5. （可選）Android 系統字串：複製 `app/src/androidMain/res/values/strings.xml` 到 `values-ja/`，刪掉 `app_name` 並翻譯其餘各行。
 
-完成後不必改程式：建置時 `generateAppLanguages` 讀取所有翻譯檔，語言自動出現在「設定 > 顯示與語言」與首次啟動的語言選單，Android 13 以上的系統「App 語言」清單（`locales_config.xml`）也會列出。
+完成後不必改程式：建置時 `generateAppLanguages` 讀取所有翻譯檔，語言自動出現在「設定 > 外觀與語言」與首次啟動的語言選單，Android 13 以上的系統「App 語言」清單（`locales_config.xml`）也會列出。
 
 ### 法律文件
 

@@ -176,7 +176,7 @@ internal fun PendingShareDialog(model: WalletModel) {
                 TextButton(onClick = {
                     model.server.adopt(share)
                     // The trust confirmation and any mismatch are shown with the server settings.
-                    model.screen.value = Screen.ZkSettings
+                    model.screen.value = Screen.ZkSettings(ZkPart.HOSTS)
                 }) { Text(ServerStrings.IMPORT_AS_MINE) }
             }
         },

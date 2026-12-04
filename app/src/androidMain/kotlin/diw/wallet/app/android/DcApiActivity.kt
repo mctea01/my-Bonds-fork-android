@@ -25,6 +25,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import diw.wallet.app.Screen
 import diw.wallet.app.ui.WalletApp
+import diw.wallet.app.ui.WalletTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
@@ -62,8 +63,10 @@ class DcApiActivity : FragmentActivity() {
         setContent {
             val screen by app.model.screen.collectAsState()
             BackHandler(enabled = screen != Screen.Home) { app.model.back() }
-            WalletPromptDialogs(promptModel)
-            WalletApp(app.model)
+            WalletTheme(app.model) {
+                WalletPromptDialogs(promptModel)
+                WalletApp(app.model)
+            }
         }
         lifecycleScope.launch { run() }
     }

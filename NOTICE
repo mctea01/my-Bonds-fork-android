@@ -43,6 +43,11 @@ libraries and third-party/components.json (see third-party/README.md).
 - Guava, failureaccess and listenablefuture; Gson - Apache License 2.0
 - SLF4J API (org.slf4j:slf4j-api) - MIT License
 - Brotli decoder (org.brotli:dec, compressed C2PA manifests) - MIT License
+- MaterialKolor material-color-utilities
+  (com.materialkolor:material-color-utilities, theme colour schemes from a
+  seed colour) - MIT License; a Kotlin port of Google's Material Color
+  Utilities - Apache License 2.0. It brings Poko annotations
+  (dev.drewhamilton.poko:poko-annotations) - Apache License 2.0
 - Annotation-only artifacts: JSpecify, Error Prone annotations, JSR-305,
   J2ObjC annotations, AutoValue annotations, JetBrains annotations, SKIE
   configuration annotations - Apache License 2.0

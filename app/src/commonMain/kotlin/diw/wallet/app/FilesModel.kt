@@ -883,7 +883,26 @@ class FilesModel(private val model: WalletModel) {
      */
     private fun knownPasswords(): List<String> =
         (nationalIdCards().mapNotNull { (_, c) -> runCatching { TaiwanModel.nationalIdClaims(c).toMap()["unifiedNo"] }.getOrNull() } +
-            listOfNotNull(savedMyDataId())).distinct()
+            listOfNotNull(savedMyDataId()) + savedBirthPasswords()).distinct()
+
+    /**
+     * The birth date saved with the MyData ID number, as the ROC date (yyyMMdd) and the Gregorian date (yyyyMMdd):
+     * some agencies' MyData files open with it instead of the ID number. Only while the ID number is in use.
+     */
+    private fun savedBirthPasswords(): List<String> {
+        if (savedMyDataId() == null) return emptyList()
+        val birth = model.settings.myDataBirthDate?.takeIf { it.length == 8 && it.all(Char::isDigit) } ?: return emptyList()
+        val roc = (birth.take(4).toInt() - 1911).toString().padStart(3, '0') + birth.drop(4)
+        return listOf(roc, birth)
+    }
+
+    /**
+     * Opens again the previews that waited for a password, after the holder saved or changed the MyData ID number,
+     * so a MyData PDF opened before shows without typing the number.
+     */
+    fun retryLockedPreviews() {
+        previews.value.filterValues { it is FilePreview.NeedsPassword }.keys.forEach { id -> file(id)?.let { preview(it) } }
+    }
 
     /** Open passwords of PDFs entered in this session, by file id; never stored. */
     private val passwords = HashMap<String, String>()

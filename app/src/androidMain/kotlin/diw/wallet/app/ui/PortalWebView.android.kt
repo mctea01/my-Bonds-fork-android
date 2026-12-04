@@ -140,7 +140,23 @@ actual fun PortalWebView(url: String, modifier: Modifier, onFile: (PickedFile) -
                         // Saved MyData details go only to the exact host over https, never to a lookalike or a frame.
                         val page = u?.let { Uri.parse(it) }
                         if (autofill != null && page?.scheme == "https" && page.host.equals(autofill.host, ignoreCase = true)) {
-                            v.evaluateJavascript(autofill.script) { result -> result?.toIntOrNull()?.takeIf { it > 0 }?.let(autofill.onFilled) }
+                            // Again after MyData swaps its decoy inputs for the real ones (one second after load); the
+                            // script fills each input once and watches for forms shown later. One message per page.
+                            var reported = false
+                            AUTOFILL_DELAYS_MS.forEach { delay ->
+                                v.postDelayed({
+                                    val now = v.url?.let { Uri.parse(it) }
+                                    if (now?.scheme == "https" && now.host.equals(autofill.host, ignoreCase = true)) {
+                                        v.evaluateJavascript(autofill.script) { result ->
+                                            val n = result?.toIntOrNull() ?: 0
+                                            if (n > 0 && !reported) {
+                                                reported = true
+                                                autofill.onFilled(n)
+                                            }
+                                        }
+                                    }
+                                }, delay)
+                            }
                         }
                     }
                 }
@@ -204,3 +220,6 @@ private fun download(link: String, userAgent: String): ByteArray {
         conn.disconnect()
     }
 }
+
+/** When the MyData autofill script runs after a page has loaded. */
+private val AUTOFILL_DELAYS_MS = longArrayOf(0L, 1500L, 4000L)

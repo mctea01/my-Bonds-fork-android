@@ -4,6 +4,7 @@ DIW MY WALLET 是开放源代码的集成数字皮夹：在同一个 App 内领�
 ・领取：OpenID4VCI 1.0 与旧版草案，支持 ISO mdoc、SD-JWT VC 与 W3C VC（含 bbs-2023 选择性揭露）
 ・出示：OpenID4VP 1.0、ISO/IEC 18013-5 近距离出示（NFC、蓝牙、QR Code）与 Digital Credentials API（浏览器与其他 App 可要求出示或存入证件）
 ・兼容台湾数位凭证皮夹（TWDIW）、Microsoft Entra Verified ID、EUDI Wallet 参考实作、Multipaz 与 Bonds 的发证端与查验端
+・由于数发部的系统更新而未公开实作细节，由数发部提供的凭证及验证目前不支持使用；若有相关需求，请使用官方 App
 ・出示前显示查验方身分、信任等级、用途、请求风险与要交出的字段，由你决定是否同意
 ・凭证状态依规格原文显示（Token Status List、Bitstring Status List 等）
 

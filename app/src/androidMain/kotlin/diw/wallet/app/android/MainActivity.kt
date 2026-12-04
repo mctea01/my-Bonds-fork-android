@@ -37,6 +37,7 @@ import diw.wallet.app.HomeTab
 import diw.wallet.app.QrScanStep
 import diw.wallet.app.Screen
 import diw.wallet.app.ui.WalletApp
+import diw.wallet.app.ui.WalletTheme
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -65,17 +66,20 @@ class MainActivity : FragmentActivity() {
             val screen by app.model.screen.collectAsState()
             val tab by app.model.tab.collectAsState()
             BackHandler(enabled = screen != Screen.Home || tab != HomeTab.DOCUMENTS) { app.model.back() }
-            WalletPromptDialogs(promptModel)
-            WalletApp(
-                app.model,
-                scanQr = { scan(ScanRequest(null)) },
-                scanQrStream = { onCode -> scan(ScanRequest(onCode)) },
-                scanMrz = { scanMrz() },
-            )
-            val scan by scanRequest.collectAsState()
-            scan?.let { QrScanDialog(it) { app.model.qrFromImage() } }
-            val mrz by mrzRequest.collectAsState()
-            mrz?.let { MrzScanDialog(it) { mrzTextReader(this) } }
+            // The system prompts and the scan dialogs take the chosen theme as well.
+            WalletTheme(app.model) {
+                WalletPromptDialogs(promptModel)
+                WalletApp(
+                    app.model,
+                    scanQr = { scan(ScanRequest(null)) },
+                    scanQrStream = { onCode -> scan(ScanRequest(onCode)) },
+                    scanMrz = { scanMrz() },
+                )
+                val scan by scanRequest.collectAsState()
+                scan?.let { QrScanDialog(it) { app.model.qrFromImage() } }
+                val mrz by mrzRequest.collectAsState()
+                mrz?.let { MrzScanDialog(it) { mrzTextReader(this) } }
+            }
         }
         // A recreated activity, or one started again from Recents, gets the intent it was first started with: a link
         // handled then (a zkPassport request whose bridge topic is gone by now) or a file imported then is not

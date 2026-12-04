@@ -49,6 +49,8 @@ import androidx.compose.ui.window.application
 import diw.wallet.app.WalletModel
 import diw.wallet.app.decodeImageBytes
 import diw.wallet.app.ui.WalletApp
+import diw.wallet.app.ui.WalletTheme
+import androidx.compose.runtime.collectAsState
 import diw.wallet.app.ui.onEnterKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -298,7 +300,9 @@ private fun UnlockScreen(language: DesktopLanguageStore, firstRun: Boolean, onUn
         // The PIN field has the focus from the start, so the PIN can be typed straight away.
         runCatching { pinFocus.requestFocus() }
     }
-    MaterialTheme {
+    // The same theme as the wallet window: the appearance lives outside the storage this window unlocks.
+    val appearance by DesktopAppearanceStore.shared.appearance.collectAsState()
+    WalletTheme(appearance) {
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("DIW MY WALLET", style = MaterialTheme.typography.headlineSmall)

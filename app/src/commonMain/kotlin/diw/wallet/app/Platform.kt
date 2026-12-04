@@ -109,12 +109,18 @@ internal val NoNfcScanPrompt: StateFlow<String?> = MutableStateFlow(null)
 /** The language store of platforms that keep no setting (tests). */
 internal val ProcessLanguageStore: AppLanguageStore = MemoryLanguageStore()
 
+/** The appearance store of platforms that keep no setting (tests). */
+internal val ProcessAppearanceStore: AppearanceStore = MemoryAppearanceStore()
+
 /** Everything platform specific the shared wallet model needs. */
 interface PlatformServices {
     val platformName: String
 
     /** The interface language chosen in the app. */
     val languageStore: AppLanguageStore get() = ProcessLanguageStore
+
+    /** Light or dark mode, theme colour and contrast chosen in the app. */
+    val appearanceStore: AppearanceStore get() = ProcessAppearanceStore
 
     /** Encrypted storage for documents, keys metadata and trust anchors. */
     suspend fun openStorage(): Storage
