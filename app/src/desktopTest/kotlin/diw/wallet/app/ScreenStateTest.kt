@@ -1,6 +1,13 @@
 package diw.wallet.app
 
 import diw.wallet.app.ui.ZkPart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -77,5 +84,42 @@ class ScreenStateTest {
         assertFalse(s.compareAndSet(Screen.Home, Screen.Issuance))
         assertEquals(Screen.Settings, s.value)
         assertEquals(Screen.Home, s.previousOrNull())
+    }
+
+    @Test
+    fun collectorsSeeEachNewScreenOnce() = runBlocking {
+        val s = ScreenState()
+        val seen = async { s.take(3).toList() }
+        yield()
+        s.value = Screen.Settings
+        yield()
+        s.value = Screen.Settings
+        s.value = Screen.SettingsPage(SettingsSection.ZK)
+        assertEquals(listOf(Screen.Home, Screen.Settings, Screen.SettingsPage(SettingsSection.ZK)), seen.await())
+    }
+
+    @Test
+    fun racingWritersKeepTheScreenAndTheWayBackTogether() = runBlocking {
+        repeat(20) { round ->
+            val s = ScreenState()
+            (0 until 8).map { w ->
+                launch(Dispatchers.Default) {
+                    for (i in 0 until 200) {
+                        s.value = if (i % 7 == 0) Screen.Settings else Screen.DocumentDetail("r$round-w$w-$i")
+                    }
+                }
+            }.forEach { it.join() }
+            // The screen shown is never on its own way back, which a screen published apart from its trail breaks.
+            val shown = s.value
+            val trail = generateSequence(s.previousOrNull()) { null }.toList()
+            assertFalse(shown in trail)
+            val walked = mutableListOf<Screen>()
+            while (true) {
+                val back = s.previousOrNull() ?: break
+                assertFalse(back in walked)
+                walked += back
+                s.value = back
+            }
+        }
     }
 }
