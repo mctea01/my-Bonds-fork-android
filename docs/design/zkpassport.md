@@ -238,7 +238,7 @@ zkPassport 的這兩項只能被它自己的查驗端接受，這裡做的是同
 **FaceMatch**（`facematch/android` 電路）【確認：電路參數】：
 
 - 電路驗證 Android 金鑰證明鏈（Google 根金鑰）、裝置金鑰對 client data 的簽章（含 DG2 雜湊與比對模式）、Play Integrity 權杖的簽章，並把 app id、Play Integrity 驗證公鑰、環境、模式放進參數承諾。
-- 本專案的值：app id 為本 App 的套件名稱；Play Integrity 的 Cloud 專案編號、解密金鑰與驗證金鑰都是 diw-wallet-server 的 secret（`DIW_PLAY_INTEGRITY_CLOUD_PROJECT`、`DIW_PLAY_INTEGRITY_DECRYPTION_KEY`、`DIW_PLAY_INTEGRITY_VERIFICATION_KEY`，2026-11-28 使用者決定：不進 repo、不寫進 APK）。伺服器解密並驗證 Google 的簽章後，把簽署的內容、簽章與驗證公鑰交回持有權杖的手機放進電路；`/info` 只公布驗證公鑰的雜湊（`playIntegrity.keyHash`，即電路的完整性公鑰雜湊，算法對上 SDK 的常數），查驗端以它核對。
+- 本專案的值：app id 為本 App 的套件名稱；Play Integrity 的 Cloud 專案編號、解密金鑰與驗證金鑰都是 diw-wallet-server 的 secret（`DIW_PLAY_INTEGRITY_CLOUD_PROJECT`、`DIW_PLAY_INTEGRITY_DECRYPTION_KEY`、`DIW_PLAY_INTEGRITY_VERIFICATION_KEY`，2026-11-28 使用者決定：不進 repo、不寫進 APK）。伺服器解密並驗證 Google 的簽章後，把簽署的內容、簽章與驗證公鑰交回持有權杖的手機放進電路；`/info` 只公布驗證公鑰的雜湊（`playIntegrity.keyHash`，即電路的完整性公鑰雜湊，算法對上 SDK 的常數），查驗端以它核對。雜湊由原生 `zkpassport_integrity_key_hash` 以 TACEO 的 Poseidon2 計算，只需要輕量的 `oprf` 功能，所以不含 zkPDF 的相容版原生程式庫（1 GB 主機）也能開 `play-integrity`。
 - 人臉比對在手機上做：DG2（JPEG 2000）與現場自拍以 Multipaz `multipaz-facenet` 比對，活體檢查沿用 zkPassport 的「轉頭」流程概念。比對結果與模式由裝置金鑰簽進 client data，電路只證明簽章與承諾，不證明比對演算法本身；這與 zkPassport 的信任假設相同（信任 App 與裝置）。
 - 前提（2026-11-13 更正）：Play Integrity 不限 Google Play 安裝的版本，裝置有 Google Play 服務就能取得權杖。電路對權杖的判定不是通過或失敗：`appRecognitionVerdict` 不是 `PLAY_RECOGNIZED`，或裝置未達 `MEETS_DEVICE_INTEGRITY` 時，電路把 environment 承諾為 development，由查驗端決定是否接受【確認：`circuits/src/noir/lib/facematch/src/android/token.nr` 的 `verify_integrity_token`】。所以 GitHub Release 或側載的 APK 也能產生這種證明，查驗結果標示「非 Play 安裝」；與 Play 版同簽章、同版本號的 APK 是否得到 `PLAY_RECOGNIZED` 未實測。沒有 Google Play 服務的環境（桌面、AOSP）拿不到權杖，改用第 5.6 節的替代電路。
 - iOS 版（P6）用 App Attest 的同一套電路，屆時再補。

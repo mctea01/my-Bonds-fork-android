@@ -553,23 +553,6 @@ pub fn zkpassport_facematch_nonce(request_json: String) -> Result<String, ZkErro
     }
 }
 
-/// The hash a verifier pins for a Play Integrity verification key: `key` is the point as base64 of x and y (64
-/// bytes); the answer is the field's hex, as the platform kind's `integrityKeyHash`.
-#[uniffi::export]
-pub fn zkpassport_integrity_key_hash(key: String) -> Result<String, ZkError> {
-    #[cfg(feature = "zkpdf")]
-    {
-        use base64::Engine;
-        let point = base64::engine::general_purpose::STANDARD.decode(key.trim()).unwrap_or_default();
-        zkpassport_verify::integrity_key_hash(&point).ok_or_else(|| ZkError::InvalidInput { reason: "integrity_key".into() })
-    }
-    #[cfg(not(feature = "zkpdf"))]
-    {
-        let _ = key;
-        Err(disabled())
-    }
-}
-
 /// The inputs of a FaceMatch circuit for a document. The request carries `kind` (`self`, `keyattest` or `platform`), the
 /// document and service fields of the proof session (`sod`, `dg1`, `dg2`, `salt`, `service_scope`,
 /// `service_subscope`, `current_date_timestamp`), `mode` and `app_id`; for `keyattest` also `chain` (base64 DER,

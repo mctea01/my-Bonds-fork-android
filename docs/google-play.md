@@ -86,7 +86,7 @@ zkPassport 的官方 Android 人臉比對電路要驗證 Google 對 Play Integri
 
 1. Play Console「受 Play 保護 > Play Integrity API」：連結一個 Google Cloud 專案（記下專案編號），並在該專案啟用 Play Integrity API。
 2. 同一頁「回應加密」的「傳統要求」選「管理及下載我的回應加密金鑰」，上傳自己的公開金鑰後下載加密的金鑰檔，解出**解密金鑰**（AES，base64）與**驗證金鑰**（EC P-256 公開金鑰，base64）。
-3. 三個值只放服務端的 secret：`DIW_PLAY_INTEGRITY_CLOUD_PROJECT`、`DIW_PLAY_INTEGRITY_DECRYPTION_KEY`、`DIW_PLAY_INTEGRITY_VERIFICATION_KEY`，並在 `DIW_FEATURES` 加上 `play-integrity`（服務端 README）。不貼到對話、不進 repo、不寫進 APK。
+3. 三個值只放服務端的 secret：`DIW_PLAY_INTEGRITY_CLOUD_PROJECT`、`DIW_PLAY_INTEGRITY_DECRYPTION_KEY`、`DIW_PLAY_INTEGRITY_VERIFICATION_KEY`，並在 `DIW_FEATURES` 加上 `play-integrity`（服務端 repo 的 `docs/configuration.md`；相容版原生程式庫也能用）。不貼到對話、不進 repo、不寫進 APK。
 4. 服務端 `/info` 會公布 `playIntegrity.appId` 與金鑰雜湊；本錢包的查驗端只接受這把金鑰下的證明。
 
 限制：傳統要求每個 App 執行個體每分鐘 5 次、每天 1 萬次（標準方案）；只有從 Google Play 安裝、裝置達到裝置完整性的版本會得到正式等級。
