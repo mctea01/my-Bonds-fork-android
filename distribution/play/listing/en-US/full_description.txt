@@ -4,6 +4,7 @@ Digital credentials
 - Receive credentials with OpenID4VCI 1.0 and earlier drafts: ISO mdoc, SD-JWT VC and W3C VC (including bbs-2023 selective disclosure)
 - Present with OpenID4VP 1.0, ISO/IEC 18013-5 proximity (NFC, Bluetooth, QR code) and the Digital Credentials API (requests from browsers and other apps)
 - Works with issuers and verifiers of the Taiwan Digital Wallet (TWDIW), Microsoft Entra Verified ID, the EUDI Wallet reference implementation, Multipaz and Bonds
+- Credentials and checks from the Ministry of Digital Affairs are not supported now; use the official app
 - Before you share anything, see who is asking, how far they are trusted, why, how risky the request is and which fields they get
 - Credential status is shown in the words of its specification
 

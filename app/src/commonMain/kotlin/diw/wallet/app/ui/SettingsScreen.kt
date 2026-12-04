@@ -2,6 +2,13 @@ package diw.wallet.app.ui
 
 import diw.wallet.app.res.*
 import diw.wallet.app.AppLanguage
+import diw.wallet.app.ThemeColor
+import diw.wallet.app.ThemeContrast
+import diw.wallet.app.ThemeMode
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import diw.wallet.app.KeyProtection
 import diw.wallet.app.res.Res
 import org.jetbrains.compose.resources.stringResource
@@ -81,10 +88,11 @@ private fun onOff(v: Boolean) = if (v) stringResource(Res.string.state_on) else 
 
 private val SettingsSection.icon: ImageVector
     get() = when (this) {
-        SettingsSection.SECURITY -> WalletIcons.Shield
+        SettingsSection.SECURITY -> WalletIcons.Wallet
         SettingsSection.CREDENTIALS -> WalletIcons.Card
         SettingsSection.DOCUMENTS -> WalletIcons.Document
         SettingsSection.TRUST -> WalletIcons.Organization
+        SettingsSection.ZK -> WalletIcons.Shield
         SettingsSection.INTEROP -> WalletIcons.Link
         SettingsSection.DEVELOPER -> WalletIcons.Phone
         SettingsSection.GENERAL -> WalletIcons.Settings
@@ -98,6 +106,7 @@ fun SettingsScreen(model: WalletModel) {
     val s by model.settingsFlow.collectAsState()
     val history by model.history.collectAsState()
     val lang by model.appLanguage.collectAsState()
+    val appearance by model.appearance.collectAsState()
     val reg by model.dcApiRegistration.collectAsState()
     val zkCapability by model.zk.capability.collectAsState()
     LaunchedEffect(Unit) { model.zk.probe() }
@@ -110,7 +119,6 @@ fun SettingsScreen(model: WalletModel) {
                 SettingsSection.SECURITY -> listOfNotNull(
                     model.backends.firstOrNull()?.let { stringResource(Res.string.settings_key_protection_prefix) + it.protection.label() },
                     stringResource(Res.string.settings_user_auth_prefix) + onOff(s.requireUserAuth),
-                    zkSummary(zkCapability),
                     stringResource(Res.string.settings_history_count, history.size),
                 ).joinToString("・")
                 SettingsSection.CREDENTIALS -> listOfNotNull(
@@ -129,11 +137,17 @@ fun SettingsScreen(model: WalletModel) {
                     stringResource(Res.string.settings_aatl_prefix) + onOff(s.aatlTrustList),
                     stringResource(Res.string.settings_eutl_prefix) + onOff(s.eutlTrustList),
                 ).joinToString("・")
+                SettingsSection.ZK -> zkSummary(zkCapability) + "・" + stringResource(
+                    Res.string.zk_part_hosts_text,
+                    if (s.zkVerifierUrl.isNotEmpty()) stringResource(Res.string.state_set) else stringResource(Res.string.state_not_set),
+                    if (s.zkProverUrl.isNotEmpty()) stringResource(Res.string.state_set) else stringResource(Res.string.state_not_set),
+                )
                 SettingsSection.INTEROP -> stringResource(Res.string.settings_twdiw_prefix) + onOff(model.legal.enabled(Integration.TWDIW)) +
                     stringResource(Res.string.settings_msvid_prefix) + onOff(model.legal.enabled(Integration.MS_VERIFIED_ID)) +
                     stringResource(Res.string.settings_provider_prefix) + if (s.walletProviderUrl.isNullOrBlank()) stringResource(Res.string.state_not_set) else stringResource(Res.string.state_set)
                 SettingsSection.DEVELOPER -> stringResource(Res.string.settings_test_server_prefix) + onOff(s.testEnvironment) + if (s.manualMobileMoicaSp) stringResource(Res.string.settings_manual_sp) else ""
-                SettingsSection.GENERAL -> stringResource(Res.string.settings_language_prefix) + languageName(AppLanguage.of(lang)) + stringResource(Res.string.settings_show_details_middle) + onOff(s.showDetails)
+                SettingsSection.GENERAL -> stringResource(Res.string.settings_theme_summary, themeColorName(effectiveColor(appearance.color)), themeModeName(appearance.mode)) +
+                    "・" + stringResource(Res.string.settings_language_prefix) + languageName(AppLanguage.of(lang)) + stringResource(Res.string.settings_show_details_middle) + onOff(s.showDetails)
                 SettingsSection.LEGAL -> legalSummary(model)
                 SettingsSection.ABOUT -> stringResource(Res.string.settings_version_prefix) + appVersion() + stringResource(Res.string.settings_about_summary)
             }
@@ -151,6 +165,7 @@ fun SettingsPageScreen(model: WalletModel, section: SettingsSection) {
             SettingsSection.CREDENTIALS -> CredentialsPage(model)
             SettingsSection.DOCUMENTS -> DocumentsPage(model)
             SettingsSection.TRUST -> TrustPage(model)
+            SettingsSection.ZK -> ZkSettingsHub(model)
             SettingsSection.INTEROP -> InteropPage(model)
             SettingsSection.DEVELOPER -> DeveloperPage(model)
             SettingsSection.GENERAL -> GeneralPage(model)
@@ -174,9 +189,6 @@ private fun SecurityPage(model: WalletModel) {
     Toggle(stringResource(Res.string.settings_user_auth), stringResource(Res.string.settings_user_auth_text), s.requireUserAuth) { v ->
         model.updateSettings { it.copy(requireUserAuth = v) }
     }
-    HorizontalDivider()
-    SectionTitle(stringResource(Res.string.settings_privacy))
-    ZkSettingsRow(model) { model.screen.value = Screen.ZkSettings }
     HorizontalDivider()
     SectionTitle(stringResource(Res.string.tab_history))
     Text(stringResource(Res.string.settings_history_text, history.size), style = MaterialTheme.typography.bodySmall)
@@ -320,6 +332,7 @@ private fun InteropPage(model: WalletModel) {
     if (!validProvider) Text(stringResource(Res.string.settings_provider_url_invalid), color = MaterialTheme.colorScheme.error)
     HorizontalDivider()
     SectionTitle(stringResource(Res.string.settings_twdiw))
+    Text(stringResource(Res.string.twdiw_unsupported_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
     OutlinedTextField(
         value = twdiwClientId,
         onValueChange = { twdiwClientId = it.trim() },
@@ -511,12 +524,108 @@ fun LanguageChooser(model: WalletModel) {
 @Composable
 private fun GeneralPage(model: WalletModel) {
     val s by model.settingsFlow.collectAsState()
+    AppearanceSection(model)
+    HorizontalDivider()
+    SectionTitle(stringResource(Res.string.settings_language))
     LanguageChooser(model)
     Text(stringResource(Res.string.settings_language_text), style = MaterialTheme.typography.bodySmall)
     HorizontalDivider()
+    SectionTitle(stringResource(Res.string.settings_display))
     Toggle(stringResource(Res.string.settings_show_details), stringResource(Res.string.settings_show_details_text), s.showDetails) { v ->
         model.updateSettings { it.copy(showDetails = v) }
     }
+}
+
+/** The name of a theme colour; "follow the system" says where the colours come from on this platform. */
+@Composable
+internal fun themeColorName(color: ThemeColor): String = stringResource(
+    when (color) {
+        ThemeColor.DYNAMIC -> when (SystemColors.kind) {
+            SystemColorKind.WALLPAPER -> Res.string.theme_color_wallpaper
+            SystemColorKind.ACCENT -> Res.string.theme_color_accent
+            SystemColorKind.NONE -> Res.string.theme_color_system
+        }
+        ThemeColor.INDIGO -> Res.string.theme_color_indigo
+        ThemeColor.BLUE -> Res.string.theme_color_blue
+        ThemeColor.TEAL -> Res.string.theme_color_teal
+        ThemeColor.PURPLE -> Res.string.theme_color_purple
+        ThemeColor.GRAPHITE -> Res.string.theme_color_graphite
+    },
+)
+
+@Composable
+internal fun themeModeName(mode: ThemeMode): String = stringResource(
+    when (mode) {
+        ThemeMode.SYSTEM -> Res.string.theme_mode_system
+        ThemeMode.LIGHT -> Res.string.theme_mode_light
+        ThemeMode.DARK -> Res.string.theme_mode_dark
+    },
+)
+
+@Composable
+private fun themeContrastName(contrast: ThemeContrast): String = stringResource(
+    when (contrast) {
+        ThemeContrast.STANDARD -> Res.string.theme_contrast_standard
+        ThemeContrast.MEDIUM -> Res.string.theme_contrast_medium
+        ThemeContrast.HIGH -> Res.string.theme_contrast_high
+    },
+)
+
+/**
+ * Light or dark, theme colour and contrast, applied at once to every window. Each colour chip shows the primary colour
+ * it gives in the current light or dark mode; following the system is a disabled chip with the reason where the
+ * platform has no system colours (docs/design/settings.md section 3).
+ */
+@Composable
+private fun AppearanceSection(model: WalletModel) {
+    val appearance by model.appearance.collectAsState()
+    val dark = isDark(appearance.mode)
+    val systemKind = SystemColors.kind
+    val systemScheme = if (systemKind == SystemColorKind.NONE) null else SystemColors.scheme(dark, appearance.contrast)
+    val shown = effectiveColor(appearance.color)
+    SectionTitle(stringResource(Res.string.settings_appearance))
+    Text(stringResource(Res.string.settings_theme_mode), style = MaterialTheme.typography.titleSmall)
+    WrapRow() {
+        ThemeMode.entries.forEach { m ->
+            FilterChip(selected = appearance.mode == m, onClick = { model.setAppearance { it.copy(mode = m) } }, label = { Text(themeModeName(m)) })
+        }
+    }
+    Text(stringResource(Res.string.settings_theme_color), style = MaterialTheme.typography.titleSmall)
+    WrapRow() {
+        ThemeColor.entries.forEach { c ->
+            val swatch = if (c == ThemeColor.DYNAMIC) systemScheme?.primary
+            else remember(c, dark, appearance.contrast) { presetColorScheme(c, dark, appearance.contrast).primary }
+            FilterChip(
+                selected = shown == c,
+                enabled = c != ThemeColor.DYNAMIC || systemKind != SystemColorKind.NONE,
+                onClick = { model.setAppearance { it.copy(color = c) } },
+                label = { Text(themeColorName(c)) },
+                leadingIcon = swatch?.let { color -> { Box(Modifier.size(18.dp).background(color, CircleShape)) } },
+            )
+        }
+    }
+    val colorNote = when {
+        systemKind == SystemColorKind.NONE -> stringResource(SystemColors.unavailableReason)
+        shown != ThemeColor.DYNAMIC -> null
+        systemKind == SystemColorKind.WALLPAPER -> stringResource(Res.string.theme_dynamic_wallpaper_text)
+        else -> stringResource(Res.string.theme_dynamic_accent_text)
+    }
+    colorNote?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+    // The system applies its own contrast setting to the wallpaper colours.
+    val contrastBySystem = shown == ThemeColor.DYNAMIC && systemKind == SystemColorKind.WALLPAPER
+    Text(stringResource(Res.string.settings_theme_contrast), style = MaterialTheme.typography.titleSmall)
+    WrapRow() {
+        ThemeContrast.entries.forEach { c ->
+            FilterChip(
+                selected = appearance.contrast == c,
+                enabled = !contrastBySystem,
+                onClick = { model.setAppearance { it.copy(contrast = c) } },
+                label = { Text(themeContrastName(c)) },
+            )
+        }
+    }
+    if (contrastBySystem) Text(stringResource(Res.string.theme_contrast_system), style = MaterialTheme.typography.bodySmall)
+    Text(stringResource(Res.string.settings_appearance_text), style = MaterialTheme.typography.bodySmall)
 }
 
 private const val SOURCE_URL = "https://github.com/mctea01/my-Bonds-fork-android"

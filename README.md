@@ -2,7 +2,7 @@
 
 跨平台的整合數位皮夾：在同一個 App 內持有與出示數位憑證、查驗他人的證件、保存並檢查簽章文件、以自然人憑證或遠端簽章服務簽署，並把文件轉成可出示的衍生憑證。
 
-以標準協議為核心（OpenID4VCI / OpenID4VP 1.0、SD-JWT VC、ISO mdoc），並相容台灣數位憑證皮夾（TWDIW）、Bonds、Microsoft Entra Verified ID 與 EUDI 參考實作。底層使用 [Multipaz](https://github.com/openwallet-foundation/multipaz)，介面以 Compose Multiplatform 撰寫（繁體中文、簡體中文與英文，可自行加入其他語言，見 [docs/guides/translation.md](docs/guides/translation.md)），目前提供 Android 與 Windows、Linux 桌面版，macOS 可用 jar 執行。
+以標準協議為核心（OpenID4VCI / OpenID4VP 1.0、SD-JWT VC、ISO mdoc），並相容台灣數位憑證皮夾（TWDIW）、Bonds、Microsoft Entra Verified ID 與 EUDI 參考實作。底層使用 [Multipaz](https://github.com/openwallet-foundation/multipaz)，介面以 Compose Multiplatform 撰寫（繁體中文、簡體中文與英文，可自行加入其他語言，見 [docs/guides/translation.md](docs/guides/translation.md)；淺色、深色與多種主題顏色，Android 12 以上可跟隨 Material You 桌布配色，電腦版可跟隨系統強調色），目前提供 Android 與 Windows、Linux 桌面版，macOS 可用 jar 執行。
 
 > 狀態：開發中，版本線 0.5。標準核心、相容 Profile、文件與簽章、零知識證明、驗證者透明與主動查驗（P1 到 P5）都已在 main；iOS（P6）尚未開始，多數功能還沒有完整的實機驗收。各功能做到哪裡、還缺什麼，見 [專案現況](docs/STATUS.md)。正式與測試環境在同一個 App 內，測試環境的結果一律標示為不具效力。
 
@@ -112,7 +112,7 @@
 
 由單一營運者集中提供的服務（數位憑證皮夾、Microsoft Verified ID、行動自然人憑證、MyData、zkPassport）各有專門聲明，首次使用前確認，不同意即停用該服務，其他功能不受影響；其餘相容處理常駐啟用。
 
-- **數位憑證皮夾（TWDIW）**：新版應用簽章格式與舊版領卡相容、發行端卡面與身分保證等級（IAL）、出示時更改憑證與知情同意書、卡片目錄、臨櫃離線條碼、信任清單與 Arbitrum 錨定。新版應用金鑰可在建置時合法提供，未提供時產生測試配對；官方平台是否接受本 App 的應用簽章還沒有驗收。
+- **數位憑證皮夾（TWDIW）**：新版應用簽章格式與舊版領卡相容、發行端卡面與身分保證等級（IAL）、出示時更改憑證與知情同意書、卡片目錄、臨櫃離線條碼、信任清單與 Arbitrum 錨定。新版應用金鑰可在建置時合法提供，未提供時產生測試配對；官方平台是否接受本 App 的應用簽章還沒有驗收。**注意**：由於數發部的系統更新而未公開實作細節，由數發部提供的憑證及驗證目前不支持使用；雖然有嘗試模擬部分內容，但不被系統接受，若有相關需求仍僅能使用官方 App。
 - **Bonds**：
   - 輪播 QR 與藍牙離線出示，以及作為查驗方（本 App 之間另可走區域網路與動態 QR）；
   - 年齡證明（OpenAC）的出示與查驗；
@@ -200,7 +200,7 @@ DIW_SCREENSHOTS=build/shots ./gradlew :app:desktopTest --tests '*uiScreenshots' 
 - [AGENTS.md](AGENTS.md)：開發規則、模組職責與實作要點。貢獻前請先閱讀。
 - [docs/README.md](docs/README.md)：所有文件的索引，標明哪些是現行文件、設計規格或歷史紀錄。
 - [發佈建置](docs/release.md)：發佈管道（穩定版與 nightly）、版本號、穩定版發佈 workflow 與簽章。
-- 設計規格：[零知識證明](docs/design/p4-zkp.md)、[電子護照與 zkPassport](docs/design/zkpassport.md)、[bbs-2023](docs/design/bbs-2023.md)、[OpenPGP](docs/design/openpgp.md)、[多語系](docs/design/i18n.md)。
+- 設計規格：[零知識證明](docs/design/p4-zkp.md)、[電子護照與 zkPassport](docs/design/zkpassport.md)、[bbs-2023](docs/design/bbs-2023.md)、[OpenPGP](docs/design/openpgp.md)、[多語系](docs/design/i18n.md)、[設定項目與規則](docs/design/settings.md)。
 
 ## 隱私
 

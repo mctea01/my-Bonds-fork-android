@@ -5,7 +5,6 @@ import diw.wallet.app.res.Res
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,8 +30,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,7 +53,8 @@ import androidx.compose.ui.unit.dp
 /**
  * Design tokens taken from the Bonds design system: an indigo accent for everything interactive (green, orange
  * and red are reserved for verdicts), the brand ink for identity only, and verdict colours used as a 0.14 alpha
- * background with a tinted symbol and plain text.
+ * background with a tinted symbol and plain text. The accent is the default theme colour ([bondsColorScheme]); the
+ * verdict colours stay the same in every theme (WalletTheme.kt).
  */
 object Tokens {
     val AccentLight = Color(0xFF4B4ED6)
@@ -67,26 +65,6 @@ object Tokens {
     val Fail = Color(0xFFFF3B30)
     val ContainerRadius = 16.dp
     val CardRadius = 12.dp
-}
-
-@Composable
-fun WalletTheme(content: @Composable () -> Unit) {
-    val colors = if (isSystemInDarkTheme()) {
-        darkColorScheme(
-            primary = Tokens.AccentDark,
-            onPrimary = Color(0xFF0B0B3B),
-            primaryContainer = Color(0xFF2B2C7A),
-            onPrimaryContainer = Color(0xFFE2E1FF),
-        )
-    } else {
-        lightColorScheme(
-            primary = Tokens.AccentLight,
-            onPrimary = Color.White,
-            primaryContainer = Color(0xFFE4E3FF),
-            onPrimaryContainer = Color(0xFF14146B),
-        )
-    }
-    MaterialTheme(colorScheme = colors, content = content)
 }
 
 /** Verdict of a check: pass, caution (partial, unverifiable, offline unknown) or fail. Partial never looks like pass. */

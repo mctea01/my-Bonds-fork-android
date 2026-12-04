@@ -494,7 +494,9 @@ class WalletModelE2eTest {
         screen("08e-custom-trust", Screen.CustomTrust)
         screen("08f-settings-about", Screen.SettingsPage(diw.wallet.app.SettingsSection.ABOUT))
         screen("08g-settings-security", Screen.SettingsPage(diw.wallet.app.SettingsSection.SECURITY))
-        screen("08h-zk-settings", Screen.ZkSettings, height = 1900)
+        screen("08h-zk-settings", Screen.SettingsPage(diw.wallet.app.SettingsSection.ZK))
+        screen("08h2-zk-hosts", Screen.ZkSettings(diw.wallet.app.ui.ZkPart.HOSTS), height = 1900)
+        screen("08j-settings-general", Screen.SettingsPage(diw.wallet.app.SettingsSection.GENERAL), height = 1400)
         shot("08i-zk-choice") {
             val readiness = ZkReadiness(
                 ZkProofKind.AGE, true, "可用記憶體偏低，仍可嘗試產生，或改用電腦版",
@@ -666,6 +668,21 @@ class WalletModelE2eTest {
         assertTrue(m.back())
         assertEquals(HomeTab.DOCUMENTS, m.tab.value)
         assertFalse(m.back())
+        // A page opened from several places returns to where it was opened, else to its own group.
+        m.screen.value = Screen.DocumentDetail(first.identifier)
+        m.screen.value = Screen.TrustAnchors
+        assertTrue(m.back())
+        assertEquals(Screen.DocumentDetail(first.identifier), m.screen.value)
+        m.screen.value = Screen.Home
+        m.screen.value = Screen.Settings
+        m.screen.value = Screen.SettingsPage(diw.wallet.app.SettingsSection.TRUST)
+        m.screen.value = Screen.TrustAnchors
+        assertTrue(m.back())
+        assertEquals(Screen.SettingsPage(diw.wallet.app.SettingsSection.TRUST), m.screen.value)
+        assertTrue(m.back())
+        assertEquals(Screen.Settings, m.screen.value)
+        assertTrue(m.back())
+        assertEquals(Screen.Home, m.screen.value)
 
         for (r in results.filterIsInstance<IssuanceResult.Issued>()) {
             val doc = r.document

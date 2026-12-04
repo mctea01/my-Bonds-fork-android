@@ -62,6 +62,7 @@ fun AddDocumentScreen(model: WalletModel) {
         }
         SectionTitle(stringResource(Res.string.catalog_government))
         Text(stringResource(Res.string.catalog_government_text), style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(Res.string.twdiw_unsupported_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         when {
             !model.legal.enabled(Integration.TWDIW) -> IntegrationOffRow(model, Integration.TWDIW, stringResource(Res.string.catalog_government))
             error != null -> InlineError(error!!) { model.taiwan.loadServices() }

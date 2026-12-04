@@ -268,15 +268,20 @@ data class WalletSettings(
  */
 enum class HomeTab { DOCUMENTS, FILES, USE, VERIFY, HISTORY }
 
-/** The groups of the settings screen, each on its own page. */
+/**
+ * The groups of the settings screen, each on its own page, in the order of the list: what the holder uses, then how
+ * the app looks, then the options for other services and developers, then the legal texts and the app itself
+ * (docs/design/settings.md).
+ */
 enum class SettingsSection(val title: org.jetbrains.compose.resources.StringResource) {
     SECURITY(Res.string.settings_section_security),
     CREDENTIALS(Res.string.settings_section_credentials),
     DOCUMENTS(Res.string.settings_section_documents),
     TRUST(Res.string.settings_section_trust),
+    ZK(Res.string.screen_zk_settings),
+    GENERAL(Res.string.settings_section_general),
     INTEROP(Res.string.settings_section_interop),
     DEVELOPER(Res.string.settings_section_developer),
-    GENERAL(Res.string.settings_section_general),
     LEGAL(Res.string.legal_settings_section),
     ABOUT(Res.string.settings_section_about),
 }
@@ -313,8 +318,8 @@ sealed class Screen {
     data object TrustAnchors : Screen()
     /** The user's own trust: imported roots and intermediates and trusted DIDs, opened from the trust settings. */
     data object CustomTrust : Screen()
-    /** Zero-knowledge proofs: device tier, engines and circuit assets, opened from the security settings. */
-    data object ZkSettings : Screen()
+    /** One page of the zero-knowledge settings group (device, circuit files, zkPassport, hosts, measurements). */
+    data class ZkSettings(val part: diw.wallet.app.ui.ZkPart) : Screen()
     /**
      * OpenPGP public keys and the user's trust in each, opened from the trust settings or from a file whose signer
      * is missing ([query] is then looked up at once and Back returns to [from]).
@@ -445,7 +450,8 @@ class PinRequest(val reason: String, val result: CompletableDeferred<String?>)
 class WalletModel(val platform: PlatformServices) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    val screen = MutableStateFlow<Screen>(Screen.Home)
+    /** The screen shown; every change also keeps the way back ([ScreenState.previous]). */
+    val screen = ScreenState()
     val tab = MutableStateFlow(HomeTab.DOCUMENTS)
     /** Interactions with issuers and verifiers, newest first. */
     val history = MutableStateFlow<List<HistoryEntry>>(emptyList())
@@ -573,6 +579,11 @@ class WalletModel(val platform: PlatformServices) {
 
     fun setAppLanguage(language: AppLanguage) = platform.languageStore.set(language)
 
+    /** Light or dark mode, theme colour and contrast (docs/design/settings.md section 3). */
+    val appearance: StateFlow<Appearance> get() = platform.appearanceStore.appearance
+
+    fun setAppearance(transform: (Appearance) -> Appearance) = platform.appearanceStore.set(transform(appearance.value))
+
     /** An interface string in the chosen language, for messages and other text made outside composition. */
     suspend fun text(resource: org.jetbrains.compose.resources.StringResource, vararg args: Any): String =
         platform.languageStore.text(resource, *args)
@@ -698,6 +709,8 @@ class WalletModel(val platform: PlatformServices) {
         if (s.aatlTrustList != old.aatlTrustList || s.eutlTrustList != old.eutlTrustList) trustLists.refreshDue()
         // A source of SP accounts for the mobile citizen certificate makes its statement due (LegalModel.usable).
         if (s.manualMobileMoicaSp != old.manualMobileMoicaSp) legal.refreshOffers()
+        // MyData PDFs that waited for a password open with the saved ID number now.
+        if (s.myDataIdNumber != old.myDataIdNumber || s.myDataBirthDate != old.myDataBirthDate) files.retryLockedPreviews()
         if (s.zkVerifierUrl != old.zkVerifierUrl) scope.launch { legal.checkServerOffers() }
         val t = storage.getTable(settingsTable)
         val bytes = DiwJson.encodeToString(WalletSettings.serializer(), s).encodeToByteString()
@@ -866,17 +879,19 @@ class WalletModel(val platform: PlatformServices) {
                 leaveDcApi()
                 screen.value = Screen.Home
             }
-            Screen.Settings -> screen.value = Screen.Home
-            is Screen.SettingsPage -> screen.value = Screen.Settings
+            // Pages opened from more than one place go back to where they were opened from; the fallback is only
+            // for a page shown without a way back (a link, a restored state).
+            Screen.Settings -> screen.value = screen.previous(Screen.Home)
+            is Screen.SettingsPage -> screen.value = screen.previous(Screen.Settings)
             Screen.AddDocument -> screen.value = Screen.Home
-            Screen.TrustList -> screen.value = Screen.SettingsPage(SettingsSection.TRUST)
-            Screen.TrustAnchors -> screen.value = Screen.SettingsPage(SettingsSection.TRUST)
-            Screen.KeyViewer -> screen.value = Screen.SettingsPage(SettingsSection.TRUST)
-            Screen.CustomTrust -> screen.value = Screen.SettingsPage(SettingsSection.TRUST)
-            Screen.ZkSettings -> screen.value = Screen.SettingsPage(SettingsSection.SECURITY)
+            Screen.TrustList -> screen.value = screen.previous(Screen.SettingsPage(SettingsSection.TRUST))
+            Screen.TrustAnchors -> screen.value = screen.previous(Screen.SettingsPage(SettingsSection.TRUST))
+            Screen.KeyViewer -> screen.value = screen.previous(Screen.SettingsPage(SettingsSection.TRUST))
+            Screen.CustomTrust -> screen.value = screen.previous(Screen.SettingsPage(SettingsSection.TRUST))
+            is Screen.ZkSettings -> screen.value = screen.previous(Screen.SettingsPage(SettingsSection.ZK))
             is Screen.OpenPgpKeys -> {
                 openPgp.dismissFound()
-                screen.value = s.from ?: Screen.SettingsPage(SettingsSection.TRUST)
+                screen.value = s.from ?: screen.previous(Screen.SettingsPage(SettingsSection.TRUST))
             }
             Screen.Offline -> {
                 val file = taiwan.zkTls.queryFile
@@ -900,7 +915,8 @@ class WalletModel(val platform: PlatformServices) {
                 showTab(HomeTab.VERIFY)
             }
             Screen.VerifierProfiles -> {
-                if (verifier.editing.value != null) verifier.editing.value = null else showTab(HomeTab.VERIFY)
+                if (verifier.editing.value != null) verifier.editing.value = null
+                else screen.previousOrNull()?.let { screen.value = it } ?: showTab(HomeTab.VERIFY)
             }
             is Screen.FileDetail -> showTab(HomeTab.FILES)
             is Screen.FileSign -> screen.value = Screen.FileDetail(s.fileId)
@@ -912,9 +928,9 @@ class WalletModel(val platform: PlatformServices) {
             Screen.PassportRead -> showTab(HomeTab.FILES)
             is Screen.Portal -> screen.value = Screen.DocumentSources
             is Screen.OfficialBundle -> screen.value = Screen.FileDetail(s.mainId)
-            is Screen.LegalText -> screen.value = Screen.SettingsPage(SettingsSection.LEGAL)
+            is Screen.LegalText -> screen.value = screen.previous(Screen.SettingsPage(SettingsSection.LEGAL))
             is Screen.IntegrationStatement ->
-                screen.value = if (s.pendingUri != null) Screen.Home else Screen.SettingsPage(SettingsSection.LEGAL)
+                screen.value = if (s.pendingUri != null) Screen.Home else screen.previous(Screen.SettingsPage(SettingsSection.LEGAL))
             Screen.ThirdPartyList, is Screen.ThirdPartyEntry, is Screen.ThirdPartyLicenseText, is Screen.ThirdPartyDocument ->
                 screen.value = diw.wallet.app.ui.thirdPartyBack(s)
         }

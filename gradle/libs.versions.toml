@@ -18,6 +18,8 @@ compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", v
 compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "composeMultiplatform" }
 compose-components-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "composeMultiplatform" }
 compose-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "composeMaterial3" }
+# Kotlin port of Google's Material Color Utilities: builds the theme presets and the desktop accent scheme.
+material-color-utilities = { module = "com.materialkolor:material-color-utilities", version = "6.1.0" }
 jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
 multipaz = { module = "org.multipaz:multipaz", version.ref = "multipaz" }
 multipaz-longfellow = { module = "org.multipaz:multipaz-longfellow", version.ref = "multipaz" }

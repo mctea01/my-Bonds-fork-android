@@ -104,6 +104,7 @@ class DesktopPlatform(
     private val dataDir: File,
     private val cipher: ValueCipher,
     override val languageStore: diw.wallet.app.AppLanguageStore,
+    override val appearanceStore: diw.wallet.app.AppearanceStore = DesktopAppearanceStore.shared,
     private val onRedirect: (String) -> Unit,
 ) : PlatformServices {
     override val platformName = "${System.getProperty("os.name")} ${System.getProperty("os.version")} (JVM ${System.getProperty("java.version")})"

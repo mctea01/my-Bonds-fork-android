@@ -1,6 +1,6 @@
 # 專案現況
 
-最後更新：2026-12-03（C2PA 外部資料（雲端資料、外部參照、連結資源、其他 hashed_ext_uri）與直播 `manifestUri` 依使用者要求下載並比對，下載套用 14.10.5.3 的安全措施；C2PA 簽署支援 P-384／P-521、ESP256／384／512 與 ML-DSA-44／65／87；C2PA 2.5 直播媒體（第 15 章）：BMFF／CMAF 串流的逐段 manifest、可驗證區段資訊（`emsg` 加 session key）與兩者並用的讀取、驗證與簽署；C2PA 2.5 新增的容器：HTML、TTML、結構化與非結構化文字、只附加文字（`c2pa.hash.segment` 檢查點鏈）、MIDI、Ogg、Parquet、ONNX、SafeTensors、BlockFact、WARC 的讀取、驗證與簽署；C2PA 2.5：驗證規則（宣告清單、遮蔽、動作、參照、外部資料結構）、新宣告（AI 揭露、環境永續、儲存庫收據、外部參照、連結資源完整性）的讀取與顯示、ESP 與 ML-DSA claim 簽章；Compose Multiplatform 與 Material3 1.13.0、TLSNotary v0.1.0-beta.1（CodeQL 目前只支援 Kotlin 2.4.30 以前的版本，Kotlin 維持 2.4.21，待 CodeQL 支援後再升 2.5）、zkPassport Rust 核心同步到上游 1aa9d00；zkPassport 人臉比對的平台完整性等級：官方 Android 電路以本 App 身分與服務端保存的 Play Integrity 金鑰產生與查驗；錢包自己當 CAWG 身分彙整服務，簽 C2PA 時可發 `cawg.identity_claims_aggregation`；C2PA 其他容器：GIF、TIFF／DNG、SVG、WAV、AVI、MP3、FLAC、JPEG XL、BMFF（MP4、MOV、HEIF、HEIC、AVIF）、PDF 與 ZIP／Office 的讀取與簽署，`c2pa.hash.boxes`、`c2pa.hash.bmff` 與 `c2pa.hash.collection.data` 的驗證與寫入，更新 manifest（含 BMFF update store）、`brob` 壓縮 manifest、多部分資產雜湊與 BMFF Merkle 樹（依規格以 `mdat` 建樹，c2pa-rs 的媒體時間解讀為回退）；加密的 request object：`request_uri_method=post` 時錢包以 `wallet_metadata.jwks` 登錄每次新產生的解密金鑰，並解開先簽後加密的 Nested JWT；關於頁第三方元件清單由建置產生；zkPDF 支援多頁文件；Google Play 商店資訊納入翻譯管理；main 到 PR #205）。
+最後更新：2026-12-04（主題配色：淺色、深色、跟隨系統，Android 12 以上的 Material You 桌布配色與桌面強調色（預設）、五種預設顏色與對比；設定分為十組，零知識證明獨立成組並分五頁，可從多處進入的頁面返回實際前一頁，設定項目整理在 `docs/design/settings.md`；MyData 登入頁自動填入改寫遮罩欄位的真正值，保存統一編號後自動重試打不開的 MyData 文件；TWDIW 加註由數發部提供的憑證及驗證目前不支持；C2PA 外部資料（雲端資料、外部參照、連結資源、其他 hashed_ext_uri）與直播 `manifestUri` 依使用者要求下載並比對，下載套用 14.10.5.3 的安全措施；C2PA 簽署支援 P-384／P-521、ESP256／384／512 與 ML-DSA-44／65／87；C2PA 2.5 直播媒體（第 15 章）：BMFF／CMAF 串流的逐段 manifest、可驗證區段資訊（`emsg` 加 session key）與兩者並用的讀取、驗證與簽署；C2PA 2.5 新增的容器：HTML、TTML、結構化與非結構化文字、只附加文字（`c2pa.hash.segment` 檢查點鏈）、MIDI、Ogg、Parquet、ONNX、SafeTensors、BlockFact、WARC 的讀取、驗證與簽署；C2PA 2.5：驗證規則（宣告清單、遮蔽、動作、參照、外部資料結構）、新宣告（AI 揭露、環境永續、儲存庫收據、外部參照、連結資源完整性）的讀取與顯示、ESP 與 ML-DSA claim 簽章；Compose Multiplatform 與 Material3 1.13.0、TLSNotary v0.1.0-beta.1（CodeQL 目前只支援 Kotlin 2.4.30 以前的版本，Kotlin 維持 2.4.21，待 CodeQL 支援後再升 2.5）、zkPassport Rust 核心同步到上游 1aa9d00；zkPassport 人臉比對的平台完整性等級：官方 Android 電路以本 App 身分與服務端保存的 Play Integrity 金鑰產生與查驗；錢包自己當 CAWG 身分彙整服務，簽 C2PA 時可發 `cawg.identity_claims_aggregation`；C2PA 其他容器：GIF、TIFF／DNG、SVG、WAV、AVI、MP3、FLAC、JPEG XL、BMFF（MP4、MOV、HEIF、HEIC、AVIF）、PDF 與 ZIP／Office 的讀取與簽署，`c2pa.hash.boxes`、`c2pa.hash.bmff` 與 `c2pa.hash.collection.data` 的驗證與寫入，更新 manifest（含 BMFF update store）、`brob` 壓縮 manifest、多部分資產雜湊與 BMFF Merkle 樹（依規格以 `mdat` 建樹，c2pa-rs 的媒體時間解讀為回退）；加密的 request object：`request_uri_method=post` 時錢包以 `wallet_metadata.jwks` 登錄每次新產生的解密金鑰，並解開先簽後加密的 Nested JWT；關於頁第三方元件清單由建置產生；zkPDF 支援多頁文件；Google Play 商店資訊納入翻譯管理；main 到 PR #206）。
 
 這一頁是專案狀態的唯一來源：各階段、各功能目前做到哪裡、還缺什麼、哪些等實機驗證。其他文件不再各自寫「目前狀態」，需要時連到這裡。
 
@@ -32,7 +32,7 @@ P4 之後合併的工作：
 |---|---|---|
 | 全專案 Review 後續（OpenID Federation、PIV、CSC 補全、C2PA、可見簽章、付款交易、交換檔、直接分享） | 完成，剩餘項目見第 4 節 | [review-followups.md](design/review-followups.md) |
 | OpenPGP 與 OpenPGP 卡 | 完成 | [openpgp.md](design/openpgp.md) |
-| TWDIW 新版應用簽章（1.0.14 格式） | 實作完成；官方平台是否接受未驗收 | [twdiw-application-signature.md](acceptance/twdiw-application-signature.md) |
+| TWDIW 新版應用簽章（1.0.14 格式） | 實作完成；數發部系統更新後未公開實作細節，模擬的內容不被系統接受，數發部提供的憑證及驗證目前不支持 | [twdiw-application-signature.md](acceptance/twdiw-application-signature.md) |
 | 法律聲明、首次啟動同意、專門聲明（PR #80）；首次啟動改為一頁勾選（2026-11-27，Play 測試回饋「要同意的內容太多」） | 完成；用戶協議與隱私權政策為唯一的必要勾選項，各專門聲明為預設不勾選的可選項，文件名稱點開看全文，各項附重點摘要與營運者官方說明連結；行動自然人憑證只在有可用 SP（內建、手動或服務端）時才詢問；未勾選的服務之後可在設定開啟 | [legal/README.md](legal/README.md) |
 | i18n：英文與繁體中文（PR #89）；簡體中文與新增語言的方法（PR #173） | 完成；簡體中文由繁體中文轉換（OpenCC），法律文件顯示繁體原文 | [i18n.md](design/i18n.md)、[translation.md](guides/translation.md) |
 | Google Play 上架準備（PR #84）；商店資訊翻譯與版本資訊（2026-11-27） | 封閉測試中（Google 群組 `test-soyokaze`、`my-diw-walllet`，回饋走 GitHub Issues），預計直接發布正式版；商店文字、版本資訊範本與截圖依語言放在 `distribution/play/listing`（zh-TW、en-US、zh-CN，簡體由 `i18n.py play-hans` 轉換，`LocalizationTest` 檢查字數）；版本資訊與 GitHub Release 的變更清單相同（每語言 500 字內）；`google-play.yml` 改用 `tools/play-store.py`（可勾選寫入商店資訊，同版本重跑只更新版本資訊；寫商店資訊時服務帳戶需有「管理商店資訊」權限）；實際上架進度以 Play Console 為準 | [google-play.md](google-play.md) |
@@ -74,7 +74,7 @@ P4 之後合併的工作：
 
 | Profile | 狀態 | 備註 |
 |---|---|---|
-| TWDIW（數位憑證皮夾） | 可用；需同意專門聲明 | 舊版發證端可領卡；新版夥伴卡平台（moda.wallet.gov.tw）是否接受本 App 的應用簽章未驗收 |
+| TWDIW（數位憑證皮夾） | 部分；需同意專門聲明 | 由於數發部的系統更新而未公開實作細節，由數發部提供的憑證及驗證目前不支持使用；雖然有嘗試模擬部分內容，但不被系統接受，若有相關需求仍僅能使用官方 App（App 內的互通設定、政府皮夾卡片與臨櫃出示都有加註）。舊版發證端可領卡；新版夥伴卡平台（moda.wallet.gov.tw）不接受本 App 的應用簽章 |
 | Bonds（離線出示、查驗、身分證卡、年齡證明） | 可用 | |
 | Microsoft Entra Verified ID | 可用；需同意專門聲明 | |
 | EUDI 參考實作、OpenID4VCI 草案 11／13 | 可用 | |
@@ -94,7 +94,7 @@ P4 之後合併的工作：
 | 公文交換收發 | 停用列 | 需要機關的公文電子交換帳號與憑證 |
 | 衍生憑證（SD-JWT VC、vc+moica）、Bonds 身分證卡 | 可用 | 身分證卡可用自然人憑證卡或行動自然人憑證（經服務端、內建或自填的 SP 帳號）簽署；行動自然人憑證未以真實 SP 帳號驗收 |
 | 電子護照（BAC、PACE、被動驗證）、護照衍生憑證、Photo ID mdoc | 可用 | 尚未以實體護照完整驗收 |
-| 取件入口（MyData、MyDoc、移民署、稅務入口網等） | 可用 | 桌面版以外部瀏覽器開啟 |
+| 取件入口（MyData、MyDoc、移民署、稅務入口網等） | 可用 | 桌面版以外部瀏覽器開啟；MyData 登入頁自動填入身分證統一編號與出生日期（略過誘餌欄位，寫入遮罩欄位的真正值並模擬輸入事件），以 Playwright 對真實頁面驗證、未在手機實測；保存統一編號後自動重試打不開的 MyData 文件，也試出生日期 |
 
 ### 3.4 零知識證明
 
@@ -118,6 +118,15 @@ P4 之後合併的工作：
 | Linux ARM64 | 沒有安裝檔與 CI | 原生函式庫可交叉建置；Linux 的 Barretenberg 改用 clang 編譯（GCC 版對 P-256 簽章電路算出不同的驗證金鑰）後，ARM64 交叉建置尚未重新驗證 |
 | iOS | 未開始（P6） | |
 
+### 3.6 介面
+
+| 功能 | 狀態 | 備註 |
+|---|---|---|
+| 主題：淺色、深色、跟隨系統；預設顏色（靛藍、藍、青綠、紫、石墨）與三種對比 | 可用 | 預設跟隨系統，可改回 Bonds 靛藍；判定色不隨主題改變；見 [settings.md](design/settings.md#3-外觀與語言) |
+| 主題顏色跟隨系統 | 可用 | Android 12 以上用桌布配色（Material You）；Windows、macOS、GNOME、KDE 讀系統強調色；讀不到時選項停用並說明原因；Android 版只經 CI 編譯，未在手機實測 |
+| 設定分組與返回 | 可用 | 十組，零知識證明分五頁；能從多處進入的頁面返回實際前一頁（`ScreenState`）；見 [settings.md](design/settings.md) |
+| 介面語言 | 可用 | 繁體中文、簡體中文、英文，可加入其他語言 |
+
 ## 4. 未完成與待決定
 
 | 項目 | 說明 | 等待 |
@@ -125,7 +134,7 @@ P4 之後合併的工作：
 | P6 iOS | | 排程 |
 | Windows 程式碼簽章 | `tools/windows-sign.ps1` 在本機以 YubiKey（或 `-SignCommand` 的 jsign 等命令）簽署 MSI、其中的程式與 jar 內的零知識原生程式庫（改寫 `.sha256`），或實驗原生版，並傳回 Release；2026-11-21 使用者在 Windows 實跑：exe、dll 簽章成功，以 WiX 7 重建 MSI 時的 WIX0091 已由 PR #165 修正；2026-11-27 簽署改為列舉資料夾與子資料夾內所有 .exe、.dll（原生版的 `bin\jawt.dll`），簽完確認沒有遺漏，否則失敗 | 使用者重跑確認 MSI 能產生、安裝與零知識功能正常，見 [release.md](release.md#windows-程式碼簽章) |
 | Release 附上原生桌面版 | `release` 工作打包 `desktop-native` 的 Windows 與 Linux 執行檔附到 nightly 與穩定版，下載指引列在「實驗版」，README 與使用教程補上解壓與執行步驟；改過的 `github-actions-ci.yml` 已由使用者貼上（PR #168） | 合併後確認下一次 nightly 有這兩個檔案 |
-| TWDIW 新版夥伴卡 | 應用簽章格式已照 1.0.14 實作（appHash 為 `tw.gov.moda.diw`，簽章金鑰是本錢包自己的應用配對），官方平台准入與端到端領卡沒有驗收 | 合法的應用金鑰或官方契約 |
+| TWDIW 新版夥伴卡與數發部驗證 | 應用簽章格式已照 1.0.14 實作（appHash 為 `tw.gov.moda.diw`，簽章金鑰是本錢包自己的應用配對）；數發部系統更新後未公開實作細節，模擬部分內容仍不被系統接受，數發部提供的憑證及驗證目前不支持，App 與文件已加註請使用官方 App | 數發部公開實作細節、合法的應用金鑰或官方契約 |
 | P4 驗收文件 | P4 沒有寫獨立的驗收文件，結果記在 [p4-work-packages.md](design/p4-work-packages.md) 第 2.1 節與 [p4-benchmarks.md](research/p4-benchmarks.md) | 視需要補 |
 | zkPDF 手機效能 | 一次實測在 611 秒逾時、峰值約 2.5 GB；完整時間未量到 | 實機量測（可選） |
 | zkPassport 官方人臉比對電路與加鹽唯一識別碼 | 以 zkPassport 的 App 身分產生證明不做；官方 Android 電路以本 App 身分與本專案 Play Integrity 金鑰產生的「平台完整性」證明已實作（只有本錢包查驗端接受，金鑰值只放服務端 secret）。本專案 OPRF 的服務端已實作，FaceMatch 授權未接 | 使用者在 Play Console 下載回應加密金鑰並設定服務端 secret；實機驗證 |

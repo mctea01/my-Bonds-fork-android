@@ -36,7 +36,9 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import diw.wallet.app.ServerStrings
+import diw.wallet.app.Screen
 import diw.wallet.app.WalletModel
+import org.jetbrains.compose.resources.StringResource
 import diw.wallet.app.ZkJobPhase
 import diw.wallet.app.ZkMeasurement
 import diw.wallet.core.zk.ZkAsset
@@ -79,18 +81,124 @@ private val ZkAssetStatus.title: String
         ZkAssetStatus.CORRUPT -> stringResource(Res.string.zk_asset_corrupt)
     }
 
+/** The pages of the zero-knowledge settings group, each opened from the group's page ([ZkSettingsHub]). */
+enum class ZkPart(val title: StringResource) {
+    DEVICE(Res.string.zk_part_device),
+    ASSETS(Res.string.zk_part_assets),
+    PASSPORT(Res.string.zkp_settings_title),
+    HOSTS(Res.string.zk_part_hosts),
+    MEASUREMENTS(Res.string.zk_measurements),
+}
+
 /**
- * Zero-knowledge proofs in the security settings: the device tier and why, each engine and whether it is in this
- * build, the circuit assets with their sizes (downloaded only after the user agrees to the size, deletable), and the
- * self-hosted prover, which opens with zkPDF.
+ * The zero-knowledge settings group: what proofs are, then one row per page with how it stands now. Splitting it keeps
+ * each page short; most people only look at the device and the circuit files.
  */
 @Composable
-fun ZkSettingsScreen(model: WalletModel) {
+fun ZkSettingsHub(model: WalletModel) {
+    val zk = model.zk
+    val capability by zk.capability.collectAsState()
+    val statuses by zk.assetStatus.collectAsState()
+    val settings by model.settingsFlow.collectAsState()
+    val measurements by zk.measurements.collectAsState()
+    LaunchedEffect(Unit) { zk.refresh() }
+    Text(stringResource(Res.string.zk_intro_1) + stringResource(Res.string.zk_intro_2), style = MaterialTheme.typography.bodySmall)
+    val tier = capability?.let { stringResource(Res.string.zk_row_tier, it.tier.name) } ?: stringResource(Res.string.zk_row_unknown)
+    ActionRow(WalletIcons.Phone, stringResource(ZkPart.DEVICE.title), tier + stringResource(Res.string.zk_part_device_text)) {
+        model.screen.value = Screen.ZkSettings(ZkPart.DEVICE)
+    }
+    val ready = zk.catalog.count { statuses[it.id] == ZkAssetStatus.READY }
+    ActionRow(WalletIcons.Document, stringResource(ZkPart.ASSETS.title), stringResource(Res.string.zk_part_assets_text, ready, zk.catalog.size)) {
+        model.screen.value = Screen.ZkSettings(ZkPart.ASSETS)
+    }
+    ActionRow(WalletIcons.Person, stringResource(ZkPart.PASSPORT.title), stringResource(Res.string.zk_part_passport_text)) {
+        model.screen.value = Screen.ZkSettings(ZkPart.PASSPORT)
+    }
+    val configured = stringResource(Res.string.state_set)
+    val notSet = stringResource(Res.string.state_not_set)
+    ActionRow(
+        WalletIcons.Link, stringResource(ZkPart.HOSTS.title),
+        stringResource(Res.string.zk_part_hosts_text, if (settings.zkVerifierUrl.isNotEmpty()) configured else notSet, if (settings.zkProverUrl.isNotEmpty()) configured else notSet),
+    ) { model.screen.value = Screen.ZkSettings(ZkPart.HOSTS) }
+    ActionRow(WalletIcons.Info, stringResource(ZkPart.MEASUREMENTS.title), stringResource(Res.string.zk_part_measurements_text, measurements.size)) {
+        model.screen.value = Screen.ZkSettings(ZkPart.MEASUREMENTS)
+    }
+}
+
+/**
+ * One page of the zero-knowledge settings. Every page reads the device again, as the single page did, since a page
+ * can open directly (a shared server link opens the hosts page) and what it shows depends on the device.
+ */
+@Composable
+fun ZkSettingsScreen(model: WalletModel, part: ZkPart) {
+    LaunchedEffect(Unit) { model.zk.refresh() }
+    ScreenColumn(spacing = 14.dp) {
+        when (part) {
+            ZkPart.DEVICE -> ZkDevicePage(model)
+            ZkPart.ASSETS -> ZkAssetsPage(model)
+            ZkPart.PASSPORT -> ZkPassportSettingsSection(model)
+            ZkPart.HOSTS -> ZkHostsPage(model)
+            ZkPart.MEASUREMENTS -> MeasurementSection(model)
+        }
+    }
+}
+
+/** The device tier and why, and each engine and whether it is in this build. */
+@Composable
+private fun ZkDevicePage(model: WalletModel) {
     val zk = model.zk
     val capability by zk.capability.collectAsState()
     val native by zk.native.collectAsState()
     val problem by zk.nativeProblem.collectAsState()
     val info by zk.platformInfo.collectAsState()
+    val refreshing by zk.refreshing.collectAsState()
+    LaunchedEffect(Unit) { zk.refresh() }
+    SectionTitle(stringResource(Res.string.zk_this_device))
+    val cap = capability
+    if (cap == null) Text(if (refreshing) stringResource(Res.string.zk_assessing) else stringResource(Res.string.zk_not_assessed), style = MaterialTheme.typography.bodyMedium)
+    else {
+        Text(cap.tier.title, style = MaterialTheme.typography.titleSmall)
+        info?.let { i ->
+            Text(
+                stringResource(Res.string.zk_device_info, i.abi, i.totalRamMb, i.availableRamMb, i.freeDiskMb),
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        Text(stringResource(Res.string.zk_tier_note),
+            style = MaterialTheme.typography.bodySmall)
+    }
+    problem?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+
+    HorizontalDivider()
+    SectionTitle(stringResource(Res.string.zk_engines))
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        native?.version?.takeIf { it.isNotEmpty() }?.let { Text(stringResource(Res.string.zk_native_version, it), style = MaterialTheme.typography.bodySmall) }
+        ZkBackend.entries.forEach { backend ->
+            val available = cap != null && backend in cap.backends
+            val reason = cap?.reasons?.get(backend)
+            Column {
+                Text(backend.title, style = MaterialTheme.typography.titleSmall)
+                Text(
+                    when {
+                        cap == null -> stringResource(Res.string.zk_not_assessed)
+                        available && reason == null -> stringResource(Res.string.zk_engine_ok)
+                        available -> stringResource(Res.string.zk_engine_reason, reason.toString())
+                        else -> reason ?: stringResource(Res.string.zk_engine_missing)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The circuit files with their sizes (downloaded only after the user agrees to the size, deletable) and the signed
+ * page templates.
+ */
+@Composable
+private fun ZkAssetsPage(model: WalletModel) {
+    val zk = model.zk
     val statuses by zk.assetStatus.collectAsState()
     val downloads by zk.downloads.collectAsState()
     val refreshing by zk.refreshing.collectAsState()
@@ -98,119 +206,57 @@ fun ZkSettingsScreen(model: WalletModel) {
     var confirmDownload by remember { mutableStateOf<List<ZkAsset>?>(null) }
     var confirmDelete by remember { mutableStateOf<List<ZkAsset>?>(null) }
     LaunchedEffect(Unit) { zk.refresh() }
-
-    ScreenColumn(spacing = 14.dp) {
+    SectionTitle(stringResource(Res.string.zk_circuits))
+    if (zk.catalog.isEmpty()) Text(stringResource(Res.string.zk_no_manifest), style = MaterialTheme.typography.bodySmall)
+    zk.catalog.groupBy { it.backend }.forEach { (backend, assets) ->
+        val installed = assets.filter { statuses[it.id] == ZkAssetStatus.READY }
+        val missing = assets - installed.toSet()
+        val active = assets.mapNotNull { downloads[it.id]?.takeIf { d -> d.error == null } }
+        val busy = active.isNotEmpty()
+        Text(backend.title, style = MaterialTheme.typography.titleSmall)
         Text(
-            stringResource(Res.string.zk_intro_1) +
-                stringResource(Res.string.zk_intro_2),
+            stringResource(Res.string.zk_installed, installed.size, assets.size, sizeText(installed.sumOf { it.installedBytes })) +
+                if (missing.isNotEmpty()) stringResource(Res.string.zk_to_download, sizeText(missing.sumOf { it.gzipBytes })) else "",
             style = MaterialTheme.typography.bodySmall,
         )
-        SectionTitle(stringResource(Res.string.zk_this_device))
-        val cap = capability
-        if (cap == null) Text(if (refreshing) stringResource(Res.string.zk_assessing) else stringResource(Res.string.zk_not_assessed), style = MaterialTheme.typography.bodyMedium)
-        else {
-            Text(cap.tier.title, style = MaterialTheme.typography.titleSmall)
-            info?.let { i ->
-                Text(
-                    stringResource(Res.string.zk_device_info, i.abi, i.totalRamMb, i.availableRamMb, i.freeDiskMb),
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-            Text(stringResource(Res.string.zk_tier_note),
-                style = MaterialTheme.typography.bodySmall)
+        // The whole backend's progress stays visible while the file list is collapsed.
+        if (busy) {
+            val total = active.sumOf { it.total }
+            LinearProgressIndicator(
+                progress = { if (total <= 0) 0f else active.sumOf { it.received }.toFloat() / total },
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
-        problem?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
-
-        HorizontalDivider()
-        CollapsibleSection(stringResource(Res.string.zk_engines), cap?.backends?.size, key = "zk-engines") {
-            native?.version?.takeIf { it.isNotEmpty() }?.let { Text(stringResource(Res.string.zk_native_version, it), style = MaterialTheme.typography.bodySmall) }
-            ZkBackend.entries.forEach { backend ->
-                val available = cap != null && backend in cap.backends
-                val reason = cap?.reasons?.get(backend)
-                Column {
-                    Text(backend.title, style = MaterialTheme.typography.titleSmall)
+        assets.mapNotNull { downloads[it.id]?.error }.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+        WrapRow() {
+            if (busy) OutlinedButton(onClick = { zk.cancelDownload() }) { Text(stringResource(Res.string.zk_stop_download)) }
+            else if (missing.isNotEmpty()) OutlinedButton(onClick = { confirmDownload = missing }) { Text(stringResource(Res.string.action_download)) }
+            if (installed.isNotEmpty() && !busy) OutlinedButton(onClick = { confirmDelete = installed }) { Text(stringResource(Res.string.action_delete)) }
+        }
+        CollapsibleSection(stringResource(Res.string.zk_asset_list), assets.size, key = "zk-assets-${backend.name}") {
+            assets.forEach { asset ->
+                val download = downloads[asset.id]
+                Column(Modifier.fillMaxWidth().padding(start = 8.dp)) {
                     Text(
-                        when {
-                            cap == null -> stringResource(Res.string.zk_not_assessed)
-                            available && reason == null -> stringResource(Res.string.zk_engine_ok)
-                            available -> stringResource(Res.string.zk_engine_reason, reason.toString())
-                            else -> reason ?: stringResource(Res.string.zk_engine_missing)
-                        },
+                        stringResource(Res.string.zk_asset_line, asset.id, if ("verifier" in asset.role) stringResource(Res.string.zk_role_prove_verify) else stringResource(Res.string.zk_role_prove), sizeText(asset.installedBytes)) +
+                            (statuses[asset.id]?.title ?: if (refreshing) stringResource(Res.string.zk_checking) else stringResource(Res.string.zk_unchecked)),
                         style = MaterialTheme.typography.bodySmall,
                     )
-                }
-            }
-        }
-
-        HorizontalDivider()
-        SectionTitle(stringResource(Res.string.zk_circuits))
-        if (zk.catalog.isEmpty()) Text(stringResource(Res.string.zk_no_manifest), style = MaterialTheme.typography.bodySmall)
-        zk.catalog.groupBy { it.backend }.forEach { (backend, assets) ->
-            val installed = assets.filter { statuses[it.id] == ZkAssetStatus.READY }
-            val missing = assets - installed.toSet()
-            val active = assets.mapNotNull { downloads[it.id]?.takeIf { d -> d.error == null } }
-            val busy = active.isNotEmpty()
-            Text(backend.title, style = MaterialTheme.typography.titleSmall)
-            Text(
-                stringResource(Res.string.zk_installed, installed.size, assets.size, sizeText(installed.sumOf { it.installedBytes })) +
-                    if (missing.isNotEmpty()) stringResource(Res.string.zk_to_download, sizeText(missing.sumOf { it.gzipBytes })) else "",
-                style = MaterialTheme.typography.bodySmall,
-            )
-            // The whole backend's progress stays visible while the file list is collapsed.
-            if (busy) {
-                val total = active.sumOf { it.total }
-                LinearProgressIndicator(
-                    progress = { if (total <= 0) 0f else active.sumOf { it.received }.toFloat() / total },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            assets.mapNotNull { downloads[it.id]?.error }.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
-            WrapRow() {
-                if (busy) OutlinedButton(onClick = { zk.cancelDownload() }) { Text(stringResource(Res.string.zk_stop_download)) }
-                else if (missing.isNotEmpty()) OutlinedButton(onClick = { confirmDownload = missing }) { Text(stringResource(Res.string.action_download)) }
-                if (installed.isNotEmpty() && !busy) OutlinedButton(onClick = { confirmDelete = installed }) { Text(stringResource(Res.string.action_delete)) }
-            }
-            CollapsibleSection(stringResource(Res.string.zk_asset_list), assets.size, key = "zk-assets-${backend.name}") {
-                assets.forEach { asset ->
-                    val download = downloads[asset.id]
-                    Column(Modifier.fillMaxWidth().padding(start = 8.dp)) {
-                        Text(
-                            stringResource(Res.string.zk_asset_line, asset.id, if ("verifier" in asset.role) stringResource(Res.string.zk_role_prove_verify) else stringResource(Res.string.zk_role_prove), sizeText(asset.installedBytes)) +
-                                (statuses[asset.id]?.title ?: if (refreshing) stringResource(Res.string.zk_checking) else stringResource(Res.string.zk_unchecked)),
-                            style = MaterialTheme.typography.bodySmall,
+                    if (download != null && download.error == null) {
+                        LinearProgressIndicator(
+                            progress = { if (download.total <= 0) 0f else download.received.toFloat() / download.total },
+                            modifier = Modifier.fillMaxWidth(),
                         )
-                        if (download != null && download.error == null) {
-                            LinearProgressIndicator(
-                                progress = { if (download.total <= 0) 0f else download.received.toFloat() / download.total },
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
                     }
                 }
             }
         }
-        OutlinedButton(onClick = { zk.refresh() }, enabled = !refreshing) { Text(if (refreshing) stringResource(Res.string.zk_checking_dots) else stringResource(Res.string.zk_check_again)) }
-
-        HorizontalDivider()
-        SectionTitle(stringResource(Res.string.zkp_settings_title))
-        ZkPassportSettingsSection(model)
-
-        HorizontalDivider()
-        CollapsibleSection(stringResource(Res.string.zk_templates), key = "zk-templates") { ZkTemplatesSection(model) }
-
-        // Hosts the user runs: most people configure none of them, so they stay folded away under one heading.
-        HorizontalDivider()
-        val settings by model.settingsFlow.collectAsState()
-        val configured = stringResource(Res.string.zk_configured)
-        SectionTitle(stringResource(Res.string.zk_advanced))
-        Text(stringResource(Res.string.zk_advanced_text), style = MaterialTheme.typography.bodySmall)
-        CollapsibleSection(stringResource(Res.string.zk_server) + if (settings.zkVerifierUrl.isNotEmpty()) configured else "", key = "zk-server") { ServerSection(model) }
-        CollapsibleSection(stringResource(Res.string.zk_self_host) + if (settings.zkProverUrl.isNotEmpty()) configured else "", key = "zk-prover") { ProverSection(model) }
-        if (info?.isDesktop == true) {
-            CollapsibleSection(stringResource(Res.string.zk_phone_requests), key = "zk-phone") { PhoneRequestSection(model) }
-        }
-        CollapsibleSection(stringResource(Res.string.zk_measurements), key = "zk-measurements") { MeasurementSection(model) }
     }
+    OutlinedButton(onClick = { zk.refresh() }, enabled = !refreshing) { Text(if (refreshing) stringResource(Res.string.zk_checking_dots) else stringResource(Res.string.zk_check_again)) }
+
+    HorizontalDivider()
+    SectionTitle(stringResource(Res.string.zk_templates))
+    ZkTemplatesSection(model)
 
     confirmDownload?.let { assets ->
         AlertDialog(
@@ -239,6 +285,23 @@ fun ZkSettingsScreen(model: WalletModel) {
             },
             dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text(stringResource(Res.string.action_cancel)) } },
         )
+    }
+}
+
+/** Hosts the user runs: most people configure none of them. */
+@Composable
+private fun ZkHostsPage(model: WalletModel) {
+    val info by model.zk.platformInfo.collectAsState()
+    Text(stringResource(Res.string.zk_advanced_text), style = MaterialTheme.typography.bodySmall)
+    SectionTitle(stringResource(Res.string.zk_server))
+    ServerSection(model)
+    HorizontalDivider()
+    SectionTitle(stringResource(Res.string.zk_self_host))
+    ProverSection(model)
+    if (info?.isDesktop == true) {
+        HorizontalDivider()
+        SectionTitle(stringResource(Res.string.zk_phone_requests))
+        PhoneRequestSection(model)
     }
 }
 
@@ -277,20 +340,6 @@ private fun ZkTemplatesSection(model: WalletModel) {
         }
         OutlinedButton(onClick = { model.zkTemplates.clearTestPages() }) { Text(stringResource(Res.string.zk_clear_test)) }
     }
-}
-
-/** The proofs' row on the security page. */
-@Composable
-internal fun ZkSettingsRow(model: WalletModel, onOpen: () -> Unit) {
-    val capability by model.zk.capability.collectAsState()
-    val tier = capability?.let { org.jetbrains.compose.resources.stringResource(diw.wallet.app.res.Res.string.zk_row_tier, it.tier.name) }
-        ?: org.jetbrains.compose.resources.stringResource(diw.wallet.app.res.Res.string.zk_row_unknown)
-    ActionRow(
-        WalletIcons.Shield,
-        org.jetbrains.compose.resources.stringResource(diw.wallet.app.res.Res.string.screen_zk_settings),
-        tier + org.jetbrains.compose.resources.stringResource(diw.wallet.app.res.Res.string.zk_row_assets),
-        onClick = onOpen,
-    )
 }
 
 /**

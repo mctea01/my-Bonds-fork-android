@@ -219,6 +219,7 @@ fun UseTab(model: WalletModel, scan: ScanActions) {
         ) { scan.primary() }
         SectionTitle(stringResource(Res.string.use_counter))
         Text(stringResource(Res.string.use_counter_text), style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(Res.string.twdiw_unsupported_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         when {
             !model.legal.enabled(diw.wallet.app.legal.Integration.TWDIW) -> IntegrationOffRow(model, diw.wallet.app.legal.Integration.TWDIW, stringResource(Res.string.use_counter_services))
             error != null -> InlineError(error!!) { model.taiwan.loadServices() }
