@@ -131,17 +131,13 @@
 
 每個 Release 頁最上方都有「下載哪個檔案」的對照表，依手機或電腦選一個檔案即可。支援 Android 10 以上（零知識證明需要 64 位元裝置）、Windows 10 以上、Linux x86_64（AppImage）；macOS（Apple 晶片）與其他系統可用 Java 21 執行 jar。Windows 與 Linux 另有不需要 Java 的實驗版原生執行檔（壓縮檔，解壓即可執行）。安裝步驟見[使用教程](docs/guides/user-guide.md#1-安裝)；版本號與發佈流程見 [docs/release.md](docs/release.md)。
 
-<!-- Google Play 測試期間的說明：正式上架後刪除從這裡到 end 標記的整段，只保留上面的 Google Play 入口。 -->
 ### Google Play 測試
 
-App 在 Google Play 還在測試階段，只有測試人員可以安裝：
+App 在 Google Play 已經進入正式版，所有人都可以取得，公開測試(beta)版本為nightly版本上傳
 
-1. 用手機上的 Google 帳號加入任一個測試群組：[test-soyokaze](https://groups.google.com/g/test-soyokaze)（`test-soyokaze@googlegroups.com`）或 [my-diw-walllet](https://groups.google.com/g/my-diw-walllet)（`my-diw-walllet@googlegroups.com`）。
-2. 用同一個帳號打開[測試人員加入頁](https://play.google.com/apps/testing/diw.wallet.app)，按「成為測試人員」。
-3. 回到 [Play 商店頁](https://play.google.com/store/apps/details?id=diw.wallet.app)安裝。加入後可能要幾分鐘才看得到。
+非常感謝封閉測試互助環 [test-soyokaze](https://groups.google.com/g/test-soyokaze)（`test-soyokaze@googlegroups.com`) 如果由我自行尋找測試人員，可能現在都人數不足，非常感謝其中協助測試的人員。
 
-問題與建議請到 [GitHub Issues](https://github.com/mctea01/my-Bonds-fork-android/issues) 回報，Play 商店頁的測試人員意見回饋也會連到這裡。
-<!-- end：Google Play 測試期間的說明 -->
+若您有意願發布應用於Google Play，非常建議您加入該群組，並發布測試
 
 ## 建置與測試
 
