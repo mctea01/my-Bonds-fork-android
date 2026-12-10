@@ -420,7 +420,7 @@ Android 電路沒有檢查的項目（都交給 Play Integrity 的判定）：�
 
 - 版本來源是鏈上的電路註冊表（根註冊表第 2 號），不是 zkPassport 的網站。持有端讀 `latestRoot(2)`，以 `https://circuits2.zkpassport.id/<mainnet|testnet>/by-root/<根>/manifest.json` 取得該根的 manifest，原生 `zkpassport_circuit_root` 重算的樹根必須等於鏈上的根，才採用 manifest 裡的版本（`ZkPassportRegistry.latestCircuitVersion`）。之後的流程與固定版本相同：每個電路的驗證金鑰在本機導出並對 manifest 葉核對，不在註冊表內的電路不會執行。
 - 採用條件：版本格式為 `主.次.修訂`、不低於 0.22.0（bb v6，`ZkPassport.provable`），且這個 App 版本沒有記錄過它失敗。不符合，或註冊表、manifest 讀不到時，用內建的 `ZkPassport.CIRCUIT_VERSION`（目前 0.23.0，本版已核對的最新版本）。
-- 退回：以動態版本證明失敗（不含取消、裝置缺元件、OPRF、憑證包與撤銷這類與版本無關的錯誤）時，改用內建版本重試一次；重試成功就把該版本記在 `unsupported-<鏈>-<內建版本>.txt`，這個 App 版本不再嘗試，更新 App 後會重新嘗試。重試也失敗時回報重試的錯誤。
+- 退回：以動態版本證明失敗（不含取消、裝置缺元件、OPRF、憑證包與撤銷這類與版本無關的錯誤）時，改用內建版本重試一次；重試成功就把該版本記在 `unsupported-<鏈>-<內建版本>.txt`，這個 App 版本不再嘗試，更新 App 後會重新嘗試。新版本的 manifest、電路根狀態或電路下載不到時（例如離線，只快取了內建版本的電路）也以內建版本重試，但不記為不支援。重試也失敗時回報重試的錯誤。
 - 範圍與限制：動態支援只涵蓋電路輸入格式不變的新版本。zkPassport 的 driver 與輸入產生程式（vendored 的 `zkpassport-core`）是編譯進 App 的，新版若改了電路介面（例如 0.23.0 的 FaceMatch 撤銷樹、`data_check_integrity` 的回傳），仍要更新 App；這時退回機制讓回應照常以內建版本完成。新版本若改了證明後端（例如再換 Barretenberg 大版本），驗證金鑰核對會失敗（`circuit_backend`）並退回。
 - 查驗端本來就依證明所附的版本取 manifest、以鏈上註冊表判定，不需另外處理；FaceMatch 參數承諾依證明的版本選五或六個參數（5.5）。
 - 伺服器代為證明：錢包不再送 `circuit_version`，伺服器以同一套規則自行選版本；舊版伺服器沒收到時用它內建的版本。

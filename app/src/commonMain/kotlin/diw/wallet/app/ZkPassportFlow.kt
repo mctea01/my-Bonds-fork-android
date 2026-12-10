@@ -914,6 +914,7 @@ class ZkPassportFlow(private val model: WalletModel, private val ui: MutableStat
             code == "facematch_attestation" -> tr(Res.string.zkp_answer_err_facematch_attestation)
             code == "facematch_integrity" -> tr(Res.string.zkp_answer_err_facematch_integrity)
             code == "facematch:attestation_revocation" -> tr(Res.string.zkp_answer_err_facematch_revocation)
+            code == "facematch:attestation_revocation_unreachable" -> tr(Res.string.zkp_err_registry) + "\n" + tr(Res.string.zkp_offline_hint)
             code.startsWith("facematch") -> tr(Res.string.zkp_answer_err_facematch, code)
             code == "native_unavailable" -> tr(Res.string.zkp_answer_no_engine)
             code == "crs_missing" -> tr(Res.string.zkp_answer_err_crs)

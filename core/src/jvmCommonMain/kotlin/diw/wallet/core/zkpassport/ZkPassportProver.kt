@@ -115,12 +115,20 @@ class ZkPassportProver(
             val version = job.circuitVersion ?: circuitVersion(chain, job.rpc)
             try {
                 proveWith(chip, job.copy(circuitVersion = version), chain, certificateRoot, crs, cancel, progress)
-            } catch (e: Failure) {
-                // A version newer than this build that fails here is retried once with the built-in one; when that
-                // succeeds the newer version is not tried again by this build (docs/design/zkpassport.md 5.9).
-                if (job.circuitVersion != null || version == CIRCUIT_VERSION || !retriable(e.code)) throw e
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // A version newer than this build that fails here is retried once with the built-in one, as is one
+                // whose manifest or circuits cannot be downloaded (offline, the built-in one may be kept here). Only a
+                // failure of the version itself, not a download, stops this build trying it (docs/design/zkpassport.md 5.9).
+                val retry = when (e) {
+                    is Failure -> retriable(e.code)
+                    is ZkPassportRegistry.Unreachable -> e.code in VERSION_DOWNLOADS
+                    else -> false
+                }
+                if (job.circuitVersion != null || version == CIRCUIT_VERSION || !retry) throw e
                 val proved = proveWith(chip, job.copy(circuitVersion = CIRCUIT_VERSION), chain, certificateRoot, crs, cancel, progress)
-                registry.markUnsupported(chain, version)
+                if (e is Failure) registry.markUnsupported(chain, version)
                 proved
             }
         }
@@ -347,8 +355,14 @@ class ZkPassportProver(
         // registry 4. Only the empty tree is built here: a non-empty one would need its serial list, which this
         // wallet does not fetch, so such a request fails rather than proving against a root the registry lacks.
         val revocation = official && ZkPassport.commitsRevocationRoot(version)
-        if (revocation && registry.latestRootOrNull(ZkPassport.chain(job.devMode), job.rpc, ZkPassportRegistry.ATTESTATION_REVOCATION_REGISTRY) != null) {
-            throw Failure("facematch:attestation_revocation")
+        if (revocation) {
+            // Not a matter of the circuit version: every version from 0.23.0 asks the same registry.
+            val listed = try {
+                registry.latestRootOrNull(ZkPassport.chain(job.devMode), job.rpc, ZkPassportRegistry.ATTESTATION_REVOCATION_REGISTRY)
+            } catch (e: ZkPassportRegistry.Unreachable) {
+                throw Failure("facematch:attestation_revocation_unreachable")
+            }
+            if (listed != null) throw Failure("facematch:attestation_revocation")
         }
         val request = buildJsonObject {
             put("kind", face.kind)
@@ -560,6 +574,9 @@ class ZkPassportProver(
         private val Job.version: String get() = circuitVersion ?: CIRCUIT_VERSION
 
         /** Failures that do not depend on the circuit version, so another version would fail the same way. */
+        /** Downloads of a version's manifest, its root's validity or its circuits: the built-in version may be kept here. */
+        private val VERSION_DOWNLOADS = setOf("manifest_unavailable", "circuit_unavailable", "registry_unreachable")
+
         private val NOT_RETRIED = listOf("native_unavailable", "crs_missing", "oprf", "certificates_", "facematch:attestation_revocation")
         private val random = SecureRandom()
 
