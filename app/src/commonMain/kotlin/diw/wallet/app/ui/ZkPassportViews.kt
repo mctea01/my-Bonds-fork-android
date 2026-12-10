@@ -775,7 +775,7 @@ internal fun ZkPassportLegacyComponent(model: WalletModel, status: Boolean) {
     val c = zk.legacy.collectAsState().value ?: return
     if (status) {
         Text(
-            stringResource(Res.string.zkp_needs_legacy, ZkPassport.CIRCUIT_VERSION) + when {
+            stringResource(Res.string.zkp_needs_legacy, ZkPassport.BB6_VERSION) + when {
                 c.present -> stringResource(Res.string.zkp_needs_ok)
                 c.installable -> stringResource(Res.string.zkp_needs_legacy_missing)
                 else -> stringResource(Res.string.zkp_needs_legacy_unavailable)

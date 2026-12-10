@@ -124,6 +124,7 @@ fn request(c: &Case) -> Request {
         circuit_root_valid: true,
         oprf_public_key_hash: None,
         facematch: None,
+        attestation_revocation_root_valid: None,
     }
 }
 
@@ -686,4 +687,101 @@ fn facematch_is_bound_to_the_bundle() {
     c.proofs.push(self_declared("regular"));
     c.proofs.push(key_attested("production", 1, "regular"));
     assert_eq!(errors(&run(&request(&c)).0), vec!["duplicate"]);
+}
+
+/// The case at circuits 0.23.0 with a FaceMatch proof, its registry answer for the revocation root and the query
+/// asking for `asked`.
+fn face_run_0_23(proof: ProofResult, revocation_valid: Option<bool>, policy: Option<FaceMatchPolicy>) -> (Value, Vec<String>) {
+    let mut c = case(0);
+    for p in &mut c.proofs {
+        if p.name.starts_with("data_check_integrity") {
+            *p = result(&p.name, vec![big(22), big(33), big(100)], Value::Null);
+        }
+        p.version = Some("0.23.0".into());
+    }
+    let name = proof.name.clone();
+    let mut proof = proof;
+    proof.version = Some("0.23.0".into());
+    c.proofs.push(proof);
+    c.query["facematch"] = json!({ "mode": "regular" });
+    let mut req = request(&c);
+    req.manifest["version"] = json!("0.23.0");
+    req.facematch = policy;
+    req.attestation_revocation_root_valid = revocation_valid;
+    let (out, _) = run(&req);
+    let own = format!("vkey:{name}");
+    let errors = errors(&out).into_iter().filter(|e| !(name.starts_with("diw_") && *e == own)).collect();
+    (out, errors)
+}
+
+#[test]
+fn the_empty_revocation_tree_is_the_sdks() {
+    let tree = revocation::Tree::new(&[]).unwrap();
+    assert_eq!(hex32(tree.root()), revocation::EMPTY_ROOT);
+    // Any serial falls between the two sentinels, which are the first two leaves.
+    let proof = tree.non_membership(&big(0x1234)).unwrap();
+    assert_eq!(proof["left"]["leaf"], json!(hex32(&big(0))));
+    assert_eq!(proof["right"]["leaf_index"], json!(hex32(&big(1))));
+    assert_eq!(proof["left"]["sibling_path"].as_array().unwrap().len(), revocation::DEPTH);
+    // A revoked serial has no proof; the others still do, against the new root.
+    let tree = revocation::Tree::new(&[big(7), big(3), big(7)]).unwrap();
+    assert_ne!(hex32(tree.root()), revocation::EMPTY_ROOT);
+    assert_eq!(tree.non_membership(&big(7)).unwrap_err(), "attestation_revoked");
+    assert_eq!(tree.non_membership(&big(5)).unwrap()["right"]["leaf"], json!(hex32(&big(7))));
+    assert!(revocation::Tree::new(&[big(0)]).is_err());
+    assert!(revocation::commits_root("0.23.0") && !revocation::commits_root("0.22.0"));
+}
+
+#[test]
+fn facematch_from_0_23_commits_to_the_revocation_root() {
+    let app = field("0x24d9929b248be7eeecaa98e105c034a50539610f3fdd4cb9c8983ef4100d615d").unwrap();
+    let root = field("0x16700a2d9168a194fc85f237af5829b5a2be05b8ae8ac4879ada34cf54a9c211").unwrap();
+    let play: BigUint = "8544227306600425492560068004835614964118871262589609739238120993689090208159".parse().unwrap();
+    let empty = field(revocation::EMPTY_ROOT).unwrap();
+    let six = |root: &BigUint, environment: u64, app: &BigUint, fourth: &BigUint, mode: u64, revocation: &BigUint| {
+        poseidon2_hash(&[big(10), big(6), root.clone(), big(environment), app.clone(), fourth.clone(), big(mode), revocation.clone()])
+    };
+    let android = |committed_root: Option<&str>, commitment: BigUint| {
+        let mut committed = json!({ "mode": "regular", "environment": "production", "rootKeyLeaf": hex32(&root), "appIdHash": hex32(&app) });
+        if let Some(r) = committed_root {
+            committed["revocationRoot"] = json!(r);
+        }
+        face("facematch_android_rk_rsa_ik_count_1_ik_ecdsa_p256_sha256", committed, commitment, 0)
+    };
+    let good = android(Some(revocation::EMPTY_ROOT), six(&root, 1, &app, &play, 1, &empty));
+    let (out, e) = face_run_0_23(good.clone(), Some(true), None);
+    assert!(e.is_empty(), "{e:?}");
+    assert_eq!(out["facematch"]["revocationRoot"], json!(revocation::EMPTY_ROOT));
+    // The caller asks the registry about the root inspect reports.
+    let mut proofs = case_0_23(100).proofs;
+    let mut p = good.clone();
+    p.version = Some("0.23.0".into());
+    proofs.push(p);
+    assert_eq!(inspect(&proofs).unwrap()["attestationRevocationRoot"], json!(revocation::EMPTY_ROOT));
+    // A root the registry does not accept, or no answer.
+    assert_eq!(face_run_0_23(good.clone(), Some(false), None).1, vec!["facematch_revocation"]);
+    assert_eq!(face_run_0_23(good, None, None).1, vec!["facematch_revocation"]);
+    // The five parameters of earlier versions no longer match.
+    let old = android(None, face_commitment(root.clone(), 1, app.clone(), play.clone(), 1));
+    assert_eq!(face_run_0_23(old, Some(true), None).1, vec!["parameters:facematch_android_rk_rsa_ik_count_1_ik_ecdsa_p256_sha256"]);
+
+    // iOS commits to 0 and has no registry answer to give.
+    let apple = field("0x2532418a107c5306fa8308c22255792cf77e4a290cbce8a840a642a3e591340b").unwrap();
+    let ios_app = field("0x1fa73686cf510f8f85757b0602de0dd72a13e68ae2092462be8b72662e7f179b").unwrap();
+    let ios = face(
+        "facematch_ios",
+        json!({ "mode": "regular", "environment": "production", "rootKeyLeaf": hex32(&apple), "appIdHash": hex32(&ios_app) }),
+        six(&apple, 1, &ios_app, &big(0), 1, &big(0)),
+        0,
+    );
+    let mut proofs = case_0_23(100).proofs;
+    let mut p = ios.clone();
+    p.version = Some("0.23.0".into());
+    proofs.push(p);
+    assert!(inspect(&proofs).unwrap().get("attestationRevocationRoot").is_none());
+    assert!(face_run_0_23(ios, None, None).1.is_empty());
+
+    // This project's circuits keep their own five parameters whatever the session's version.
+    let (_, e) = face_run_0_23(key_attested("production", 1, "regular"), None, Some(policy(&["keyattest"])));
+    assert!(e.is_empty(), "{e:?}");
 }

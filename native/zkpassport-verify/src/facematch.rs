@@ -3,8 +3,11 @@
 //! alternatives (native/circuits-zkpassport) prove the same statement signed under an Android key attestation
 //! without Play Integrity, or carry it as the wallet's own unattested claim. All share one public
 //! interface and one commitment formula; what the committed values mean and who vouches for them differs, so
-//! [check] reports the `kind` and a verifier accepts only the kinds its policy lists.
+//! [check] reports the `kind` and a verifier accepts only the kinds its policy lists. From circuits 0.23.0
+//! zkPassport's circuits also commit to the root of the Android attestation revocation tree (crate::revocation),
+//! a sixth parameter; this project's circuits keep the five of their own build.
 
+use crate::revocation;
 use crate::zk::{hash_packed, poseidon2_hash};
 use crate::{big, field, hex32};
 use num_bigint::BigUint;
@@ -115,8 +118,28 @@ pub struct FaceMatchPolicy {
     pub roots: Vec<String>,
 }
 
-fn commitment(root: &BigUint, environment: u64, app: &BigUint, fourth: &BigUint, mode: u64) -> BigUint {
-    poseidon2_hash(&[big(PROOF_TYPE), big(5), root.clone(), big(environment), app.clone(), fourth.clone(), big(mode)])
+fn commitment(root: &BigUint, environment: u64, app: &BigUint, fourth: &BigUint, mode: u64, revocation: Option<&BigUint>) -> BigUint {
+    let mut params = vec![big(PROOF_TYPE), big(5), root.clone(), big(environment), app.clone(), fourth.clone(), big(mode)];
+    if let Some(r) = revocation {
+        params[1] = big(6);
+        params.push(r.clone());
+    }
+    poseidon2_hash(&params)
+}
+
+/// Whether a proof of [kind] and these committed inputs is zkPassport's Android circuit, whose revocation root a
+/// verifier must find in the registry: the official or platform kind under a Google root.
+fn android(kind: Kind, committed: &Value) -> bool {
+    matches!(kind, Kind::Official | Kind::Platform)
+        && !among(committed.get("rootKeyLeaf").and_then(Value::as_str).and_then(field).as_ref(), &[APPLE_ROOT])
+}
+
+/// The revocation root a FaceMatch proof of circuit `name` and `version` commits to, when it is zkPassport's Android
+/// circuit of a version that commits one: what the caller asks the attestation revocation registry about.
+pub fn revocation_root(name: &str, committed: &Value, version: &str) -> Option<String> {
+    let kind = refine(kind(name)?, committed);
+    (revocation::commits_root(version) && android(kind, committed))
+        .then(|| hex32(&committed.get("revocationRoot").and_then(Value::as_str).and_then(field).unwrap_or_default()))
 }
 
 fn among(value: Option<&BigUint>, list: &[&str]) -> bool {
@@ -132,12 +155,14 @@ struct Stated<'a> {
     app: Option<BigUint>,
     signer: Option<Vec<u8>>,
     fourth: Option<BigUint>,
+    /// The sixth parameter of zkPassport's circuits from 0.23.0; None for earlier versions and this project's.
+    revocation: Option<BigUint>,
 }
 
 /// The kind of a proof of circuit kind [kind]: zkPassport's circuits proved by an app other than the official ones
 /// are `platform`.
 pub(crate) fn refine(kind: Kind, committed: &Value) -> Kind {
-    let stated = Stated::read(kind, committed);
+    let stated = Stated::read(kind, committed, "");
     if kind == Kind::Official && !among(stated.app.as_ref(), &[OFFICIAL_IOS_APP, OFFICIAL_ANDROID_APP]) && stated.app_id.is_some() {
         Kind::Platform
     } else {
@@ -146,7 +171,7 @@ pub(crate) fn refine(kind: Kind, committed: &Value) -> Kind {
 }
 
 impl<'a> Stated<'a> {
-    fn read(kind: Kind, committed: &'a Value) -> Self {
+    fn read(kind: Kind, committed: &'a Value, version: &str) -> Self {
         let text = |key: &str| committed.get(key).and_then(Value::as_str);
         let mode = match text("mode") {
             Some("regular") => Some(1),
@@ -178,43 +203,58 @@ impl<'a> Stated<'a> {
             Kind::KeyAttestation => signer.as_deref().map(hash_packed),
             _ => Some(big(0)),
         };
-        Stated { mode, environment, root, app_id, app, signer, fourth }
+        // As the SDK: a missing root counts as 0, which an Android proof's registry check then refuses.
+        let revocation = (matches!(kind, Kind::Official | Kind::Platform) && revocation::commits_root(version))
+            .then(|| text("revocationRoot").and_then(field).unwrap_or_default());
+        Stated { mode, environment, root, app_id, app, signer, fourth, revocation }
     }
 
     fn commitment(&self) -> Option<BigUint> {
         match (&self.root, self.environment, &self.app, &self.fourth, self.mode) {
-            (Some(r), Some(e), Some(a), Some(f), Some(m)) => Some(commitment(r, e, a, f, m)),
+            (Some(r), Some(e), Some(a), Some(f), Some(m)) => Some(commitment(r, e, a, f, m, self.revocation.as_ref())),
             _ => None,
         }
     }
 }
 
-/// The parameter commitment a proof of circuit `name` must return for [check] to accept these committed inputs
-/// (0x and 64 hex digits), or None when they are incomplete: what a holder compares its own proof with.
-pub fn expected_commitment(name: &str, committed: &Value) -> Option<String> {
+/// The parameter commitment a proof of circuit `name` and `version` must return for [check] to accept these
+/// committed inputs (0x and 64 hex digits), or None when they are incomplete: what a holder compares its proof with.
+pub fn expected_commitment(name: &str, committed: &Value, version: &str) -> Option<String> {
     let kind = refine(kind(name)?, committed);
-    Stated::read(kind, committed).commitment().map(|c| hex32(&c))
+    Stated::read(kind, committed, version).commitment().map(|c| hex32(&c))
 }
 
 /// Checks a FaceMatch proof's committed inputs against its parameter commitment and the verifier's policy,
 /// adding error codes, and returns what the proof states. `committed` is the proof's `facematch` object:
 /// `mode`, `environment`, and for zkPassport's circuits `rootKeyLeaf` and `appIdHash`; this project's circuits
 /// carry the app id itself (`appId`), and the key attestation ones `rootKeyLeaf` and `signerDigest`. zkPassport's
-/// Android circuits proved by another app carry `appId`, `rootKeyLeaf` and `integrityKeyHash`.
+/// Android circuits proved by another app carry `appId`, `rootKeyLeaf` and `integrityKeyHash`. From 0.23.0
+/// zkPassport's circuits carry `revocationRoot` too: 0 on iOS, and on Android a root `revocation_valid` says the
+/// attestation revocation registry accepted.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn check(
     name: &str,
     kind: Kind,
     committed: &Value,
     proven: &BigUint,
+    version: &str,
+    revocation_valid: Option<bool>,
     policy: Option<&FaceMatchPolicy>,
     dev_mode: bool,
     errors: &mut Vec<String>,
 ) -> Value {
     let text = |key: &str| committed.get(key).and_then(Value::as_str);
     let kind = refine(kind, committed);
-    let Stated { environment, root, app_id, app, signer, fourth, .. } = Stated::read(kind, committed);
-    if Stated::read(kind, committed).commitment().as_ref() != Some(proven) {
+    let stated = Stated::read(kind, committed, version);
+    if stated.commitment().as_ref() != Some(proven) {
         errors.push(format!("parameters:{name}"));
+    }
+    let Stated { environment, root, app_id, app, signer, fourth, revocation, .. } = stated;
+    if let Some(r) = &revocation {
+        let accepted = if android(kind, committed) { revocation_valid == Some(true) } else { *r == big(0) };
+        if !accepted {
+            errors.push("facematch_revocation".into());
+        }
     }
 
     let fallback = FaceMatchPolicy { accept: vec![Kind::Official.label().into()], ..Default::default() };
@@ -305,6 +345,9 @@ pub(crate) fn check(
     }
     if let (Some(r), true) = (&root, kind != Kind::SelfDeclared) {
         report["rootKeyLeaf"] = json!(hex32(r));
+    }
+    if let Some(r) = &revocation {
+        report["revocationRoot"] = json!(hex32(r));
     }
     report
 }

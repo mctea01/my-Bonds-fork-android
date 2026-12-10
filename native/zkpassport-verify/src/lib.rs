@@ -15,6 +15,7 @@ use std::collections::HashMap;
 mod zk;
 pub mod certificates;
 mod facematch;
+pub mod revocation;
 pub use facematch::{
     diw_circuits_json, expected_commitment as facematch_commitment, integrity_key_hash, FaceMatchApp, FaceMatchPlatformApp,
     FaceMatchPolicy,
@@ -193,12 +194,17 @@ pub fn circuit_root(manifest: &Value) -> Result<String, String> {
 pub fn inspect(results: &[ProofResult]) -> Result<Value, String> {
     let bundle = Bundle::new(results)?;
     let names: Vec<&str> = bundle.proofs.iter().map(|p| p.name.as_str()).collect();
-    Ok(json!({
+    let mut out = json!({
         "version": bundle.version,
         "names": names,
         "certificateRoot": hex32(bundle.proofs[0].input(0)),
         "timestamp": bundle.date,
-    }))
+    });
+    // zkPassport's Android FaceMatch of 0.23.0 and later: the caller asks the attestation revocation registry.
+    if let Some(root) = bundle.proofs.iter().find_map(|p| facematch::revocation_root(&p.name, &p.committed, &bundle.version)) {
+        out["attestationRevocationRoot"] = json!(root);
+    }
+    Ok(out)
 }
 
 // ---- Parameter commitments ------------------------------------------------------------------------------
@@ -520,6 +526,10 @@ pub struct Request {
     /// The kinds of FaceMatch this verifier accepts, and for key attestation the apps it trusts.
     #[serde(default)]
     pub facematch: Option<FaceMatchPolicy>,
+    /// Whether the attestation revocation registry accepts the root [inspect] reported (`attestationRevocationRoot`):
+    /// for the empty root, that the registry lists none; otherwise that the root was valid at the proofs' date.
+    #[serde(default)]
+    pub attestation_revocation_root_valid: Option<bool>,
 }
 
 fn nullifier_type(n: &BigUint) -> &'static str {
@@ -611,7 +621,17 @@ pub fn verify(req: &Request, mut bb: impl FnMut(&[u8], &[u8], &[u8]) -> Result<(
         }
         match p.facematch() {
             Some(kind) => {
-                face = facematch::check(&p.name, kind, &p.committed, p.input(4), req.facematch.as_ref(), req.dev_mode, &mut errors);
+                face = facematch::check(
+                    &p.name,
+                    kind,
+                    &p.committed,
+                    p.input(4),
+                    &bundle.version,
+                    req.attestation_revocation_root_valid,
+                    req.facematch.as_ref(),
+                    req.dev_mode,
+                    &mut errors,
+                );
                 // Its identifier is not the bundle's (it carries no OPRF proof), but a mock document shows here too.
                 match nullifier_type(p.tail(3)) {
                     "INVALID" => errors.push("nullifier_type".into()),

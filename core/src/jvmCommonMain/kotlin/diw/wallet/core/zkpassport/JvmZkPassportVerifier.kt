@@ -313,18 +313,24 @@ class JvmZkPassportVerifier(
         val rpc = if (chain == ZkPassport.MAINNET) config.mainnetRpc else config.sepoliaRpc
         val now = System.currentTimeMillis() / 1000
         try {
-            val version = ZkPassport.CIRCUIT_VERSION
-            val manifest = registry.manifest(chain, version)
-            val circuitRoot = try {
-                zkpassportCircuitRoot(manifest.toString())
-            } catch (e: ZkException) {
-                registry.forget(chain, version)
-                throw ZkPassportAnswerFailure("manifest_root")
+            // The version holders prove with (the registry's latest they can prove) and the one built in, which
+            // holders fall back to (docs/design/zkpassport.md 5.9).
+            val newest = registry.latestCircuitVersion(chain, rpc) { zkpassportCircuitRoot(it) }?.takeIf { ZkPassport.provable(it) }
+            for (version in listOfNotNull(newest, ZkPassport.CIRCUIT_VERSION).distinct()) {
+                val manifest = registry.manifest(chain, version)
+                val circuitRoot = try {
+                    zkpassportCircuitRoot(manifest.toString())
+                } catch (e: ZkException) {
+                    registry.forget(chain, version)
+                    throw ZkPassportAnswerFailure("manifest_root")
+                }
+                val circuits = registry.rootStatus(chain, rpc, ZkPassportRegistry.CIRCUIT_REGISTRY, circuitRoot, now)
+                if (!circuits.value) throw ZkPassportAnswerFailure("circuit_root")
+                // Kept only once its root is valid, as after a verification.
+                registry.remember(chain, version, manifest, emptyMap(), emptyMap())
             }
-            val circuits = registry.rootStatus(chain, rpc, ZkPassportRegistry.CIRCUIT_REGISTRY, circuitRoot, now)
-            if (!circuits.value) throw ZkPassportAnswerFailure("circuit_root")
-            // Kept only once its root is valid, as after a verification.
-            registry.remember(chain, version, manifest, emptyMap(), emptyMap())
+            // FaceMatch from 0.23.0 commits to the attestation revocation root; record the registry for offline use.
+            registry.latestRootOrNull(chain, rpc, ZkPassportRegistry.ATTESTATION_REVOCATION_REGISTRY)
             val latest = registry.latestRootStatus(chain, rpc, ZkPassportRegistry.CERTIFICATE_REGISTRY)
             if (!registry.rootStatus(chain, rpc, ZkPassportRegistry.CERTIFICATE_REGISTRY, latest.value, now).value) {
                 throw ZkPassportAnswerFailure("certificate_root")
@@ -370,7 +376,17 @@ class JvmZkPassportVerifier(
                 val circuitStatus = registry.rootStatus(chain, rpc, ZkPassportRegistry.CIRCUIT_REGISTRY, circuitRoot, timestamp)
                 val certificateValid = certificateStatus.value
                 val circuitValid = circuitStatus.value
-                val asOf = listOfNotNull(certificateStatus.asOf, circuitStatus.asOf).minOrNull()
+                // zkPassport's Android FaceMatch from 0.23.0: its attestation revocation root must be the registry's.
+                val revocationRoot = (info["attestationRevocationRoot"] as? JsonPrimitive)?.contentOrNull?.lowercase()
+                val revocationStatus = revocationRoot?.let { root ->
+                    when {
+                        root == ZkPassport.EMPTY_REVOCATION_ROOT -> registry.latestRootOrNullStatus(chain, rpc, ZkPassportRegistry.ATTESTATION_REVOCATION_REGISTRY)
+                            .let { ZkPassportRegistry.Answer(it.value == null, it.asOf) }
+                        root.removePrefix("0x").all { it == '0' } -> ZkPassportRegistry.Answer(false)
+                        else -> registry.rootStatus(chain, rpc, ZkPassportRegistry.ATTESTATION_REVOCATION_REGISTRY, root, timestamp)
+                    }
+                }
+                val asOf = listOfNotNull(certificateStatus.asOf, circuitStatus.asOf, revocationStatus?.asOf).minOrNull()
                 val circuits = manifest["circuits"]?.jsonObject ?: JsonObject(emptyMap())
                 val pinned = runCatching { Json.parseToJsonElement(zkpassportFacematchCircuits()).jsonObject["circuits"]?.jsonObject }.getOrNull()
                 val hashes = names.associateWith { name ->
@@ -401,6 +417,7 @@ class JvmZkPassportVerifier(
                     put("certificateRootValid", certificateValid)
                     put("circuitRoot", circuitRoot)
                     put("circuitRootValid", circuitValid)
+                    revocationStatus?.let { put("attestationRevocationRootValid", it.value) }
                     config.oprfKeyHash?.let { put("oprfPublicKeyHash", it) }
                     request.faceMatch?.let { put("facematch", ZkPassport.faceMatchPolicy(it)) }
                 }.toString()

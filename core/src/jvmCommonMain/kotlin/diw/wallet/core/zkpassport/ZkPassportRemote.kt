@@ -76,7 +76,8 @@ object ZkPassportRemote {
             put("domain", job.domain)
             job.scope?.let { put("scope", it) }
             put("dev_mode", job.devMode)
-            put("circuit_version", job.circuitVersion)
+            // Without a version the prover takes the registry's latest it can prove, as on this device.
+            job.circuitVersion?.let { put("circuit_version", it) }
             // The comparison was made and signed on this device; the prover only builds the proof from it.
             job.faceMatch?.let { face ->
                 put("facematch", buildJsonObject {

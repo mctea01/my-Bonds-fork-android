@@ -210,7 +210,7 @@ Z3 進度（2026-11-07，core 與 App 流程完成，依聲明 v3 正式開放�
 - 輸入產生與流程沿用 zkPassport 官方的 Rust 實作（`zkpassport-core` 與 `zkpassport-ffi` 的 sans-IO driver，MIT），收在 `native/vendor/zkpassport`（以 git 相依取得時，上游子模組的 SSH 網址會讓 Cargo 失敗，所以收進 repo；2026-12-03 同步到上游 `1aa9d00`，帶入 Aadhaar、tier-2、最新根與依鏈別選網路；`src/` 只改了公開鹽取模與 RSA 簽章補零兩處，見 `native/vendor/zkpassport/README.md`）。電路的選擇、順序與輸入都與官方 App 相同。
 - `diw-zk-ffi` 匯出 `ZkPassportProofSession`（driver 的 next／provide）與 `zkpassport_prove`（執行電路並以 bb v6 證明，回傳公開輸入接證明的 hex 與 vkey；先做上一節的 vkey 雜湊核對，不符回 `circuit_vkey_mismatch`）。compare_age 在 x86_64 release 約 4 秒（含 vkey 計算）。
 - Kotlin `ZkPassportProver`（jvmCommonMain）：鏈上 `latestRoot` 取最新憑證根，憑證包要雜湊到該根，manifest 的電路根要在註冊表有效，之後下載電路逐一證明；註冊表檔案以網址快取（憑證包以根、manifest 以版本、電路以雜湊命名，不會過期），只接受 zkpassport.id 的 HTTPS 主機。bridge 的 `proof` 訊息補上 SDK 需要的 `vkeyHash` 與 `version`。鹽為每次新產生的 248 位元亂數。
-- 預設電路版本 `0.22.0`（第一個以 bb v6 產生 vkey 的版本，尚未發佈）；0.21.1 的電路在 vkey 核對就會停下，因為 bb v6 算出的 vkey 與發佈的不同（4.2）。使用者 2026-11-06 決定只用 bb v6、等 0.22.0，不加入 bb v5。
+- 預設電路版本 `0.22.0`（2026-12-10 起改為內建 0.23.0 並動態選版本，見 5.9；第一個以 bb v6 產生 vkey 的版本，尚未發佈）；0.21.1 的電路在 vkey 核對就會停下，因為 bb v6 算出的 vkey 與發佈的不同（4.2）。使用者 2026-11-06 決定只用 bb v6、等 0.22.0，不加入 bb v5。
 - 測試：原生 `cargo test -p diw-zk-ffi --features zkpdf`（含以 compare_age 實際證明並驗證的 ignored 測試）；`ZkPassportProverTest` 以真實憑證包與 0.21.1 manifest 檢查核對順序與錯誤碼。完整流程需要真實護照與 0.22.0 電路，排在實機驗證。
 
 ### 5.4 Z4 文件與憑證整合
@@ -249,6 +249,9 @@ zkPassport 的這兩項只能被它自己的查驗端接受，這裡做的是同
 - 手機：比對通過後照常以新的硬體金鑰簽聲明，再以原生 `zkpassport_facematch_nonce` 算出 nonce（SHA-256(聲明雜湊 ‖ 簽章 r‖s)，URL-safe base64），向自己的服務端（存取權杖）取 Cloud 專案編號，以 `com.google.android.play:integrity` 送傳統要求；權杖交給服務端 `/integrity/v1/decode` 解開（A256KW、A256GCM）並驗證 ES256 簽章、套件名稱與 15 分鐘內的時間戳。電路輸入由 `zkpassport_facematch_inputs`（`kind=platform`）組成，先核對權杖裡的套件名稱與 nonce。取不到權杖時退回金鑰證明版，再退回自我聲明版（依請求方接受的種類），都不接受時報 `facematch_integrity`。
 - 查驗端：請求勾選「平台完整性」時，App 從自己服務端的 `/info` 讀 `playIntegrity`（app id 與金鑰雜湊）放進請求的 `diw` 擴充與 FaceMatch 政策；原生查驗把 app id 不是官方的官方 Android 證明改判為 `platform`，要求根金鑰是 Google 的、app id 與金鑰雜湊符合，environment 為正式（測試模式除外）。服務端沒有提供時，只勾這一種的請求無法建立。
 - 未實測：實機取得的權杖（Play 安裝與側載的判定差異）、Play Console 的金鑰設定。
+- 0.23.0 起（2026-12-10）：官方 Android 電路多了「金鑰證明撤銷」。電路證明憑證鏈中根憑證下一層（intermediate 1）的序號不在撤銷樹內，並把樹根放進參數承諾，承諾變成六個參數 `Poseidon2([10, 6, 根金鑰葉, 環境, app id 雜湊, 完整性金鑰雜湊, 模式, 撤銷樹根])`【確認：SDK `commitsAttestationRevocationRoot`，0.23.0 以上】。撤銷樹是深度 20 的有序 Poseidon2 二元樹，葉為 0、排序去重的序號、欄位上限值；空樹的根為 `0x23157e64…1c5525`（原生 `revocation.rs`，與 SDK 相同）。根登錄在根註冊表的第 4 號註冊表（主網目前最新根為 0，即沒有撤銷）。
+  - 持有端：電路版本 0.23.0 以上時，先讀第 4 號註冊表的最新根；為 0 時以空樹產生非成員證明（`intermediate_1_revocation_proof`、`revocation_root`），不為 0 時報 `facematch:attestation_revocation`，因為本錢包沒有取得撤銷序號清單（清單位置在根的詳細資料裡，之後有撤銷時再實作）。本專案的金鑰證明版與自我聲明版電路不變，仍是五個參數。
+  - 查驗端：原生 `inspect` 回報 `attestationRevocationRoot`，App 判定其有效性後以 `attestationRevocationRootValid` 交給原生查驗：空樹根要第 4 號註冊表最新根為 0，其他根要 `isRootValid(4, 根, 證明日期)`；不符時錯誤 `facematch_revocation`。iOS 根的證明撤銷樹根必須為 0。離線時沿用 5.8 的註冊表紀錄。
 
 **加鹽唯一識別碼（OPRF）**【確認：`oprf-auth` 電路與 `zkpassport-utils/src/oprf`】：
 
@@ -405,9 +408,23 @@ Android 電路沒有檢查的項目（都交給 Play Integrity 的判定）：�
 
 - 註冊表紀錄：`ZkPassportRegistry` 在節點回覆有效時記下 `isRootValid` 的結果與時間（`valid-<鏈>-<註冊表>-<根>.txt`），以及 `latestRoot`（`latest-<鏈>-<註冊表>.txt`）。節點連不上時，曾經驗證有效的根才以紀錄為準並回報紀錄時間；從未驗證過的根仍是 `registry_unreachable`。查驗結果的 `registryAsOf` 記最舊的那筆紀錄時間，結果卡改為「需留意」並寫「離線查驗：註冊表狀態為這台裝置在 ○○ 的紀錄」。
 - 電路與檔案：manifest 依版本、驗證金鑰依雜湊、憑證包依根、電路包依網址快取（原有）。兩支本錢包之間證明附上 `vkey`，所以查驗端離線時不必先有電路包。
-- 預先下載（設定的 zkPassport「離線查驗」）：查驗端讀取目前版本的 manifest 並確認電路根、最新憑證根與其有效性、憑證包（測試環境另含 Sepolia）；持有端對每本已保存的護照以涵蓋本錢包請求所有條件的查詢（各揭露欄位、年齡、國籍與發證國的包含及排除、綁定資料）跑一次 zkPassport 的 driver，只取得並核對它規劃的電路，不產生證明（`ZkPassportProver.prepare`）。設定頁顯示註冊表狀態日期、檔案數與大小，可刪除。
+- 預先下載（設定的 zkPassport「離線查驗」）：查驗端讀取持有端會用的版本（鏈上最新且可證明的版本，與內建版本，5.9）的 manifest 並確認電路根、第 4 號註冊表的最新根、最新憑證根與其有效性、憑證包（測試環境另含 Sepolia）；持有端對每本已保存的護照以涵蓋本錢包請求所有條件的查詢（各揭露欄位、年齡、國籍與發證國的包含及排除、綁定資料）跑一次 zkPassport 的 driver，只取得並核對它規劃的電路，不產生證明（`ZkPassportProver.prepare`）。設定頁顯示註冊表狀態日期、檔案數與大小，可刪除。
 - 限制：憑證樹根會更新。持有端以它記錄的最新根產生證明，查驗端離線時只認得自己記錄過有效的根，兩邊記錄的日期差太多時會停在 `registry_unreachable`，需要其中一方連上網路。官方 zkPassport App 不會使用這些方式。
 - 驗證：`ZkPassportDiwTransportTest`（附近一次交換、拒絕、重送、註冊表紀錄與離線回退）。未驗證：兩支 Android 實機的區網與藍牙交換、預先下載後的實際離線證明與查驗。
+
+### 5.9 電路版本的動態支援（2026-12-10 使用者要求）
+
+使用者要求：zkPassport 發佈新電路版本時，不必等本錢包發新版就能使用。
+
+做法：
+
+- 版本來源是鏈上的電路註冊表（根註冊表第 2 號），不是 zkPassport 的網站。持有端讀 `latestRoot(2)`，以 `https://circuits2.zkpassport.id/<mainnet|testnet>/by-root/<根>/manifest.json` 取得該根的 manifest，原生 `zkpassport_circuit_root` 重算的樹根必須等於鏈上的根，才採用 manifest 裡的版本（`ZkPassportRegistry.latestCircuitVersion`）。之後的流程與固定版本相同：每個電路的驗證金鑰在本機導出並對 manifest 葉核對，不在註冊表內的電路不會執行。
+- 採用條件：版本格式為 `主.次.修訂`、不低於 0.22.0（bb v6，`ZkPassport.provable`），且這個 App 版本沒有記錄過它失敗。不符合，或註冊表、manifest 讀不到時，用內建的 `ZkPassport.CIRCUIT_VERSION`（目前 0.23.0，本版已核對的最新版本）。
+- 退回：以動態版本證明失敗（不含取消、裝置缺元件、OPRF、憑證包與撤銷這類與版本無關的錯誤）時，改用內建版本重試一次；重試成功就把該版本記在 `unsupported-<鏈>-<內建版本>.txt`，這個 App 版本不再嘗試，更新 App 後會重新嘗試。重試也失敗時回報重試的錯誤。
+- 範圍與限制：動態支援只涵蓋電路輸入格式不變的新版本。zkPassport 的 driver 與輸入產生程式（vendored 的 `zkpassport-core`）是編譯進 App 的，新版若改了電路介面（例如 0.23.0 的 FaceMatch 撤銷樹、`data_check_integrity` 的回傳），仍要更新 App；這時退回機制讓回應照常以內建版本完成。新版本若改了證明後端（例如再換 Barretenberg 大版本），驗證金鑰核對會失敗（`circuit_backend`）並退回。
+- 查驗端本來就依證明所附的版本取 manifest、以鏈上註冊表判定，不需另外處理；FaceMatch 參數承諾依證明的版本選五或六個參數（5.5）。
+- 伺服器代為證明：錢包不再送 `circuit_version`，伺服器以同一套規則自行選版本；舊版伺服器沒收到時用它內建的版本。
+- 驗證：`ZkPassportBridgeTest.latestCircuitVersionFollowsTheRegistryRoot`、`circuitVersionsCompareNumerically`；原生 `facematch_from_0_23_commits_to_the_revocation_root`、`the_empty_revocation_tree_is_the_sdks` 與 `platform_inputs_follow_zkpassports_android_circuits` 的 0.23.0 部分。未實測：以 0.23.0 電路在手機上實際證明與查驗。
 
 ## 6. 對外服務與法律聲明
 
