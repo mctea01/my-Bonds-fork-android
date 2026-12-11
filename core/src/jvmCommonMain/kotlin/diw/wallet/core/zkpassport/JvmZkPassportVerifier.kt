@@ -317,17 +317,25 @@ class JvmZkPassportVerifier(
             // holders fall back to (docs/design/zkpassport.md 5.9).
             val newest = registry.latestCircuitVersion(chain, rpc) { zkpassportCircuitRoot(it) }?.takeIf { ZkPassport.provable(it) }
             for (version in listOfNotNull(newest, ZkPassport.CIRCUIT_VERSION).distinct()) {
-                val manifest = registry.manifest(chain, version)
-                val circuitRoot = try {
-                    zkpassportCircuitRoot(manifest.toString())
-                } catch (e: ZkException) {
-                    registry.forget(chain, version)
-                    throw ZkPassportAnswerFailure("manifest_root")
+                try {
+                    val manifest = registry.manifest(chain, version)
+                    val circuitRoot = try {
+                        zkpassportCircuitRoot(manifest.toString())
+                    } catch (e: ZkException) {
+                        registry.forget(chain, version)
+                        throw ZkPassportAnswerFailure("manifest_root")
+                    }
+                    val circuits = registry.rootStatus(chain, rpc, ZkPassportRegistry.CIRCUIT_REGISTRY, circuitRoot, now)
+                    if (!circuits.value) throw ZkPassportAnswerFailure("circuit_root")
+                    // Kept only once its root is valid, as after a verification.
+                    registry.remember(chain, version, manifest, emptyMap(), emptyMap())
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // A newer version that cannot be prepared leaves the built-in one, which holders fall back to;
+                    // only the built-in version's failure stops the preparation.
+                    if (version == ZkPassport.CIRCUIT_VERSION || (e !is ZkPassportRegistry.Unreachable && e !is ZkPassportAnswerFailure)) throw e
                 }
-                val circuits = registry.rootStatus(chain, rpc, ZkPassportRegistry.CIRCUIT_REGISTRY, circuitRoot, now)
-                if (!circuits.value) throw ZkPassportAnswerFailure("circuit_root")
-                // Kept only once its root is valid, as after a verification.
-                registry.remember(chain, version, manifest, emptyMap(), emptyMap())
             }
             // FaceMatch from 0.23.0 commits to the attestation revocation root; record the registry for offline use.
             registry.latestRootOrNull(chain, rpc, ZkPassportRegistry.ATTESTATION_REVOCATION_REGISTRY)
