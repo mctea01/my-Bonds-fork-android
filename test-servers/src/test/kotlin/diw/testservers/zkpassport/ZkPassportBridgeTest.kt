@@ -233,6 +233,56 @@ class ZkPassportBridgeTest {
         Unit
     }
 
+    /**
+     * The latest circuit version is read from the registry's latest root and its manifest by root, which must hash to
+     * that root; an empty registry (attestation revocation) reads as null, not as unreachable.
+     */
+    @Test
+    fun latestCircuitVersionFollowsTheRegistryRoot() = runBlocking {
+        val root = "0x" + "0c".repeat(32)
+        var manifest = """{"version":"0.24.0","root":"$root","circuits":{}}"""
+        val revocation = "0".repeat(64)
+        val engine = MockEngine { req ->
+            if (req.url.encodedPath.endsWith("/manifest.json")) {
+                assertEquals("/mainnet/by-root/$root/manifest.json", req.url.encodedPath)
+                respond(manifest, HttpStatusCode.OK)
+            } else {
+                val data = Json.parseToJsonElement(String(req.body.toByteArray())).jsonObject["params"]!!
+                    .let { (it as kotlinx.serialization.json.JsonArray)[0].jsonObject["data"]!!.jsonPrimitive.content }
+                val result = when (data) {
+                    ZkPassportRegistry.LATEST_ROOT + "2".padStart(64, '0') -> root
+                    ZkPassportRegistry.LATEST_ROOT + "4".padStart(64, '0') -> "0x$revocation"
+                    else -> error(data)
+                }
+                respond("""{"jsonrpc":"2.0","id":1,"result":"$result"}""", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+            }
+        }
+        val registry = ZkPassportRegistry(HttpClient(engine), Files.createTempDirectory("zkpassport").toFile())
+        assertEquals("0.24.0", registry.latestCircuitVersion(ZkPassport.MAINNET, null) { root })
+        assertEquals(null, registry.latestCircuitVersion(ZkPassport.MAINNET, null) { "0x" + "0d".repeat(32) }, "a manifest of another root is refused")
+        manifest = """{"version":"../x","root":"$root","circuits":{}}"""
+        assertEquals(null, registry.latestCircuitVersion(ZkPassport.MAINNET, null) { root })
+        assertEquals(null, registry.latestRootOrNull(ZkPassport.MAINNET, null, ZkPassportRegistry.ATTESTATION_REVOCATION_REGISTRY))
+
+        assertEquals(emptySet(), registry.unsupported(ZkPassport.MAINNET))
+        registry.markUnsupported(ZkPassport.MAINNET, "0.24.0")
+        registry.markUnsupported(ZkPassport.MAINNET, "0.24.0")
+        registry.markUnsupported(ZkPassport.MAINNET, "bad")
+        assertEquals(setOf("0.24.0"), registry.unsupported(ZkPassport.MAINNET))
+        assertEquals(emptySet(), registry.unsupported(ZkPassport.SEPOLIA))
+        Unit
+    }
+
+    @Test
+    fun circuitVersionsCompareNumerically() {
+        assertEquals(1, ZkPassport.compareVersions("0.23.0", "0.9.30"))
+        assertEquals(0, ZkPassport.compareVersions("0.23.0", "0.23.0"))
+        assertEquals(null, ZkPassport.compareVersions("0.23", "0.23.0"))
+        assertTrue(ZkPassport.provable("0.22.0") && ZkPassport.provable("1.0.0"))
+        assertFalse(ZkPassport.provable("0.21.1") || ZkPassport.provable("next"))
+        assertTrue(ZkPassport.commitsRevocationRoot("0.23.0") && !ZkPassport.commitsRevocationRoot("0.22.0"))
+    }
+
     private fun certificate(algorithm: String, spec: java.security.spec.AlgorithmParameterSpec?): Pair<ByteArray, java.security.PublicKey> {
         val g = java.security.KeyPairGenerator.getInstance(algorithm, org.bouncycastle.jce.provider.BouncyCastleProvider())
         if (spec != null) g.initialize(spec) else g.initialize(2048)

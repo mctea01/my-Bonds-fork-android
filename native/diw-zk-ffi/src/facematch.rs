@@ -24,6 +24,7 @@ mod build {
     use zkpassport_core::poseidon2::poseidon2_hash;
     use zkpassport_core::signature::process_ecdsa_signature;
     use zkpassport_core::sod::parse_sod;
+    use zkpassport_verify::revocation;
 
     /// The self-declared circuit, small enough to ship in the library.
     const SELF_CIRCUIT: &str = include_str!("../../circuits-zkpassport/artifacts/diw_facematch_self.json");
@@ -132,15 +133,21 @@ mod build {
         BigUint::from_bytes_be(&pack_and_hash_poseidon2(bytes))
     }
 
-    fn commitment(root: &BigUint, environment: u8, app: &BigUint, fourth: &BigUint, mode: u8) -> String {
+    /// The parameter commitment: five parameters, and from zkPassport's circuits 0.23.0 the revocation root as a sixth.
+    fn commitment(root: &BigUint, environment: u8, app: &BigUint, fourth: &BigUint, mode: u8, revocation: Option<&BigUint>) -> String {
         let n = |v: u64| BigUint::from(v);
-        hex32(&poseidon2_hash(&[n(10), n(5), root.clone(), n(environment.into()), app.clone(), fourth.clone(), n(mode.into())]))
+        let mut params = vec![n(10), n(5), root.clone(), n(environment.into()), app.clone(), fourth.clone(), n(mode.into())];
+        if let Some(r) = revocation {
+            params[1] = n(6);
+            params.push(r.clone());
+        }
+        hex32(&poseidon2_hash(&params))
     }
 
     /// The commitment of the self-declared circuit: no root, no environment, no signer.
     pub fn self_commitment(app_id: &str, mode: u8) -> String {
         let zero = BigUint::from(0u8);
-        commitment(&zero, 0, &hash_packed(app_id.as_bytes()), &zero, mode)
+        commitment(&zero, 0, &hash_packed(app_id.as_bytes()), &zero, mode, None)
     }
 
     fn app_id(request: &Value) -> Res<&str> {
@@ -257,6 +264,16 @@ mod build {
         root_kind: &'static str,
         root_key: Vec<u8>,
         intermediates: Vec<(&'static str, &'static str)>,
+        /// The serial number of the intermediate under the root, which revocation is checked by.
+        serial: BigUint,
+    }
+
+    /// The serial number of a certificate: the first field of its TBS after the optional version.
+    fn serial(tbs: &[u8]) -> Res<BigUint> {
+        let fields = Reader::new(tbs).read().and_then(|t| t.children()).map_err(|_| "chain".to_string())?;
+        let first = usize::from(fields.first().map(|f| f.tag) == Some(0xa0));
+        let field = fields.get(first).filter(|f| f.tag == 0x02).ok_or("chain")?;
+        Ok(field.as_biguint())
     }
 
     /// Puts the chain (leaf first, root last, as the keystore returns it) and the signed statement into [inputs].
@@ -318,7 +335,8 @@ mod build {
         let data_signature = raw_signature(request)?;
         inputs.insert("client_data".into(), json!(right_pad_with_zeros(&data, CLIENT_DATA_MAX)));
         inputs.insert("client_data_sig".into(), json!(data_signature));
-        Ok(Chain { root_kind, root_key, intermediates: shape })
+        let serial = serial(certificates[certificates.len() - 2].tbs)?;
+        Ok(Chain { root_kind, root_key, intermediates: shape, serial })
     }
 
     /// The registry leaf of an attestation root key (key type 2, Google).
@@ -350,9 +368,9 @@ mod build {
             "signerDigest": hex::encode(&signer_digest),
         });
         let environments = json!({
-            "production": commitment(&leaf, 1, &app, &signer_hash, mode),
-            "self_signed": commitment(&leaf, 2, &app, &signer_hash, mode),
-            "development": commitment(&leaf, 0, &app, &signer_hash, mode),
+            "production": commitment(&leaf, 1, &app, &signer_hash, mode, None),
+            "self_signed": commitment(&leaf, 2, &app, &signer_hash, mode, None),
+            "development": commitment(&leaf, 0, &app, &signer_hash, mode, None),
         });
         Ok((name, committed, environments))
     }
@@ -443,17 +461,42 @@ mod build {
         let leaf = root_leaf(&chain.root_key);
         let key_field = BigUint::parse_bytes(key_hash.trim_start_matches("0x").as_bytes(), 16).ok_or("request_integrity_key")?;
         let (app, mode) = (hash_packed(id.as_bytes()), mode(request)?);
-        let committed = json!({
+        let mut committed = json!({
             "mode": text(request, "mode")?,
             "appId": id,
             "rootKeyLeaf": hex32(&leaf),
             "integrityKeyHash": key_hash,
         });
+        // From 0.23.0 the circuits prove the first intermediate is not revoked and commit to the tree's root.
+        let version = request.get("version").and_then(Value::as_str).unwrap_or("");
+        let revocation = if revocation::commits_root(version) {
+            let tree = revocation::Tree::new(&revoked(request)?)?;
+            inputs.insert("intermediate_1_revocation_proof".into(), tree.non_membership(&chain.serial)?);
+            inputs.insert("revocation_root".into(), json!(hex32(tree.root())));
+            committed["revocationRoot"] = json!(hex32(tree.root()));
+            Some(tree.root().clone())
+        } else {
+            None
+        };
         let environments = json!({
-            "production": commitment(&leaf, 1, &app, &key_field, mode),
-            "development": commitment(&leaf, 0, &app, &key_field, mode),
+            "production": commitment(&leaf, 1, &app, &key_field, mode, revocation.as_ref()),
+            "development": commitment(&leaf, 0, &app, &key_field, mode, revocation.as_ref()),
         });
         Ok((name, committed, environments))
+    }
+
+    /// The revoked attestation serials the request lists (`revoked_serials`, 0x hex), none when it lists none.
+    fn revoked(request: &Value) -> Res<Vec<BigUint>> {
+        let Some(list) = request.get("revoked_serials") else { return Ok(Vec::new()) };
+        list.as_array()
+            .ok_or("request_revoked_serials")?
+            .iter()
+            .map(|v| {
+                v.as_str()
+                    .and_then(|h| BigUint::parse_bytes(h.trim_start_matches("0x").as_bytes(), 16))
+                    .ok_or_else(|| "request_revoked_serials".to_string())
+            })
+            .collect()
     }
 
     #[cfg(test)]
@@ -601,7 +644,7 @@ mod tests {
             for (environment, expected) in environments.as_object().unwrap() {
                 let mut stated = committed.clone();
                 stated["environment"] = json!(environment);
-                assert_eq!(zkpassport_verify::facematch_commitment(&name, &stated).as_deref(), expected.as_str(), "{name}: {environment}");
+                assert_eq!(zkpassport_verify::facematch_commitment(&name, &stated, "0.22.0").as_deref(), expected.as_str(), "{name}: {environment}");
             }
 
             // A chain in another order, a missing root and a statement signed over other bytes are refused or differ.
@@ -656,8 +699,36 @@ mod tests {
             for (environment, expected) in environments.as_object().unwrap() {
                 let mut stated = committed.clone();
                 stated["environment"] = json!(environment);
-                assert_eq!(zkpassport_verify::facematch_commitment(&name, &stated).as_deref(), expected.as_str(), "{name}: {environment}");
+                assert_eq!(zkpassport_verify::facematch_commitment(&name, &stated, "0.22.0").as_deref(), expected.as_str(), "{name}: {environment}");
             }
+
+            // From 0.23.0: the empty revocation tree's proof and root, which the verifier takes as the sixth parameter.
+            let mut current = request.clone();
+            current["version"] = json!("0.23.0");
+            let mut inputs = serde_json::Map::new();
+            let (_, committed, environments) = build::platform_for_tests(&current, &mut inputs).unwrap();
+            assert_eq!(committed["revocationRoot"], json!(zkpassport_verify::revocation::EMPTY_ROOT));
+            assert_eq!(inputs["revocation_root"], committed["revocationRoot"]);
+            assert_eq!(inputs["intermediate_1_revocation_proof"]["right"]["leaf_index"], json!(format!("0x{:0>64}", "1")));
+            for (environment, expected) in environments.as_object().unwrap() {
+                let mut stated = committed.clone();
+                stated["environment"] = json!(environment);
+                assert_eq!(zkpassport_verify::facematch_commitment(&name, &stated, "0.23.0").as_deref(), expected.as_str(), "{name}: {environment}");
+                assert_ne!(zkpassport_verify::facematch_commitment(&name, &stated, "0.22.0").as_deref(), expected.as_str());
+            }
+            // A revoked intermediate has no proof.
+            let serial = {
+                use base64::Engine as _;
+                let chain = current["chain"].as_array().unwrap();
+                let der = base64::engine::general_purpose::STANDARD.decode(chain[chain.len() - 2].as_str().unwrap()).unwrap();
+                let tbs = zkpassport_core::der::Reader::new(&der).read().unwrap().children().unwrap()[0].raw.to_vec();
+                let fields = zkpassport_core::der::Reader::new(&tbs).read().unwrap().children().unwrap();
+                let first = usize::from(fields[0].tag == 0xa0);
+                fields[first].as_biguint()
+            };
+            let mut revoked = current.clone();
+            revoked["revoked_serials"] = json!([format!("0x{}", serial.to_str_radix(16))]);
+            assert_eq!(build::platform_for_tests(&revoked, &mut serde_json::Map::new()).unwrap_err(), "attestation_revoked");
 
             // Not recognised by Play: development. Another app's token or another statement's nonce: refused.
             let mut unrecognized = request.clone();
@@ -679,7 +750,7 @@ mod tests {
         for (mode, number) in [("regular", 1), ("strict", 2)] {
             let stated = json!({ "mode": mode, "appId": "diw.wallet.app" });
             assert_eq!(
-                zkpassport_verify::facematch_commitment("diw_facematch_self", &stated),
+                zkpassport_verify::facematch_commitment("diw_facematch_self", &stated, "0.22.0"),
                 Some(build::self_commitment("diw.wallet.app", number))
             );
         }

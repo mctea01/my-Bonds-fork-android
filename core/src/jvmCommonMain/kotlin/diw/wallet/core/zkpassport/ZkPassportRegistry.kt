@@ -202,6 +202,59 @@ class ZkPassportRegistry(private val http: HttpClient, private val cache: File) 
         return Answer("0x$hex")
     }
 
+    /**
+     * `latestRoot(registryId)` for a registry that may still be empty: null when its latest root is zero. Offline,
+     * the root recorded here, as for [latestRootStatus]; an empty registry is recorded as zero.
+     */
+    suspend fun latestRootOrNull(chain: Long, rpc: String?, registry: Int, nowSeconds: Long = now()): String? =
+        latestRootOrNullStatus(chain, rpc, registry, nowSeconds).value
+
+    suspend fun latestRootOrNullStatus(chain: Long, rpc: String?, registry: Int, nowSeconds: Long = now()): Answer<String?> {
+        val record = cached("latest-$chain-$registry.txt")
+        val result = try {
+            call(chain, rpc, LATEST_ROOT + word(registry.toString(16)))
+        } catch (e: Unreachable) {
+            val (root, at) = recorded(record) ?: throw e
+            return Answer(root.takeIf { r -> r.removePrefix("0x").any { it != '0' } }, at)
+        }
+        val hex = result.removePrefix("0x").lowercase()
+        if (hex.length != 64 || hex.any { it !in "0123456789abcdef" }) throw Unreachable("registry_unreachable")
+        runCatching { record.writeText("0x$hex $nowSeconds") }
+        return Answer("0x$hex".takeIf { hex.any { it != '0' } })
+    }
+
+    /**
+     * The version of the circuit registry's latest root (docs/design/zkpassport.md 5.9): its manifest, fetched by
+     * root, must hash to that root ([rootOf] is the native hash). Null when the registry or the manifest cannot be
+     * read or does not check, so the caller falls back to the version it was built with.
+     */
+    suspend fun latestCircuitVersion(chain: Long, rpc: String?, rootOf: (String) -> String): String? {
+        val root = runCatching { latestRoot(chain, rpc, CIRCUIT_REGISTRY) }.getOrNull() ?: return null
+        val url = "${base(chain)}/by-root/$root/manifest.json"
+        val text = runCatching { file(url, "manifest_unavailable") }.getOrNull() ?: return null
+        if (runCatching { rootOf(text) }.getOrNull()?.lowercase() != root) {
+            forgetFile(url)
+            return null
+        }
+        val version = runCatching { (Json.parseToJsonElement(text).jsonObject["version"] as? JsonPrimitive)?.contentOrNull }.getOrNull()
+        return version?.takeIf { VERSION.matches(it) }
+    }
+
+    private fun unsupportedFile(chain: Long) = cached("unsupported-$chain-${ZkPassport.CIRCUIT_VERSION}.txt")
+
+    /**
+     * Circuit versions this build failed to prove where [ZkPassport.CIRCUIT_VERSION] succeeded, so they are not tried
+     * again. Kept per build version: an update of the app tries them afresh.
+     */
+    fun unsupported(chain: Long): Set<String> =
+        runCatching { unsupportedFile(chain).takeIf { it.isFile }?.readLines()?.map { it.trim() }?.filter { VERSION.matches(it) }?.toSet() }
+            .getOrNull().orEmpty()
+
+    fun markUnsupported(chain: Long, version: String) {
+        if (!VERSION.matches(version) || version in unsupported(chain)) return
+        runCatching { unsupportedFile(chain).appendText(version + "\n") }
+    }
+
     private fun word(hex: String) = hex.removePrefix("0x").lowercase().padStart(64, '0')
 
     /** `isRootValid(registryId, root, timestamp)` on the root registry. */
@@ -297,6 +350,7 @@ class ZkPassportRegistry(private val http: HttpClient, private val cache: File) 
         const val LATEST_ROOT = "0xc3bc16e8"
         const val CERTIFICATE_REGISTRY = 1
         const val CIRCUIT_REGISTRY = 2
+        const val ATTESTATION_REVOCATION_REGISTRY = ZkPassport.ATTESTATION_REVOCATION_REGISTRY
         const val MAINNET_RPC = ZkPassport.MAINNET_RPC
         const val SEPOLIA_RPC = ZkPassport.SEPOLIA_RPC
         const val MAINNET_CIRCUITS = "https://circuits2.zkpassport.id/mainnet"
@@ -308,5 +362,6 @@ class ZkPassportRegistry(private val http: HttpClient, private val cache: File) 
         const val PROJECT_CIRCUITS = "https://github.com/mctea01/my-Bonds-fork-android/releases/download/zkpassport-facematch-v1"
         private val PROJECT_CIRCUIT = Regex("^diw_facematch_keyattest_[a-z0-9_]{1,160}$")
         private const val MAX_DOWNLOAD = 32 * 1024 * 1024
+        private val VERSION = Regex("^[0-9]{1,4}\\.[0-9]{1,4}\\.[0-9]{1,4}$")
     }
 }

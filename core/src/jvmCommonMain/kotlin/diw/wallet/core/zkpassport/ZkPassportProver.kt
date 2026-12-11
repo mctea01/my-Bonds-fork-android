@@ -12,6 +12,7 @@ import diw.wallet.core.zk.native.bindings.oprfFinalize
 import diw.wallet.core.zk.native.bindings.zkpassportProve
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -74,7 +75,8 @@ class ZkPassportProver(
         val domain: String,
         val scope: String? = null,
         val devMode: Boolean = false,
-        val circuitVersion: String = CIRCUIT_VERSION,
+        /** The circuit version to prove with; null takes the registry's latest this build can prove ([circuitVersion]). */
+        val circuitVersion: String? = null,
         val rpc: String? = null,
         val nowSeconds: Long = System.currentTimeMillis() / 1000,
         val oprf: Oprf? = null,
@@ -111,14 +113,56 @@ class ZkPassportProver(
             val chain = ZkPassport.chain(job.devMode)
             progress(Progress.Registry)
             val certificateRoot = registry.latestRoot(chain, job.rpc, ZkPassportRegistry.CERTIFICATE_REGISTRY)
-            val salt = salt()
-            val session = try {
-                ZkPassportProofSession(config(chip, job, chain, certificateRoot, salt).toString())
-            } catch (e: ZkException) {
-                throw Failure("session")
+            val version = job.circuitVersion ?: circuitVersion(chain, job.rpc)
+            try {
+                proveWith(chip, job.copy(circuitVersion = version), chain, certificateRoot, crs, cancel, progress)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // A version newer than this build that fails here is retried once with the built-in one, as is one
+                // whose manifest or circuits cannot be downloaded (offline, the built-in one may be kept here). Only a
+                // failure of the version itself, not a download, stops this build trying it (docs/design/zkpassport.md 5.9).
+                val retry = when (e) {
+                    is Failure -> retriable(e.code)
+                    is ZkPassportRegistry.Unreachable -> e.code in VERSION_DOWNLOADS
+                    else -> false
+                }
+                if (job.circuitVersion != null || version == CIRCUIT_VERSION || !retry) throw e
+                val proved = proveWith(chip, job.copy(circuitVersion = CIRCUIT_VERSION), chain, certificateRoot, crs, cancel, progress)
+                if (e is Failure) registry.markUnsupported(chain, version)
+                proved
             }
-            session.use { run(it, chip, salt, job, chain, certificateRoot, crs, cancel, progress) }
         }
+
+    private suspend fun proveWith(
+        chip: Chip,
+        job: Job,
+        chain: Long,
+        certificateRoot: String,
+        crs: String,
+        cancel: ZkCancelToken,
+        progress: (Progress) -> Unit,
+    ): Proved {
+        val salt = salt()
+        val session = try {
+            ZkPassportProofSession(config(chip, job, chain, certificateRoot, salt).toString())
+        } catch (e: ZkException) {
+            throw Failure("session")
+        }
+        return session.use { run(it, chip, salt, job, chain, certificateRoot, crs, cancel, progress) }
+    }
+
+    /**
+     * The circuit version to prove with on [chain]: the version of the circuit registry's latest root when this build
+     * can prove it and has not failed with it, otherwise [CIRCUIT_VERSION] (docs/design/zkpassport.md 5.9).
+     */
+    suspend fun circuitVersion(chain: Long, rpc: String?): String {
+        val latest = registry.latestCircuitVersion(chain, rpc) { zkpassportCircuitRoot(it) } ?: return CIRCUIT_VERSION
+        return latest.takeIf { ZkPassport.provable(it) && it !in registry.unsupported(chain) } ?: CIRCUIT_VERSION
+    }
+
+    /** Whether a failure can come from the circuit version rather than the device, the service or the passport's chain. */
+    private fun retriable(code: String): Boolean = NOT_RETRIED.none { code.startsWith(it) }
 
     private suspend fun run(
         session: ZkPassportProofSession,
@@ -132,7 +176,7 @@ class ZkPassportProver(
         progress: (Progress) -> Unit,
     ): Proved = withContext(Dispatchers.IO) {
         var hashes: Map<String, String> = emptyMap()
-        var version = job.circuitVersion
+        var version = job.version
         val proofs = ArrayList<Proof>()
         val messages = ArrayList<Pair<String, JsonElement>>()
         var total = 0
@@ -253,28 +297,47 @@ class ZkPassportProver(
         progress(Progress.Registry)
         val certificateRoot = registry.latestRoot(chain, rpc, ZkPassportRegistry.CERTIFICATE_REGISTRY)
         val job = Job(query = ZkPassport.query(BROAD.copy(devMode = devMode)), domain = BROAD.domain, devMode = devMode, rpc = rpc)
+        val latest = circuitVersion(chain, rpc)
+        var circuits = 0
+        val count = { n: Int -> circuits += n; progress(Progress.Circuits(circuits)) }
+        // A newer version is kept with the built-in one: offline, [prove] falls back to the built-in version when
+        // the newer one fails, which needs its circuits here too (docs/design/zkpassport.md 5.9).
+        var prepared: String? = null
+        if (latest != CIRCUIT_VERSION) {
+            prepared = try {
+                prepareWith(chip, job.copy(circuitVersion = latest), chain, certificateRoot, count)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Failure) {
+                if (!retriable(e.code)) throw e else null
+            } catch (e: ZkPassportRegistry.Unreachable) {
+                if (e.code !in VERSION_DOWNLOADS) throw e else null
+            }
+        }
+        val builtIn = prepareWith(chip, job.copy(circuitVersion = CIRCUIT_VERSION), chain, certificateRoot, count)
+        Prepared(prepared ?: builtIn, circuits, certificateRoot)
+    }
+
+    /** Fetches and checks the circuits the driver plans for [job]; the manifest's version. */
+    private suspend fun prepareWith(chip: Chip, job: Job, chain: Long, certificateRoot: String, count: (Int) -> Unit): String {
         val session = try {
             ZkPassportProofSession(config(chip, job, chain, certificateRoot, salt()).toString())
         } catch (e: ZkException) {
             throw Failure("session")
         }
-        session.use {
-            var version = job.circuitVersion
-            var circuits = 0
+        return session.use {
+            var version = job.version
             repeat(MAX_COMMANDS) {
-                ensureActive()
+                currentCoroutineContext().ensureActive()
                 val command = Json.parseToJsonElement(session.next()).jsonObject
                 when (command.text("action")) {
                     "fetch" -> {
                         val fetched = fetch(session, command, job, chain, certificateRoot)
                         fetched.manifest?.let { version = it.second }
-                        if (fetched.circuits > 0) {
-                            circuits += fetched.circuits
-                            progress(Progress.Circuits(circuits))
-                        }
+                        if (fetched.circuits > 0) count(fetched.circuits)
                     }
                     // Every circuit is here once the first proof is asked for.
-                    "prove", "done" -> return@withContext Prepared(version, circuits, certificateRoot)
+                    "prove", "done" -> return@use version
                     "bridge_send" -> {}
                     "error" -> throw Failure("driver:" + command.text("message").orEmpty().take(120))
                     else -> throw Failure("driver")
@@ -304,8 +367,24 @@ class ZkPassportProver(
     ): Proved = withContext(Dispatchers.IO) {
         val b64 = Base64.getEncoder()
         val mode = if (face.strict) "strict" else "regular"
+        val official = face.kind == ZkPassportFaceMatchKind.PLATFORM
+        // From 0.23.0 zkPassport's circuit proves the attestation's first intermediate unrevoked against the tree on
+        // registry 4. Only the empty tree is built here: a non-empty one would need its serial list, which this
+        // wallet does not fetch, so such a request fails rather than proving against a root the registry lacks.
+        val revocation = official && ZkPassport.commitsRevocationRoot(version)
+        if (revocation) {
+            // Not a matter of the circuit version: every version from 0.23.0 asks the same registry.
+            val listed = try {
+                registry.latestRootOrNull(ZkPassport.chain(job.devMode), job.rpc, ZkPassportRegistry.ATTESTATION_REVOCATION_REGISTRY)
+            } catch (e: ZkPassportRegistry.Unreachable) {
+                throw Failure("facematch:attestation_revocation_unreachable")
+            }
+            if (listed != null) throw Failure("facematch:attestation_revocation")
+        }
         val request = buildJsonObject {
             put("kind", face.kind)
+            put("version", version)
+            if (revocation) putJsonArray("revoked_serials") {}
             put("sod", b64.encodeToString(diw.wallet.core.document.mrtd.BerToDer.sod(chip.sod)))
             put("dg1", b64.encodeToString(chip.dg1))
             chip.dg2?.let { put("dg2", b64.encodeToString(it)) }
@@ -338,7 +417,6 @@ class ZkPassportProver(
         val name = built.text("name") ?: throw Failure("facematch")
         val inputs = built["inputs"] as? JsonObject ?: throw Failure("facematch")
         // zkPassport's own circuit: its key is the manifest's, as for every other proof of the session.
-        val official = face.kind == ZkPassportFaceMatchKind.PLATFORM
         val hash = if (official) hashes[name] ?: throw Failure("vkey:$name") else runCatching {
             (Json.parseToJsonElement(zkpassportFacematchCircuits()).jsonObject["circuits"] as? JsonObject)?.text(name)
         }.getOrNull() ?: throw Failure("vkey:$name")
@@ -474,7 +552,7 @@ class ZkPassportProver(
         val circuits = (manifest["circuits"] as? JsonObject ?: throw Failure("manifest_root")).mapNotNull { (name, c) ->
             (c as? JsonObject)?.text("hash")?.let { name to it }
         }.toMap()
-        return Triple(text, circuits, manifest.text("version") ?: job.circuitVersion)
+        return Triple(text, circuits, manifest.text("version") ?: job.version)
     }
 
     /** A bridge `proof` message as the SDK reads it: the driver's fields plus the key hash and version. */
@@ -490,7 +568,7 @@ class ZkPassportProver(
         return buildJsonObject {
             put("mode", "fast")
             put("chain_id", chain)
-            put("circuit_version", job.circuitVersion)
+            put("circuit_version", job.version)
             put("certificates_root", certificateRoot)
             // Strict DER for the native reader: some passports encode EF.SOD with indefinite lengths.
             put("sod", b64.encodeToString(diw.wallet.core.document.mrtd.BerToDer.sod(chip.sod)))
@@ -509,6 +587,14 @@ class ZkPassportProver(
         /** See [ZkPassport.CIRCUIT_VERSION]. */
         const val CIRCUIT_VERSION = ZkPassport.CIRCUIT_VERSION
         private const val MAX_COMMANDS = 256
+
+        private val Job.version: String get() = circuitVersion ?: CIRCUIT_VERSION
+
+        /** Failures that do not depend on the circuit version, so another version would fail the same way. */
+        /** Downloads of a version's manifest, its root's validity or its circuits: the built-in version may be kept here. */
+        private val VERSION_DOWNLOADS = setOf("manifest_unavailable", "circuit_unavailable", "registry_unreachable")
+
+        private val NOT_RETRIED = listOf("native_unavailable", "crs_missing", "oprf", "certificates_", "facematch:attestation_revocation")
         private val random = SecureRandom()
 
         private val REASON = Regex("^[a-z0-9_]{1,40}$")

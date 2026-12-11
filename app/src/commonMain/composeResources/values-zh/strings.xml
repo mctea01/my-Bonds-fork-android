@@ -4737,6 +4737,7 @@
     <string name="face_msg_step">%1$s（第 %2$d 步，共 %3$d 步）</string>
     <string name="zkp_err_facematch_level">人臉比對證明的種類（%1$s）不在這次查驗接受的範圍。</string>
     <string name="zkp_err_facematch_root">人臉比對證明的金鑰證明沒有連到接受的根憑證。</string>
+    <string name="zkp_err_facematch_revocation">人臉比對證明使用的金鑰證明撤銷清單與 zkPassport 註冊表不符。</string>
     <string name="zkp_err_facematch_app">做人臉比對的 App 不在接受的清單內。</string>
     <string name="zkp_err_facematch_environment">做人臉比對的裝置，系統未通過驗證（已解鎖或經修改）。</string>
     <string name="zkp_err_facematch_mode">人臉比對的模式與要求的不同。</string>
@@ -4796,6 +4797,7 @@
     <string name="zkp_answer_err_facematch_timeout">人臉比對逾時：沒有在時間內持續正視鏡頭。請求方沒有收到任何資料。</string>
     <string name="zkp_answer_err_facematch_attestation">這台裝置沒有可用於證明的硬體金鑰證明，而請求方不接受自我聲明的證明。</string>
     <string name="zkp_answer_err_facematch_integrity">無法透過您的服務端取得 Play Integrity 權杖（Google Play 服務、存取權杖或服務端的 play-integrity 功能），而請求方不接受其他種類。</string>
+    <string name="zkp_answer_err_facematch_revocation">zkPassport 註冊表已列出被撤銷的裝置金鑰證明憑證，這個 App 版本還無法據以證明。請更新 App，或改用其他人臉比對等級回應。</string>
     <string name="zkp_answer_err_facematch">無法產生人臉比對證明（%1$s）。</string>
     <string name="derive_chip_file">晶片檔案，%1$d 位元組。可讓查驗方重做被動驗證；內含完整機讀區，只在需要時出示。</string>
     <string name="zk_asset_list">檔案清單</string>
@@ -4825,7 +4827,7 @@
     <string name="zkp_needs_crs">證明參數（CRS，與 zkPDF 共用，%1$s）：</string>
     <string name="zkp_needs_crs_missing">尚未下載，下載前無法回應請求</string>
     <string name="zkp_needs_crs_download">下載證明參數（%1$s）</string>
-    <string name="zkp_needs_circuits">電路：zkPassport %1$s。電路不需預先下載：回應請求時依證件與請求內容從 zkPassport 取得所需電路，與鏈上電路註冊表核對後保存供下次使用。</string>
+    <string name="zkp_needs_circuits">電路：zkPassport 鏈上註冊表最新的版本（本版已核對到 %1$s，讀不到或無法使用時改用此版）。電路不需預先下載：回應請求時依證件與請求內容從 zkPassport 取得所需電路，與鏈上電路註冊表核對後保存供下次使用。</string>
     <string name="zkp_legacy_error">安裝失敗：%1$s</string>
     <string name="zkp_legacy_installed">舊版電路驗證元件已安裝。請按「重新要求」再請對方出示一次。</string>
     <string name="zkp_legacy_installing">正在安裝舊版電路驗證元件（%1$d%%）</string>

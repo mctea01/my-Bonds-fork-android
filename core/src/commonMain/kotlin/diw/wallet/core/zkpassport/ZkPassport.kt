@@ -642,19 +642,46 @@ object ZkPassport {
      * bb 5 and their proofs do not verify under bb v6 keys, so the app does not prove them; it verifies them with
      * the optional Barretenberg 5 component.
      */
-    const val CIRCUIT_VERSION = "0.22.0"
+    const val BB6_VERSION = "0.22.0"
+
+    /**
+     * The newest circuit version this build was checked against. The holder proves with the version of the circuit
+     * registry's latest root (docs/design/zkpassport.md 5.9) and falls back to this one when the registry cannot be
+     * read, its version is older than [BB6_VERSION], or proving with it failed where this one succeeds.
+     */
+    const val CIRCUIT_VERSION = "0.23.0"
+
+    /** The numbers of a `major.minor.patch` version (a pre-release suffix ignored), or null for anything else. */
+    private fun versionParts(version: String): List<Int>? =
+        version.substringBefore('-').split('.').map { it.toIntOrNull()?.takeIf { n -> n >= 0 } ?: return null }.takeIf { it.size == 3 }
+
+    /** Compares two circuit versions; null when either is malformed. */
+    fun compareVersions(a: String, b: String): Int? {
+        val (x, y) = (versionParts(a) ?: return null) to (versionParts(b) ?: return null)
+        for (i in 0 until 3) if (x[i] != y[i]) return x[i].compareTo(y[i])
+        return 0
+    }
+
+    /** Whether this app can prove circuits of [version]: a well-formed version keyed by bb v6. */
+    fun provable(version: String): Boolean = compareVersions(version, BB6_VERSION)?.let { it >= 0 } == true
 
     /**
      * Whether proofs of circuit [version] need Barretenberg 5 (the optional ZkEnvironment.zkPassportLegacy component):
-     * versions before [CIRCUIT_VERSION], as zkPassport's SDK decides (a malformed version counts as current).
+     * versions before [BB6_VERSION], as zkPassport's SDK decides (a malformed version counts as current).
      */
-    fun legacyBackend(version: String): Boolean {
-        val parts = version.split('.').map { it.toIntOrNull() ?: return false }
-        if (parts.size != 3) return false
-        val current = CIRCUIT_VERSION.split('.').map { it.toInt() }
-        for (i in 0 until 3) if (parts[i] != current[i]) return parts[i] < current[i]
-        return false
-    }
+    fun legacyBackend(version: String): Boolean = compareVersions(version, BB6_VERSION)?.let { it < 0 } == true
+
+    /**
+     * Whether zkPassport's FaceMatch circuits of [version] prove the attestation's first intermediate unrevoked and
+     * commit to the revocation tree's root (registry [ATTESTATION_REVOCATION_REGISTRY]): from 0.23.0.
+     */
+    fun commitsRevocationRoot(version: String): Boolean = compareVersions(version, "0.23.0")?.let { it >= 0 } == true
+
+    /** The root registry's id for the attestation revocation tree. */
+    const val ATTESTATION_REVOCATION_REGISTRY = 4
+
+    /** The root of the empty attestation revocation tree, as zkPassport's SDK computes it. */
+    const val EMPTY_REVOCATION_ROOT = "0x23157e6435e936c4698498358363acb2a9a811908c4806e1087677338e1c5525"
 
     const val MAINNET_RPC = "https://ethereum-rpc.publicnode.com"
     const val SEPOLIA_RPC = "https://ethereum-sepolia-rpc.publicnode.com"

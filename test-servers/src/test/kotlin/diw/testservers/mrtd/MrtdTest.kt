@@ -319,7 +319,8 @@ class MrtdTest {
 
     @Test fun photoIdMdocCarriesTheZoneAndTheChipFiles() = runBlocking {
         val dump = read(chip())
-        val now = Instant.parse("2026-11-06T00:00:00Z")
+        // The fixture's certificates are valid from 30 days before the run, so the check uses the run's time too.
+        val now = Instant.fromEpochSeconds(System.currentTimeMillis() / 1000)
         val area = org.multipaz.securearea.software.SoftwareSecureArea.create(EphemeralStorage())
         val settings = org.multipaz.securearea.software.SoftwareCreateKeySettings.Builder().build()
         val issuer = diw.wallet.core.holder.HolderKey(area, area.createKey(null, settings), shared = false)

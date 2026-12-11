@@ -4737,6 +4737,7 @@
     <string name="face_msg_step">%1$s (step %2$d of %3$d)</string>
     <string name="zkp_err_facematch_level">The face match proof is of a kind this check does not accept (%1$s).</string>
     <string name="zkp_err_facematch_root">The key attestation of the face match proof does not lead to an accepted root.</string>
+    <string name="zkp_err_facematch_revocation">The face match proof's attestation revocation list does not match zkPassport's registry.</string>
     <string name="zkp_err_facematch_app">The face match was made by an app that is not on the accepted list.</string>
     <string name="zkp_err_facematch_environment">The face match was made on a device whose system is not verified (unlocked or modified).</string>
     <string name="zkp_err_facematch_mode">The face match was made in another mode than the one asked for.</string>
@@ -4796,6 +4797,7 @@
     <string name="zkp_answer_err_facematch_timeout">The face match timed out before your face was held straight at the camera. The requester received nothing.</string>
     <string name="zkp_answer_err_facematch_attestation">This device gives no hardware key attestation the proof can use, and the requester does not accept self-declared proofs.</string>
     <string name="zkp_answer_err_facematch_integrity">No Play Integrity token could be had through your server (Google Play services, the access token or the server's play-integrity feature), and the requester accepts no other kind.</string>
+    <string name="zkp_answer_err_facematch_revocation">zkPassport's registry now lists revoked device attestation certificates, which this app version cannot prove against yet. Update the app, or answer with another face match level.</string>
     <string name="zkp_answer_err_facematch">The face match proof could not be made (%1$s).</string>
     <string name="derive_chip_file">Chip file, %1$d bytes. Lets a verifier repeat passive authentication; it holds the whole zone, so present it only when needed.</string>
     <string name="zk_asset_list">Files</string>
@@ -4825,7 +4827,7 @@
     <string name="zkp_needs_crs">Proof parameters (CRS, shared with zkPDF, %1$s): </string>
     <string name="zkp_needs_crs_missing">not downloaded; requests cannot be answered until they are</string>
     <string name="zkp_needs_crs_download">Download the proof parameters (%1$s)</string>
-    <string name="zkp_needs_circuits">Circuits: zkPassport %1$s. They are not downloaded in advance: when you answer a request, the circuits for that document and request are fetched from zkPassport, checked against the on-chain circuit registry and kept for later.</string>
+    <string name="zkp_needs_circuits">Circuits: the latest version on zkPassport's on-chain registry (this release was checked up to %1$s and uses it when the latest cannot be read or used). They are not downloaded in advance: when you answer a request, the circuits for that document and request are fetched from zkPassport, checked against the on-chain circuit registry and kept for later.</string>
     <string name="zkp_legacy_error">Installation failed: %1$s</string>
     <string name="zkp_legacy_installed">The verifier for older circuits is installed. Tap \"Ask again\" to have the other person present once more.</string>
     <string name="zkp_legacy_installing">Installing the verifier for older circuits (%1$d%%)</string>
