@@ -18,7 +18,7 @@ fn b64(value: impl AsRef<[u8]>) -> String {
 }
 
 fn coordinates(key: &SigningKey) -> (String, String) {
-    let point = key.verifying_key().to_encoded_point(false);
+    let point = key.verifying_key().to_sec1_point(false);
     (
         b64(point.x().expect("P-256 x")),
         b64(point.y().expect("P-256 y")),
