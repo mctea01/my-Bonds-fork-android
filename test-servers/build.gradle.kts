@@ -46,6 +46,8 @@ application {
     applicationDefaultJvmArgs = listOf("-Dfile.encoding=UTF-8")
 }
 
+val uniffiMetadata = rootProject.file("core/src/jvmMain/resources/META-INF/native-image/diw-wallet/core/reachability-metadata.json")
+
 tasks.test {
     useJUnitPlatform()
     systemProperty("diw.bench", providers.gradleProperty("bench").getOrElse("false"))
@@ -61,11 +63,24 @@ tasks.test {
         .orElse(providers.environmentVariable("DIW_ZK_NATIVE")).getOrElse("auto").let { if (it == "prebuilt") "require" else it })
     systemProperty("diw.zkFeatures", providers.gradleProperty("diw.zkFeatures")
         .orElse(providers.environmentVariable("DIW_ZK_FEATURES")).getOrElse(""))
+    systemProperty("diw.uniffiMetadata", uniffiMetadata.absolutePath)
+    inputs.file(uniffiMetadata).optional()
     testLogging {
         events("passed", "failed", "skipped")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
         showStandardStreams = true
     }
+}
+
+// The GraalVM metadata of the UniFFI bindings, generated from the compiled bindings (UniffiNativeMetadata); core's
+// JVM jar carries it to the server's and the desktop app's native images. UniffiNativeMetadataTest checks it.
+tasks.register<JavaExec>("uniffiNativeMetadata") {
+    group = "build"
+    description = "Regenerates core's reachability-metadata.json for the UniFFI bindings"
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass.set("diw.testservers.tools.UniffiNativeMetadata")
+    args(uniffiMetadata.absolutePath)
+    jvmArgs("-Dfile.encoding=UTF-8")
 }
 
 // The signed zk template pack for a release (templates/ in the repository); the key comes from ZK_TEMPLATES_KEY.
