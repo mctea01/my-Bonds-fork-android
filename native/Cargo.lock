@@ -1879,7 +1879,7 @@ dependencies = [
  "sha2 0.10.9",
  "taceo-ark-babyjubjub",
  "taceo-oprf-core",
- "taceo-poseidon2 0.3.1",
+ "taceo-poseidon2 0.3.2",
  "thiserror 2.0.21",
  "uniffi",
  "zkpassport-core",
@@ -3949,7 +3949,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "be769465445e8c1474e9c5dac2018218498557af32d9ed057325ec9a41ae81bf"
 dependencies = [
  "heck",
- "itertools 0.14.0",
+ "itertools 0.10.5",
  "log",
  "multimap",
  "once_cell",
@@ -3969,7 +3969,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8a56d757972c98b346a9b766e3f02746cde6dd1cd1d1d563472929fdd74bec4d"
 dependencies = [
  "anyhow",
- "itertools 0.14.0",
+ "itertools 0.10.5",
  "proc-macro2",
  "quote",
  "syn 2.0.119",
@@ -5033,7 +5033,7 @@ dependencies = [
  "subtle",
  "taceo-ark-babyjubjub",
  "taceo-ark-serde-compat",
- "taceo-poseidon2 0.3.1",
+ "taceo-poseidon2 0.3.2",
  "uuid",
  "zeroize",
 ]
@@ -5053,9 +5053,9 @@ dependencies = [
 
 [[package]]
 name = "taceo-poseidon2"
-version = "0.3.1"
+version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ec520fb3e8be3d68d4e40efc62ae332e129c33df335c35892f25a79e2621626f"
+checksum = "de6c6bdd8a6165baf839fbf37eb46d41b23db0c250dc06ef77fcb4cfc3368588"
 dependencies = [
  "ark-bn254 0.6.0",
  "ark-ff 0.6.0",
