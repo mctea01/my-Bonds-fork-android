@@ -766,7 +766,7 @@ class PresentationVerifier(
             return PresentationVerification(emptyList(), "invalid_presentation", "signature/binding verification failed: ${e.message}")
         }
         val queries = (session.dcqlQuery["credentials"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
-        // Annex C carries no query ids, so each document takes an unused query of its docType, preferring one whose
+        // Annex C carries no query ids, so each document takes an open query of its docType, preferring one whose
         // claims and values it satisfies; the asked claims are then checked here.
         val used = mutableSetOf<String>()
         val results = presentations.map { vp ->
@@ -774,7 +774,8 @@ class PresentationVerifier(
             val disclosed = (vp as? MdocVerifiedPresentation)?.let { mdocDisclosed(it) }
             val candidates = queries.filter { it.str("format") == "mso_mdoc" && it.obj("meta")?.str("doctype_value") == docType && it.str("id") !in used }
             val query = candidates.firstOrNull { q -> disclosed != null && requestedClaims(q, disclosed).status == CheckStatus.PASS } ?: candidates.firstOrNull()
-            query?.str("id")?.let { used += it }
+            // A query with multiple=true may take several documents; any other is filled once.
+            query?.takeIf { it.bool("multiple") != true }?.str("id")?.let { used += it }
             val result = evaluate(vp, JsonObject(emptyMap()), session.clientId, now, query?.str("id") ?: docType ?: "?")
             val claimsCheck = when {
                 query == null -> Check("requested claims", CheckStatus.FAIL, "document type $docType was not requested")
