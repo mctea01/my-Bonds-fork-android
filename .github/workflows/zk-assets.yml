@@ -5,9 +5,10 @@ name: ZK assets
 #              pinned nargo and bb, checked against native/circuits/VERSIONS and native/assets.json, to zkpdf-v1-bb6;
 #   facematch  this project's 78 key attestation FaceMatch circuits built from native/circuits-zkpassport, every key
 #              hash equal to circuits.json, to zkpassport-facematch-v1;
-#   openac     a mirror of the OpenAC age proof keys and circuits (upstream openac-age-v1 release of Bonds) and of the
-#              witness graphs (openac-age-graph-v1), every file checked against native/assets.json, to openac-age-v1,
-#              the fallback URL the catalog lists after the upstream one.
+#   openac     the OpenAC age proof assets: a mirror of the keys and circuits (upstream openac-age-v1 release of Bonds)
+#              and the witness graphs built from native/openac-age with build-graphs.sh, every file checked against
+#              native/assets.json, to openac-age-v1 (the fallback URL the catalog lists second); the graphs also go to
+#              openac-age-graph-v1, their first URL.
 # The files never change for a toolchain, so an existing release is only completed, never overwritten: a file that
 # differs from the published one under the same name fails the run. The template pack is published by
 # zk-templates.yml on every change of templates/ instead.
@@ -197,58 +198,90 @@ jobs:
   openac:
     if: inputs.target == 'openac'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      # Every OPENAC_SPARTAN2 file of the catalog from its first URL (the upstream release, or openac-age-graph-v1 for
-      # the graphs), checked by gzip size and SHA-256 before it is mirrored.
-      - name: Download and check
+      # The witness graphs are this project's own files (docs/release-assets.md): built from the pinned zkID and
+      # circom-witnesscalc sources with build-graphs.sh, which fails unless both match VERSIONS.json byte for byte.
+      # Rust is on the runner image; native/rust-toolchain.toml installs the pinned version on first use.
+      - name: Build the witness graphs
+        env:
+          COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
         run: |
-          mkdir -p dist
+          sudo apt-get update -q && sudo apt-get install -y -q protobuf-compiler
+          native/openac-age/build-graphs.sh --graph-sources
+      # Every OPENAC_SPARTAN2 file of the catalog: the Bonds files from their first URL (the upstream release), the
+      # graphs from the build above; each checked by gzip size and SHA-256 against native/assets.json.
+      - name: Collect and check
+        run: |
+          mkdir -p dist dist-graphs
           python3 -I - <<'PY'
-          import hashlib, json, pathlib, urllib.request
+          import hashlib, json, pathlib, shutil, urllib.request
           catalog = json.loads(pathlib.Path("native/assets.json").read_text())
           entries = [e for e in catalog if e["backend"] == "OPENAC_SPARTAN2"]
           if len(entries) != 8:
               raise SystemExit("expected 8 OpenAC assets")
+          base = "https://github.com/${{ github.repository }}/releases/download/"
           for e in entries:
               name = e["id"] + ".gz"
-              mirror = f"https://github.com/${{ github.repository }}/releases/download/openac-age-v1/{name}"
+              mirror = base + "openac-age-v1/" + name
               if mirror not in e["urls"]:
                   raise SystemExit(f"assets.json must list {mirror}")
               source = next(u for u in e["urls"] if u != mirror)
-              with urllib.request.urlopen(source, timeout=600) as response:
-                  data = response.read()
+              if source == base + "openac-age-graph-v1/" + name:
+                  data = pathlib.Path("native/openac-age/build/graphs", name).read_bytes()
+                  pathlib.Path("dist-graphs", name).write_bytes(data)
+              else:
+                  with urllib.request.urlopen(source, timeout=600) as response:
+                      data = response.read()
               if len(data) != e["gzipBytes"] or hashlib.sha256(data).hexdigest() != e["gzipSha256"]:
                   raise SystemExit("mismatch: " + name)
               pathlib.Path("dist", name).write_bytes(data)
               print(name, len(data))
+          if len(list(pathlib.Path("dist-graphs").iterdir())) != 2:
+              raise SystemExit("expected the 2 witness graphs")
           PY
           (cd dist && sha256sum *.gz > SHA256SUMS && cat SHA256SUMS)
-      - name: Publish to the openac-age-v1 release
+          (cd dist-graphs && sha256sum *.gz > SHA256SUMS && cat SHA256SUMS)
+      - name: Publish to the openac-age-v1 and openac-age-graph-v1 releases
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          {
-            echo "Mirror of the OpenAC age proof assets the app downloads (native/assets.json at ${GITHUB_SHA::7}): the"
-            echo "R1CS circuits and Spartan2 keys of the openac-age-v1 release of bonds-tw/backupTW-iOS, and the witness"
-            echo "graphs of openac-age-graph-v1. Every file is byte-identical to its source; the app checks each SHA-256."
+          licenses() {
             echo
             echo "Licenses: MIT (zkID circuits); GPL-3.0-or-later (circomlib 2.0.5 templates compiled into the circuits)."
             echo "Sources: https://github.com/privacy-ethereum/zkID and https://github.com/iden3/circomlib (tag v2.0.5)."
+          }
+          # Frozen files: an existing release only gets what is missing; a different file under the same name is an error.
+          publish() {
+            tag=$1 dir=$2 title=$3
+            if gh release view "$tag" > /dev/null 2>&1; then
+              existing=$(gh release view "$tag" --json assets --jq '.assets[].name')
+              for file in "$dir"/*; do
+                name=$(basename "$file")
+                if printf '%s\n' "$existing" | grep -qx "$name"; then
+                  gh release download "$tag" --pattern "$name" --output "$RUNNER_TEMP/check" --clobber
+                  cmp -s "$file" "$RUNNER_TEMP/check" || { echo "::error::$name differs from the published file"; exit 1; }
+                else
+                  gh release upload "$tag" "$file"
+                fi
+              done
+            else
+              gh release create "$tag" "$dir"/* --prerelease --latest=false --target "$GITHUB_SHA" \
+                --title "$title" --notes-file notes.md
+            fi
+          }
+          {
+            echo "Witness graphs of the OpenAC age proof (native/openac-age at ${GITHUB_SHA::7}), built with"
+            echo "native/openac-age/build-graphs.sh from the pinned zkID and circom-witnesscalc sources. The app downloads"
+            echo "them as listed in native/assets.json and checks each SHA-256. SHA256SUMS lists the gzip files."
+            licenses
           } > notes.md
-          if gh release view "$OPENAC_TAG" > /dev/null 2>&1; then
-            existing=$(gh release view "$OPENAC_TAG" --json assets --jq '.assets[].name')
-            for file in dist/*; do
-              name=$(basename "$file")
-              if printf '%s\n' "$existing" | grep -qx "$name"; then
-                gh release download "$OPENAC_TAG" --pattern "$name" --output "$RUNNER_TEMP/check" --clobber
-                cmp -s "$file" "$RUNNER_TEMP/check" || { echo "::error::$name differs from the published file"; exit 1; }
-              else
-                gh release upload "$OPENAC_TAG" "$file"
-              fi
-            done
-          else
-            gh release create "$OPENAC_TAG" dist/* --prerelease --latest=false --target "$GITHUB_SHA" \
-              --title "OpenAC age proof assets v1 (mirror)" --notes-file notes.md
-          fi
+          publish openac-age-graph-v1 dist-graphs "OpenAC age witness graphs v1"
+          {
+            echo "Mirror of the OpenAC age proof assets the app downloads (native/assets.json at ${GITHUB_SHA::7}): the"
+            echo "R1CS circuits and Spartan2 keys of the openac-age-v1 release of bonds-tw/backupTW-iOS, byte-identical to"
+            echo "their source, and the witness graphs of openac-age-graph-v1. The app checks each SHA-256."
+            licenses
+          } > notes.md
+          publish "$OPENAC_TAG" dist "OpenAC age proof assets v1 (mirror)"

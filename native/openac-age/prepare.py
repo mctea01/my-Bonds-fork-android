@@ -58,6 +58,8 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--sources-only", action="store_true")
     parser.add_argument("--force", action="store_true", help="Recompile cached R1CS/wasm")
+    parser.add_argument("--graph-sources", action="store_true",
+                        help="Check sources and install the circuit dependencies only (no circom; graphs are pinned by hash)")
     args = parser.parse_args()
     CACHE.mkdir(exist_ok=True)
     zkid = checkout("zkid", "https://github.com/privacy-ethereum/zkID.git", VERSIONS["zkid"])
@@ -76,13 +78,17 @@ def main():
             raise SystemExit("Vendored witness runtime checksum mismatch")
     if args.sources_only:
         return
-    version = subprocess.check_output(["circom", "--version"], text=True).strip()
-    if version != "circom compiler 2.2.3":
-        raise SystemExit("Circom 2.2.3 is required")
     circom = zkid / "wallet-unit-poc/circom"
+    if not args.graph_sources:
+        version = subprocess.check_output(["circom", "--version"], text=True).strip()
+        if version != "circom compiler 2.2.3":
+            raise SystemExit("Circom 2.2.3 is required")
     env = os.environ.copy()
     env["YARN_NODE_LINKER"] = "node-modules"
     run("corepack", "yarn", "install", "--immutable", cwd=circom, env=env)
+    if args.graph_sources:
+        print("Pinned age sources verified and circuit dependencies installed")
+        return
     for name, expected in CIRCUITS.items():
         output = circom / "build" / name
         output.mkdir(parents=True, exist_ok=True)

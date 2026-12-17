@@ -17,8 +17,8 @@
 | `nightly` | 每次推到 main 的 App 建置，另附一份 `zk-templates.jwt` | `github-actions-ci.yml` | `ZkTemplatePack.RELEASE_URL` | 自動 |
 | `zkpdf-v1-bb6` | zkPDF 電路：10 個 ACIR、10 個驗證金鑰、CRS 前段（共 22 個 gzip 與 `SHA256SUMS`） | `ZK assets`（target `zkpdf`），從 `native/circuits` 以釘選的 nargo 1.0.0-rc.3、bb 6.0.0 建置 | `native/assets.json`（`NOIR_ULTRAHONK`）、`native/circuits/VERSIONS` | 電路或工具鏈改變時（同時換 tag） |
 | `zkpassport-facematch-v1` | 本專案的 78 個人臉比對金鑰證明電路與 `SHA256SUMS` | `ZK assets`（target `facematch`），從 `native/circuits-zkpassport` 以 nargo 1.0.0、bb 6.0.0 建置，金鑰雜湊須與 `circuits.json` 相同 | `ZkPassportRegistry.PROJECT_CIRCUITS`、`native/circuits-zkpassport/circuits.json` | 電路或工具鏈改變時（同時換 tag） |
-| `openac-age-v1` | 年齡證明（OpenAC）的 R1CS、Spartan2 金鑰與見證計算圖的鏡像（8 個檔案與 `SHA256SUMS`） | `ZK assets`（target `openac`），逐一從第一個來源下載並以 `assets.json` 核對後上傳 | `native/assets.json`（`OPENAC_SPARTAN2`）的第二個網址，第一個來源無法下載時才用 | 上游換版或新增檔案時 |
-| `openac-age-graph-v1` | 年齡證明的見證計算圖 `jwt_2k.graph.gz`、`show.graph.gz` | `native/openac-age/build-graphs.sh` 建置後手動上傳（2026-10-22） | `native/assets.json` 的第一個網址 | 電路改變時 |
+| `openac-age-v1` | 年齡證明（OpenAC）的 R1CS、Spartan2 金鑰與見證計算圖的鏡像（8 個檔案與 `SHA256SUMS`） | `ZK assets`（target `openac`），Bonds 的檔案從第一個來源下載、見證計算圖在同一次執行中建置，全部以 `assets.json` 核對後上傳 | `native/assets.json`（`OPENAC_SPARTAN2`）的第二個網址，第一個來源無法下載時才用 | 上游換版或新增檔案時 |
+| `openac-age-graph-v1` | 年齡證明的見證計算圖 `jwt_2k.graph.gz`、`show.graph.gz` 與 `SHA256SUMS` | `ZK assets`（target `openac`），以 `native/openac-age/build-graphs.sh --graph-sources` 從釘選的原始碼建置，位元組須與 `VERSIONS.json` 相同 | `native/assets.json` 的第一個網址 | 電路改變時 |
 
 已停用：`zkpdf-v1`（bb 2.1.9 時期的 zkPDF 電路）。P4 在 2026-11-06 合併進 main 時已改用 bb 6.0.0，main 的任何版本都不讀它，可以刪除。
 
@@ -39,7 +39,7 @@
 
 - `zkpdf`：建置並核對 zkPDF 電路，發佈到 `zkpdf-v1-bb6`。
 - `facematch`：建置並核對人臉比對電路，發佈到 `zkpassport-facematch-v1`（約 2 到 4 小時）。
-- `openac`：把年齡證明的 8 個檔案鏡像到 `openac-age-v1`。檔案授權為 MIT（zkID 電路）與 GPL-3.0-or-later（編進電路的 circomlib 2.0.5），Release 說明寫明原始碼位置，與 NOTICE 一致。
+- `openac`：建置年齡證明的 2 個見證計算圖並發佈到 `openac-age-graph-v1`，再把全部 8 個檔案鏡像到 `openac-age-v1`。檔案授權為 MIT（zkID 電路）與 GPL-3.0-or-later（編進電路的 circomlib 2.0.5），Release 說明寫明原始碼位置，與 NOTICE 一致。
 
 它取代原本分開的 `zkPDF assets`（`zkpdf-assets.yml`）與 `zkPassport FaceMatch assets`（`zkpassport-facematch-assets.yml`），兩者的建置與核對步驟原封不動搬入。workflow 檔只能由 repo 管理員提交，草稿與貼上步驟見 PR 說明。
 
