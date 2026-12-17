@@ -699,10 +699,13 @@ class PresentationVerifier(
             return failed("issuer signature invalid: ${e.message}")
         }
         val vc = issued.vc
-        val bound = holderKey != null && (
-            (holder != null && sameHolder(W3cVc.subject(vc, issued.payload), holder, holderKey)) ||
-                issued.payload.obj("cnf")?.obj("jwk")?.let { runCatching { VerificationKey.fromJwk(it) }.getOrNull() == holderKey } == true
-            )
+        // An explicit cnf key wins (as W3cInspector reads it); the subject DID binds only when there is none.
+        val cnf = issued.payload.obj("cnf")?.obj("jwk")
+        val bound = holderKey != null && if (cnf != null) {
+            runCatching { VerificationKey.fromJwk(cnf) }.getOrNull() == holderKey
+        } else {
+            holder != null && sameHolder(W3cVc.subject(vc, issued.payload), holder, holderKey)
+        }
         when {
             bound -> checks += Check("signature and holder binding", CheckStatus.PASS, "issuer ${issued.issuer}; presentation by $holder, nonce and aud")
             requireBinding -> return failed(if (holderKey != null) "credential subject is not the presentation holder" else "credential is not presented by its holder")
@@ -757,14 +760,19 @@ class PresentationVerifier(
             return PresentationVerification(emptyList(), "invalid_presentation", "signature/binding verification failed: ${e.message}")
         }
         val queries = (session.dcqlQuery["credentials"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
+        // Annex C carries no query ids, so each document takes an unused query of its docType, preferring one whose
+        // claims and values it satisfies; the asked claims are then checked here.
+        val used = mutableSetOf<String>()
         val results = presentations.map { vp ->
             val docType = (vp as? MdocVerifiedPresentation)?.docType
-            val query = queries.firstOrNull { it.str("format") == "mso_mdoc" && it.obj("meta")?.str("doctype_value") == docType }
+            val disclosed = (vp as? MdocVerifiedPresentation)?.let { mdocDisclosed(it) }
+            val candidates = queries.filter { it.str("format") == "mso_mdoc" && it.obj("meta")?.str("doctype_value") == docType && it.str("id") !in used }
+            val query = candidates.firstOrNull { q -> disclosed != null && requestedClaims(q, disclosed).status == CheckStatus.PASS } ?: candidates.firstOrNull()
+            query?.str("id")?.let { used += it }
             val result = evaluate(vp, JsonObject(emptyMap()), session.clientId, now, query?.str("id") ?: docType ?: "?")
-            // Annex C carries no DCQL to the holder's matcher result, so the asked claims and values are checked here.
             val claimsCheck = when {
                 query == null -> Check("requested claims", CheckStatus.FAIL, "document type $docType was not requested")
-                vp is MdocVerifiedPresentation -> requestedClaims(query, mdocDisclosed(vp))
+                disclosed != null -> requestedClaims(query, disclosed)
                 else -> Check("requested claims", CheckStatus.FAIL, "not an mdoc presentation")
             }
             result.copy(checks = result.checks + claimsCheck)
