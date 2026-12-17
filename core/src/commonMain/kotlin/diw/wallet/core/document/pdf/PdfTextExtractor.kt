@@ -33,7 +33,7 @@ object PdfTextExtractor {
             if (kids != null && d.name("Type") != "Page") {
                 kids.forEach { walk(it, inherit, depth + 1) }
             } else {
-                out.add(PdfDict(LinkedHashMap(d.entries).apply { inherit.forEach { (k, v) -> putIfAbsent(k, v) } }))
+                out.add(PdfDict(LinkedHashMap(d.entries).apply { inherit.forEach { (k, v) -> getOrPut(k) { v } } }))
             }
         }
         walk(pdf.catalog["Pages"], emptyMap(), 0)

@@ -3,6 +3,7 @@ package diw.wallet.core.zktls
 import diw.wallet.core.i18n.ct
 import diw.wallet.core.util.ProtocolException
 import diw.wallet.core.zk.ZkTemplatePack
+import kotlin.concurrent.Volatile
 
 /**
  * The verification pages the wallet knows: those of the installed template pack (signed, from a GitHub Release, see

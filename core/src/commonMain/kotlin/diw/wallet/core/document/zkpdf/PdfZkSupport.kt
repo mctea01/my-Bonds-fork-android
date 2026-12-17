@@ -233,7 +233,7 @@ object PdfZkSupport {
             val i = starts.binarySearch(position).let { if (it >= 0) it else -it - 2 }
             return i >= 0 && position in extents[i]
         }
-        val text = String(CharArray(bytes.size) { (bytes[it].toInt() and 255).toChar() })
+        val text = CharArray(bytes.size) { (bytes[it].toInt() and 255).toChar() }.concatToString()
         for (m in Regex("(?<![0-9])([0-9]{1,10})\\s+([0-9]{1,5})\\s+obj(?![A-Za-z])").findAll(text)) {
             val position = m.range.first
             if (insideStream(position)) continue

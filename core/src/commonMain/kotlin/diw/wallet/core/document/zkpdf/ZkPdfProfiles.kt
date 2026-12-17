@@ -1,6 +1,7 @@
 package diw.wallet.core.document.zkpdf
 
 import diw.wallet.core.zk.ZkTemplatePack
+import kotlin.concurrent.Volatile
 
 /**
  * The zkPDF document templates the wallet knows: those of the installed signed pack ([ZkTemplatePack.zkpdf]), and in
