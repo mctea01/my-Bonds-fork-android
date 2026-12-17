@@ -62,10 +62,11 @@ their exact lengths and hashes from the design. `package_graphs.py` writes
 reproducible gzip archives and `build/graphs/assets.fragment.json` for the WP0
 asset-manifest integration. Re-run the generator to check graph reproducibility.
 The graph files and archives stay outside Git and outside the native library.
-The user uploads the archives to the `openac-age-graph-v1` Release; these scripts
-do not create or publish Releases. The `ZK assets` workflow (target `openac`)
-mirrors the graphs and the Bonds keys to `openac-age-v1`, the fallback URL of
-each catalog entry (docs/release-assets.md).
+These scripts do not create or publish Releases. The `ZK assets` workflow
+(target `openac`) runs `build-graphs.sh --graph-sources` (pinned sources and
+circuit dependencies, no circom; the graph hashes are still checked), publishes
+the archives to `openac-age-graph-v1`, and mirrors them with the Bonds keys to
+`openac-age-v1`, the fallback URL of each catalog entry (docs/release-assets.md).
 
 The native engine loads graphs from `<documents>/graphs/jwt_2k.graph` and
 `<documents>/graphs/show.graph`, checking their SHA-256 before evaluation.

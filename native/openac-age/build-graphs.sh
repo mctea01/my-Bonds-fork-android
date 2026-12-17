@@ -2,7 +2,8 @@
 # GPL compiler tools run here only; graph assets are never embedded in the app.
 set -euo pipefail
 cd "$(dirname "$0")"
-python3 -I prepare.py
+# --graph-sources skips the circom R1CS check (the ZK assets workflow); the graph hashes are checked below.
+python3 -I prepare.py "$@"
 export CARGO_TARGET_DIR="$PWD/build/graph-tools"
 # Keep graph-tool memory bounded; output graph hashes are checked independently.
 export CARGO_PROFILE_RELEASE_LTO=thin
