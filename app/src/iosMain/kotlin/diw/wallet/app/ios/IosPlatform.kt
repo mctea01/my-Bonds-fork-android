@@ -24,6 +24,7 @@ import org.multipaz.securearea.SecureEnclaveUserAuthType
 import org.multipaz.storage.Storage
 import org.multipaz.storage.ios.IosStorage
 import platform.CoreFoundation.CFDataRef
+import platform.CoreGraphics.CGContextConcatCTM
 import platform.CoreGraphics.CGContextDrawPDFPage
 import platform.CoreGraphics.CGContextFillRect
 import platform.CoreGraphics.CGContextScaleCTM
@@ -37,6 +38,8 @@ import platform.CoreGraphics.CGPDFDocumentGetPage
 import platform.CoreGraphics.CGPDFDocumentIsEncrypted
 import platform.CoreGraphics.CGPDFDocumentRelease
 import platform.CoreGraphics.CGPDFPageGetBoxRect
+import platform.CoreGraphics.CGPDFPageGetDrawingTransform
+import platform.CoreGraphics.CGPDFPageGetRotationAngle
 import platform.CoreGraphics.CGRectMake
 import platform.CoreGraphics.CGSizeMake
 import platform.CoreGraphics.kCGPDFCropBox
@@ -172,11 +175,16 @@ class IosPlatform : PlatformServices {
             return (1..minOf(maxPages, count)).mapNotNull { n ->
                 val page = CGPDFDocumentGetPage(doc, n.toULong()) ?: return@mapNotNull null
                 val box = CGPDFPageGetBoxRect(page, kCGPDFCropBox)
-                val (x, y, w, h) = box.useContents { listOf(origin.x, origin.y, size.width, size.height) }
+                val (w, h) = box.useContents { size.width to size.height }
                 if (w <= 0.0 || h <= 0.0) return@mapNotNull null
-                val scale = widthPx / w
+                // /Rotate turns the page; a quarter turn swaps width and height.
+                val rotation = ((CGPDFPageGetRotationAngle(page) % 360) + 360) % 360
+                val quarter = rotation == 90 || rotation == 270
+                val pageW = if (quarter) h else w
+                val pageH = if (quarter) w else h
+                val scale = widthPx / pageW
                 val outW = widthPx.toDouble()
-                val outH = h * scale
+                val outH = pageH * scale
                 val format = UIGraphicsImageRendererFormat.defaultFormat().apply {
                     this.scale = 1.0
                     opaque = true
@@ -185,10 +193,11 @@ class IosPlatform : PlatformServices {
                     val cg = rc?.CGContext ?: return@imageWithActions
                     CGContextSetRGBFillColor(cg, 1.0, 1.0, 1.0, 1.0)
                     CGContextFillRect(cg, CGRectMake(0.0, 0.0, outW, outH))
-                    // PDF space has its origin at the bottom left.
+                    // PDF space has its origin at the bottom left; the drawing transform applies /Rotate and fits the
+                    // crop box into the rotated page size, which is then scaled to the output.
                     CGContextTranslateCTM(cg, 0.0, outH)
                     CGContextScaleCTM(cg, scale, -scale)
-                    CGContextTranslateCTM(cg, -x, -y)
+                    CGContextConcatCTM(cg, CGPDFPageGetDrawingTransform(page, kCGPDFCropBox, CGRectMake(0.0, 0.0, pageW, pageH), 0, true))
                     CGContextDrawPDFPage(cg, page)
                 }
                 UIImagePNGRepresentation(image)?.toByteArray()?.let(::decodeImageBytes)

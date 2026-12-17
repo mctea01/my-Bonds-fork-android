@@ -56,8 +56,8 @@ actual object DocumentInspector {
                 "docx", "xlsx", "pptx", "odt", "ods", "odp" -> DocumentFormat.OFFICE
                 else -> DocumentFormat.ZIP
             }
-            starts(0xFF, 0xD8, 0xFF) || starts(0x89, 0x50, 0x4E, 0x47) || starts(0x47, 0x49, 0x46) ||
-                (starts(0x52, 0x49, 0x46, 0x46) && b.size > 12 && b[8] == 'W'.code.toByte()) -> DocumentFormat.IMAGE
+            // Every format the wallet knows (TIFF and HEIC included), as on the JVM; UIKit decodes what Skia cannot.
+            diw.wallet.core.document.image.ImageKind.of(b) != null -> DocumentFormat.IMAGE
             head.startsWith("<") -> DocumentFormat.XML
             head.startsWith("{") -> DocumentFormat.JSON
             head.startsWith("-----BEGIN PGP") -> DocumentFormat.OPENPGP
