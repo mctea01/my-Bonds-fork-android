@@ -421,6 +421,20 @@ class DerivedCredentialTest {
         assertTrue("L898902C3" !in evidence.toString() && "740812-1234" !in evidence.toString())
         assertEquals("none", evidence["weakestTier"].toString().trim('"'), "the passport and the residence document are unchecked")
 
+        // Only travel permit numbers match with an issue count appended; other numbers must be equal.
+        val eight = assertNotNull(IdentityBundle.fromClaims("e", "Card", "ff", listOf(claim("Name", "Anna Maria Eriksson"), claim("ID No.", "12345678")), null))
+        val ten = assertNotNull(IdentityBundle.fromClaims("t", "Other", "gg", listOf(claim("Name", "Someone Else"), claim("ID No.", "1234567890")), null))
+        assertTrue(IdentityBundle.link(eight, listOf(ten)).isEmpty())
+        assertTrue(IdentityBundle.sameNumber("12345678", "1234567803", permits = true))
+        assertTrue(!IdentityBundle.sameNumber("12345678", "1234567803"))
+
+        // A failed check counts at T4 whatever the chain, and lowers the bundle's weakest tier.
+        assertEquals("T4", IdentityBundle.effectiveTier("INVALID", "T2"))
+        assertEquals("T3", IdentityBundle.effectiveTier("PARTIAL", "T2"))
+        assertEquals("T2", IdentityBundle.effectiveTier("VALID", "T2"))
+        assertEquals(null, IdentityBundle.effectiveTier("UNSIGNED", null))
+        assertEquals("T4", IdentityBundle.weakestTier(listOf("T2", IdentityBundle.effectiveTier("INVALID", "T2"))))
+
         // The file's own claims are merged first, as on the screen: a name the base gives is not credited to a source.
         val onScreen = IdentityBundle.merge(listOf(DerivedClaim(IdentityBundle.NAME, "Anna Maria Eriksson", "Name")), links.values.toList())
         assertTrue(IdentityBundle.NAME !in onScreen.sourceOf)

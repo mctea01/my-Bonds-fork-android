@@ -83,7 +83,9 @@ object IdentityBundle {
     /**
      * One document as a source: its [numbers] (normalized) link it to others, [birthDate] (YYYY-MM-DD) is compared
      * with the chip's, [claims] are what it adds. [names] (normalized, see [nameKey]) link the signed sources by name.
-     * [verdict] and [trustTier] are what the wallet found about the file.
+     * [verdict] and [trustTier] are what the wallet found about the file ([trustTier] already lowered by a failed
+     * check, see [effectiveTier]). [permits] are the numbers among [numbers] that are mainland travel permit numbers,
+     * the only ones that match with the issue count appended.
      */
     data class Source(
         val id: String,
@@ -97,6 +99,7 @@ object IdentityBundle {
         val trustTier: String?,
         val checkedAt: Long?,
         val names: Set<String> = emptySet(),
+        val permits: Set<String> = emptySet(),
     ) {
         /** A valid signature that chains to a trusted anchor (T1 or T2): the sources the wallet recommends. */
         val endorsed: Boolean get() = verdict == "VALID" && (trustTier == "T1" || trustTier == "T2")
@@ -173,12 +176,13 @@ object IdentityBundle {
     fun taiwanIdIn(raw: String?): String? = raw?.let { normalize(it) }?.takeIf { taiwanId.matches(it) }
 
     /**
-     * Whether two normalized numbers name the same document: equal, or a mainland travel permit number of eight
-     * digits printed with its two digit issue count appended.
+     * Whether two normalized numbers name the same document: equal, or, when both are mainland travel permit numbers
+     * ([permits]), the eight digit number and the same printed with its two digit issue count appended.
      */
-    fun sameNumber(a: String, b: String): Boolean {
+    fun sameNumber(a: String, b: String, permits: Boolean = false): Boolean {
         if (a.length < 6 || b.length < 6) return false
         if (a == b) return true
+        if (!permits) return false
         val (short, long) = if (a.length <= b.length) a to b else b to a
         return short.length == 8 && long.length == 10 && long.all { it.isDigit() } && long.startsWith(short)
     }
@@ -189,7 +193,19 @@ object IdentityBundle {
 
     private fun signature(report: DocumentReport?): Triple<String?, String?, Long?> {
         if (report == null) return Triple(null, null, null)
-        return Triple(report.verdict.name, report.signatures.firstNotNullOfOrNull { it.trust?.tier }, report.checkedAt)
+        return Triple(report.verdict.name, effectiveTier(report.verdict.name, report.signatures.firstNotNullOfOrNull { it.trust?.tier }), report.checkedAt)
+    }
+
+    /**
+     * The tier a source counts at: the chain's [tier] only when the check passed ([verdict] VALID). A failed check
+     * (content changed, certificate revoked, chip data groups not matching) is T4 whatever the chain; a partly valid
+     * file counts at T3 at best; an unsigned file has none.
+     */
+    fun effectiveTier(verdict: String?, tier: String?): String? = when (verdict) {
+        "VALID" -> tier
+        "INVALID" -> "T4"
+        "PARTIAL" -> listOfNotNull(tier, "T3").max()
+        else -> null
     }
 
     /**
@@ -230,7 +246,8 @@ object IdentityBundle {
         val names = (listOf(mrz.primaryIdentifier + " " + mrz.secondaryIdentifier) + claims.filter { it.name == NAME || it.name == FULL_NAME }.map { it.value })
             .flatMap { nameKeys(it) }.toSet()
         val (verdict, tier, at) = signature(report)
-        return Source(id, Kind.TRAVEL_DOCUMENT, title, sha256, numbers.filter { it.length >= 6 }.toSet(), birth, claims, verdict, tier, at, names)
+        val permits = if (mrz.format == Mrz.Format.CN_PERMIT) setOf(number) else emptySet()
+        return Source(id, Kind.TRAVEL_DOCUMENT, title, sha256, numbers.filter { it.length >= 6 }.toSet(), birth, claims, verdict, tier, at, names, permits)
     }
 
     /**
@@ -278,7 +295,8 @@ object IdentityBundle {
                     r.validUntil?.let { add(claim(RESIDENCE_PERMIT_EXPIRY, it.toString())) }
                 }
             }
-            return Source(id, Kind.PERMIT_LINK, title, sha256, p.permits.map { normalize(it.number) }.toSet(), p.birthDate?.toString(), claims, verdict, tier, at)
+            val permits = setOfNotNull(p.travelPermit?.let { normalize(it.number) })
+            return Source(id, Kind.PERMIT_LINK, title, sha256, p.permits.map { normalize(it.number) }.toSet(), p.birthDate?.toString(), claims, verdict, tier, at, permits = permits)
         }
         MainlandEntryExitRecord.parse(text)?.let { r ->
             val kind = MainlandEntryExitRecord.documentKind(r.documentLabel)
@@ -287,7 +305,8 @@ object IdentityBundle {
                 if (kind != null && r.documentNumber != null) add(DerivedClaim(kind.claim, normalize(r.documentNumber), labelKeys[kind.claim]?.let { ct(it) } ?: kind.label))
             }
             val numbers = (listOfNotNull(r.documentNumber) + r.movements.mapNotNull { it.documentNumber }).map { normalize(it) }.toSet()
-            return Source(id, Kind.MAINLAND_ENTRY_EXIT, title, sha256, numbers, r.birthDate?.toString(), claims, verdict, tier, at)
+            val permits = if (kind?.claim == TRAVEL_PERMIT_NUMBER) numbers else emptySet()
+            return Source(id, Kind.MAINLAND_ENTRY_EXIT, title, sha256, numbers, r.birthDate?.toString(), claims, verdict, tier, at, permits = permits)
         }
         EntryExitCertificate.parse(text)?.let { c ->
             val claims = buildList {
@@ -354,12 +373,13 @@ object IdentityBundle {
     /**
      * The sources linked to [primary], following numbers from source to source, and for chips and endorsed sources
      * (the checked national ID card among them) the birth date with a name ([confirmed] lists the ids of those the
-     * holder confirmed). A source whose birth
-     * date differs from the chip's, or that waits for confirmation, is listed but links nothing further.
+     * holder confirmed). A source whose birth date differs from the base's, or that waits for confirmation, is listed
+     * but links nothing further.
      */
     fun link(primary: Source, others: List<Source>, confirmed: Set<String> = emptySet()): List<Candidate> {
         // Each known number with the source that brought it in (null for the chip), to record the path of a link.
         val known = LinkedHashMap<String, Source?>().apply { primary.numbers.forEach { put(it, null) } }
+        val knownPermits = primary.permits.toMutableSet()
         val strong = mutableListOf(primary)
         val linked = LinkedHashMap<String, Candidate>()
         fun pathThrough(parent: Source?): List<Source> =
@@ -369,12 +389,13 @@ object IdentityBundle {
             changed = false
             for (s in others) {
                 if (s.id == primary.id || linked[s.id]?.status == LinkStatus.LINKED || linked[s.id]?.status == LinkStatus.BIRTH_DATE_DIFFERS) continue
-                val hit = s.numbers.firstNotNullOfOrNull { n -> known.keys.firstOrNull { sameNumber(it, n) }?.let { n to it } }
+                val hit = s.numbers.firstNotNullOfOrNull { n -> known.keys.firstOrNull { k -> sameNumber(k, n, k in knownPermits && n in s.permits) }?.let { n to it } }
                 val candidate = if (hit != null) {
                     val (number, match) = hit
                     val differs = primary.birthDate != null && s.birthDate != null && primary.birthDate != s.birthDate
-                    val via = s.claims.firstOrNull { it.name.endsWith("Number") && sameNumber(normalize(it.value), number) }?.name
-                        ?: primary.claims.firstOrNull { it.name.endsWith("Number") && sameNumber(normalize(it.value), number) }?.name
+                    val permit = number in s.permits
+                    val via = s.claims.firstOrNull { it.name.endsWith("Number") && sameNumber(normalize(it.value), number, permit) }?.name
+                        ?: primary.claims.firstOrNull { it.name.endsWith("Number") && sameNumber(normalize(it.value), number, permit) }?.name
                         ?: TravelDocumentFields.DOCUMENT_NUMBER
                     Candidate(s, if (differs) LinkStatus.BIRTH_DATE_DIFFERS else LinkStatus.LINKED, via, pathThrough(known[match]))
                 } else if (s.strong && s.birthDate != null && s.birthDate == primary.birthDate) {
@@ -389,6 +410,7 @@ object IdentityBundle {
                 linked[s.id] = candidate
                 if (candidate.status == LinkStatus.LINKED) {
                     s.numbers.forEach { if (it !in known) known[it] = s }
+                    knownPermits += s.permits
                     if (s.strong) strong += s
                     changed = true
                 }

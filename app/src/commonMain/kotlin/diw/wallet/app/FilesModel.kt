@@ -1038,7 +1038,7 @@ class FilesModel(private val model: WalletModel) {
         // Numbers and names of every reading of the file link; the birth date is the first one stated.
         return base.copy(
             id = f.id, claims = emptyList(),
-            numbers = sources.flatMap { it.numbers }.toSet(), names = sources.flatMap { it.names }.toSet(),
+            numbers = sources.flatMap { it.numbers }.toSet(), names = sources.flatMap { it.names }.toSet(), permits = sources.flatMap { it.permits }.toSet(),
             birthDate = sources.firstNotNullOfOrNull { it.birthDate },
         )
     }
@@ -2769,7 +2769,7 @@ class FilesModel(private val model: WalletModel) {
         val bundleEvidence = if (bundle.isNotEmpty()) {
             // The base's own trust: the chip's passive authentication or the document's signatures as checked now.
             bundlePrimary(f, now.toString().take(4).toInt())?.let { p ->
-                val tier = report.signatures.firstNotNullOfOrNull { it.trust?.tier }
+                val tier = IdentityBundle.effectiveTier(report.verdict.name, report.signatures.firstNotNullOfOrNull { it.trust?.tier })
                 IdentityBundle.evidence(p.copy(verdict = report.verdict.name, trustTier = tier), IdentityBundle.merge(bundleBase, bundle), textClaims.map { it.name }.toSet(), now)
             }
         } else null
