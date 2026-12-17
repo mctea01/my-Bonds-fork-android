@@ -288,6 +288,14 @@ kotlin {
             freeCompilerArgs.add("-Xadd-modules=java.smartcardio")
         }
     }
+    // iOS (P6): a static framework that the Xcode project in iosApp links (iosApp/README.md). Its name differs from
+    // the app's (DiwWallet), which is the Swift module name of the app target.
+    listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
+        target.binaries.framework {
+            baseName = "DiwShared"
+            isStatic = true
+        }
+    }
     compilerOptions {
         optIn.add("kotlin.time.ExperimentalTime")
         optIn.add("androidx.compose.material3.ExperimentalMaterial3Api")
@@ -328,6 +336,9 @@ kotlin {
             implementation(libs.ktor.client.okhttp)
             implementation(libs.coroutines.android)
             implementation(libs.bcprov)
+        }
+        iosMain.dependencies {
+            implementation(libs.ktor.client.darwin)
         }
         getByName("desktopMain") {
             dependencies {

@@ -1111,6 +1111,8 @@
     <string name="core_level_bt">加上签章时间戳，以时间戳机构证明签署时间</string>
     <string name="core_lf_missing">Longfellow 未包含在此版本</string>
     <string name="core_lf_no_arch">此处理器架构没有 Longfellow 原生函数库</string>
+    <string name="core_ios_unsupported">iOS 版尚未支持：%1$s</string>
+    <string name="core_ios_feature_signature_check">文件签章与时间戳检查</string>
     <string name="core_lta_needs_tsa">B-LTA 需要时间戳机构</string>
     <string name="core_lta_needs_tsa_revocation">B-LTA 需要时间戳机构与撤销信息</string>
     <string name="core_lta_no_revocation">取不到撤销信息（OCSP 与 CRL 都无法取得），无法做到 B-LTA：</string>
@@ -5337,6 +5339,8 @@
     <string name="theme_color_purple">紫色</string>
     <string name="theme_color_graphite">石墨灰</string>
     <string name="theme_dynamic_unavailable_android">壁纸配色（Material You）需要 Android 12 以上，这台设备使用靛色主题。</string>
+    <string name="theme_dynamic_unavailable_ios">iOS 不提供系统配色给 App 使用，这台设备使用靛色主题。</string>
+    <string name="portal_ios_browser">iOS 版以系统浏览器打开这个网站：%1$s</string>
     <string name="theme_dynamic_unavailable_desktop">这台电脑读不到系统的强调色，使用靛色主题。</string>
     <string name="theme_dynamic_wallpaper_text">由 Android 依壁纸取色（Material You），更换壁纸或系统配色时跟着改变。</string>
     <string name="theme_dynamic_accent_text">依操作系统设置的强调色产生，在 App 启动时读取；更改强调色后请重新打开 App。</string>

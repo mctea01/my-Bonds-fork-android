@@ -55,7 +55,7 @@ data class DerivedRule(val id: String, val params: Map<String, String>) {
 
     fun toJson(): JsonObject = buildJsonObject {
         put("id", id)
-        putJsonObject("params") { params.toSortedMap().forEach { (k, v) -> put(k, v) } }
+        putJsonObject("params") { params.entries.sortedBy { it.key }.forEach { (k, v) -> put(k, v) } }
     }
 
     companion object {

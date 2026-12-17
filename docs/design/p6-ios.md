@@ -1,0 +1,71 @@
+# P6：iOS 版
+
+狀態：規格與現行設計（第一階段）。進度以 [STATUS.md](../STATUS.md) 為準。
+
+## 1. 目標與範圍
+
+- 同一份 Compose Multiplatform 介面與 `WalletModel` 跑在 iOS（iPhone、iPad，iOS 16 以上，arm64）。
+- 第一階段的目標：App 能建置、安裝、開啟錢包，標準核心（OpenID4VCI、OpenID4VP、SD-JWT VC、mdoc、W3C JWT VC、狀態清單、信任評定）與文件保存可用；需要 JVM 程式庫（Bouncy Castle、PDFBox、Titanium JSON-LD、Java XML 簽章）或原生程式庫的功能先標示「iOS 版尚未支援」，之後逐項移植。
+- 測試裝置：使用者以 [iDroid](https://github.com/tiann/iDroid) 在 Android 手機上執行 iOS 使用者空間，也可以用 macOS 的模擬器或以自己的憑證側載到 iPhone。
+
+## 2. 結構
+
+| 位置 | 內容 |
+|---|---|
+| `core/src/iosMain` | 平台實作：CommonCrypto 雜湊與 AES、`SecRandomCopyBytes`、zlib、`SecTrust`、ImageIO（TIFF 頁面）、CoreImage（圖片中的 QR Code）、`NSXMLParser`、Big5 與 GB18030 解碼、ZIP 讀寫 |
+| `core/src/commonMain/.../crypto` | 跨平台純 Kotlin：`EcMath`（P-256、P-384、secp256k1 的點解碼、解壓縮與 ECDSA 驗證，Montgomery 乘法）、`Hashes`（Keccak-256、SHA-3、SM3）、`Secp256k1`（以太坊位址還原）；`PortableCryptoTest` 與 JVM（Bouncy Castle）逐一比對 |
+| `app/src/iosMain` | `IosPlatform`、`IosApp`、`MainViewController`、介面的 actual（語言、主題、網頁檢視） |
+| `iosApp/` | SwiftUI 宿主、`Info.plist`、App 圖示、XcodeGen 的 `project.yml` |
+| `tools/ios-build.sh` | macOS 上建置：`device` 產生 ad-hoc 簽章、未加密的 arm64 `.ipa`，`simulator` 產生模擬器用的 `.app` |
+
+Kotlin 程式編成靜態 framework `DiwShared`，由 Xcode 的建置步驟呼叫 `:app:embedAndSignAppleFrameworkForXcode`，Compose 資源由同一步驟複製到 App 內。Xcode 專案不進 repo，由 XcodeGen 產生。
+
+## 3. 平台服務
+
+| 項目 | iOS 做法 |
+|---|---|
+| 儲存 | Multipaz `IosStorage`（SQLite）放在 Application Support/DIW-MY-WALLET，不備份到 iCloud；值以 `EncryptedStorage` 的 AES-256-GCM 加密，金鑰放鑰匙圈（本機限定、第一次解鎖後可讀）。鑰匙圈拒絕 App 時（沒有 entitlement 的簽章，例如 iDroid）改放同資料夾內有資料保護的金鑰檔，安全性較低 |
+| 憑證金鑰 | Secure Enclave（`SecureEnclaveSecureArea`，需要使用者驗證時用 Face ID、Touch ID 或密碼）；先試建立並刪除一把金鑰，不能用（模擬器、iDroid）時只用 App PIN 軟體金鑰。裝置沒設密碼時新憑證先用軟體金鑰 |
+| HTTP | Ktor Darwin（NSURLSession）；明文 HTTP 只允許區網（`NSAllowsLocalNetworking`） |
+| 連結 | `Info.plist` 登記與 Android 相同的 URL scheme（`openid-credential-offer`、`openid4vp`、`haip-*`、`diw-wallet` 等），OID4VCI 轉址為 `diw-wallet://oid4vci/callback`；其他 App「以此開啟」或分享的檔案進文件保存 |
+| 檔案 | `UIDocumentPickerViewController` 挑選與匯出、`UIActivityViewController` 分享 |
+| PDF 預覽 | CoreGraphics `CGPDFDocument` |
+| 圖片 | Skia，其他格式（TIFF、HEIC、JPEG 2000 晶片照片）先由 UIKit 轉 PNG |
+| 語言 | App 的 `AppleLanguages`，Compose 資源同樣讀它 |
+| 主題 | iOS 不提供系統配色，「跟隨系統」用靛色；視窗的淺色或深色跟著 App |
+
+## 4. 尚未支援（第一階段）
+
+畫面上的錯誤以 `core_ios_unsupported`（「iOS 版尚未支援：…」）顯示。
+
+| 功能 | 原因 | 移植方向 |
+|---|---|---|
+| 文件簽章與時戳檢查、簽署（PAdES、CAdES、XAdES、ASiC、OFD、.si）、OCSP／CRL、PKCS#12 | JVM 版用 Bouncy Castle 與 Java XML 簽章 | 以 commonMain 的 ASN.1／CMS 與 `EcMath`、Multipaz 的 X.509 重寫 |
+| AATL、EUTL 下載 | 需要 XML 簽章驗證 | 同上 |
+| JSON-LD（Data Integrity）、bbs-2023 | Titanium JSON-LD、原生 BBS | 純 Kotlin JSON-LD 與 iOS 原生程式庫 |
+| OpenPGP | bcpg | 純 Kotlin 封包已部分存在 |
+| 零知識證明（zkPDF、zkTLS、年齡證明、zkPassport 證明、Longfellow） | 原生程式庫尚未建 iOS 版 | `native/` 加 `aarch64-apple-ios` 目標與 Kotlin/Native cinterop |
+| 電子護照晶片讀取、NFC、自然人憑證卡 | 需要 CoreNFC 與其 entitlement | CoreNFC（只限有付費開發者帳號的簽章） |
+| BLE 與區網的 Bonds 連線、ISO 18013-5 近距離 | 尚未實作 iOS 傳輸 | Multipaz 的 iOS 傳輸 |
+| 相機掃描 QR Code 與機讀區 | 尚未接相機 | Multipaz compose 相機；目前可從圖片讀 QR Code |
+| C2PA 的 brob（Brotli）與外部資料下載、JBIG2 | 平台沒有 Brotli；其餘待移植 | 純 Kotlin Brotli 解碼 |
+| Digital Credentials API、人臉比對 | iOS 的對應 API 不同 | 待評估 |
+
+## 5. 以 iDroid 測試
+
+依 iDroid 專案說明（2026-12，v0.5）：在 Android arm64 手機上直接執行 iOS 27 使用者空間，不經模擬；只能安裝未加密的 `.ipa`（App Store 下載的加密 App 不行）；arm64e 的 PAC 關閉；Metal 轉到 Vulkan（Adreno GPU 最完整，Mali 部分）。鑰匙圈、Secure Enclave、CoreNFC、藍牙的支援程度沒有文件，所以 App 都有退路：鑰匙圈不能用時用金鑰檔，Secure Enclave 不能用時用 App PIN 軟體金鑰。
+
+步驟：
+
+1. 從 CI 的 `ios` Artifact（或 `tools/ios-build.sh device`）取得 `DiwWallet-<版本>-ios-arm64.ipa`。
+2. 在 Android 手機上分享這個檔案，選 iDroid 的「Install in iOS」。
+3. 開啟 DIW MY WALLET；「設定 > 關於」的「平台」一列會顯示 iOS 版本與裝置型號。
+
+回報問題時請附上畫面、iDroid 版本與手機型號；App 的錯誤訊息若是「iOS 版尚未支援」屬於第 4 節的已知範圍。
+
+參考：iDroid 專案頁 <https://github.com/tiann/iDroid>；Android Authority 報導 <https://www.androidauthority.com/idroid-run-ios-on-android-3745743/>；Techaeris 報導 <https://techaeris.com/2026/12/11/idroid-ios-on-android/>。
+
+## 6. 建置與 CI
+
+- Linux 能編譯 iOS 的 Kotlin（`:core:compileKotlinIosArm64`、`:app:compileKotlinIosArm64`），連結 framework 與產生 `.ipa` 要 macOS、Xcode 與 XcodeGen。
+- CI 的 iOS workflow（`.github/workflows/ios.yml`）在 push 到 main 與 pull request 時於 macOS 執行：編譯、`tools/ios-build.sh device Release` 與 `simulator Debug`，上傳 `ios` Artifact（保留 14 天）。`.ipa` 為 ad-hoc 簽章：iDroid 與側載工具（以使用者自己的憑證重簽）可用，App Store 與 TestFlight 需要正式簽章，尚未設定。

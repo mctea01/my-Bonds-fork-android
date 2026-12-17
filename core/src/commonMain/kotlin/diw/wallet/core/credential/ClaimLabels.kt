@@ -91,7 +91,7 @@ class ClaimLabels(locales: List<String>, val learned: MutableMap<String, String>
         private fun names(display: JsonElement?, key: String, out: MutableMap<String, String>) {
             for (d in DisplayInfo.list(display as? JsonArray)) {
                 val name = d.name ?: continue
-                out.putIfAbsent("${d.locale?.lowercase() ?: ""}|$key", name)
+                out.getOrPut("${d.locale?.lowercase() ?: ""}|$key") { name }
             }
         }
 

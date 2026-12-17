@@ -17,7 +17,7 @@ build from the Gradle dependency graph, the crates of the packaged native
 libraries and third-party/components.json (see third-party/README.md).
 
 ========================================================================
-1. Kotlin and JVM libraries (Android and desktop)
+1. Kotlin and JVM libraries (Android and desktop; the Kotlin libraries also in iOS)
 ========================================================================
 
 - Multipaz (org.multipaz:multipaz, multipaz-doctypes, multipaz-compose,
@@ -25,8 +25,8 @@ libraries and third-party/components.json (see third-party/README.md).
   section 2) - Apache License 2.0
 - Kotlin standard library, kotlinx.coroutines, kotlinx.serialization,
   kotlinx-io, kotlinx-datetime, atomicfu - Apache License 2.0
-- Ktor client (core, OkHttp engine on Android, Java engine on desktop) -
-  Apache License 2.0
+- Ktor client (core, OkHttp engine on Android, Java engine on desktop, Darwin
+  engine on iOS) - Apache License 2.0
 - Compose Multiplatform (JetBrains; runtime, foundation, material3, ui,
   components-resources, navigation, lifecycle, savedstate) and the AndroidX
   libraries it builds on - Apache License 2.0

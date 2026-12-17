@@ -115,6 +115,8 @@ val androidDomExtras = tasks.register<Jar>("androidDomExtras") {
 kotlin {
     androidTarget { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
     jvm { compilerOptions { jvmTarget.set(JvmTarget.JVM_21) } }
+    iosArm64()
+    iosSimulatorArm64()
     compilerOptions {
         optIn.add("kotlin.time.ExperimentalTime")
         optIn.add("kotlin.io.encoding.ExperimentalEncodingApi")
@@ -124,6 +126,10 @@ kotlin {
         val jvmCommonMain = create("jvmCommonMain") { dependsOn(commonMain.get()) }
         androidMain.get().dependsOn(jvmCommonMain)
         jvmMain.get().dependsOn(jvmCommonMain)
+        // iOS (P6): the device and the simulator share iosMain (the custom jvmCommonMain turns the default hierarchy off).
+        val iosMain = create("iosMain") { dependsOn(commonMain.get()) }
+        getByName("iosArm64Main").dependsOn(iosMain)
+        getByName("iosSimulatorArm64Main").dependsOn(iosMain)
         commonMain.get().resources.srcDir(zkAssetResources)
         jvmMain.get().resources.srcDir(buildZkDesktop.map { rootProject.file("native/dist/resources") })
 

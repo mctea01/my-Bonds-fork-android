@@ -81,7 +81,7 @@ internal object C2paText {
                 if (k == ns) { k++; continue }
                 val name = t.substring(ns, k).lowercase()
                 while (k < to && t[k].htmlSpace()) k++
-                if (k >= to || t[k] != '=') { out.putIfAbsent(name, ""); continue }
+                if (k >= to || t[k] != '=') { out.getOrPut(name) { "" }; continue }
                 k++
                 while (k < to && t[k].htmlSpace()) k++
                 val value: String
@@ -95,7 +95,7 @@ internal object C2paText {
                     while (k < to && !t[k].htmlSpace() && t[k] != '>') k++
                     value = t.substring(vs, k)
                 }
-                out.putIfAbsent(name, value)
+                out.getOrPut(name) { value }
             }
             return out
         }

@@ -1,8 +1,9 @@
 """Renders the desktop app icons from the launcher icon geometry (res/drawable/ic_launcher_*.xml).
 
 Run from the repository root: python3 app/icons/generate_icons.py (needs Pillow).
-Writes app/icons/app-icon.png (Linux installer), app/icons/app-icon.ico (Windows installer) and
-app/src/desktopMain/resources/app-icon.png (window and taskbar icon).
+Writes app/icons/app-icon.png (Linux installer), app/icons/app-icon.ico (Windows installer),
+app/src/desktopMain/resources/app-icon.png (window and taskbar icon) and the iOS app icon in
+iosApp/iosApp/Assets.xcassets/AppIcon.appiconset (full square without transparency: iOS rounds the corners).
 """
 from pathlib import Path
 
@@ -18,7 +19,7 @@ SCALE = 4  # supersampling for smooth edges
 VIEW_MIN, VIEW_SPAN = 18, 72
 
 
-def render(size: int) -> Image.Image:
+def render(size: int, corner: float = 0.22) -> Image.Image:
     big = size * SCALE
     unit = big / VIEW_SPAN
 
@@ -27,7 +28,7 @@ def render(size: int) -> Image.Image:
 
     img = Image.new("RGBA", (big, big), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    d.rounded_rectangle([0, 0, big - 1, big - 1], radius=int(big * 0.22), fill=INDIGO)
+    d.rounded_rectangle([0, 0, big - 1, big - 1], radius=int(big * corner), fill=INDIGO)
     layer = Image.new("RGBA", (big, big), (0, 0, 0, 0))
     ld = ImageDraw.Draw(layer)
     ld.rounded_rectangle([*p(36, 34), *p(76, 56)], radius=5 * unit, fill=BACK_CARD)
@@ -43,6 +44,13 @@ def render(size: int) -> Image.Image:
     return img.resize((size, size), Image.LANCZOS)
 
 
+def write_ios(out: Path) -> None:
+    """The 1024 pixel iOS icon (one size; Xcode derives the others)."""
+    target = out.parent.parent / "iosApp" / "iosApp" / "Assets.xcassets" / "AppIcon.appiconset"
+    target.mkdir(parents=True, exist_ok=True)
+    render(SIZE, corner=0.0).convert("RGB").save(target / "app-icon-1024.png")
+
+
 def main() -> None:
     out = Path(__file__).resolve().parent
     icon = render(SIZE)
@@ -52,6 +60,7 @@ def main() -> None:
     resources.mkdir(parents=True, exist_ok=True)
     png.resize((256, 256), Image.LANCZOS).save(resources / "app-icon.png")
     icon.save(out / "app-icon.ico", sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+    write_ios(out)
 
 
 if __name__ == "__main__":

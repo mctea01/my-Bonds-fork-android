@@ -1,5 +1,7 @@
 package diw.wallet.core.i18n
 
+import kotlin.concurrent.Volatile
+
 /**
  * User-facing text of core: every message is a key with arguments. The app installs [resolver], which looks the key
  * up in its string resources in the language it shows; without one (core used on its own, tests, the server) the

@@ -15,14 +15,17 @@
 |---|---|
 | `core/src/commonMain` | 協議與信任核心，不依賴 UI |
 | `core/src/jvmCommonMain` | JVM 與 Android 共用的密碼學實作 |
+| `core/src/iosMain` | iOS 實作（P6）：CommonCrypto、Security、zlib、ImageIO、NSXMLParser 與共用的純 Kotlin 密碼學（`crypto/EcMath`、`Hashes`、`Secp256k1`）；尚未移植的功能以 `IosUnsupportedException`（`core_ios_unsupported`）回報，清單在 `docs/design/p6-ios.md` |
 | `app/src/commonMain` | Compose Multiplatform App：`WalletModel`（狀態、流程、紀錄）、`TaiwanModel`（TWDIW 平台服務與 Bonds）、`MsIssuanceModel`（Verified ID）、`ProximityModel`（ISO 18013-5 出示與 DC API Annex C）、`ReaderModel`（ISO 18013-5 查驗）、`StatusMonitor`、`History`（紀錄）、`FilesModel`（文件保存、檢查、時戳、簽署、延長保存、衍生憑證、取件入口）、`BondsAgeFlow` 與 `BondsAgeVerifierFlow`（年齡證明）、`ZkTlsFlow`（網站查驗證明）、`ui/` |
 | `app/src/androidMain`、`desktopMain` | 平台實作（相機掃描、硬體金鑰、DC API、Bonds BLE、圖片解碼、NFC：Android 的 HCE `WalletNfcService`、讀卡模式與 USB CCID `AndroidNfcReaders`，桌面的 PC/SC `PcscReaders`；取件入口 `PortalWebView`、檔案選取與儲存） |
+| `app/src/iosMain` | iOS 平台實作：`IosPlatform`（Application Support 儲存、鑰匙圈金鑰、Secure Enclave、Darwin HTTP、文件挑選、分享與 PDF 預覽）、`IosApp` 與 `MainViewController`（給 Swift 宿主） |
+| `iosApp/` | iOS 宿主 App：SwiftUI 進入點、`Info.plist`（URL scheme 與 Android 相同）、App 圖示；Xcode 專案由 XcodeGen 依 `project.yml` 產生，不進 repo；建置用 `tools/ios-build.sh` |
 | `app/src/desktopTest` | 以桌面 JVM 跑 App 流程測試 |
 | `test-servers` | 測試用發證端、驗證端、Wallet Provider，以及全部協議測試 |
 | `native/` | 零知識證明的 Rust 工作區（uniffi 以 JNA 綁定）：runtime（`diw-zk-ffi`，含 BBS、JPEG 2000 與本專案 OPRF）、OpenAC 年齡證明、TLSNotary（`zktls`）、Noir 電路（`native/circuits`）與 zkPDF 證明器（`zkpdf-prover`）、zkPassport 證明組查驗（`zkpassport-verify`）、舊 zkPassport 電路用的 Barretenberg 5 選用函式庫（`zkpassport-bb5`）；建置見 `native/README.md`。`native/vendor/zkpassport` 是收進 repo 的上游原始碼（zkPassport 的輸入產生與 driver），只改 Cargo.toml 與 `native/vendor/zkpassport/README.md` 列出的原始碼修補（相容性修正，更新上游時要保留或確認上游已含），新的修補要同時記進該 README；工作區排除、不跑其測試。`native/circuits-zkpassport` 是本專案自己的 FaceMatch 電路（金鑰證明版由 `tools/keyattest.py` 產生、自我聲明版；nargo 1.0.0，與 `native/circuits` 的版本不同，不可混用），依賴原樣收進 `native/vendor/zkpassport-circuits` 的官方 Noir 程式庫；`circuits.json` 是錢包與查驗端內建的電路金鑰雜湊清單，自我聲明版的電路在 `artifacts/` 隨函式庫內建，金鑰證明版由 `ZK assets` workflow（target `facematch`）發佈到 `zkpassport-facematch-v1` release；所有版型與電路的 Release 見 `docs/release-assets.md`（`docs/design/zkpassport.md` 第 5.6 節） |
 | `templates/` | 零知識證明版型包（zkTLS 查驗頁與 zkPDF 版型），簽章後隨 nightly 與穩定版發佈，格式見 `templates/README.md` |
 | `features/bb5`、`features/facenet` | Android 隨選動態功能模組：`bb5` 只含 Barretenberg 5 原生函式庫，`facenet` 只含選用的 FaceNet-512 人臉比對模型；Google Play 版用到時才安裝，其他版本內含（`docs/release.md`「Android 選用元件與 APK」） |
-| `tools/` | 開發與維護工具：`trust-roots`（內建根憑證、CSCA、C2PA 信任清單產生器）、`dss-check`（EU DSS 交叉驗證）、`zk-prover-server`（自架 zkPDF 證明主機，Gradle 模組）、`i18n`（字串搬移與檢查）、`ld`（JSON-LD context 產生器）、`twdiw`（應用金鑰產生）、`twdiw-jws`、`twdiw-assets`（TWDIW 研究用的離線工具）、`zkpdf-testdocs`、`test-fonts`（合成測試文件與字型）、`native-research`（原生依賴研究的探測程式）、`facematch-eval`（人臉比對門檻校準：以公開人臉資料照 App 的流程量測誤接受率，模擬多幀比對，產生 FaceNet-512 模型）、`app-version.sh`（版本號）、`stable-release.sh`（穩定版的版本與標籤）、`release-notes.py`（Release 頁內文）、`windows-sign.ps1`（在本機以 YubiKey 等智慧卡簽署 Windows 發佈檔並傳回 Release）、`bundle-apks.sh`、`desktop-native.sh` |
+| `tools/` | 開發與維護工具：`trust-roots`（內建根憑證、CSCA、C2PA 信任清單產生器）、`dss-check`（EU DSS 交叉驗證）、`zk-prover-server`（自架 zkPDF 證明主機，Gradle 模組）、`i18n`（字串搬移與檢查）、`ld`（JSON-LD context 產生器）、`twdiw`（應用金鑰產生）、`twdiw-jws`、`twdiw-assets`（TWDIW 研究用的離線工具）、`zkpdf-testdocs`、`test-fonts`（合成測試文件與字型）、`native-research`（原生依賴研究的探測程式）、`facematch-eval`（人臉比對門檻校準：以公開人臉資料照 App 的流程量測誤接受率，模擬多幀比對，產生 FaceNet-512 模型）、`app-version.sh`（版本號）、`stable-release.sh`（穩定版的版本與標籤）、`release-notes.py`（Release 頁內文）、`windows-sign.ps1`（在本機以 YubiKey 等智慧卡簽署 Windows 發佈檔並傳回 Release）、`bundle-apks.sh`、`desktop-native.sh`、`ios-build.sh`（macOS 上建 iOS 的 .ipa 與模擬器版） |
 | `distribution/` | Google Play 商店資訊：`play/listing/<語言>/` 放標題、說明、版本資訊範本與 `images/`（fastlane supply 排法，`docs/google-play.md` 第 5 節） |
 
 `core` 內的主要套件：
@@ -228,7 +231,16 @@
 - DC API 收卡：以 play-services 的 `IdentityCredentialManager.registerCreationOptions` 註冊（type `androidx.credentials.TYPE_DIGITAL_CREDENTIAL`、id `openid4vci`），matcher 為 CMWallet 的 `assets/openid4vci_provision.wasm`；`DcApiActivity` 處理 `androidx.credentials.registry.provider.action.CREATE_CREDENTIAL`（protocol `openid4vci-v1`、`openid4vci1.0`、`openid4vci`），`WalletModel.receiveDcApi` 把 offer 交給一般領卡流程，完成後回應 `{"protocol":…,"data":{}}`。
 - KB-JWT：請求沒有 transaction_data 時不寫出 `transaction_data_hashes`（Multipaz 會寫空陣列，walt.id verifier2 以 transaction-data-hash-check 拒絕），由 `ResponseBuilder` 移除。
 - Digital Credentials API：multipaz-dcapi-credman（0.102 起由 multipaz-dcapi 拆出，以 `DigitalCredentialsCredman.create()` 建立）只把 mdoc 與 SD-JWT VC 註冊給系統選擇器，只有 W3C 格式的卡片（如 TWDIW）不會出現在選擇器，需以 QR 碼或連結出示。Multipaz 會以快取雜湊略過「資料未變」的註冊，系統拒絕時也只寫 log，所以 App 每次啟動強制註冊，並等待系統回覆，結果與「重新向系統註冊」顯示在設定。
-- App 圖示：Android 為 `res/mipmap-anydpi-v26` 自適應圖示（含主題圖示）；桌面圖示由 `python3 app/icons/generate_icons.py` 依同一幾何產生，修改圖示時兩者一起更新。
+- App 圖示：Android 為 `res/mipmap-anydpi-v26` 自適應圖示（含主題圖示）；桌面與 iOS 圖示由 `python3 app/icons/generate_icons.py` 依同一幾何產生，修改圖示時一起更新。
+
+## iOS 平台要點（P6）
+
+- core 的 `jvmCommonMain` 是自訂階層，預設階層範本因此關閉：`iosMain` 在 `core/build.gradle.kts` 手動建立，`iosArm64Main`、`iosSimulatorArm64Main` 都依賴它；app 模組沿用預設階層。
+- commonMain 不可用 JVM 限定的 API（`putIfAbsent`、`toSortedMap`、`sortedMapOf`、`String(CharArray)`、`@Volatile` 要 import `kotlin.concurrent.Volatile`）；app 的 commonMain 只能用 core commonMain 的類別，JVM 才有的功能經 `expect` 門面（`FileNameRepair`、`ImagePages`、`TrustListDownloads`）。改完 commonMain 跑 `:core:compileKotlinIosArm64 :app:compileKotlinIosArm64`（Linux 也能編譯，連結與 .ipa 要 macOS）。
+- iOS 的 JWS／ECDSA 驗證與 SEC1 點解碼用 `crypto/EcMath`（Montgomery 乘法），`PortableCryptoTest` 與 JVM 實作逐一比對。
+- 儲存值以鑰匙圈的 AES 金鑰加密；鑰匙圈拒絕時（沒有 entitlement 的簽章，例如 iDroid）退回資料夾內有資料保護的金鑰檔。Secure Enclave 先試建立與刪除一把金鑰，不能用時只用 App PIN 軟體金鑰。
+- iOS 的介面語言由 App 的 `AppleLanguages` 決定（`IosLanguageStore`），Compose 資源同樣讀它，`languageEnvironment` 回傳 null。
+- 明文 HTTP 只限區網（`NSAllowsLocalNetworking`），`cleartextPermitted` 與它一致。
 
 ## 用戶端驗證、請求物件與 mdoc 簽署清單
 
@@ -262,6 +274,8 @@
 ```bash
 ./gradlew :core:compileKotlinJvm               # 快速檢查 core
 ./gradlew :app:compileKotlinDesktop            # 快速檢查 App 共用程式
+./gradlew :core:compileKotlinIosArm64 :app:compileKotlinIosArm64   # iOS 編譯（Linux 可跑）
+tools/ios-build.sh device                      # macOS：iDroid 與側載用的 .ipa（需 Xcode、XcodeGen）
 ./gradlew :test-servers:test                   # 協議、互通、方言測試
 ./gradlew :test-servers:test --tests 'diw.testservers.TwdiwPlatformTest'
 ./gradlew :app:desktopTest                     # App 流程測試
