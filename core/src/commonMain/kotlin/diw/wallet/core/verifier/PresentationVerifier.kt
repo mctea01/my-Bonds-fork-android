@@ -653,9 +653,18 @@ class PresentationVerifier(
         val vcRaw: String = if (outer != null && vpClaims != null) {
             val p = outer.payload
             val kid = outer.kid
-            val did = p.str("iss") ?: kid?.substringBefore('#')?.takeIf { it.startsWith("did:") }
+            // The holder is a DID only when its own key signed: a jwk header must be a key of that DID, never just
+            // sit beside a claimed iss. Without a DID, only a cnf of the same key binds the credential.
+            val did = p.str("iss")?.takeIf { it.startsWith("did:") } ?: kid?.substringBefore('#')?.takeIf { it.startsWith("did:") }
+                ?: vpClaims.idOf("holder")?.takeIf { it.startsWith("did:") }
+            if (did == null && p.str("iss") != null && vpClaims.idOf("holder") != null && p.str("iss") != vpClaims.idOf("holder")) {
+                return failed("vp.holder is not the presentation issuer")
+            }
             holderKey = try {
-                outer.jwk?.let { VerificationKey.fromJwk(it) } ?: did?.let { didResolver!!.resolveKey(it, kid).key }
+                val headerKey = outer.jwk?.let { VerificationKey.fromJwk(it) }
+                val didKey = did?.let { didResolver!!.resolveKey(it, kid).key }
+                if (didKey != null && headerKey != null && didKey != headerKey) return failed("presentation jwk is not a key of $did")
+                didKey ?: headerKey
             } catch (e: Exception) {
                 return failed("holder key cannot be resolved: ${e.message}")
             } ?: return failed("presentation names no holder key")
@@ -664,8 +673,8 @@ class PresentationVerifier(
             } catch (_: Exception) {
                 return failed("presentation signature invalid")
             }
-            holder = did ?: vpClaims.idOf("holder") ?: return failed("presentation names no holder")
-            vpClaims.idOf("holder")?.let { if (!sameHolder(it, holder, holderKey)) return failed("vp.holder is not the signer") }
+            holder = did
+            vpClaims.idOf("holder")?.let { h -> if (did != null && !sameHolder(h, did, holderKey)) return failed("vp.holder is not the signer") }
             val aud = when (val a = p["aud"]) {
                 is JsonPrimitive -> listOfNotNull(a.contentOrNull)
                 is JsonArray -> a.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
@@ -690,13 +699,13 @@ class PresentationVerifier(
             return failed("issuer signature invalid: ${e.message}")
         }
         val vc = issued.vc
-        val bound = holder != null && holderKey != null && (
-            sameHolder(W3cVc.subject(vc, issued.payload), holder, holderKey) ||
+        val bound = holderKey != null && (
+            (holder != null && sameHolder(W3cVc.subject(vc, issued.payload), holder, holderKey)) ||
                 issued.payload.obj("cnf")?.obj("jwk")?.let { runCatching { VerificationKey.fromJwk(it) }.getOrNull() == holderKey } == true
             )
         when {
             bound -> checks += Check("signature and holder binding", CheckStatus.PASS, "issuer ${issued.issuer}; presentation by $holder, nonce and aud")
-            requireBinding -> return failed(if (holder != null) "credential subject is not the presentation holder" else "credential is not presented by its holder")
+            requireBinding -> return failed(if (holderKey != null) "credential subject is not the presentation holder" else "credential is not presented by its holder")
             else -> checks += Check("signature and holder binding", CheckStatus.PASS, "issuer ${issued.issuer}; holder binding not requested")
         }
         val types = W3cVc.types(vc)
@@ -750,8 +759,15 @@ class PresentationVerifier(
         val queries = (session.dcqlQuery["credentials"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
         val results = presentations.map { vp ->
             val docType = (vp as? MdocVerifiedPresentation)?.docType
-            val id = queries.firstOrNull { it.str("format") == "mso_mdoc" && it.obj("meta")?.str("doctype_value") == docType }?.str("id") ?: docType ?: "?"
-            evaluate(vp, JsonObject(emptyMap()), session.clientId, now, id)
+            val query = queries.firstOrNull { it.str("format") == "mso_mdoc" && it.obj("meta")?.str("doctype_value") == docType }
+            val result = evaluate(vp, JsonObject(emptyMap()), session.clientId, now, query?.str("id") ?: docType ?: "?")
+            // Annex C carries no DCQL to the holder's matcher result, so the asked claims and values are checked here.
+            val claimsCheck = when {
+                query == null -> Check("requested claims", CheckStatus.FAIL, "document type $docType was not requested")
+                vp is MdocVerifiedPresentation -> requestedClaims(query, mdocDisclosed(vp))
+                else -> Check("requested claims", CheckStatus.FAIL, "not an mdoc presentation")
+            }
+            result.copy(checks = result.checks + claimsCheck)
         }
         val sessionChecks = mutableListOf<Check>()
         val missing = queries.mapNotNull { it.str("id") }.filter { id -> results.none { it.queryId == id } }
@@ -770,6 +786,22 @@ class PresentationVerifier(
             DcApiRequests.OPENID4VP_SIGNED, DcApiRequests.OPENID4VP_UNSIGNED -> verifyDcApi(data, session, origin)
             else -> PresentationVerification(emptyList(), "invalid_response", "unsupported protocol ${response.str("protocol")}")
         }
+    }
+
+    /** The disclosed elements of [vp] as `{namespace: {element: value}}`, for DCQL claim paths and values. */
+    private fun mdocDisclosed(vp: MdocVerifiedPresentation): JsonObject {
+        val byNamespace = linkedMapOf<String, MutableMap<String, JsonElement>>()
+        vp.issuerSignedClaims.forEach { c ->
+            val v = c.value
+            val json: JsonElement = when {
+                v == Simple.TRUE -> JsonPrimitive(true)
+                v == Simple.FALSE -> JsonPrimitive(false)
+                v is org.multipaz.cbor.CborInt -> JsonPrimitive(v.asNumber)
+                else -> JsonPrimitive(plainValue(v))
+            }
+            byNamespace.getOrPut(c.namespaceName) { linkedMapOf() }[c.dataElementName] = json
+        }
+        return JsonObject(byNamespace.mapValues { JsonObject(it.value) })
     }
 
     private fun JsonObject.idOf(key: String): String? = when (val v = this[key]) {
