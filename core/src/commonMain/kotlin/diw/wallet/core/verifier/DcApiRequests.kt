@@ -35,11 +35,14 @@ object DcApiRequests {
     const val ISO_MDOC = "org-iso-mdoc"
     val PROTOCOLS = listOf(OPENID4VP_SIGNED, OPENID4VP_UNSIGNED, ISO_MDOC)
 
-    /** The mdoc queries of [dcql] alone (Annex C carries nothing else); null when it has none. */
+    /**
+     * [dcql] for Annex C, which carries mdoc only: the query itself when every credential it asks for is an mdoc,
+     * otherwise null, so a mixed query never offers a protocol that cannot answer all of it.
+     */
     fun mdocOnly(dcql: JsonObject): JsonObject? {
-        val mdoc = (dcql["credentials"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>().filter { it.str("format") == "mso_mdoc" }
-        if (mdoc.isEmpty()) return null
-        return JsonObject(mapOf("credentials" to JsonArray(mdoc)))
+        val queries = (dcql["credentials"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
+        if (queries.isEmpty() || queries.any { it.str("format") != "mso_mdoc" }) return null
+        return dcql
     }
 
     /**
