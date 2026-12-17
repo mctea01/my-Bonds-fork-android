@@ -322,7 +322,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
         if: runner.os == 'macOS'
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
@@ -372,7 +372,7 @@ jobs:
           distribution: temurin
           java-version: 21
       # Pull requests and other branches only read the Gradle cache; main writes it.
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
       # The Linux desktop library (with zkPDF) from native-linux, where core's JVM resources expect it. The core
@@ -486,7 +486,7 @@ jobs:
           distribution: temurin
           java-version: 21
       # Pull requests and other branches only read the Gradle cache; main writes it.
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
       # version.properties holds major.minor; the patch counts the commits since that line last changed, the same rule
@@ -620,7 +620,7 @@ jobs:
           distribution: temurin
           java-version: 21
       # Pull requests and other branches only read the Gradle cache; main writes it.
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
       # version.properties holds major.minor; the patch counts the commits since that line last changed, the same rule
@@ -740,7 +740,7 @@ jobs:
           java-version: "25"
           distribution: graalvm-community
           set-java-home: false
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
       - name: ZK native library
