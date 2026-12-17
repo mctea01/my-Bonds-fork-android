@@ -298,7 +298,11 @@ class PresentationVerifier(
         // Data Integrity credentials and presentations (ldp_vc, ldp_vp) are verified here as well.
         val ldp = vpToken.keys.filter { id -> id in ldpIds && ldpEntry(vpToken[id]) != null }.toSet()
         // So are JWT-secured W3C credentials and their presentations (jwt_vc_json, jwt_vp).
-        val jwtVc = vpToken.keys.filter { id -> id in jwtIds && jwtVcEntry(vpToken[id]) != null }.toSet()
+        val jwtVc = vpToken.keys.filter { id -> id in jwtIds && jwtVcEntries(vpToken[id]).isNotEmpty() }.toSet()
+        jwtVc.forEach { id ->
+            val multiple = queries.firstOrNull { it.str("id") == id }?.bool("multiple") == true
+            if (!multiple && jwtVcEntries(vpToken[id]).size > 1) sessionChecks += Check("vp_token ids", CheckStatus.FAIL, "$id holds several presentations but multiple is not set")
+        }
         val standard = JsonObject(vpToken.filterKeys { it !in didIssued && it !in ldp && it !in jwtVc })
         val presentations: List<VerifiedPresentation> = if (standard.isEmpty()) emptyList() else try {
             VerificationUtil.verifyOpenID4VPResponse(
@@ -324,12 +328,12 @@ class PresentationVerifier(
                     ?: return@mapNotNull null
                 verifyLdp(id, ldpEntry(vpToken[id])!!, query, session.nonce, expectedAud, now)
             } +
-            jwtVc.mapNotNull { id ->
-                val query = queries.firstOrNull { it.str("id") == id } ?: return@mapNotNull null
-                verifyJwtVc(id, jwtVcEntry(vpToken[id])!!, query, session.nonce, expectedAud, now)
+            jwtVc.flatMap { id ->
+                val query = queries.firstOrNull { it.str("id") == id } ?: return@flatMap emptyList()
+                // A query with multiple=true may be answered by several presentations; each is verified.
+                jwtVcEntries(vpToken[id]).map { verifyJwtVc(id, it, query, session.nonce, expectedAud, now) }
             }
-        val missing = requestedIds.filter { id -> results.none { it.queryId == id } }
-        if (missing.isNotEmpty()) sessionChecks += Check("requested credentials", CheckStatus.WARN, "not returned: $missing")
+        requestedCredentials(session.dcqlQuery, results.map { it.queryId }.toSet())?.let { sessionChecks += it }
         return PresentationVerification(results, sessionChecks = sessionChecks)
     }
 
@@ -580,10 +584,12 @@ class PresentationVerifier(
     }
 
     /** The JWT (or SD-JWT) string of a jwt_vc_json entry: a DCQL array of one, or the string itself; null otherwise. */
-    private fun jwtVcEntry(entry: JsonElement?): String? {
-        if (didResolver == null) return null
-        val p = ((entry as? JsonArray)?.singleOrNull() ?: entry) as? JsonPrimitive ?: return null
-        return p.takeIf { it.isString && it.content.count { c -> c == '.' } >= 2 }?.content?.trim()
+    /** The JWT presentations (or bare credentials) of one vp_token entry; empty when it holds anything else. */
+    private fun jwtVcEntries(entry: JsonElement?): List<String> {
+        if (didResolver == null) return emptyList()
+        val items = (entry as? JsonArray)?.toList() ?: listOfNotNull(entry)
+        val tokens = items.map { e -> (e as? JsonPrimitive)?.takeIf { it.isString && it.content.count { c -> c == '.' } >= 2 }?.content?.trim() }
+        return if (tokens.isNotEmpty() && tokens.all { it != null }) tokens.filterNotNull() else emptyList()
     }
 
     /** A JWT-secured W3C credential after its issuer signature was checked. */
@@ -778,8 +784,7 @@ class PresentationVerifier(
             result.copy(checks = result.checks + claimsCheck)
         }
         val sessionChecks = mutableListOf<Check>()
-        val missing = queries.mapNotNull { it.str("id") }.filter { id -> results.none { it.queryId == id } }
-        if (missing.isNotEmpty()) sessionChecks += Check("requested credentials", CheckStatus.WARN, "not returned: $missing")
+        requestedCredentials(session.dcqlQuery, results.map { it.queryId }.toSet())?.let { sessionChecks += it }
         return PresentationVerification(results, sessionChecks = sessionChecks)
     }
 
@@ -794,6 +799,30 @@ class PresentationVerifier(
             DcApiRequests.OPENID4VP_SIGNED, DcApiRequests.OPENID4VP_UNSIGNED -> verifyDcApi(data, session, origin)
             else -> PresentationVerification(emptyList(), "invalid_response", "unsupported protocol ${response.str("protocol")}")
         }
+    }
+
+    /**
+     * Whether the credentials [returned] meet [dcql]: every query when it has no `credential_sets`, otherwise one
+     * option of each required set (`required` defaults to true). Null when met, a WARN naming what is missing otherwise.
+     */
+    private fun requestedCredentials(dcql: JsonObject, returned: Set<String>): Check? {
+        val ids = (dcql["credentials"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>().mapNotNull { it.str("id") }
+        val sets = (dcql["credential_sets"] as? JsonArray)?.filterIsInstance<JsonObject>()
+        if (sets.isNullOrEmpty()) {
+            val missing = ids.filter { it !in returned }
+            return if (missing.isEmpty()) null else Check("requested credentials", CheckStatus.WARN, "not returned: $missing")
+        }
+        val unmet = sets.filter { set ->
+            (set["required"] as? JsonPrimitive)?.booleanOrNull != false &&
+                (set["options"] as? JsonArray).orEmpty().none { option ->
+                    val members = (option as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+                    members.isNotEmpty() && returned.containsAll(members)
+                }
+        }
+        return if (unmet.isEmpty()) null
+        else Check("requested credentials", CheckStatus.WARN, "no option returned for: " + unmet.joinToString("; ") { set ->
+            (set["options"] as? JsonArray).orEmpty().joinToString(" or ") { o -> (o as? JsonArray).orEmpty().joinToString("+") { (it as? JsonPrimitive)?.contentOrNull ?: "?" } }
+        })
     }
 
     /** The disclosed elements of [vp] as `{namespace: {element: value}}`, for DCQL claim paths and values. */
