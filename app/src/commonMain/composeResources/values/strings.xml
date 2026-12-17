@@ -5586,4 +5586,16 @@
     <string name="claim_table_count">%1$s (%2$s rows)</string>
     <string name="claim_table_show_all">Show all %1$s rows</string>
     <string name="claim_table_collapse">Show fewer</string>
+    <string name="derive_bundle_title">Linked documents (identity bundle)</string>
+    <string name="derive_bundle_text">Other stored documents that name the same person by a document number (or, for chips and the national ID card, by birth date and name) can add their data, making an identity bundle. Each added field keeps the document it came from, and the evidence lists what the wallet found about each document.</string>
+    <string name="derive_bundle_none">No stored document names this person yet. Add a national ID card, another chip, a permit association or an entry and exit record first.</string>
+    <string name="derive_bundle_self">Further data on this chip</string>
+    <string name="derive_bundle_via">%1$s, linked by %2$s</string>
+    <string name="derive_bundle_birth_differs">%1$s: the birth date differs from this document, so it cannot be added</string>
+    <string name="derive_bundle_confirm_text">%1$s: same birth date, but the names cannot be compared (simplified and traditional characters or another romanisation). Add it only if it is yours.</string>
+    <string name="derive_bundle_confirm">This is mine</string>
+    <string name="derive_bundle_from">From %1$s</string>
+    <string name="derive_bundle_conflict">%1$s: %2$s says %3$s; %4$s is used</string>
+    <string name="derive_bundle_weakest">The bundle is only as trustworthy as its weakest source: a verifier sees each source with its check result.</string>
+    <string name="derive_bundle_name">Identity bundle</string>
 </resources>

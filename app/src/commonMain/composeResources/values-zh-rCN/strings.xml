@@ -5586,4 +5586,16 @@
     <string name="claim_table_count">%1$s（共 %2$s 笔）</string>
     <string name="claim_table_show_all">显示全部 %1$s 笔</string>
     <string name="claim_table_collapse">收合</string>
+    <string name="derive_bundle_title">关联文档（汇整身分凭证）</string>
+    <string name="derive_bundle_text">其他已保存的文档若以证件号码（芯片与身分证自发卡也可以出生日期加姓名）指向同一人，可加入其数据，成为汇整身分凭证。加入的每个字段都标示来源文档，证据会列出钱包对每份文档的检查结果。</string>
+    <string name="derive_bundle_none">目前没有指向此人的已保存文档。可先加入身分证自发卡、其他芯片证件、通行证与居住证关联查询结果或出入境记录。</string>
+    <string name="derive_bundle_self">本证件芯片的其他数据</string>
+    <string name="derive_bundle_via">%1$s，以「%2$s」关联</string>
+    <string name="derive_bundle_birth_differs">%1$s：出生日期与本证件不同，不能加入</string>
+    <string name="derive_bundle_confirm_text">%1$s：出生日期相同，但姓名无法自动比对（简繁字或拼音不同）。确认是本人的证件才加入。</string>
+    <string name="derive_bundle_confirm">确认是本人</string>
+    <string name="derive_bundle_from">来源：%1$s</string>
+    <string name="derive_bundle_conflict">%1$s：%2$s 写作 %3$s，采用 %4$s</string>
+    <string name="derive_bundle_weakest">汇整凭证的可信度以最弱的来源为准：查验方会看到每份来源与其检查结果。</string>
+    <string name="derive_bundle_name">汇整身分凭证</string>
 </resources>
