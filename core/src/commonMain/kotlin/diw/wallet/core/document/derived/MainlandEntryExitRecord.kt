@@ -51,15 +51,18 @@ data class MainlandMovement(
 /**
  * A kind of document an entry and exit record can be queried with, by the name the record prints before "号码":
  * the claim name its number takes in a derived credential (the same in the text reading and the zkPDF template
- * cn.nia.entry-exit/2) and its readable label.
+ * cn.nia.entry-exit/2) and its readable label. [aliases] are other printed names of the same number (the layout
+ * headed 国家移民管理局 prints a resident ID number as "公民身份号码").
  */
-data class MainlandDocumentKind(val printed: String, val claim: String, val label: String)
+data class MainlandDocumentKind(val printed: String, val claim: String, val label: String, val aliases: List<String> = emptyList())
 
 /**
  * The entry and exit record the mainland China National Immigration Administration issues as a signed PDF
  * (出入境记录查询结果（电子文件）), read from its text layer: the person, the record itself and every movement of the
- * queried period, oldest included. Each row prints the document name on the lines around it ("台湾居民来往大陆" before,
- * "通行证" after); the flight number is missing for crossings by land or sea, and older rows may lack more.
+ * queried period, oldest included. Two layouts are known: one headed 中华人民共和国出入境管理局, where each row prints
+ * the document name on the lines around it ("台湾居民来往大陆" before, "通行证" after), and one headed 国家移民管理局
+ * with the name in the row ("普通护照"). The flight number is missing for crossings by land or sea, and older rows may
+ * lack more.
  */
 data class MainlandEntryExitRecord(
     val number: String?,
@@ -102,9 +105,11 @@ data class MainlandEntryExitRecord(
 
     companion object {
         private const val ISSUER = "中华人民共和国出入境管理局"
+        private const val ISSUER_NIA = "国家移民管理局"
         private val row = Regex("^\\s*(\\d{1,3})\\s+(出境|入境)\\s+(\\d{4})-(\\d{1,2})-(\\d{1,2})(?:\\s+(.*))?$")
         private val flight = Regex("^[A-Z0-9]{2}\\d{1,5}[A-Z]?$")
         private val number = Regex("^[A-Za-z]{0,2}\\d[A-Za-z0-9]{4,19}$")
+        private val docName = Regex("^[\\u4e00-\\u9fff]{1,20}[证證照]$")
         private const val DATE = "(\\d{4})\\s*年\\s*(\\d{1,2})\\s*月\\s*(\\d{1,2})\\s*日"
 
         /**
@@ -120,13 +125,13 @@ data class MainlandEntryExitRecord(
             MainlandDocumentKind("港澳居民居住证", "hkMacaoResidencePermitNumber", "港澳居民居住證號碼"),
             MainlandDocumentKind("护照", "passportNumber", "護照號碼"),
             MainlandDocumentKind("外国人永久居留身份证", "permanentResidenceIdNumber", "外國人永久居留身分證號碼"),
-            MainlandDocumentKind("居民身份证", "residentIdNumber", "居民身分證號碼"),
+            MainlandDocumentKind("居民身份证", "residentIdNumber", "居民身分證號碼", listOf("公民身份")),
         )
 
         /** The kind of the document named [printed] (as the record prints it, simplified or traditional); null for others. */
         fun documentKind(printed: String?): MainlandDocumentKind? {
             val name = printed?.let { MyDataText.halfWidth(it).trim() } ?: return null
-            return documentKinds.firstOrNull { it.printed == name || it.label.removeSuffix("號碼") == name }
+            return documentKinds.firstOrNull { it.printed == name || it.label.removeSuffix("號碼") == name || name in it.aliases }
                 // A passport may be named with its country or kind ("外国护照", "普通护照").
                 ?: documentKinds.firstOrNull { it.claim == "passportNumber" && (name.endsWith("护照") || name.endsWith("護照")) }
         }
@@ -161,7 +166,7 @@ data class MainlandEntryExitRecord(
                 periodTo = dateOf(period, 4),
                 madeAt = Regex("制作日期\\s*:\\s*(\\d{4}年\\d{1,2}月\\d{1,2}日(?:\\d{1,2}时\\d{1,2}分)?)").find(t)?.groupValues?.get(1),
                 pages = Regex("共\\s*(\\d+)\\s*页").find(t)?.groupValues?.get(1)?.toIntOrNull(),
-                issuer = ISSUER,
+                issuer = if (ISSUER !in t && ISSUER_NIA in t) ISSUER_NIA else ISSUER,
                 movements = movements(lines),
             )
         }
@@ -198,10 +203,12 @@ data class MainlandEntryExitRecord(
                 val date = runCatching { LocalDate(m.groupValues[3].toInt(), m.groupValues[4].toInt(), m.groupValues[5].toInt()) }.getOrNull()
                     ?: return@mapNotNull null
                 val rest = m.groupValues[6].trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.toMutableList()
+                // The 国家移民管理局 layout prints the document name in the row, before the number.
+                val inline = rest.firstOrNull()?.takeIf { docName.matches(it) }?.also { rest.removeAt(0) }
                 val docNumber = rest.firstOrNull()?.takeIf { number.matches(it) }?.also { rest.removeAt(0) }
                 val flightNo = rest.lastOrNull()?.takeIf { flight.matches(it) && it.any { c -> c.isLetter() } }
                     ?.also { rest.removeAt(rest.lastIndex) }
-                val name = (before[r].orEmpty() + after[r].orEmpty()).joinToString("").ifEmpty { null }
+                val name = (before[r].orEmpty() + listOfNotNull(inline) + after[r].orEmpty()).joinToString("").ifEmpty { null }
                 MainlandMovement(
                     item = m.groupValues[1].toInt(),
                     arrival = m.groupValues[2] == "入境",

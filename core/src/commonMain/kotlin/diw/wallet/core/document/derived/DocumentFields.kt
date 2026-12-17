@@ -221,7 +221,11 @@ object DocumentFields {
             c.gender?.let { add(DerivedClaim("gender", it, "性別")) }
             c.birthDate?.let { add(DerivedClaim("birthDate", it.toString(), "出生日期")) }
             c.nationality?.let { add(DerivedClaim("nationality", it, "國籍")) }
-            c.documentLabel?.let { add(DerivedClaim("queryDocument", it, "查詢所用證件")) }
+            c.documentLabel?.let { label ->
+                // "公民身份号码" names the number, not the document: show the document it belongs to.
+                val kind = MainlandEntryExitRecord.documentKind(label)
+                add(DerivedClaim("queryDocument", if (kind != null && label in kind.aliases) kind.printed else label, "查詢所用證件"))
+            }
             c.documentNumber?.let {
                 val kind = MainlandEntryExitRecord.documentKind(c.documentLabel)
                 add(DerivedClaim(kind?.claim ?: "documentNumber", it, kind?.label ?: ((c.documentLabel ?: "證件") + "號碼")))

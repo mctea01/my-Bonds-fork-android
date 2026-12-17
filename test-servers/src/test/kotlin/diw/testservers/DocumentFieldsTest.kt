@@ -318,6 +318,68 @@ class DocumentFieldsTest {
         assertNull(diw.wallet.core.document.derived.MainlandEntryExitRecord.documentKind("驾驶证"))
     }
 
+    /**
+     * The two layouts seen in published samples, with fictitious values: a Hong Kong and Macao travel permit in the
+     * layout headed 中华人民共和国出入境管理局 (the name wrapped around each row, a crossing by land without a flight),
+     * and a mainland resident in the layout headed 国家移民管理局 (a record number, "公民身份号码" and the document name
+     * in the row).
+     */
+    @Test
+    fun mainlandEntryExitRecordLayouts() {
+        val hkMacao = """
+            中华人民共和国出入境管理局
+            出入境记录查询结果（电子文件）
+            查询日期：2030年06月30日
+            查询人姓名: 测试旅客 ，性别: 女 ，出生日期: 1990年01月02日 ，
+            港澳居民来往内地通行证号码: H00000001 ，通过中华人民共和国出入境管理局出入境
+            记录查询系统查询，其本人在 2020 年 06 月 30 日至 2030 年 06 月 30 日期间有下
+            列出入境记录：
+            序号 出境/入境 出入境日期 证件名称 证件号码 出入境口岸 航班号
+            港澳居民来往内地
+            1 出境 2030-05-03 H00000001 厦门高崎机场 MF880
+            通行证
+            港澳居民来往内地
+            2 入境 2030-05-01 H00000001 横琴口岸
+            通行证
+            第 1 页 / 共  1 页
+        """.trimIndent()
+        val a = assertNotNull(diw.wallet.core.document.derived.MainlandEntryExitRecord.parse(hkMacao))
+        assertEquals("中华人民共和国出入境管理局", a.issuer)
+        assertEquals(listOf("港澳居民来往内地通行证", "港澳居民来往内地通行证"), a.movements.map { it.documentName })
+        assertEquals("横琴口岸", a.movements[1].port)
+        assertNull(a.movements[1].flight)
+        val aClaims = DocumentFields.fromMainlandEntryExit(hkMacao).associate { it.name to it.value }
+        assertEquals("H00000001", aClaims["hkMacaoTravelPermitNumber"])
+
+        val resident = """
+            国家移民管理局
+            出入境记录查询结果（电子文件）
+            编号：E000000000001 查询日期：2030年05月04日
+            查询人姓名: 测试旅客 ，性别: 男 ，出生日期: 1990年01月02日 ，
+            公民身份号码: 11000019900102000X ，通过国家移民管理局出入境记录查询系统查询，
+            其本人在 2020 年 05 月 04 日至 2030 年 05 月 04 日期间有下列出入境记录：
+            序号 出境/入境 出入境日期 证件名称 证件号码 出入境口岸 航班号
+            1 入境 2029-01-16 普通护照 E00000001 上海浦东机场 TG662
+            2 出境 2029-01-09 普通护照 E00000001 上海浦东机场 TG663
+            3 入境 2028-03-02 普通护照 E00000001 广州白云机场
+            1.本电子文件原件为PDF格式的数据电文，左上角图标处载有电子签名认证数据。
+            制作日期：2030年05月04日14时16分
+            第 1 页 / 共 1 页
+        """.trimIndent()
+        val b = assertNotNull(diw.wallet.core.document.derived.MainlandEntryExitRecord.parse(resident))
+        assertEquals("国家移民管理局", b.issuer)
+        assertEquals("E000000000001", b.number)
+        assertEquals(listOf("普通护照"), b.movements.map { it.documentName }.distinct())
+        assertEquals(listOf("E00000001"), b.movements.map { it.documentNumber }.distinct())
+        assertEquals(listOf("上海浦东机场", "上海浦东机场", "广州白云机场"), b.movements.map { it.port })
+        assertEquals(listOf("TG662", "TG663", null), b.movements.map { it.flight })
+        assertEquals(true, b.insideAtEnd)
+        val bClaims = DocumentFields.fromMainlandEntryExit(resident).associate { it.name to it.value }
+        assertEquals("11000019900102000X", bClaims["residentIdNumber"])
+        assertEquals("居民身份证", bClaims["queryDocument"])
+        assertNull(bClaims["documentNumber"])
+    }
+
     @Test
     fun studentStatusProof() {
         // The layout of a mainland university proof (e签宝), with fictitious values; lines wrap inside words.
