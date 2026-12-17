@@ -1,5 +1,6 @@
 package diw.wallet.core.document.derived
 
+import diw.wallet.core.profile.bonds.HolderHint
 import diw.wallet.core.document.Check
 import diw.wallet.core.document.DocumentReport
 import diw.wallet.core.document.mrtd.Lds
@@ -263,7 +264,7 @@ object IdentityBundle {
      * A document read from its text as a source: a permit association, a mainland China entry and exit record or a
      * Taiwan entry and exit certificate; null for anything else.
      */
-    fun fromText(id: String, title: String, sha256: String, text: String, report: DocumentReport?): Source? {
+    fun fromText(id: String, title: String, sha256: String, text: String, report: DocumentReport?, holders: List<HolderHint> = emptyList()): Source? {
         val (verdict, tier, at) = signature(report)
         MainlandPermitLink.parse(text)?.let { p ->
             val claims = buildList {
@@ -296,6 +297,8 @@ object IdentityBundle {
             }
             return Source(id, Kind.TAIWAN_ENTRY_EXIT, title, sha256, setOfNotNull(c.idNumber?.let { normalize(it) }), c.birthDate?.toString(), claims, verdict, tier, at)
         }
+        // A household record lists every person: only the block matched to the holder speaks for them, else nothing.
+        DocumentFields.householdHolder(text, holders)?.let { own -> return if (own.isEmpty()) null else fromClaims(id, title, sha256, own, report) }
         val claims = ParsedCertificate.parse(text)?.claims() ?: DocumentFields.fromText(text)
         return fromClaims(id, title, sha256, claims, report)
     }

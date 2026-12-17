@@ -1021,7 +1021,7 @@ class FilesModel(private val model: WalletModel) {
         }
         val content = when (f.report?.format) {
             DocumentFormat.EMRTD -> MrtdDump.decode(data(f.id))?.let { IdentityBundle.fromChip(f.id, title, f.sha256, it, f.report, primary, year) }
-            in LINKABLE, DocumentFormat.OFD -> (text ?: runCatching { documentText(f) }.getOrNull())?.let { IdentityBundle.fromText(f.id, title, f.sha256, it, f.report) }
+            in LINKABLE, DocumentFormat.OFD -> (text ?: runCatching { documentText(f) }.getOrNull())?.let { IdentityBundle.fromText(f.id, title, f.sha256, it, f.report, holderHints()) }
             else -> null
         }
         return listOfNotNull(content, card)
@@ -2640,8 +2640,10 @@ class FilesModel(private val model: WalletModel) {
         timestamp: Boolean,
         validDays: Int?,
         zk: ZkPdfChoice? = null,
-        /** For a travel document chip: the sources the holder added (an identity bundle when any of their claims is kept). */
+        /** The sources the holder added (an identity bundle when any of their claims is kept). */
         bundle: List<IdentityBundle.Candidate> = emptyList(),
+        /** The claims the file itself gives, merged first on the screen, so the evidence credits the same sources. */
+        bundleBase: List<DerivedClaim> = emptyList(),
     ) = run(tr(Res.string.step_derive)) {
         val data = data(f.id)
         // A zkPDF proof is planned first, so a file the template does not fit fails before anything is created.
@@ -2657,7 +2659,7 @@ class FilesModel(private val model: WalletModel) {
                 Triple(choice, plan, local)
             }
         }
-        issueDerived(f, data, claims, timestamp, validDays, zkPlan?.second, key = null, bundle = bundle) { holderKey ->
+        issueDerived(f, data, claims, timestamp, validDays, zkPlan?.second, key = null, bundle = bundle, bundleBase = bundleBase) { holderKey ->
             zkPlan?.let { (choice, plan, engine) -> provePdf(f, data, plan, holderKey, choice, engine) }
         }
     }
@@ -2750,6 +2752,7 @@ class FilesModel(private val model: WalletModel) {
         plan: ZkPdfPlan?,
         key: HeldKey?,
         bundle: List<IdentityBundle.Candidate> = emptyList(),
+        bundleBase: List<DerivedClaim> = emptyList(),
         prove: suspend (EcPublicKey) -> ZkPdfCreated?,
     ) {
         val zkNames = plan?.slots?.map { it.claim }.orEmpty().toSet()
@@ -2762,12 +2765,12 @@ class FilesModel(private val model: WalletModel) {
         val validUntil = validDays?.let { now + it.days }
         val document = DerivedDocument(f.sha256, f.mediaType, f.size)
         val travel = if (report.format == DocumentFormat.EMRTD) MrtdDump.decode(data) else null
-        // The sources' claims are taken again from the sources, so a claim keeps the source that gave it.
+        // Merged as on the screen, with the file's own claims first, so a claim keeps the source that gave it.
         val bundleEvidence = if (bundle.isNotEmpty()) {
             // The base's own trust: the chip's passive authentication or the document's signatures as checked now.
             bundlePrimary(f, now.toString().take(4).toInt())?.let { p ->
                 val tier = report.signatures.firstNotNullOfOrNull { it.trust?.tier }
-                IdentityBundle.evidence(p.copy(verdict = report.verdict.name, trustTier = tier), IdentityBundle.merge(emptyList(), bundle), textClaims.map { it.name }.toSet(), now)
+                IdentityBundle.evidence(p.copy(verdict = report.verdict.name, trustTier = tier), IdentityBundle.merge(bundleBase, bundle), textClaims.map { it.name }.toSet(), now)
             }
         } else null
         val vct = when {

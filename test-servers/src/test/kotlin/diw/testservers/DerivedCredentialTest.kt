@@ -6,6 +6,7 @@ import diw.wallet.core.document.Check
 import diw.wallet.core.document.DocumentInspector
 import diw.wallet.core.document.DocumentTrustSource
 import diw.wallet.core.document.derived.DerivedClaim
+import diw.wallet.core.profile.bonds.HolderHint
 import diw.wallet.core.document.derived.DerivedCredentials
 import diw.wallet.core.document.derived.DerivedDocument
 import diw.testservers.fixtures.PdfComposer
@@ -419,5 +420,20 @@ class DerivedCredentialTest {
         val evidence = assertNotNull(IdentityBundle.evidence(primary, merged, setOf(IdentityBundle.NAME, IdentityBundle.OTHER_ID_NUMBER), Instant.parse("2026-12-17T00:00:00Z")))
         assertTrue("L898902C3" !in evidence.toString() && "740812-1234" !in evidence.toString())
         assertEquals("none", evidence["weakestTier"].toString().trim('"'), "the passport and the residence document are unchecked")
+
+        // The file's own claims are merged first, as on the screen: a name the base gives is not credited to a source.
+        val onScreen = IdentityBundle.merge(listOf(DerivedClaim(IdentityBundle.NAME, "Anna Maria Eriksson", "Name")), links.values.toList())
+        assertTrue(IdentityBundle.NAME !in onScreen.sourceOf)
+        assertTrue(onScreen.conflicts.any { it.name == IdentityBundle.NAME && it.otherSource.id == "s" })
+    }
+
+    @Test
+    fun identityBundleReadsOnlyTheHolderOfAHousehold() {
+        val household = BondsHolderDerivedTest.HOUSEHOLD_BLOCKS
+        val own = assertNotNull(IdentityBundle.fromText("h", "戶籍資料", "aa", household, null, listOf(HolderHint("B223456789", "測試持有人"))))
+        assertEquals(setOf("B223456789"), own.numbers)
+        assertEquals("測試持有人", own.claims.first { it.name == IdentityBundle.NAME }.value)
+        assertEquals(null, IdentityBundle.fromText("h", "戶籍資料", "aa", household, null), "no holder to match, no source")
+        assertEquals(null, IdentityBundle.fromText("h", "戶籍資料", "aa", household, null, listOf(HolderHint("C123456789", "他人"))))
     }
 }

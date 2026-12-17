@@ -2567,7 +2567,7 @@ fun FileDeriveScreen(model: WalletModel, screen: Screen.FileDerive) {
         Button(
             onClick = {
                 if (zkMatch != null) zkGate = true
-                else model.files.derive(f, claims, timestamp, validDays, bundle = candidates.filter { it.source.id in included })
+                else model.files.derive(f, claims, timestamp, validDays, bundle = candidates.filter { it.source.id in included }, bundleBase = suggested)
             },
             enabled = busy == null && (claims.isNotEmpty() || zkMatch != null) && zkProblem == null,
         ) { Text(if (zkMatch != null) stringResource(Res.string.derive_make_zk) else stringResource(Res.string.derive_make)) }
