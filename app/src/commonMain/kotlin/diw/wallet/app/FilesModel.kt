@@ -1009,22 +1009,43 @@ class FilesModel(private val model: WalletModel) {
     }
 
     /**
-     * Every stored document other than [f] that can be a source of an identity bundle: other chips, Bonds national
-     * ID cards and the documents read from their text (permit associations, entry and exit records). Read locally.
+     * What the stored file [f] says about its holder as identity bundle sources, read locally: a chip, the Bonds
+     * national ID card made from it (checked with its citizen certificate) and its content ([text] when the caller
+     * already has it, otherwise the text the wallet can read without asking for a password). A file may give two.
      */
-    private suspend fun bundleSources(f: StoredFile, year: Int): List<IdentityBundle.Source> = files.value.filter { it.id != f.id }.flatMap { other ->
-        val title = other.report?.title ?: other.name
-        listOfNotNull(
-            other.nationalId?.let { card ->
-                runCatching { MoicaSignedCredential.parse(card) }.getOrNull()?.let { IdentityBundle.fromNationalIdCard(other.id + "#id", title, other.sha256, it, other.report) }
-            },
-            when (other.report?.format) {
-                DocumentFormat.EMRTD -> MrtdDump.decode(data(other.id))?.let { IdentityBundle.fromChip(other.id, title, other.sha256, it, other.report, primary = false, currentYear = year) }
-                in LINKABLE -> runCatching { documentText(other) }.getOrNull()?.let { IdentityBundle.fromText(other.id, title, other.sha256, it, other.report) }
-                else -> null
-            },
+    private suspend fun identitySources(f: StoredFile, year: Int, primary: Boolean, text: String? = null): List<IdentityBundle.Source> {
+        val title = f.report?.title ?: f.name
+        val card = f.nationalId?.let { runCatching { MoicaSignedCredential.parse(it) }.getOrNull() }?.let { c ->
+            val checked = runCatching { c.verify(model.didResolver()) }.getOrNull()
+            IdentityBundle.fromNationalIdCard(f.id + "#id", title, f.sha256, c, checked, Clock.System.now().epochSeconds)
+        }
+        val content = when (f.report?.format) {
+            DocumentFormat.EMRTD -> MrtdDump.decode(data(f.id))?.let { IdentityBundle.fromChip(f.id, title, f.sha256, it, f.report, primary, year) }
+            in LINKABLE, DocumentFormat.OFD -> (text ?: runCatching { documentText(f) }.getOrNull())?.let { IdentityBundle.fromText(f.id, title, f.sha256, it, f.report) }
+            else -> null
+        }
+        return listOfNotNull(content, card)
+    }
+
+    /**
+     * The base of an identity bundle made from [f]: its chip, else what its content or national ID card says (only
+     * to link; its own claims are already the credential's). Null when [f] names nobody.
+     */
+    private suspend fun bundlePrimary(f: StoredFile, year: Int, text: String? = null): IdentityBundle.Source? {
+        val sources = identitySources(f, year, primary = true, text = text)
+        val base = sources.firstOrNull { it.kind == IdentityBundle.Kind.TRAVEL_DOCUMENT } ?: sources.firstOrNull() ?: return null
+        if (base.kind == IdentityBundle.Kind.TRAVEL_DOCUMENT) return base
+        // Numbers and names of every reading of the file link; the birth date is the first one stated.
+        return base.copy(
+            id = f.id, claims = emptyList(),
+            numbers = sources.flatMap { it.numbers }.toSet(), names = sources.flatMap { it.names }.toSet(),
+            birthDate = sources.firstNotNullOfOrNull { it.birthDate },
         )
     }
+
+    /** Every stored document other than [f] that can be a source of an identity bundle. */
+    private suspend fun bundleSources(f: StoredFile, year: Int): List<IdentityBundle.Source> =
+        files.value.filter { it.id != f.id }.flatMap { identitySources(it, year, primary = false) }
 
     /** The first page of a PDF (opened with the session password) or the image of [f], for card art; null otherwise. */
     suspend fun firstPage(f: StoredFile): ImageBitmap? = withContext(Dispatchers.Default) {
@@ -1121,13 +1142,14 @@ class FilesModel(private val model: WalletModel) {
             // A travel document's claims are its zone, never the file name or a typed value.
             val dump = MrtdDump.decode(bytes) ?: return@withContext DeriveFields(emptyList(), false)
             val year = Clock.System.now().toString().take(4).toInt()
-            val primary = IdentityBundle.fromChip(f.id, report.title ?: f.name, f.sha256, dump, report, primary = true, currentYear = year)
-            val bundle = primary?.let { BundleSources(it, bundleSources(f, year)) }
+            val bundle = bundlePrimary(f, year)?.let { BundleSources(it, bundleSources(f, year)) }
             return@withContext DeriveFields(TravelDocumentFields.claims(dump, year), false, bundle = bundle)
         }
         val suggested = DerivedCredentials.suggested(report, f.name, f.source, text, xml, holderHints(), structured)
         val zk = if (report.format == DocumentFormat.PDF) zkPdfMatches(bytes) else emptyList()
-        DeriveFields(suggested.claims, locked, suggested.notice, text?.let { MovementRecord.parse(it) }, zk)
+        val year = Clock.System.now().toString().take(4).toInt()
+        val bundle = bundlePrimary(f, year, text ?: xml)?.let { BundleSources(it, bundleSources(f, year)) }
+        DeriveFields(suggested.claims, locked, suggested.notice, text?.let { MovementRecord.parse(it) }, zk, bundle)
     }
 
     private suspend fun makePreview(f: StoredFile, password: String?): FilePreview {
@@ -2741,9 +2763,12 @@ class FilesModel(private val model: WalletModel) {
         val document = DerivedDocument(f.sha256, f.mediaType, f.size)
         val travel = if (report.format == DocumentFormat.EMRTD) MrtdDump.decode(data) else null
         // The sources' claims are taken again from the sources, so a claim keeps the source that gave it.
-        val bundleEvidence = if (travel != null && bundle.isNotEmpty()) {
-            IdentityBundle.fromChip(f.id, report.title ?: f.name, f.sha256, travel, report, primary = true, currentYear = now.toString().take(4).toInt())
-                ?.let { primary -> IdentityBundle.evidence(primary, IdentityBundle.merge(emptyList(), bundle), textClaims.map { it.name }.toSet(), now) }
+        val bundleEvidence = if (bundle.isNotEmpty()) {
+            // The base's own trust: the chip's passive authentication or the document's signatures as checked now.
+            bundlePrimary(f, now.toString().take(4).toInt())?.let { p ->
+                val tier = report.signatures.firstNotNullOfOrNull { it.trust?.tier }
+                IdentityBundle.evidence(p.copy(verdict = report.verdict.name, trustTier = tier), IdentityBundle.merge(emptyList(), bundle), textClaims.map { it.name }.toSet(), now)
+            }
         } else null
         val vct = when {
             bundleEvidence != null -> IdentityBundle.VCT

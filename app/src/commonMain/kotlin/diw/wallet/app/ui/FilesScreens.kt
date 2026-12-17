@@ -2638,6 +2638,11 @@ private fun IdentityBundleSection(
                 }
                 Text(how, style = MaterialTheme.typography.bodySmall,
                     color = if (c.status == IdentityBundle.LinkStatus.BIRTH_DATE_DIFFERS) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                if (c.via != null) {
+                    val tier = c.source.trustTier
+                    if (c.source.endorsed && tier != null) Text(stringResource(Res.string.derive_bundle_endorsed, tier), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                    else Text(stringResource(Res.string.derive_bundle_unendorsed), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 if (c.source.claims.isNotEmpty()) Text(c.source.claims.joinToString("、") { DerivedCredentials.labelOf(it) }, style = MaterialTheme.typography.bodySmall)
                 if (c.status == IdentityBundle.LinkStatus.NEEDS_CONFIRMATION) {
                     TextButton(onClick = { onConfirm(c) }) { Text(stringResource(Res.string.derive_bundle_confirm)) }

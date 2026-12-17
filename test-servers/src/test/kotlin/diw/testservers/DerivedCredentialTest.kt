@@ -305,7 +305,10 @@ class DerivedCredentialTest {
         assertEquals(mapOf(IdentityBundle.NATIONAL_ID_NUMBER to "A123456789"), primary.claims.associate { it.name to it.value })
         assertEquals("1995-06-20", primary.birthDate)
         val card = BondsNationalId.issue(NationalIdFields("A123456789", "測試人員", "民國 084年06月20日", "臺北市測試路1號"), key(), card)
-        val nationalId = assertNotNull(IdentityBundle.fromNationalIdCard("n", "國民身分證資料", "bb", card, null))
+        val nationalId = assertNotNull(IdentityBundle.fromNationalIdCard("n", "國民身分證資料", "bb", card, card.verify(resolver, ca = testCa), 0))
+        assertTrue(nationalId.endorsed, "the citizen certificate chains to the test MOICA")
+        val unchecked = assertNotNull(IdentityBundle.fromNationalIdCard("n2", "未查驗", "b2", card, null, 0))
+        assertTrue(!unchecked.endorsed && !unchecked.strong)
         val permitChip = assertNotNull(IdentityBundle.fromChip("c", "台胞證", "cc", permit(), null, primary = false, currentYear = 2026))
         assertEquals("12345678", permitChip.claims.first { it.name == IdentityBundle.TRAVEL_PERMIT_NUMBER }.value)
         assertEquals("测试人员", permitChip.claims.first { it.name == IdentityBundle.NAME }.value)
@@ -325,6 +328,7 @@ class DerivedCredentialTest {
         val linked = IdentityBundle.link(primary, sources, confirmed = setOf("c")).associateBy { it.source.id }
         assertEquals(IdentityBundle.VIA_HOLDER, linked.getValue("c").via)
         assertEquals(IdentityBundle.LinkStatus.LINKED, linked.getValue("l").status)
+        assertEquals(listOf("c"), linked.getValue("l").path.map { it.id }, "the association links through the permit chip")
         // The record lists the permit with its issue count appended; the number it was queried with links it.
         assertEquals(IdentityBundle.LinkStatus.LINKED, linked.getValue("m").status)
         assertEquals(IdentityBundle.LinkStatus.BIRTH_DATE_DIFFERS, linked.getValue("w").status)
@@ -343,10 +347,12 @@ class DerivedCredentialTest {
         assertTrue(merged.claims.none { it.name in setOf("w", "x") })
 
         val now = Instant.parse("2026-12-17T00:00:00Z")
-        val names = setOf(TravelDocumentFields.SURNAME, IdentityBundle.NAME, IdentityBundle.TRAVEL_PERMIT_NUMBER)
+        val names = setOf(TravelDocumentFields.SURNAME, IdentityBundle.NAME, IdentityBundle.TRAVEL_PERMIT_NUMBER, IdentityBundle.RESIDENCE_PERMIT_NUMBER)
         val evidence = assertNotNull(IdentityBundle.evidence(primary, merged, names, now))
         val listed = (evidence["sources"] as JsonArray).map { (it as kotlinx.serialization.json.JsonObject)["kind"].toString().trim('"') }
-        assertEquals(listOf("NATIONAL_ID", "TRAVEL_DOCUMENT"), listed)
+        assertEquals(listOf("NATIONAL_ID", "TRAVEL_DOCUMENT", "PERMIT_LINK"), listed)
+        val association = (evidence["sources"] as JsonArray).last() as kotlinx.serialization.json.JsonObject
+        assertEquals(listOf("cc"), (association["linkedThrough"] as JsonArray).map { it.toString().trim('"') })
         assertTrue("12345678" !in evidence.toString() && "A123456789" !in evidence.toString(), "numbers never go into the evidence")
         assertEquals("none", evidence["weakestTier"].toString().trim('"'))
 
@@ -354,7 +360,64 @@ class DerivedCredentialTest {
         val shown = DerivedEvidence.verify(credential, null, own = false, disclosed = mapOf(IdentityBundle.TRAVEL_PERMIT_NUMBER to JsonPrimitive("12345678")))
         assertEquals(2, shown.size, shown.toString())
         assertTrue(shown.all { it.type == IdentityBundle.EVIDENCE && it.check == Check.NOT_CHECKED })
-        assertTrue("另有 1 份" in shown[0].detail, shown[0].detail)
+        assertTrue("另有 2 份" in shown[0].detail, shown[0].detail)
         assertTrue("台灣居民來往大陸通行證號碼" in shown[1].detail && "持有人確認" in shown[1].detail, shown[1].detail)
+    }
+
+    /** A passport of the fictitious state Utopia with made-up data, as a holder outside Taiwan would have. */
+    private fun foreignPassport(): MrtdDump {
+        val doc = c("L898902C3")
+        val birth = c("740812")
+        val expiry = c("350415")
+        val optional = c("<".repeat(14))
+        val line2 = doc + "UTO" + birth + "F" + expiry + optional
+        return chip("P<UTOERIKSSON<<ANNA<MARIA".padEnd(44, '<') + line2 + Mrz.checkDigit(doc + birth + expiry + optional), null)
+    }
+
+    private fun claim(label: String, value: String) = DerivedClaim(label.lowercase().filter { it.isLetter() }, value, label)
+
+    @Test
+    fun identityBundleTakesAnyDocument() = runBlocking<Unit> {
+        assertEquals("1974-08-12", IdentityBundle.birthDateOf("12.08.1974"))
+        assertEquals("1974-08-12", IdentityBundle.birthDateOf("民國 63年08月12日"))
+        assertEquals("1974-08-12", IdentityBundle.birthDateOf("1974年8月12日"))
+        assertEquals(null, IdentityBundle.birthDateOf("Musterstadt"))
+
+        val primary = assertNotNull(IdentityBundle.fromChip("p", "Passport", "aa", foreignPassport(), null, primary = true, currentYear = 2026))
+        assertTrue(primary.claims.isEmpty())
+        // A residence document that is not signed, linked by the passport number it states.
+        val residence = assertNotNull(IdentityBundle.fromClaims("r", "Residence", "bb", listOf(
+            claim("Name", "Anna Maria Eriksson"), claim("Date of birth", "12.08.1974"),
+            claim("Passport No.", "L898902C3"), claim("Issue date", "01.01.2030"),
+        ), null))
+        assertEquals("L898902C3", residence.claims.first { it.name == IdentityBundle.OTHER_ID_NUMBER }.value)
+        assertTrue(residence.claims.none { it.value == "01.01.2030" })
+        // A signed document chaining to a trusted anchor, with no number in common: its name and birth date link it.
+        val signed = assertNotNull(IdentityBundle.fromClaims("s", "Tax residence", "cc", listOf(
+            claim("Full name", "ERIKSSON, Anna Maria"), claim("Date of Birth", "1974-08-12"), claim("Personnummer", "740812-1234"),
+        ), null)).copy(verdict = "VALID", trustTier = "T2")
+        // The same name and birth date without a trusted signature link nothing; another name waits for the holder.
+        val unsigned = assertNotNull(IdentityBundle.fromClaims("u", "Letter", "dd", listOf(
+            claim("Name", "Anna Maria Eriksson"), claim("Date of birth", "1974-08-12"),
+        ), null))
+        val otherName = assertNotNull(IdentityBundle.fromClaims("o", "Certificate", "ee", listOf(
+            claim("Name", "Anna Svensson"), claim("Date of birth", "1974-08-12"), claim("ID No.", "X9988776"),
+        ), null)).copy(verdict = "VALID", trustTier = "T1")
+
+        val links = IdentityBundle.link(primary, listOf(residence, signed, unsigned, otherName)).associateBy { it.source.id }
+        assertEquals(IdentityBundle.OTHER_ID_NUMBER, links.getValue("r").via)
+        assertEquals(IdentityBundle.VIA_NAME, links.getValue("s").via)
+        assertEquals(IdentityBundle.LinkStatus.NEEDS_CONFIRMATION, links.getValue("o").status)
+        assertTrue("u" !in links)
+
+        val merged = IdentityBundle.merge(emptyList(), links.values.toList())
+        assertEquals("s", merged.sourceOf.getValue(IdentityBundle.NAME).id, "the signed document comes first")
+        assertEquals("ERIKSSON, Anna Maria", merged.claims.first { it.name == IdentityBundle.NAME }.value)
+        assertTrue(merged.conflicts.any { it.name == IdentityBundle.NAME && it.otherSource.id == "r" })
+        assertTrue(merged.sources.none { it.source.id == "o" })
+
+        val evidence = assertNotNull(IdentityBundle.evidence(primary, merged, setOf(IdentityBundle.NAME, IdentityBundle.OTHER_ID_NUMBER), Instant.parse("2026-12-17T00:00:00Z")))
+        assertTrue("L898902C3" !in evidence.toString() && "740812-1234" !in evidence.toString())
+        assertEquals("none", evidence["weakestTier"].toString().trim('"'), "the passport and the residence document are unchecked")
     }
 }

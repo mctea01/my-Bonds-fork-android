@@ -6,6 +6,8 @@ import diw.wallet.core.document.mrtd.Lds
 import diw.wallet.core.document.mrtd.LdsFile
 import diw.wallet.core.document.mrtd.MrtdDump
 import diw.wallet.core.document.mrtd.Mrz
+import diw.wallet.core.i18n.ct
+import diw.wallet.core.profile.bonds.MoicaVerification
 import diw.wallet.core.profile.bonds.MoicaSignedCredential
 import diw.wallet.core.profile.bonds.MyDataText
 import diw.wallet.core.profile.bonds.RocDate
@@ -23,17 +25,16 @@ import kotlin.time.Instant
 
 /**
  * A credential that gathers what several of the holder's documents say about them, on the model of the Bonds national
- * ID card (docs/design/zkpassport.md 5.4 item 7): the travel document chip read here is the base, and documents that name the
- * same person by a document number add claims (the national ID card's number and household address, the Chinese name
- * and place of birth of DG11, the mainland travel permit and residence permit numbers of a permit association, the
- * number a mainland entry and exit record was queried with). Linking is by number, followed through every source (a
- * passport that holds the national ID number reaches the national ID card, a travel permit chip reaches the records
- * queried with it). Chips and the national ID card, whose content is signed, also link by the same birth date and
- * name; with the same birth date but names that cannot be compared (simplified and traditional characters, two
- * romanisations) the holder must confirm. A source whose birth date differs from the chip's is never merged. Each
- * claim keeps the
- * source it came from, and the evidence lists the sources with what the wallet found about each, so the whole
- * credential is only as strong as its weakest source. The chip claims keep the names of [TravelDocumentFields], so
+ * ID card (docs/design/zkpassport.md 5.4 item 7). Any stored document can be the base or a source, so a holder from
+ * anywhere can use it: a travel document chip of any state, a national ID card signed with the citizen certificate,
+ * documents read as a structure (permit associations, entry and exit records) and any other document whose text gives a
+ * name, a birth date and document numbers. Linking is by number, followed through every source. Sources whose content is
+ * signed as a whole (chips, the national ID card, documents with a valid signature that chains to a trusted anchor) also
+ * link by the same birth date and name; with the same birth date but names that cannot be compared (simplified and
+ * traditional characters, two romanisations) the holder must confirm. A source whose birth date differs from the base's
+ * is never merged. Signed, trusted sources are recommended and their values come first; each claim keeps the source it
+ * came from, the evidence lists the sources (and those a link goes through) with what the wallet found about each, and
+ * the whole credential is only as strong as its weakest source. Chip claims keep the names of [TravelDocumentFields], so
  * passive authentication can still be repeated.
  */
 object IdentityBundle {
@@ -55,18 +56,27 @@ object IdentityBundle {
     const val RESIDENCE_PERMIT_EXPIRY = "residencePermitValidUntil"
     const val OTHER_DOCUMENT_NUMBER = "otherTravelDocumentNumber"
     const val OTHER_DOCUMENT_EXPIRY = "otherTravelDocumentExpiryDate"
+    const val OTHER_ID_NUMBER = "otherIdNumber"
+    const val BIRTH_DATE = TravelDocumentFields.BIRTH_DATE
+
+    /** The tier of a verified national ID card: its citizen certificate chains to the built-in GPKI anchors. */
+    const val NATIONAL_ID_TIER = "T2"
 
     /** [Candidate.via] of a source linked by birth date and name, or by the holder's confirmation. */
     const val VIA_NAME = "nameAndBirthDate"
     const val VIA_HOLDER = "holderConfirmed"
 
     /** Where a claim can come from, in the order a value is taken when two sources give one. */
-    enum class Kind(val label: String) {
-        NATIONAL_ID("身分證自發卡（自然人憑證簽署）"),
-        TRAVEL_DOCUMENT("旅行證件晶片"),
-        TAIWAN_ENTRY_EXIT("入出國日期證明書"),
-        PERMIT_LINK("通行證與居住證關聯查詢結果"),
-        MAINLAND_ENTRY_EXIT("出入境記錄查詢結果"),
+    enum class Kind(private val key: String) {
+        NATIONAL_ID("core_bundle_kind_national_id"),
+        TRAVEL_DOCUMENT("core_bundle_kind_travel_document"),
+        TAIWAN_ENTRY_EXIT("core_bundle_kind_taiwan_entry_exit"),
+        PERMIT_LINK("core_bundle_kind_permit_link"),
+        MAINLAND_ENTRY_EXIT("core_bundle_kind_mainland_entry_exit"),
+        OTHER_DOCUMENT("core_bundle_kind_other");
+
+        /** The kind in the app's language. */
+        val label: String get() = ct(key)
     }
 
     /**
@@ -87,8 +97,14 @@ object IdentityBundle {
         val checkedAt: Long?,
         val names: Set<String> = emptySet(),
     ) {
-        /** A chip or the national ID card: content signed as a whole, so a birth date and name can link it. */
-        val strong: Boolean get() = kind == Kind.TRAVEL_DOCUMENT || kind == Kind.NATIONAL_ID
+        /** A valid signature that chains to a trusted anchor (T1 or T2): the sources the wallet recommends. */
+        val endorsed: Boolean get() = verdict == "VALID" && (trustTier == "T1" || trustTier == "T2")
+
+        /** A chip, or content whose signature the wallet trusts (the checked national ID card, an endorsed document), so a birth date and name can link it. */
+        val strong: Boolean get() = kind == Kind.TRAVEL_DOCUMENT || endorsed
+
+        /** Endorsed sources first, then by trust tier, then by kind. */
+        internal val rank: Int get() = (if (endorsed) 0 else 10) + when (trustTier) { "T1" -> 1; "T2" -> 2; "T3" -> 3; "T4" -> 4; else -> 5 }
     }
 
     /**
@@ -97,8 +113,12 @@ object IdentityBundle {
      */
     enum class LinkStatus { LINKED, BIRTH_DATE_DIFFERS, NEEDS_CONFIRMATION }
 
-    /** A source linked to the chip: [via] is the claim name of the number that linked it, null for the chip itself. */
-    data class Candidate(val source: Source, val status: LinkStatus, val via: String?) {
+    /**
+     * A source linked to the chip: [via] is the claim name of the number that linked it, null for the chip itself.
+     * [path] lists the sources the link goes through (the chip itself left out): the credential depends on them too,
+     * so they count in its trust even when none of their claims is kept.
+     */
+    data class Candidate(val source: Source, val status: LinkStatus, val via: String?, val path: List<Source> = emptyList()) {
         val usable: Boolean get() = status == LinkStatus.LINKED && source.claims.isNotEmpty()
     }
 
@@ -108,24 +128,40 @@ object IdentityBundle {
     /** The claims of a bundle: the chip's, then each source's in order, with the source of each added claim. */
     data class Merged(val claims: List<DerivedClaim>, val sourceOf: Map<String, Source>, val conflicts: List<Conflict>, val sources: List<Candidate>)
 
-    /** Readable names of the claims sources add. */
-    val labels: Map<String, String> = mapOf(
-        NAME to "姓名", FULL_NAME to "全名（晶片）", ENGLISH_NAME to "英文姓名",
-        NATIONAL_ID_NUMBER to "身分證統一編號", HOUSEHOLD_ADDRESS to "戶籍地址", PLACE_OF_BIRTH to "出生地",
-        PERSONAL_NUMBER to "個人號碼（晶片）", PASSPORT_NUMBER to "護照號碼", PASSPORT_EXPIRY to "護照效期截止日",
-        TRAVEL_PERMIT_NUMBER to "台灣居民來往大陸通行證號碼", TRAVEL_PERMIT_EXPIRY to "通行證有效期至",
-        RESIDENCE_PERMIT_NUMBER to "台灣居民居住證號碼", RESIDENCE_PERMIT_EXPIRY to "居住證有效期至",
-        OTHER_DOCUMENT_NUMBER to "其他旅行證件號碼", OTHER_DOCUMENT_EXPIRY to "其他旅行證件效期截止日",
-    ) + MainlandEntryExitRecord.documentKinds.associate { it.claim to it.label }.filterKeys { it != PASSPORT_NUMBER }
+    private val labelKeys: Map<String, String> = mapOf(
+        NAME to "core_bundle_name", FULL_NAME to "core_bundle_full_name", ENGLISH_NAME to "core_bundle_english_name",
+        NATIONAL_ID_NUMBER to "core_bundle_national_id_number", HOUSEHOLD_ADDRESS to "core_bundle_household_address",
+        PLACE_OF_BIRTH to "core_bundle_place_of_birth", PERSONAL_NUMBER to "core_bundle_personal_number",
+        PASSPORT_NUMBER to "core_bundle_passport_number", PASSPORT_EXPIRY to "core_bundle_passport_expiry",
+        TRAVEL_PERMIT_NUMBER to "core_bundle_travel_permit_number", TRAVEL_PERMIT_EXPIRY to "core_bundle_travel_permit_expiry",
+        RESIDENCE_PERMIT_NUMBER to "core_bundle_residence_permit_number", RESIDENCE_PERMIT_EXPIRY to "core_bundle_residence_permit_expiry",
+        OTHER_DOCUMENT_NUMBER to "core_bundle_other_document_number", OTHER_DOCUMENT_EXPIRY to "core_bundle_other_document_expiry",
+        "hkMacaoTravelPermitNumber" to "core_bundle_hk_macao_travel_permit_number",
+        "hkMacaoResidencePermitNumber" to "core_bundle_hk_macao_residence_permit_number",
+        "permanentResidenceIdNumber" to "core_bundle_permanent_residence_id_number",
+        "residentIdNumber" to "core_bundle_resident_id_number",
+        OTHER_ID_NUMBER to "core_bundle_other_id_number", BIRTH_DATE to "core_bundle_birth_date",
+        VIA_NAME to "core_bundle_via_name", VIA_HOLDER to "core_bundle_via_holder",
+    )
 
-    fun labelOf(name: String): String = when (name) {
-        VIA_NAME -> "姓名與出生日期"
-        VIA_HOLDER -> "持有人確認（出生日期相符）"
-        else -> labels[name] ?: TravelDocumentFields.labels[name] ?: name
-    }
+    /** Readable names of the claims sources add, in the app's language. */
+    val labels: Map<String, String> get() = labelKeys.filterKeys { it != VIA_NAME && it != VIA_HOLDER }.mapValues { ct(it.value) }
+
+    /** The readable name of a claim, or of how a source was linked ([VIA_NAME], [VIA_HOLDER]). */
+    fun labelOf(name: String): String = labelKeys[name]?.let { ct(it) } ?: TravelDocumentFields.labels[name] ?: name
 
     /** A name for comparing: letters only, upper case, full-width forms folded. */
     fun nameKey(name: String): String = MyDataText.halfWidth(name).uppercase().filter { it.isLetter() }
+
+    /**
+     * The keys a name links by: its letters in order, and its words in sorted order, so that "SURNAME GIVEN" from a
+     * zone matches "Given Surname" from another document. Keys shorter than two letters are left out.
+     */
+    fun nameKeys(name: String): Set<String> {
+        val upper = MyDataText.halfWidth(name).uppercase()
+        val words = upper.map { if (it.isLetter()) it else ' ' }.joinToString("").split(' ').filter { it.isNotEmpty() }.sorted().joinToString(" ")
+        return setOf(nameKey(name), words).filter { it.count(Char::isLetter) >= 2 }.toSet()
+    }
 
     private val taiwanId = Regex("^[A-Z][1289]\\d{8}$")
 
@@ -146,7 +182,7 @@ object IdentityBundle {
         return short.length == 8 && long.length == 10 && long.all { it.isDigit() } && long.startsWith(short)
     }
 
-    private fun claim(name: String, value: String) = DerivedClaim(name, value, labels[name])
+    private fun claim(name: String, value: String) = DerivedClaim(name, value, labelKeys[name]?.let { ct(it) })
 
     private fun cjk(s: String) = s.any { it in '\u4e00'..'\u9fff' }
 
@@ -190,15 +226,20 @@ object IdentityBundle {
         val birth = dg11?.fullBirthDate?.takeIf { it.length == 8 && it.all(Char::isDigit) }?.let { "${it.take(4)}-${it.substring(4, 6)}-${it.substring(6)}" }
             ?: TravelDocumentFields.date(mrz.birthDate, false, currentYear).takeIf { it.length == 10 && '?' !in it }
         val numbers = setOf(number) + claims.filter { it.name.endsWith("Number") }.map { normalize(it.value) }
-        val names = (listOf(mrz.primaryIdentifier + mrz.secondaryIdentifier) + claims.filter { it.name == NAME || it.name == FULL_NAME }.map { it.value })
-            .map { nameKey(it) }.filter { it.length >= 2 }.toSet()
+        val names = (listOf(mrz.primaryIdentifier + " " + mrz.secondaryIdentifier) + claims.filter { it.name == NAME || it.name == FULL_NAME }.map { it.value })
+            .flatMap { nameKeys(it) }.toSet()
         val (verdict, tier, at) = signature(report)
         return Source(id, Kind.TRAVEL_DOCUMENT, title, sha256, numbers.filter { it.length >= 6 }.toSet(), birth, claims, verdict, tier, at, names)
     }
 
-    /** The Bonds national ID card made from a MyData national ID PDF, as a source: its signed disclosures. */
-    fun fromNationalIdCard(id: String, title: String, sha256: String, card: MoicaSignedCredential, report: DocumentReport?): Source? {
-        val values = card.disclosures.mapNotNull { d ->
+    /**
+     * The Bonds national ID card made from a MyData national ID PDF, as a source. Its claims are signed by the card,
+     * not by the PDF, so the card's own check decides: [verification] is the result of [MoicaSignedCredential.verify]
+     * (the citizen certificate chains to MOICA under GRCA, so T2), null when it failed; the PDF is only the file the
+     * card was read from.
+     */
+    fun fromNationalIdCard(id: String, title: String, sha256: String, card: MoicaSignedCredential, verification: MoicaVerification?, checkedAt: Long): Source? {
+        val values = verification?.claims ?: card.disclosures.mapNotNull { d ->
             runCatching { SdJwtDisclosures.decode(d) }.getOrNull()?.let { dis ->
                 val name = dis.name ?: return@let null
                 (dis.value as? JsonPrimitive)?.takeIf { it.isString }?.content?.let { name to it }
@@ -211,9 +252,11 @@ object IdentityBundle {
             values["addressOfHousehold"]?.trim()?.takeIf { it.isNotEmpty() }?.let { claim(HOUSEHOLD_ADDRESS, it) },
         )
         val birth = values["birthdate"]?.let { RocDate.parse(it)?.gregorian?.toString() }
-        val (verdict, tier, at) = signature(report)
-        val names = setOfNotNull(values["name"]?.let { nameKey(it) }?.takeIf { it.length >= 2 })
-        return Source(id, Kind.NATIONAL_ID, title, sha256, setOf(unifiedNo), birth, claims, verdict, tier, at, names)
+        val withBirth = claims + listOfNotNull(birth?.let { claim(BIRTH_DATE, it) })
+        val verdict = if (verification != null) "VALID" else "INVALID"
+        val tier = if (verification != null) NATIONAL_ID_TIER else null
+        val names = values["name"]?.let { nameKeys(it) }.orEmpty()
+        return Source(id, Kind.NATIONAL_ID, title, sha256, setOf(unifiedNo), birth, withBirth, verdict, tier, checkedAt, names)
     }
 
     /**
@@ -240,7 +283,7 @@ object IdentityBundle {
             val kind = MainlandEntryExitRecord.documentKind(r.documentLabel)
             val claims = buildList {
                 r.name?.let { add(claim(NAME, it)) }
-                if (kind != null && r.documentNumber != null) add(DerivedClaim(kind.claim, normalize(r.documentNumber), labels[kind.claim] ?: kind.label))
+                if (kind != null && r.documentNumber != null) add(DerivedClaim(kind.claim, normalize(r.documentNumber), labelKeys[kind.claim]?.let { ct(it) } ?: kind.label))
             }
             val numbers = (listOfNotNull(r.documentNumber) + r.movements.mapNotNull { it.documentNumber }).map { normalize(it) }.toSet()
             return Source(id, Kind.MAINLAND_ENTRY_EXIT, title, sha256, numbers, r.birthDate?.toString(), claims, verdict, tier, at)
@@ -253,33 +296,88 @@ object IdentityBundle {
             }
             return Source(id, Kind.TAIWAN_ENTRY_EXIT, title, sha256, setOfNotNull(c.idNumber?.let { normalize(it) }), c.birthDate?.toString(), claims, verdict, tier, at)
         }
+        val claims = ParsedCertificate.parse(text)?.claims() ?: DocumentFields.fromText(text)
+        return fromClaims(id, title, sha256, claims, report)
+    }
+
+    private val nameLabels = listOf("姓名", "名字", "持證人", "持有人", "NAME", "FULL NAME")
+    private val birthLabels = listOf("出生日期", "出生年月日", "生日", "BIRTH")
+    private val numberLabels = listOf("身分證", "身份證", "身份证", "統一編號", "統號", "證號", "证号", "證件號碼", "证件号码", "護照", "护照",
+        "公民身份", "居留", "PASSPORT", "ID NO", "IDNUMBER", "PERMIT NO", "PERSONNUMMER", "IDENTITY", "DOCUMENT NO", "DOCUMENTNUMBER", "PERMITNUMBER", "PERSONAL NO", "NATIONAL ID")
+    private val dateLabels = listOf("日期", "效期", "有效", "期限", "DATE", "EXPIR", "VALID")
+    private val notPersonal = setOf(DerivedCredentials.CLAIM_FILE_NAME, DerivedCredentials.CLAIM_TITLE, DerivedCredentials.CLAIM_SIGNER, DerivedCredentials.CLAIM_SOURCE)
+
+    private fun labelled(c: DerivedClaim, words: List<String>): Boolean {
+        if (c.name in notPersonal) return false
+        val key = MyDataText.halfWidth((c.label ?: "") + " " + c.name).uppercase()
+        return words.any { it in key }
+    }
+
+    /** A birth date in the forms documents print it (2001-02-03, 2001/2/3, 2001年2月3日, 民國 090年02月03日, 03.02.2001), as YYYY-MM-DD. */
+    fun birthDateOf(raw: String): String? {
+        RocDate.parse(raw)?.takeIf { "民國" in raw || raw.trim().length <= 12 && Regex("^\\s*\\d{2,3}\\s*年").containsMatchIn(raw) }?.gregorian?.let { return it.toString() }
+        val t = MyDataText.halfWidth(raw)
+        fun date(y: String, m: String, d: String) = runCatching { kotlinx.datetime.LocalDate(y.toInt(), m.toInt(), d.toInt()).toString() }.getOrNull()
+        Regex("(\\d{4})\\s*[-/.年]\\s*(\\d{1,2})\\s*[-/.月]\\s*(\\d{1,2})").find(t)?.let { return date(it.groupValues[1], it.groupValues[2], it.groupValues[3]) }
+        Regex("(\\d{1,2})\\s*[./-]\\s*(\\d{1,2})\\s*[./-]\\s*(\\d{4})").find(t)?.let { return date(it.groupValues[3], it.groupValues[2], it.groupValues[1]) }
         return null
     }
 
     /**
-     * The sources linked to [primary], following numbers from source to source, and for chips and the national ID
-     * card the birth date with a name ([confirmed] lists the ids of those the holder confirmed). A source whose birth
+     * Any other document as a source, from the claims read from its content: a name, a birth date and the numbers
+     * labelled as identity or document numbers (a Taiwan national ID number by its form, else the first one as
+     * [OTHER_ID_NUMBER]; every one links). Null when nothing identifies a person.
+     */
+    fun fromClaims(id: String, title: String, sha256: String, claims: List<DerivedClaim>, report: DocumentReport?): Source? {
+        val name = claims.firstOrNull { labelled(it, nameLabels) && it.value.isNotBlank() && it.value.length <= 60 }?.value?.trim()
+        val birth = claims.filter { labelled(it, birthLabels) }.firstNotNullOfOrNull { birthDateOf(it.value) }
+        val numbers = claims.filter { labelled(it, numberLabels) && !labelled(it, dateLabels) }.map { normalize(it.value) }
+            .filter { n -> n.length in 6..20 && n.count { it.isDigit() } >= 2 }.distinct()
+        if (numbers.isEmpty() && (name == null || birth == null)) return null
+        val tw = numbers.firstOrNull { taiwanId.matches(it) }
+        val other = numbers.firstOrNull { it != tw }
+        val label = other?.let { o -> claims.first { labelled(it, numberLabels) && !labelled(it, dateLabels) && normalize(it.value) == o }.let { it.label ?: it.name } }
+        val out = listOfNotNull(
+            name?.let { claim(NAME, it) },
+            birth?.let { claim(BIRTH_DATE, it) },
+            tw?.let { claim(NATIONAL_ID_NUMBER, it) },
+            other?.let { DerivedClaim(OTHER_ID_NUMBER, it, label) },
+        )
+        val (verdict, tier, at) = signature(report)
+        val names = name?.let { nameKeys(it) }.orEmpty()
+        return Source(id, Kind.OTHER_DOCUMENT, title, sha256, numbers.toSet(), birth, out, verdict, tier, at, names)
+    }
+
+    /**
+     * The sources linked to [primary], following numbers from source to source, and for chips and endorsed sources
+     * (the checked national ID card among them) the birth date with a name ([confirmed] lists the ids of those the
+     * holder confirmed). A source whose birth
      * date differs from the chip's, or that waits for confirmation, is listed but links nothing further.
      */
     fun link(primary: Source, others: List<Source>, confirmed: Set<String> = emptySet()): List<Candidate> {
-        val known = primary.numbers.toMutableSet()
+        // Each known number with the source that brought it in (null for the chip), to record the path of a link.
+        val known = LinkedHashMap<String, Source?>().apply { primary.numbers.forEach { put(it, null) } }
         val strong = mutableListOf(primary)
         val linked = LinkedHashMap<String, Candidate>()
+        fun pathThrough(parent: Source?): List<Source> =
+            if (parent == null || parent.id == primary.id) emptyList() else linked[parent.id]?.path.orEmpty() + parent
         var changed = true
         while (changed) {
             changed = false
             for (s in others) {
                 if (s.id == primary.id || linked[s.id]?.status == LinkStatus.LINKED || linked[s.id]?.status == LinkStatus.BIRTH_DATE_DIFFERS) continue
-                val hit = s.numbers.firstOrNull { n -> known.any { sameNumber(it, n) } }
+                val hit = s.numbers.firstNotNullOfOrNull { n -> known.keys.firstOrNull { sameNumber(it, n) }?.let { n to it } }
                 val candidate = if (hit != null) {
+                    val (number, match) = hit
                     val differs = primary.birthDate != null && s.birthDate != null && primary.birthDate != s.birthDate
-                    val via = s.claims.firstOrNull { it.name.endsWith("Number") && sameNumber(normalize(it.value), hit) }?.name
-                        ?: primary.claims.firstOrNull { it.name.endsWith("Number") && sameNumber(normalize(it.value), hit) }?.name
+                    val via = s.claims.firstOrNull { it.name.endsWith("Number") && sameNumber(normalize(it.value), number) }?.name
+                        ?: primary.claims.firstOrNull { it.name.endsWith("Number") && sameNumber(normalize(it.value), number) }?.name
                         ?: TravelDocumentFields.DOCUMENT_NUMBER
-                    Candidate(s, if (differs) LinkStatus.BIRTH_DATE_DIFFERS else LinkStatus.LINKED, via)
+                    Candidate(s, if (differs) LinkStatus.BIRTH_DATE_DIFFERS else LinkStatus.LINKED, via, pathThrough(known[match]))
                 } else if (s.strong && s.birthDate != null && s.birthDate == primary.birthDate) {
+                    val byName = strong.firstOrNull { it.names.intersect(s.names).isNotEmpty() }
                     when {
-                        strong.any { it.names.intersect(s.names).isNotEmpty() } -> Candidate(s, LinkStatus.LINKED, VIA_NAME)
+                        byName != null -> Candidate(s, LinkStatus.LINKED, VIA_NAME, pathThrough(byName))
                         s.id in confirmed -> Candidate(s, LinkStatus.LINKED, VIA_HOLDER)
                         else -> Candidate(s, LinkStatus.NEEDS_CONFIRMATION, null)
                     }
@@ -287,13 +385,13 @@ object IdentityBundle {
                 if (candidate == null || linked[s.id] == candidate) continue
                 linked[s.id] = candidate
                 if (candidate.status == LinkStatus.LINKED) {
-                    known += s.numbers
+                    s.numbers.forEach { if (it !in known) known[it] = s }
                     if (s.strong) strong += s
                     changed = true
                 }
             }
         }
-        return linked.values.sortedBy { it.source.kind.ordinal }
+        return linked.values.sortedWith(compareBy({ it.status.ordinal }, { it.source.rank }, { it.source.kind.ordinal }))
     }
 
     private fun same(a: String, b: String) = MyDataText.halfWidth(a).uppercase().filterNot { it.isWhitespace() } == MyDataText.halfWidth(b).uppercase().filterNot { it.isWhitespace() }
@@ -308,7 +406,7 @@ object IdentityBundle {
         val added = ArrayList<DerivedClaim>()
         val sourceOf = LinkedHashMap<String, Source>()
         val conflicts = ArrayList<Conflict>()
-        val used = chosen.filter { it.usable }.sortedBy { it.source.kind.ordinal }
+        val used = chosen.filter { it.usable }.sortedWith(compareBy({ it.source.rank }, { it.source.kind.ordinal }))
         for (c in used) {
             for (claim in c.source.claims) {
                 val existing = taken[claim.name]
@@ -329,66 +427,76 @@ object IdentityBundle {
     fun weakestTier(tiers: List<String?>): String = if (tiers.any { it == null }) "none" else tiers.filterNotNull().maxOrNull() ?: "none"
 
     /**
-     * The sources of [merged] that supplied one of [names] (the claims the holder kept), as evidence. Numbers are
-     * never written here, only the name of the claim that linked each source, since evidence is always visible.
+     * The sources of [merged] that supplied one of [names] (the claims the holder kept), and the sources their links go
+     * through, as evidence. Numbers are never written here, only the name of the claim that linked each source, since
+     * evidence is always visible.
      */
     fun evidence(primary: Source, merged: Merged, names: Set<String>, now: Instant): JsonObject? {
         val bySource = merged.sourceOf.filterKeys { it in names }.entries.groupBy({ it.value.id }, { it.key })
-        val sources = merged.sources.filter { it.source.id in bySource }
-        if (sources.isEmpty()) return null
+        val giving = merged.sources.filter { it.source.id in bySource }
+        if (giving.isEmpty()) return null
+        val through = giving.flatMap { it.path }.distinctBy { it.id }.filter { p -> giving.none { it.source.id == p.id } }
         return buildJsonObject {
             put("type", EVIDENCE)
             put("checkedAt", now.toString())
-            put("weakestTier", weakestTier(listOf(primary.trustTier) + sources.map { it.source.trustTier }))
+            put("weakestTier", weakestTier(listOf(primary.trustTier) + giving.map { it.source.trustTier } + through.map { it.trustTier }))
             putJsonArray("sources") {
-                sources.forEach { c ->
-                    val s = c.source
-                    add(buildJsonObject {
-                        put("kind", s.kind.name)
-                        put("sha256", s.sha256.lowercase())
-                        s.verdict?.let { put("verdict", it) }
-                        s.trustTier?.let { put("trustTier", it) }
-                        s.checkedAt?.let { put("checkedAt", Instant.fromEpochSeconds(it).toString()) }
-                        c.via?.let { put("linkedBy", it) }
-                        putJsonArray("claims") { bySource[s.id].orEmpty().forEach { add(JsonPrimitive(it)) } }
-                    })
-                }
+                giving.forEach { c -> add(sourceEntry(c.source, c.via, bySource[c.source.id].orEmpty(), c.path)) }
+                through.forEach { p -> add(sourceEntry(p, merged.sources.firstOrNull { it.source.id == p.id }?.via, emptyList(), emptyList(), linkOnly = true)) }
             }
         }
     }
 
+    private fun sourceEntry(s: Source, via: String?, claims: List<String>, path: List<Source>, linkOnly: Boolean = false) = buildJsonObject {
+        put("kind", s.kind.name)
+        put("sha256", s.sha256.lowercase())
+        s.verdict?.let { put("verdict", it) }
+        s.trustTier?.let { put("trustTier", it) }
+        s.checkedAt?.let { put("checkedAt", Instant.fromEpochSeconds(it).toString()) }
+        via?.let { put("linkedBy", it) }
+        if (path.isNotEmpty()) putJsonArray("linkedThrough") { path.forEach { add(JsonPrimitive(it.sha256.lowercase())) } }
+        if (linkOnly) put("linkOnly", true)
+        putJsonArray("claims") { claims.forEach { add(JsonPrimitive(it)) } }
+    }
+
     private fun verdictText(v: String?) = when (v) {
-        "VALID" -> "簽章有效"
-        "PARTIAL" -> "簽章部分通過"
-        "INVALID" -> "簽章無效"
-        "UNSIGNED" -> "文件未簽章"
-        else -> "沒有檢查結果"
+        "VALID" -> ct("core_bundle_verdict_valid")
+        "PARTIAL" -> ct("core_bundle_verdict_partial")
+        "INVALID" -> ct("core_bundle_verdict_invalid")
+        "UNSIGNED" -> ct("core_bundle_verdict_unsigned")
+        else -> ct("core_bundle_verdict_none")
     }
 
     /**
      * Verifier side of [evidence]: the wallet's statement about each source whose claims are disclosed (every source
-     * for the holder's own view), and the weakest tier, which applies to the whole credential.
+     * for the holder's own view) and the sources their links go through, and the weakest tier, which applies to the
+     * whole credential.
      */
     fun verify(e: JsonObject, disclosed: Map<String, JsonElement>, own: Boolean): List<EvidenceResult> {
         val sources = (e["sources"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
-        val shown = if (own || disclosed.isEmpty()) sources else sources.filter { s -> s.strList("claims").any { it in disclosed } }
+        val giving = if (own || disclosed.isEmpty()) sources else sources.filter { s -> s.strList("claims").any { it in disclosed } }
+        val through = giving.flatMap { it.strList("linkedThrough") }.toSet()
+        val shown = sources.filter { it in giving || it.str("sha256") in through }
         val results = shown.map { s ->
             val kind = runCatching { Kind.valueOf(s.str("kind") ?: "") }.getOrNull()
             val claims = s.strList("claims").filter { own || disclosed.isEmpty() || it in disclosed }.joinToString("、") { labelOf(it) }
-            val at = s.str("checkedAt")?.take(10) ?: "未知日期"
-            val who = if (own) "產生憑證時（$at）檢查此文件" else "出示者的錢包於 $at 檢查此文件"
-            val detail = who + "：" + verdictText(s.str("verdict")) + (s.str("trustTier")?.let { "，簽署者信任等級 $it" } ?: "") +
-                "；提供：" + claims + (s.str("linkedBy")?.let { "；以「${labelOf(it)}」與證件關聯" } ?: "") +
-                if (own) "" else "。這是出示者錢包的聲明，查驗方沒有原檔無法重新檢查。"
-            EvidenceResult(EVIDENCE, "彙整來源：" + (kind?.label ?: "其他文件"), Check.NOT_CHECKED, detail)
+            val at = s.str("checkedAt")?.take(10) ?: ct("core_bundle_date_unknown")
+            val verdict = verdictText(s.str("verdict"))
+            val detail = (if (own) ct("core_bundle_checked_own", at, verdict) else ct("core_bundle_checked_other", at, verdict)) +
+                (s.str("trustTier")?.let { ct("core_bundle_tier", it) } ?: "") +
+                (if (claims.isEmpty()) ct("core_bundle_link_only") else ct("core_bundle_gives", claims)) +
+                (s.str("linkedBy")?.let { ct("core_bundle_linked", labelOf(it)) } ?: "") +
+                if (own) "" else ct("core_bundle_statement")
+            EvidenceResult(EVIDENCE, ct("core_bundle_source_title", kind?.label ?: ct("core_bundle_other_kind")), Check.NOT_CHECKED, detail)
         }
         val hidden = sources.size - shown.size
+        val weakest = when (val w = e.str("weakestTier")) {
+            null, "none" -> ct("core_bundle_untrusted")
+            else -> w
+        }
         val summary = EvidenceResult(
-            EVIDENCE, "彙整身分憑證", Check.NOT_CHECKED,
-            "欄位來自 ${sources.size} 份文件，整份憑證的可信度以最弱的來源為準：" + when (val w = e.str("weakestTier")) {
-                null, "none" -> "至少一份來源沒有受信任的簽章"
-                else -> w
-            } + if (hidden > 0) "；另有 $hidden 份來源的欄位這次沒有出示" else "",
+            EVIDENCE, ct("core_bundle_summary_title"), Check.NOT_CHECKED,
+            ct("core_bundle_summary", sources.size, weakest) + if (hidden > 0) ct("core_bundle_hidden", hidden) else "",
         )
         return listOf(summary) + results
     }
