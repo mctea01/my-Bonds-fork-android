@@ -2562,18 +2562,21 @@ fun FileDeriveScreen(model: WalletModel, screen: Screen.FileDerive) {
                 DerivedClaim(DerivedCredentials.SELF_ASSERTED_PREFIX + noteName.trim(), noteValue.trim(), stringResource(Res.string.derive_self_asserted) + noteName.trim())
             } else null,
         )
+        // The added sources go with every way of making the credential, so the bundle's evidence is never left out.
+        val bundle = candidates.filter { it.source.id in included }
         val zkMatch = fields?.zkPdf?.let { zkForm.match(it) }?.takeIf { zkForm.on }
         val zkProblem = zkMatch?.let { zkForm.predicates(it).second }
         Button(
             onClick = {
                 if (zkMatch != null) zkGate = true
-                else model.files.derive(f, claims, timestamp, validDays, bundle = candidates.filter { it.source.id in included }, bundleBase = suggested)
+                else model.files.derive(f, claims, timestamp, validDays, bundle = bundle, bundleBase = suggested)
             },
             enabled = busy == null && (claims.isNotEmpty() || zkMatch != null) && zkProblem == null,
         ) { Text(if (zkMatch != null) stringResource(Res.string.derive_make_zk) else stringResource(Res.string.derive_make)) }
         if (zkGate && zkMatch != null) {
             val chooseOne = stringResource(Res.string.derive_choose_one)
             val notOffered = stringResource(Res.string.derive_not_offered)
+            val noDesktop = stringResource(Res.string.derive_bundle_no_desktop)
             ZkProofGate(
                 zk = model.zk,
                 kind = ZkProofKind.PDF,
@@ -2588,12 +2591,14 @@ fun FileDeriveScreen(model: WalletModel, screen: Screen.FileDerive) {
                     zkGate = false
                     when (choice) {
                         ZkChoiceKind.ON_DEVICE -> model.files.derive(f, claims, timestamp, validDays,
-                            FilesModel.ZkPdfChoice(zkMatch.profile.id, zkForm.predicates(zkMatch).first, composition, extended))
-                        ZkChoiceKind.DESKTOP -> model.files.exportZkPdfRequest(f, claims, timestamp, validDays,
-                            FilesModel.ZkPdfChoice(zkMatch.profile.id, zkForm.predicates(zkMatch).first, ZkPdfStatement.DESKTOP, extended = true))
+                            FilesModel.ZkPdfChoice(zkMatch.profile.id, zkForm.predicates(zkMatch).first, composition, extended), bundle, suggested)
+                        // A request proven on a computer is finished later from what it saved, which holds no bundle sources.
+                        ZkChoiceKind.DESKTOP -> if (bundle.isNotEmpty()) model.message.value = noDesktop
+                            else model.files.exportZkPdfRequest(f, claims, timestamp, validDays,
+                                FilesModel.ZkPdfChoice(zkMatch.profile.id, zkForm.predicates(zkMatch).first, ZkPdfStatement.DESKTOP, extended = true))
                         ZkChoiceKind.SELF_HOSTED -> model.files.derive(f, claims, timestamp, validDays,
-                            FilesModel.ZkPdfChoice(zkMatch.profile.id, zkForm.predicates(zkMatch).first, composition, extended = true, selfHosted = true))
-                        ZkChoiceKind.WITHOUT_ZK -> if (claims.isNotEmpty()) model.files.derive(f, claims, timestamp, validDays)
+                            FilesModel.ZkPdfChoice(zkMatch.profile.id, zkForm.predicates(zkMatch).first, composition, extended = true, selfHosted = true), bundle, suggested)
+                        ZkChoiceKind.WITHOUT_ZK -> if (claims.isNotEmpty()) model.files.derive(f, claims, timestamp, validDays, bundle = bundle, bundleBase = suggested)
                             else model.message.value = chooseOne
                         else -> model.message.value = notOffered
                     }
