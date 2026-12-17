@@ -1,5 +1,6 @@
 package diw.testservers
 
+import diw.wallet.core.zk.ZkAssetManifest
 import diw.wallet.core.zk.ZkTemplatePack
 import diw.wallet.core.zkpassport.ZkPassportRegistry
 import diw.wallet.core.util.DiwJson
@@ -8,6 +9,8 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.io.File
 import kotlin.test.Test
+import java.security.MessageDigest
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /** Every GitHub Release the app downloads from is listed in docs/release-assets.md (this repository's or an outside one). */
@@ -15,6 +18,13 @@ class ReleaseAssetsTest {
     private val root = generateSequence(File(".").canonicalFile) { it.parentFile }.first { File(it, "settings.gradle.kts").isFile }
     private val own = Regex("^https://github\\.com/mctea01/my-Bonds-fork-android/releases/download/([^/]+)/")
     private val release = Regex("^(https://github\\.com/[^/]+/[^/]+/releases/download/[^/]+/)")
+
+    /** The bundled catalog is pinned: an edit of native/assets.json without the new hash breaks every ZK asset. */
+    @Test fun catalogMatchesItsPin() {
+        val bytes = File(root, "native/assets.json").readBytes()
+        val hex = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+        assertEquals(ZkAssetManifest.SHA256, hex, "update ZkAssetManifest.SHA256 with native/assets.json")
+    }
 
     @Test fun everyReleaseUrlIsDocumented() {
         val doc = File(root, "docs/release-assets.md").readText(Charsets.UTF_8)

@@ -45,6 +45,7 @@
 
 ## 5. 新增或修改
 
+- 改 `native/assets.json` 時要同時把新的 SHA-256 寫進 `ZkAssetManifest.SHA256`，否則 App 會拒絕整份清單、所有零知識資產都不能用；`ReleaseAssetsTest.catalogMatchesItsPin` 會檢查。
 - 新的 zkPDF 版型：只改 `templates/zkpdf/`，合併後自動發佈，App 不必更新（[templates/README.md](../templates/README.md)）。同一份文件的版面或欄位改變時加新版本（`/2`），舊版本留給查驗方核對已發出的憑證；持有端只會用每個版型的最新版本。
 - 新的電路或金鑰：開新 tag，更新 `native/assets.json`（或 `circuits.json`）的網址與雜湊，同一個 PR 更新本頁的表格。`ReleaseAssetsTest` 檢查程式裡每個 GitHub Release 網址都列在本頁。
 - Fork：網址都指向上游，雜湊已釘選；要自己發佈時把網址改成自己的 repo 再執行 `ZK assets`，見 [fork-setup.md](guides/fork-setup.md)。
