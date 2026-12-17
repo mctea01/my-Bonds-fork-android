@@ -67,6 +67,13 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import diw.wallet.core.credential.ClaimTables
+import diw.wallet.core.document.derived.RecordRows
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.addJsonObject
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.put
+import kotlin.test.assertNotNull
 
 /**
  * Credentials derived from a document: an IETF SD-JWT VC issued by the wallet's document key, with the document check
@@ -136,13 +143,13 @@ class DerivedCredentialTest {
 
     private class Issued(val compact: String, val credentialKey: org.multipaz.crypto.EcPrivateKey)
 
-    private suspend fun issue(): Issued {
+    private suspend fun issue(extra: List<DerivedClaim> = emptyList()): Issued {
         registry.addAnchor(TrustRole.TSA, TrustEnvironment.USER, X509Cert(ByteString(root.encoded)), "Test GRCA", official = false, source = "test")
         val pdf = PdfComposer.compose("在學證明", listOf(PdfComposer.Block.Heading("在學證明"), PdfComposer.Block.Paragraph("測試用文件")))
         val report = DocumentInspector.inspect(pdf, "proof.pdf", trust)
         val claims = DerivedCredentials.suggestedClaims(report, "proof.pdf", "測試來源")
         assertTrue(claims.any { it.name == DerivedCredentials.CLAIM_TITLE && it.value == "在學證明" })
-        val disclosures = DerivedCredentials.disclosures(claims)
+        val disclosures = DerivedCredentials.disclosures(claims + extra)
         val token = timestamper.timestamp(pdf)
         val tsInfo = DocumentInspector.verifyTimestamp(token, pdf, trust)
         assertTrue(tsInfo.trusted)
@@ -172,6 +179,25 @@ class DerivedCredentialTest {
         assertEquals(setOf(DerivedCredentials.EVIDENCE_SIGNATURE, DerivedCredentials.EVIDENCE_TIMESTAMP), byType.keys)
         assertEquals(Check.PASS, byType.getValue(DerivedCredentials.EVIDENCE_TIMESTAMP).check)
         assertEquals(Check.NOT_CHECKED, byType.getValue(DerivedCredentials.EVIDENCE_SIGNATURE).check)
+    }
+
+    @Test
+    fun recordRowsStayJsonOverBonds() = runBlocking<Unit> {
+        val rows = buildJsonArray {
+            addJsonObject { put("no", "1"); put("direction", "入境"); put("date", "2026-10-01") }
+            addJsonObject { put("no", "2"); put("direction", "出境"); put("date", "2026-09-20") }
+        }
+        val issued = issue(listOf(DerivedClaim(RecordRows.CLAIM, "1. 入境 2026-10-01；2. 出境 2026-09-20", "出入境記錄", rows)))
+        val req = BondsPresentationRequest.generate("文件查驗", BondsCredentialSource.ANY)
+        val jws = BondsOfflinePresentation.presentSdJwtVc(
+            req, issued.compact, AsymmetricKey.anonymous(issued.credentialKey, Algorithm.ES256), issued.credentialKey.publicKey,
+            setOf(RecordRows.CLAIM),
+        )
+        val r = BondsOfflineVerifier(resolver, documentTrust = trust, moicaCa = testCa).verify(jws, req)
+        val shown = r.claims.getValue(RecordRows.CLAIM)
+        assertEquals(rows, Json.parseToJsonElement(shown))
+        val table = assertNotNull(ClaimTables.of(RecordRows.CLAIM, Json.parseToJsonElement(shown)))
+        assertEquals(2, table.rows.size)
     }
 
     @Test

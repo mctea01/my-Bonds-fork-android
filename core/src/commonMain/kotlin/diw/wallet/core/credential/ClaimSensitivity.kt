@@ -6,7 +6,8 @@ import diw.wallet.core.status.RiskLevel
  * How sensitive a requested claim is, from its name: identifiers that single a person out for life (national ID
  * and document numbers, portraits, biometrics, addresses, health and account data) are high; plain identity data
  * (names, birth dates, contact details) is medium; anything else, age thresholds included, is low. Names are
- * compared on their last path segment, without case, underscores or hyphens, and in Chinese by keyword.
+ * compared on their last path segment, without case, underscores or hyphens, and in Chinese by keyword. Any name
+ * ending in a permit or ID number ("...PermitNumber", "...IdNumber") counts as a document number.
  */
 object ClaimSensitivity {
     private val HIGH = setOf(
@@ -16,6 +17,10 @@ object ClaimSensitivity {
         "address", "residentaddress", "streetaddress", "residentstreet", "residenthousenumber", "housenumber",
         "formatted", "birthplace", "placeofbirth", "accountnumber", "iban", "cardnumber", "bankaccount",
         "health", "diagnosis", "medical",
+        // Derived document credentials: the numbers of the documents a record was queried with, the rows of a
+        // movement record (dates, ports and numbers) and the raw chip files of a travel document.
+        "travelpermitnumber", "residencepermitnumber", "hkmacaotravelpermitnumber", "hkmacaoresidencepermitnumber",
+        "permanentresidenceidnumber", "residentidnumber", "entryexitrecords", "traveldocumentdg1", "traveldocumentdg2",
     )
     private val HIGH_ZH = listOf("身分證", "身份證", "證號", "護照", "照片", "相片", "指紋", "地址", "住址", "戶籍", "出生地", "病", "健保", "帳號", "卡號")
 
@@ -32,7 +37,7 @@ object ClaimSensitivity {
     fun of(name: String): RiskLevel {
         val key = name.lowercase().filter { it.isLetterOrDigit() }
         return when {
-            key in HIGH || HIGH_ZH.any { it in name } -> RiskLevel.HIGH
+            key in HIGH || key.endsWith("permitnumber") || key.endsWith("idnumber") || HIGH_ZH.any { it in name } -> RiskLevel.HIGH
             key in MEDIUM || MEDIUM_ZH.any { it in name } -> RiskLevel.MEDIUM
             else -> RiskLevel.LOW
         }

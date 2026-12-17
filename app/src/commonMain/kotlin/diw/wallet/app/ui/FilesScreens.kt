@@ -52,6 +52,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.ui.draw.clip
@@ -124,6 +125,9 @@ import diw.wallet.core.document.TimestampInfo
 import diw.wallet.core.document.card.GpkiCard
 import diw.wallet.core.document.card.PivCard
 import diw.wallet.core.document.sign.DocumentSigning
+import diw.wallet.core.credential.ClaimPictures
+import diw.wallet.core.credential.ClaimTables
+import diw.wallet.core.document.derived.TravelDocumentFields
 import diw.wallet.core.document.derived.DerivedClaim
 import diw.wallet.core.document.derived.DerivedCredentials
 import diw.wallet.core.document.derived.EvidenceResult
@@ -2472,13 +2476,21 @@ fun FileDeriveScreen(model: WalletModel, screen: Screen.FileDerive) {
         suggested.forEach { c ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = c.name in chosen, onCheckedChange = { chosen = if (it) chosen + c.name else chosen - c.name })
-                Column {
-                    Text(DerivedCredentials.labelOf(c), style = MaterialTheme.typography.bodyMedium)
-                    Text(
-                        if (diw.wallet.core.document.derived.TravelDocumentFields.isRaw(c.name)) stringResource(Res.string.derive_chip_file, c.value.length * 3 / 4)
-                        else c.value,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
+                val table = remember(c) { c.json?.let { ClaimTables.of(c.name, it) } }
+                val picture = remember(c) { c.value.takeIf { TravelDocumentFields.isPicture(c.name) }?.let { ClaimPictures.fromText(it) }?.let { model.platform.decodeImage(it) } }
+                Column(Modifier.weight(1f)) {
+                    if (table != null) ClaimTableView(DerivedCredentials.labelOf(c), table)
+                    else {
+                        Text(DerivedCredentials.labelOf(c), style = MaterialTheme.typography.bodyMedium)
+                        if (picture != null) {
+                            Image(picture, contentDescription = DerivedCredentials.labelOf(c), contentScale = ContentScale.Fit,
+                                modifier = Modifier.widthIn(max = 120.dp).aspectRatio(picture.width.toFloat() / picture.height.coerceAtLeast(1)).clip(RoundedCornerShape(8.dp)))
+                        } else Text(
+                            if (TravelDocumentFields.isRaw(c.name)) stringResource(Res.string.derive_chip_file, c.value.length * 3 / 4)
+                            else c.value,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
                 }
             }
         }

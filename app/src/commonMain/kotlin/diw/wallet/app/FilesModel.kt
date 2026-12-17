@@ -164,7 +164,7 @@ import kotlinx.io.bytestring.ByteString
 import kotlinx.io.bytestring.decodeToString
 import kotlinx.io.bytestring.encodeToByteString
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.JsonElement
 import org.multipaz.crypto.EcPublicKey
 import org.multipaz.securearea.SecureArea
 import org.multipaz.util.fromBase64Url
@@ -276,8 +276,9 @@ data class ZkPdfPending(
     @Serializable
     data class Predicate(val kind: Int, val claim: String, val cutoff: Int)
 
+    /** [json] is the structured value of a claim that has one (the rows of an entry and exit record). */
     @Serializable
-    data class Claim(val name: String, val value: String, val label: String? = null)
+    data class Claim(val name: String, val value: String, val label: String? = null, val json: JsonElement? = null)
 }
 
 /** What the file screen shows of a file's content. */
@@ -1049,7 +1050,7 @@ class FilesModel(private val model: WalletModel) {
     )
 
     /** The templates that fit [pdf] (unencrypted, or encrypted with an empty open password; one document signature). */
-    private fun zkPdfMatches(pdf: ByteArray): List<ZkPdfMatch> = ZkPdfProfiles.available(model.settings.testEnvironment).mapNotNull { profile ->
+    private fun zkPdfMatches(pdf: ByteArray): List<ZkPdfMatch> = ZkPdfProfiles.latest(model.settings.testEnvironment).mapNotNull { profile ->
         val plan = try { ZkPdfPlanner.plan(pdf, profile) } catch (_: PdfException) { return@mapNotNull null }
         if (plan.slots.isEmpty()) return@mapNotNull null
         ZkPdfMatch(
@@ -2741,7 +2742,7 @@ class FilesModel(private val model: WalletModel) {
                 val holderKey = credential.secureArea.getKeyInfo(credential.alias).ecPublicKey
                 val proven = prove(holderKey)
                 val disclosures = DerivedCredentials.jsonDisclosures(
-                    textClaims.map { it.name to JsonPrimitive(it.value) } + proven?.disclosures().orEmpty(),
+                    textClaims.map { it.name to it.element } + proven?.disclosures().orEmpty(),
                 )
                 val compact = DerivedCredentials.sdJwtVc(issuer, holderKey, document, evidence, disclosures, now, validUntil, vct)
                 credential.certify(compact.encodeToByteString())
@@ -2843,7 +2844,7 @@ class FilesModel(private val model: WalletModel) {
                 predicates = choice.predicates.map { ZkPdfPending.Predicate(it.kind, it.claim, it.cutoff) },
                 composition = composition,
                 salts = salts.map { it.toBase64Url() },
-                claims = claims.map { ZkPdfPending.Claim(it.name, it.value, it.label) },
+                claims = claims.map { ZkPdfPending.Claim(it.name, it.value, it.label, it.json) },
                 timestamp = timestamp,
                 validDays = validDays,
                 createdAt = Clock.System.now().epochSeconds,
@@ -2894,7 +2895,7 @@ class FilesModel(private val model: WalletModel) {
             ZkPdfProofs.create(data, plan, holderKey.toJwk(), pending.composition, imported, { _, _, _ -> }, salts = salts)
         }
         val created = proofResult(job)
-        issueDerived(f, data, pending.claims.map { DerivedClaim(it.name, it.value, it.label) }, pending.timestamp, pending.validDays,
+        issueDerived(f, data, pending.claims.map { DerivedClaim(it.name, it.value, it.label, it.json) }, pending.timestamp, pending.validDays,
             plan, HeldKey(secureArea, pending.keyAlias)) { key ->
             if (!ZkPdfProofs.binding(key.toJwk()).contentEquals(created.evidence.binding)) throw SigningException(tr(Res.string.msg_proof_key_mismatch))
             created

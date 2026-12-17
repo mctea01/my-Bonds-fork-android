@@ -1,6 +1,6 @@
 # 專案現況
 
-最後更新：2026-12-11（原生映像（服務端與桌面原生版）的 UniFFI 綁定反射設定改由編譯後的綁定自動產生，隨 core 的 JVM jar 提供：先前靠 tracing agent 錄製，測試沒走到的回呼（zkTLS 網頁證明回執、進度回報）缺少設定，正式服務端的原生版因此在發回執時失敗；`UniffiNativeMetadataTest` 檢查設定與綁定一致；先前：zkPassport 電路更新到 0.23.0，含人臉比對的金鑰證明撤銷樹根；持有端改依鏈上電路註冊表的最新根動態選擇電路版本，失敗時退回內建版本；主題配色：淺色、深色、跟隨系統，Android 12 以上的 Material You 桌布配色與桌面強調色（預設）、五種預設顏色與對比；設定分為十組，零知識證明獨立成組並分五頁，可從多處進入的頁面返回實際前一頁，設定項目整理在 `docs/design/settings.md`；MyData 登入頁自動填入改寫遮罩欄位的真正值，保存統一編號後自動重試打不開的 MyData 文件；TWDIW 加註由數發部提供的憑證及驗證目前不支持；C2PA 外部資料（雲端資料、外部參照、連結資源、其他 hashed_ext_uri）與直播 `manifestUri` 依使用者要求下載並比對，下載套用 14.10.5.3 的安全措施；C2PA 簽署支援 P-384／P-521、ESP256／384／512 與 ML-DSA-44／65／87；C2PA 2.5 直播媒體（第 15 章）：BMFF／CMAF 串流的逐段 manifest、可驗證區段資訊（`emsg` 加 session key）與兩者並用的讀取、驗證與簽署；C2PA 2.5 新增的容器：HTML、TTML、結構化與非結構化文字、只附加文字（`c2pa.hash.segment` 檢查點鏈）、MIDI、Ogg、Parquet、ONNX、SafeTensors、BlockFact、WARC 的讀取、驗證與簽署；C2PA 2.5：驗證規則（宣告清單、遮蔽、動作、參照、外部資料結構）、新宣告（AI 揭露、環境永續、儲存庫收據、外部參照、連結資源完整性）的讀取與顯示、ESP 與 ML-DSA claim 簽章；Compose Multiplatform 與 Material3 1.13.0、TLSNotary v0.1.0-beta.1（CodeQL 目前只支援 Kotlin 2.4.30 以前的版本，Kotlin 維持 2.4.21，待 CodeQL 支援後再升 2.5）、zkPassport Rust 核心同步到上游 1aa9d00；zkPassport 人臉比對的平台完整性等級：官方 Android 電路以本 App 身分與服務端保存的 Play Integrity 金鑰產生與查驗；錢包自己當 CAWG 身分彙整服務，簽 C2PA 時可發 `cawg.identity_claims_aggregation`；C2PA 其他容器：GIF、TIFF／DNG、SVG、WAV、AVI、MP3、FLAC、JPEG XL、BMFF（MP4、MOV、HEIF、HEIC、AVIF）、PDF 與 ZIP／Office 的讀取與簽署，`c2pa.hash.boxes`、`c2pa.hash.bmff` 與 `c2pa.hash.collection.data` 的驗證與寫入，更新 manifest（含 BMFF update store）、`brob` 壓縮 manifest、多部分資產雜湊與 BMFF Merkle 樹（依規格以 `mdat` 建樹，c2pa-rs 的媒體時間解讀為回退）；加密的 request object：`request_uri_method=post` 時錢包以 `wallet_metadata.jwks` 登錄每次新產生的解密金鑰，並解開先簽後加密的 Nested JWT；關於頁第三方元件清單由建置產生；zkPDF 支援多頁文件；Google Play 商店資訊納入翻譯管理；Play Integrity 金鑰雜湊改由輕量 `oprf` 功能計算，服務端用相容版原生程式庫也能開 `play-integrity`；main 到 PR #209）。
+最後更新：2026-12-17（衍生憑證的多筆記錄改為表格、zkPDF 版型可選內容、護照衍生憑證相片、零知識版型與電路的 Release 整理）。變更細節看 git 紀錄與各列備註。
 
 這一頁是專案狀態的唯一來源：各階段、各功能目前做到哪裡、還缺什麼、哪些等實機驗證。其他文件不再各自寫「目前狀態」，需要時連到這裡。
 
@@ -92,8 +92,8 @@ P4 之後合併的工作：
 | OFD 預覽、發票欄位、數位簽章與電子印章 | 可用 | SM2 金鑰只用於 OFD；名稱寫錯的頁面與資源檔會還原並加註，頁面清單以外的結構檔（Document.xml 等）寫錯則不處理 |
 | 電子公文容器、線上簽核點、交換檔（.en、.esw）讀取 | 可用 | .esw 不解密；交換檔尚無真實樣本比對 |
 | 公文交換收發 | 停用列 | 需要機關的公文電子交換帳號與憑證 |
-| 衍生憑證（SD-JWT VC、vc+moica）、Bonds 身分證卡 | 可用 | 身分證卡可用自然人憑證卡或行動自然人憑證（經服務端、內建或自填的 SP 帳號）簽署；行動自然人憑證未以真實 SP 帳號驗收 |
-| 電子護照（BAC、PACE、被動驗證）、護照衍生憑證、Photo ID mdoc | 可用 | 尚未以實體護照完整驗收 |
+| 衍生憑證（SD-JWT VC、vc+moica）、Bonds 身分證卡 | 可用 | 多筆記錄（出入境記錄）為 JSON 陣列，畫面以表格顯示，舊憑證的字串也轉成表格；大陸出入境記錄依查詢證件分欄（台胞證、居住證、港澳證件、護照、外國人永久居留身份證、居民身份證），文字解析支援「中华人民共和国出入境管理局」與「国家移民管理局」兩種版面（後者有編號、「公民身份号码」、證件名稱在列內，推測是居民身份證用戶的版面），依網路公開的樣張以虛構資料測試；使用者實測港澳臺居住證不能線上申請，外國護照似乎也不行，所以 zkPDF 第 2 版只放台胞證與港澳通行證，後一種版面要有真實 PDF 才能定錨點；身分證卡可用自然人憑證卡或行動自然人憑證（經服務端、內建或自填的 SP 帳號）簽署；行動自然人憑證未以真實 SP 帳號驗收 |
+| 電子護照（BAC、PACE、被動驗證）、護照衍生憑證、Photo ID mdoc | 可用 | 護照衍生憑證可揭露相片（DG2 原檔），揭露 DG2 時查驗方核對相片；尚未以實體護照完整驗收 |
 | 取件入口（MyData、MyDoc、移民署、稅務入口網等） | 可用 | 桌面版以外部瀏覽器開啟；MyData 登入頁自動填入身分證統一編號與出生日期（略過誘餌欄位，寫入遮罩欄位的真正值並模擬輸入事件），以 Playwright 對真實頁面驗證、未在手機實測；保存統一編號後自動重試打不開的 MyData 文件，也試出生日期 |
 
 ### 3.4 零知識證明
@@ -101,9 +101,9 @@ P4 之後合併的工作：
 | 功能 | 狀態 | 備註 |
 |---|---|---|
 | 年齡證明（OpenAC，與 Bonds 相容） | 可用 | 主機、藍牙、區網、動態 QR |
-| 網站查驗證明（zkTLS，TLSNotary） | 可用 | 查驗頁：學信網學籍報告（中、英文）、移民署入出國日期證明書 |
+| 網站查驗證明（zkTLS，TLSNotary） | 可用 | 查驗頁：學信網學籍報告（中、英文）、移民署入出國日期證明書；手機實測 11–12 秒、峰值約 0.45–0.48 GB |
 | mdoc 零知識出示（Longfellow） | 可用 | 只支援 P-256 發行端；Windows 沒有 Longfellow 函式庫 |
-| zkPDF | 可用；手機上很慢 | 版型：福州大學在學證明、國家移民管理局通行證關聯查詢結果與出入境記錄（2 頁）；欄位可在任一頁（每頁一串證明，最多 4 頁），其他頁整頁不公開（[p4-circuits.md](design/p4-circuits.md) 第 3.13 節）。手機建議改在電腦版或自架主機產生 |
+| zkPDF | 可用；手機上很慢 | 版型：福州大學在學證明、國家移民管理局通行證關聯查詢結果與出入境記錄（2 頁；第 2 版以 `claimSets` 接受台胞證與港澳通行證，持有端用最新版本）；欄位可在任一頁（每頁一串證明，最多 4 頁），其他頁整頁不公開（[p4-circuits.md](design/p4-circuits.md) 第 3.13 節）。手機實測（arm64-v8a、15 GB）約 670–730 秒、峰值約 2.4–2.5 GB，建議改在電腦版或自架主機產生；版型與電路的 Release 見 [release-assets.md](release-assets.md) |
 | zkPassport 查驗與回應 | 可用 | 回應可在手機、自架證明器或臨時證明器產生（人臉比對由手機比對並簽署後也可轉送，伺服器 PR #38）；兩支本錢包之間可經服務端轉送、區網或藍牙交換（這些路徑無法確認查驗方網域，接受前一律強提示確認），設定可預先下載註冊表狀態與電路後離線查驗與回應，離線結果標示註冊表狀態的日期（[zkpassport.md](design/zkpassport.md) 第 5.7、5.8 節）；揭露的生日與到期日以 ISO 日期放進查詢結果（官方 SDK 以日期讀取，2026-11-19 修正）；憑證包裡的 Aadhaar（UIDAI）憑證以自己的類型計入憑證樹（2026-11-16 起的憑證包含這類憑證，之前錢包算出的樹根與註冊表不符，證明停在 `certificates_root`，2026-11-20 修正）；人臉比對只在 Android 版回應，且只能用本專案電路（請求方須列出 `diw`），桌面版拒絕；查驗端接受官方與本專案的人臉比對證明並標示等級0.23.0 起完整性證明多輸出驗證方式（公開輸入 3 個），查驗端改依電路版本切開並要求晶片讀取，單純揭露日期不再多產生 `compare_expiry`／`compare_birthdate`（官方查驗端拒收，本錢包查驗端顯示「證明組無法解讀」）；2026-12-10 內建電路版本改為 0.23.0，持有端（手機與伺服器）讀鏈上電路註冊表的最新根與其 manifest 動態選版本，新版本證明失敗時以內建版本重試並記下不再嘗試；改了電路介面的新版本仍需更新 App（[zkpassport.md](design/zkpassport.md) 第 5.9 節） |
 
 ### 3.5 平台
@@ -134,9 +134,9 @@ P4 之後合併的工作：
 | P6 iOS | | 排程 |
 | Windows 程式碼簽章 | `tools/windows-sign.ps1` 在本機以 YubiKey（或 `-SignCommand` 的 jsign 等命令）簽署 MSI、其中的程式與 jar 內的零知識原生程式庫（改寫 `.sha256`），或實驗原生版，並傳回 Release；2026-11-21 使用者在 Windows 實跑：exe、dll 簽章成功，以 WiX 7 重建 MSI 時的 WIX0091 已由 PR #165 修正；2026-11-27 簽署改為列舉資料夾與子資料夾內所有 .exe、.dll（原生版的 `bin\jawt.dll`），簽完確認沒有遺漏，否則失敗 | 使用者重跑確認 MSI 能產生、安裝與零知識功能正常，見 [release.md](release.md#windows-程式碼簽章) |
 | Release 附上原生桌面版 | `release` 工作打包 `desktop-native` 的 Windows 與 Linux 執行檔附到 nightly 與穩定版，下載指引列在「實驗版」，README 與使用教程補上解壓與執行步驟；改過的 `github-actions-ci.yml` 已由使用者貼上（PR #168） | 合併後確認下一次 nightly 有這兩個檔案 |
-| TWDIW 新版夥伴卡與數發部驗證 | 應用簽章格式已照 1.0.14 實作（appHash 為 `tw.gov.moda.diw`，簽章金鑰是本錢包自己的應用配對）；數發部系統更新後未公開實作細節，模擬部分內容仍不被系統接受，數發部提供的憑證及驗證目前不支持，App 與文件已加註請使用官方 App | 數發部公開實作細節、合法的應用金鑰或官方契約 |
+| TWDIW 新版夥伴卡與數發部驗證 | 應用簽章格式已照 1.0.14 實作（appHash 為 `tw.gov.moda.diw`，簽章金鑰是本錢包自己的應用配對）；數發部系統更新後未公開實作細節，模擬部分內容仍不被系統接受，數發部提供的憑證及驗證目前不支持，App 與文件已加註請使用官方 App；官方 App 已到 1.0.15（2026-11，更新說明為調整無障礙功能、新增點對點驗證），尚未對照 | 數發部公開實作細節、合法的應用金鑰或官方契約；對照 1.0.15 的點對點驗證 |
 | P4 驗收文件 | P4 沒有寫獨立的驗收文件，結果記在 [p4-work-packages.md](design/p4-work-packages.md) 第 2.1 節與 [p4-benchmarks.md](research/p4-benchmarks.md) | 視需要補 |
-| zkPDF 手機效能 | 一次實測在 611 秒逾時、峰值約 2.5 GB；完整時間未量到 | 實機量測（可選） |
+| ZK 資產發佈 workflow | `ZK assets`（target：zkpdf、facematch、openac）取代 `zkpdf-assets.yml` 與 `zkpassport-facematch-assets.yml`，已由使用者加入 | 合併後執行一次 target `openac` 建立 `openac-age-v1`；舊的 `zkpdf-v1` Release 已無引用，可刪除 |
 | zkPassport 官方人臉比對電路與加鹽唯一識別碼 | 以 zkPassport 的 App 身分產生證明不做；官方 Android 電路以本 App 身分與本專案 Play Integrity 金鑰產生的「平台完整性」證明已實作（只有本錢包查驗端接受，金鑰值只放服務端 secret）。本專案 OPRF 的服務端已實作，FaceMatch 授權未接 | 使用者在 Play Console 下載回應加密金鑰並設定服務端 secret；實機驗證 |
 | CSC `authorization_details` | RFC 9396 | 可測的服務 |
 | CAWG 身分聲明的預設編碼 | 規格要求決定性編碼，c2pa-rs 0.92 以自己的欄位順序驗證；預設照規格，互通選項可改 | c2pa-rs 修正或使用者決定 |
@@ -160,7 +160,7 @@ P4 之後合併的工作：
 | 簽章 | 自然人憑證卡與 CSC 的 B-LTA、延長保存、PDF 可見簽章（以 Acrobat 檢查）、PIV、OpenPGP 卡（YubiKey NFC 與 USB） |
 | 文件 | 交換檔真實樣本、C2PA 相機與編修軟體樣本、錢包簽出的 C2PA 檔（含 GIF、TIFF、SVG、音訊、JPEG XL、BMFF、PDF、ZIP 等容器與 C2PA 2.5 新增的文字、只附加文字、MIDI、Ogg、Parquet、ONNX、SafeTensors、BlockFact、WARC、直播串流，與更新 manifest、壓縮 manifest、多部分資產雜湊、錢包發行的身分彙整）在 c2pa-rs、contentcredentials.org 與 Adobe Content Authenticity 的檢查結果、自然人憑證卡與 PIV 的 RSA-PSS 簽章（卡片原始 RSA）、分享到常用 App 的檔名 |
 | 查驗方（P5） | 兩機線上查驗（服務端轉送與區網直連）、近距離 QR + 藍牙查驗與聲明、X.509 與 OpenPGP 卡證據、Bonds 藍牙加密與對原版 Bonds 的未加密傳輸 |
-| 零知識 | 兩機年齡證明（藍牙、區網、動態 QR）、zkTLS 手機查驗方（區網與中繼）、Longfellow 近距離、release APK 的原生函式庫載入、zkPDF 手機完整時間 |
+| 零知識 | 兩機年齡證明（藍牙、區網、動態 QR）、zkTLS 手機查驗方（區網與中繼）、Longfellow 近距離、release APK 的原生函式庫載入 |
 | 失敗、取消與返回 | 文件簽署與文件庫的操作可按「取消」停止，返回會停止在該畫面進行中的簽署（等卡片、行動自然人憑證或 CSC 授權時）且不儲存；已簽好的結果一定保存；離開畫面後才完成的操作不再把畫面拉回去。卡片、生物辨識、PIN 對話框被關閉時顯示「已取消」。憑證領取與 Verified ID 返回後，舊流程不覆蓋新流程，晚到的憑證照樣保存並提示；TWDIW 取件與條碼在離開後停止，不再跳頁或保持螢幕常亮 |
 | Android 17 | targetSdk 37 的區域網路權限：年齡證明、zkTLS、zkPassport、線上查驗與 TWDIW 出示的區網直連第一次使用時會跳出「附近的裝置」權限並等待回覆，允許後同一次操作繼續，不必重試；拒絕或按返回關閉對話框時改走中繼、藍牙或顯示原因，再試一次會重新詢問；系統不再詢問時提示到系統設定開啟；離開畫面會停止等待 |
 | 電子護照 | 實體護照與台胞證的完整流程、zkPassport 官方網站查驗揭露日期的回應（修正後重測）、zkPassport 與官方 App 互通（含官方 App 是否忽略請求的 `diw` 與連結的 `diw_*` 參數）、兩支本錢包的 zkPassport 區網與藍牙交換及預先下載後的離線查驗、人臉比對的相機與轉頭檢查（平台完整性的 Play Integrity 權杖，Play 安裝與側載的判定差異；語音提示與放大的提示字、選用 FaceNet-512 的 Play 隨選安裝與比對）、實機金鑰證明憑證鏈的形狀與讀取、金鑰證明版在手機上的證明時間 |

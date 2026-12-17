@@ -8,6 +8,9 @@ import diw.wallet.core.profile.bonds.HolderHint
 import diw.wallet.core.profile.bonds.MyDataParsers
 import diw.wallet.core.profile.bonds.MyDataText
 import kotlinx.datetime.LocalDate
+import kotlinx.serialization.json.addJsonObject
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.put
 
 /**
  * Claims read from a document's content, so that a derived credential carries what the document says instead of
@@ -167,8 +170,8 @@ object DocumentFields {
     /**
      * The claims of an entry and exit record ([EntryExitCertificate]): the person, the certificate, a summary of the
      * trips (latest exit and entry, whether the latest trip has returned, whether the person was in Taiwan on the
-     * last day covered) and the trips themselves as one claim, so the summary stays within [MAX_FIELDS]. Empty when
-     * [text] is not such a record.
+     * last day covered) and the trips themselves as one claim ([RecordRows]: an array with one object per trip), so
+     * the summary stays within [MAX_FIELDS]. Empty when [text] is not such a record.
      */
     fun fromEntryExit(text: String): List<DerivedClaim> {
         val c = EntryExitCertificate.parse(text) ?: return emptyList()
@@ -189,15 +192,27 @@ object DocumentFields {
             c.returnedFromLatestTrip?.let { add(DerivedClaim("returnedFromLatestTrip", yesNo(it), "最近一次出境已入境")) }
             c.inTaiwanAtEnd?.let { add(DerivedClaim("inTaiwanAtPeriodEnd", yesNo(it), "查詢期間最後一天（${c.coveredUntil}）在境內")) }
             if (c.trips.isNotEmpty()) {
-                add(DerivedClaim("entryExitRecords", c.trips.joinToString("；") { "${it.item}. 出境 ${it.exit ?: "無"}，入境 ${it.entry ?: "無"}" }, "入出境紀錄"))
+                val rows = buildJsonArray {
+                    c.trips.forEach { t ->
+                        addJsonObject {
+                            put(RecordRows.NO, t.item)
+                            t.exit?.let { put(RecordRows.EXIT, it.toString()) }
+                            t.entry?.let { put(RecordRows.ENTRY, it.toString()) }
+                        }
+                    }
+                }
+                add(DerivedClaim(RecordRows.CLAIM, c.trips.joinToString("；") { "${it.item}. 出境 ${it.exit ?: "無"}，入境 ${it.entry ?: "無"}" }, "入出境紀錄", rows))
             }
         }
     }
 
     /**
-     * The claims of a mainland China entry and exit record ([MainlandEntryExitRecord]): the person, the record, a
-     * summary (latest arrival and departure, whether the person was in mainland China on the last day covered) and
-     * every movement of the queried period as one claim, the oldest included. Empty when [text] is not such a record.
+     * The claims of a mainland China entry and exit record ([MainlandEntryExitRecord]): the person, the document the
+     * record was queried with (its number under the claim name of its kind, [MainlandEntryExitRecord.documentKind],
+     * the names the zkPDF template proves), the record, a summary (latest arrival and departure, whether the person
+     * was in mainland China on the last day covered) and every movement of the queried period as one claim
+     * ([RecordRows]: an array with one object per movement), the oldest included. Empty when [text] is not such a
+     * record.
      */
     fun fromMainlandEntryExit(text: String): List<DerivedClaim> {
         val c = MainlandEntryExitRecord.parse(text) ?: return emptyList()
@@ -205,7 +220,16 @@ object DocumentFields {
             c.name?.let { add(DerivedClaim("name", it, "姓名")) }
             c.gender?.let { add(DerivedClaim("gender", it, "性別")) }
             c.birthDate?.let { add(DerivedClaim("birthDate", it.toString(), "出生日期")) }
-            c.documentNumber?.let { add(DerivedClaim("documentNumber", it, (c.documentLabel ?: "證件") + "號碼")) }
+            c.nationality?.let { add(DerivedClaim("nationality", it, "國籍")) }
+            c.documentLabel?.let { label ->
+                // "公民身份号码" names the number, not the document: show the document it belongs to.
+                val kind = MainlandEntryExitRecord.documentKind(label)
+                add(DerivedClaim("queryDocument", if (kind != null && label in kind.aliases) kind.printed else label, "查詢所用證件"))
+            }
+            c.documentNumber?.let {
+                val kind = MainlandEntryExitRecord.documentKind(c.documentLabel)
+                add(DerivedClaim(kind?.claim ?: "documentNumber", it, kind?.label ?: ((c.documentLabel ?: "證件") + "號碼")))
+            }
             c.number?.let { add(DerivedClaim("recordNumber", it, "編號")) }
             c.queryDate?.let { add(DerivedClaim("queryDate", it.toString(), "查詢日期")) }
             if (c.periodFrom != null && c.periodTo != null) add(DerivedClaim("period", "${c.periodFrom} 至 ${c.periodTo}", "查詢期間"))
@@ -214,9 +238,22 @@ object DocumentFields {
             c.latestDeparture?.let { add(DerivedClaim("latestMainlandExitDate", it.toString(), "最後離開中國大陸日期")) }
             c.insideAtEnd?.let { add(DerivedClaim("inMainlandAtPeriodEnd", if (it) "true" else "false", "查詢期間最後一天（${c.coveredUntil}）在中國大陸境內")) }
             if (c.movements.isNotEmpty()) {
-                add(DerivedClaim("entryExitRecords", c.movements.joinToString("；") { m ->
+                val rows = buildJsonArray {
+                    c.movements.forEach { m ->
+                        addJsonObject {
+                            put(RecordRows.NO, m.item)
+                            put(RecordRows.DIRECTION, if (m.arrival) "入境" else "出境")
+                            put(RecordRows.DATE, m.date.toString())
+                            m.documentName?.let { put(RecordRows.DOCUMENT, it) }
+                            m.documentNumber?.let { put(RecordRows.DOCUMENT_NUMBER, it) }
+                            m.port?.let { put(RecordRows.PORT, it) }
+                            m.flight?.let { put(RecordRows.FLIGHT, it) }
+                        }
+                    }
+                }
+                add(DerivedClaim(RecordRows.CLAIM, c.movements.joinToString("；") { m ->
                     "${m.item}. ${if (m.arrival) "入境" else "出境"} ${m.date}" + (m.port?.let { " $it" } ?: "") + (m.flight?.let { " $it" } ?: "")
-                }, "出入境記錄"))
+                }, "出入境記錄", rows))
             }
         }
     }

@@ -19,6 +19,12 @@ class ZkPdfImageRef(val page: Int, val name: String) {
  * normalized. Every page without a field of the template stays private as a whole. Templates come from the signed
  * template pack (templates/zkpdf) or, for tests, from code; both sides of a proof must use the same template
  * version, named by [id].
+ *
+ * One template can serve documents of the same layout whose content differs, as a DCQL query lists alternatives
+ * with claim_sets: [claimSets] names the sets of claims that make a complete document (the fields of one variant,
+ * for example the record queried with a travel permit, a residence permit or a passport, each with its own claim).
+ * A document fits when every claim of one set is provable; the fields of the other variants are optional and are
+ * not reported as missing. Without [claimSets] every field is expected.
  */
 class ZkPdfProfile(
     /** Template identifier and version, for example cn.fzu.student-status/1. */
@@ -29,6 +35,8 @@ class ZkPdfProfile(
     val fields: List<ZkPdfFieldRule>,
     /** Present only in test packs; production templates never set it. */
     val test: Boolean = false,
+    /** Alternative sets of claims, each a complete document; empty when every field is expected. */
+    val claimSets: List<List<String>> = emptyList(),
 ) {
     /** The proven pages, 1-based and ascending. */
     val pages: List<Int> get() = fields.map { it.page }.distinct().sorted()
@@ -40,6 +48,10 @@ class ZkPdfProfile(
         require(pages.size <= MAX_PAGES) { "A zkPDF template proves at most $MAX_PAGES pages" }
         require(opaqueImages.size <= MAX_IMAGES && opaqueImages.toSet().size == opaqueImages.size) { "At most $MAX_IMAGES private images" }
         require(opaqueImages.all { it.page in pages }) { "A private image must be on a proven page" }
+        require(claimSets.size <= MAX_CLAIM_SETS) { "At most $MAX_CLAIM_SETS claim sets" }
+        require(claimSets.all { set -> set.isNotEmpty() && set.toSet().size == set.size && set.all { c -> fields.any { it.claim == c } } }) {
+            "A claim set names fields of the template"
+        }
         for (page in pages) {
             val onPage = fields.filter { it.page == page }
             require(onPage.size <= MAX_SLOTS) { "At most $MAX_SLOTS zkPDF fields on a page" }
@@ -49,6 +61,21 @@ class ZkPdfProfile(
 
     fun field(claim: String): ZkPdfFieldRule? = fields.firstOrNull { it.claim == claim }
 
+    /** The family of the template, its identifier without the version. */
+    val family: String get() = id.substringBefore('/')
+
+    /** The version of the template, the number after the slash. */
+    val version: Int get() = id.substringAfter('/').toInt()
+
+    /**
+     * The claim set that [provable] (the claims a document can prove) satisfies, the first one listed; else the set
+     * with the most provable claims, whose other claims are what the document lacks. Null without claim sets.
+     */
+    fun claimSetFor(provable: Set<String>): List<String>? {
+        if (claimSets.isEmpty()) return null
+        return claimSets.firstOrNull { set -> set.all { it in provable } } ?: claimSets.maxBy { set -> set.count { it in provable } }
+    }
+
     fun toJson(): JsonObject = buildJsonObject {
         put("id", id)
         put("title", title)
@@ -56,6 +83,7 @@ class ZkPdfProfile(
             opaqueImages.forEach { if (it.page == 1) add(it.name) else addJsonObject { put("page", it.page); put("name", it.name) } }
         }
         putJsonArray("fields") { fields.forEach { add(it.toJson()) } }
+        if (claimSets.isNotEmpty()) putJsonArray("claimSets") { claimSets.forEach { set -> addJsonArray { set.forEach { add(it) } } } }
         if (test) put("test", true)
     }
 
@@ -67,6 +95,7 @@ class ZkPdfProfile(
         const val MAX_PAGES = 4
         const val MAX_FIELDS = MAX_SLOTS * MAX_PAGES
         const val MAX_IMAGES = 4
+        const val MAX_CLAIM_SETS = 16
         /** Highest page number a template may name. */
         const val MAX_PAGE = 999
 
@@ -98,8 +127,12 @@ class ZkPdfProfile(
                     else -> bad("opaqueImages")
                 }
             }
+            // claimSets: [["name", "travelPermitNumber"], ["name", "passportNumber"]], as DCQL claim_sets.
+            val sets = (o["claimSets"] as? JsonArray ?: JsonArray(emptyList())).map { e ->
+                (e as? JsonArray ?: bad("claimSets")).map { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content ?: bad("claimSets") }
+            }
             return ZkPdfProfile(o.str("id") ?: bad("id"), o.str("title") ?: bad("title"), images, fields,
-                (o["test"] as? JsonPrimitive)?.booleanOrNull == true)
+                (o["test"] as? JsonPrimitive)?.booleanOrNull == true, sets)
         }
     }
 }

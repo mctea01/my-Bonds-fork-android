@@ -5574,4 +5574,16 @@
     <string name="step_c2pa_external">Downloading external data</string>
     <string name="c2pa_external_stop">Stop downloading</string>
     <string name="core_c2pa_ext_too_large">Not downloaded: the declared %1$s bytes exceed the limit of %2$s bytes</string>
+    <string name="core_row_no">No.</string>
+    <string name="core_row_direction">Direction</string>
+    <string name="core_row_date">Date</string>
+    <string name="core_row_document">Document</string>
+    <string name="core_row_document_number">Document number</string>
+    <string name="core_row_port">Port</string>
+    <string name="core_row_flight">Flight</string>
+    <string name="core_row_exit">Departure</string>
+    <string name="core_row_entry">Return</string>
+    <string name="claim_table_count">%1$s (%2$s rows)</string>
+    <string name="claim_table_show_all">Show all %1$s rows</string>
+    <string name="claim_table_collapse">Show fewer</string>
 </resources>

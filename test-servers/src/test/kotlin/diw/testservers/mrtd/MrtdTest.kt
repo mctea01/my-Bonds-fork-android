@@ -307,14 +307,40 @@ class MrtdTest {
             runBlocking { diw.wallet.core.document.derived.TravelDocumentFields.verify(evidence, d, trust(anchor), own = false) }
         }
         val full = verify(disclosed, true)
-        assertEquals(listOf(Check.PASS, Check.PASS), full.map { it.check }, full.toString())
+        assertEquals(listOf(Check.PASS, Check.PASS, Check.PASS), full.map { it.check }, full.toString())
         assertEquals(Check.WARN, verify(disclosed, false).first().check)
         val statementOnly = verify(disclosed.filterKeys { !diw.wallet.core.document.derived.TravelDocumentFields.isRaw(it) }, true)
         assertEquals(Check.NOT_CHECKED, statementOnly.single().check)
         val changed = verify(disclosed + ("documentNumber" to kotlinx.serialization.json.JsonPrimitive("999999999")), true)
-        assertEquals(Check.FAIL, changed.last().check)
+        assertEquals(Check.FAIL, changed.single { it.title == "電子護照欄位" }.check)
         val otherSod = disclosed + ("travelDocumentSod" to kotlinx.serialization.json.JsonPrimitive(java.util.Base64.getEncoder().encodeToString(byteArrayOf(1, 2, 3))))
         assertEquals(Check.FAIL, verify(otherSod, true).single().check)
+    }
+
+    /** The photo of DG2 is a claim of the passport-derived credential, checked against DG2 when the holder adds it. */
+    @Test fun derivedCredentialCarriesTheDg2Photo() = runBlocking {
+        val fields = diw.wallet.core.document.derived.TravelDocumentFields
+        val dump = read(chip())
+        val report = inspect(dump)
+        val claims = fields.claims(dump, 2026)
+        val picture = claims.single { it.name == fields.PICTURE }.value
+        assertTrue(picture.startsWith("data:image/jpeg;base64,"), picture.take(40))
+        val face = Lds.dg2(dump.file(LdsFile.DG2)!!).single()
+        assertContentEquals(face.data, assertNotNull(diw.wallet.core.credential.ClaimPictures.fromText(picture)))
+        assertTrue(fields.isRaw(fields.CLAIM_DG2) && fields.CLAIM_DG2 in claims.map { it.name })
+        val evidence = fields.evidence(report, dump)!!
+        val disclosed = claims.associate { it.name to kotlinx.serialization.json.JsonPrimitive(it.value) as kotlinx.serialization.json.JsonElement }
+        val verify = { d: Map<String, kotlinx.serialization.json.JsonElement> -> runBlocking { fields.verify(evidence, d, trust(true), own = false) } }
+        val full = verify(disclosed)
+        assertEquals(listOf(Check.PASS, Check.PASS, Check.PASS), full.map { it.check }, full.toString())
+        // Without DG2 the photo is the presenting wallet's statement only.
+        assertEquals(Check.NOT_CHECKED, verify(disclosed - fields.CLAIM_DG2).last().check)
+        // Another photo with the real DG2 fails.
+        val other = disclosed + (fields.PICTURE to kotlinx.serialization.json.JsonPrimitive("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="))
+        assertEquals(Check.FAIL, verify(other).last().check)
+        // A DG2 other than the one checked when the credential was made is refused.
+        val wrongDg2 = disclosed + (fields.CLAIM_DG2 to kotlinx.serialization.json.JsonPrimitive(java.util.Base64.getEncoder().encodeToString(byteArrayOf(1, 2, 3))))
+        assertEquals(Check.FAIL, verify(wrongDg2).single().check)
     }
 
     @Test fun photoIdMdocCarriesTheZoneAndTheChipFiles() = runBlocking {
