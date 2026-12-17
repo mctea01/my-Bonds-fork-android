@@ -5601,6 +5601,7 @@
     <string name="derive_bundle_endorsed">有簽章背書（%1$s），建議使用</string>
     <string name="derive_bundle_unendorsed">沒有受信任的簽章，建議改用有簽章背書的文件</string>
     <string name="derive_bundle_no_desktop">加入的關聯文件不能搭配在電腦產生的證明。請改在本機或自架主機產生，或取消加入的文件。</string>
+    <string name="derive_bundle_changed">加入的關聯文件重新檢查後有變化（簽章或信任設定可能已改變），請重新開啟此頁確認。</string>
     <string name="core_bundle_kind_national_id">身分證自發卡（自然人憑證簽署）</string>
     <string name="core_bundle_kind_travel_document">旅行證件晶片</string>
     <string name="core_bundle_kind_taiwan_entry_exit">入出國日期證明書</string>

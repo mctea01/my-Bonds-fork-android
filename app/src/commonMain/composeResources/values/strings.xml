@@ -5601,6 +5601,7 @@
     <string name="derive_bundle_endorsed">Signed and trusted (%1$s), recommended</string>
     <string name="derive_bundle_unendorsed">No trusted signature; a signed document is recommended instead</string>
     <string name="derive_bundle_no_desktop">Added documents cannot go with a proof made on a computer. Make the proof on this device or on your own host, or remove the added documents.</string>
+    <string name="derive_bundle_changed">The added documents changed when they were checked again (a signature or trust setting may have changed). Open this page again to review them.</string>
     <string name="core_bundle_kind_national_id">National ID card (signed with the citizen certificate)</string>
     <string name="core_bundle_kind_travel_document">Travel document chip</string>
     <string name="core_bundle_kind_taiwan_entry_exit">Certificate of entry and exit dates</string>

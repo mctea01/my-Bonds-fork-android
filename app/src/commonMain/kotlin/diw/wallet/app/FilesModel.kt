@@ -1043,9 +1043,24 @@ class FilesModel(private val model: WalletModel) {
         )
     }
 
-    /** Every stored document other than [f] that can be a source of an identity bundle. */
-    private suspend fun bundleSources(f: StoredFile, year: Int): List<IdentityBundle.Source> =
-        files.value.filter { it.id != f.id }.flatMap { identitySources(it, year, primary = false) }
+    /**
+     * Every stored document other than [f] that can be a source of an identity bundle based on [primary]. The files
+     * that can link (every one confirmed, so all that might be offered) are checked again against the trust settings
+     * of now, as a stored file is whenever it is opened, so a source is never offered or recommended by an old report.
+     */
+    private suspend fun bundleSources(f: StoredFile, year: Int, primary: IdentityBundle.Source): List<IdentityBundle.Source> {
+        val stored = files.value.filter { it.id != f.id }
+        val sources = stored.flatMap { identitySources(it, year, primary = false) }
+        val reach = IdentityBundle.link(primary, sources, sources.map { it.id }.toSet())
+        val involved = reach.flatMap { c -> c.path + c.source }.map { it.id.substringBefore('#') }.toSet()
+        if (involved.isEmpty()) return sources
+        val fresh = stored.filter { it.id in involved }.flatMap { identitySources(refreshed(it), year, primary = false) }
+        return sources.filter { it.id.substringBefore('#') !in involved } + fresh
+    }
+
+    /** The base [f] and the other documents an identity bundle made from it can take; null when [f] names nobody. */
+    private suspend fun bundleOf(f: StoredFile, year: Int, text: String? = null): BundleSources? =
+        bundlePrimary(f, year, text)?.let { BundleSources(it, bundleSources(f, year, it)) }
 
     /** The first page of a PDF (opened with the session password) or the image of [f], for card art; null otherwise. */
     suspend fun firstPage(f: StoredFile): ImageBitmap? = withContext(Dispatchers.Default) {
@@ -1142,13 +1157,13 @@ class FilesModel(private val model: WalletModel) {
             // A travel document's claims are its zone, never the file name or a typed value.
             val dump = MrtdDump.decode(bytes) ?: return@withContext DeriveFields(emptyList(), false)
             val year = Clock.System.now().toString().take(4).toInt()
-            val bundle = bundlePrimary(f, year)?.let { BundleSources(it, bundleSources(f, year)) }
+            val bundle = bundleOf(f, year)
             return@withContext DeriveFields(TravelDocumentFields.claims(dump, year), false, bundle = bundle)
         }
         val suggested = DerivedCredentials.suggested(report, f.name, f.source, text, xml, holderHints(), structured)
         val zk = if (report.format == DocumentFormat.PDF) zkPdfMatches(bytes) else emptyList()
         val year = Clock.System.now().toString().take(4).toInt()
-        val bundle = bundlePrimary(f, year, text ?: xml)?.let { BundleSources(it, bundleSources(f, year)) }
+        val bundle = bundleOf(f, year, text ?: xml)
         DeriveFields(suggested.claims, locked, suggested.notice, text?.let { MovementRecord.parse(it) }, zk, bundle)
     }
 
@@ -2768,9 +2783,19 @@ class FilesModel(private val model: WalletModel) {
         // Merged as on the screen, with the file's own claims first, so a claim keeps the source that gave it.
         val bundleEvidence = if (bundle.isNotEmpty()) {
             // The base's own trust: the chip's passive authentication or the document's signatures as checked now.
-            bundlePrimary(f, now.toString().take(4).toInt())?.let { p ->
+            val year = now.toString().take(4).toInt()
+            bundleOf(f, year)?.let { sources ->
+                // The sources and the documents their links go through are checked again now; one that no longer
+                // links as it did on the screen stops the credential, so its evidence never rests on an old report.
+                val chosen = bundle.associateBy { it.source.id }
+                val confirmed = chosen.keys + bundle.flatMap { c -> c.path.map { it.id } }
+                val fresh = sources.candidates(confirmed).filter { it.source.id in chosen }
+                if (fresh.size != chosen.size || fresh.any { !it.usable }) {
+                    throw SigningException(tr(Res.string.derive_bundle_changed))
+                }
+                val p = sources.primary
                 val tier = IdentityBundle.effectiveTier(report.verdict.name, report.signatures.firstNotNullOfOrNull { it.trust?.tier })
-                IdentityBundle.evidence(p.copy(verdict = report.verdict.name, trustTier = tier), IdentityBundle.merge(bundleBase, bundle), textClaims.map { it.name }.toSet(), now)
+                IdentityBundle.evidence(p.copy(verdict = report.verdict.name, trustTier = tier), IdentityBundle.merge(bundleBase, fresh), textClaims.map { it.name }.toSet(), now)
             }
         } else null
         val vct = when {
