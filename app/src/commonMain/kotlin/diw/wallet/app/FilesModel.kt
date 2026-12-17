@@ -2790,12 +2790,19 @@ class FilesModel(private val model: WalletModel) {
                 val chosen = bundle.associateBy { it.source.id }
                 val confirmed = chosen.keys + bundle.flatMap { c -> c.path.map { it.id } }
                 val fresh = sources.candidates(confirmed).filter { it.source.id in chosen }
-                if (fresh.size != chosen.size || fresh.any { !it.usable }) {
+                // The kept claims must still come from the same sources with the same values as on the screen.
+                val names = textClaims.map { it.name }.toSet()
+                val shown = IdentityBundle.merge(bundleBase, bundle)
+                val merged = IdentityBundle.merge(bundleBase, fresh)
+                val values = merged.claims.associate { it.name to it.value }
+                val moved = names.any { shown.sourceOf[it]?.id != merged.sourceOf[it]?.id } ||
+                    textClaims.any { it.name in merged.sourceOf && values[it.name] != it.value }
+                if (fresh.size != chosen.size || fresh.any { !it.usable } || moved) {
                     throw SigningException(tr(Res.string.derive_bundle_changed))
                 }
                 val p = sources.primary
                 val tier = IdentityBundle.effectiveTier(report.verdict.name, report.signatures.firstNotNullOfOrNull { it.trust?.tier })
-                IdentityBundle.evidence(p.copy(verdict = report.verdict.name, trustTier = tier), IdentityBundle.merge(bundleBase, fresh), textClaims.map { it.name }.toSet(), now)
+                IdentityBundle.evidence(p.copy(verdict = report.verdict.name, trustTier = tier), merged, names, now)
             }
         } else null
         val vct = when {
