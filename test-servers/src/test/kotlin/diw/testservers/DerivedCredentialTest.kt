@@ -314,6 +314,7 @@ class DerivedCredentialTest {
         assertEquals("12345678", permitChip.claims.first { it.name == IdentityBundle.TRAVEL_PERMIT_NUMBER }.value)
         assertEquals("测试人员", permitChip.claims.first { it.name == IdentityBundle.NAME }.value)
         val link = assertNotNull(IdentityBundle.fromText("l", "關聯查詢", "dd", permitLink, null))
+        assertTrue(IdentityBundle.nameKeys("测试人").all { it in link.names }, "a structured source links by name too")
         val mainland = assertNotNull(IdentityBundle.fromText("m", "出入境記錄", "ee", record("12345678", "1995年06月20日"), null))
         val other = assertNotNull(IdentityBundle.fromText("x", "別人的記錄", "ff", record("87654321", "1995年06月20日"), null))
         val wrongBirth = assertNotNull(IdentityBundle.fromText("w", "生日不同", "gg", record("12345678", "1990年01月02日"), null))

@@ -296,7 +296,7 @@ object IdentityBundle {
                 }
             }
             val permits = setOfNotNull(p.travelPermit?.let { normalize(it.number) })
-            return Source(id, Kind.PERMIT_LINK, title, sha256, p.permits.map { normalize(it.number) }.toSet(), p.birthDate?.toString(), claims, verdict, tier, at, permits = permits)
+            return Source(id, Kind.PERMIT_LINK, title, sha256, p.permits.map { normalize(it.number) }.toSet(), p.birthDate?.toString(), claims, verdict, tier, at, p.name?.let { nameKeys(it) }.orEmpty(), permits)
         }
         MainlandEntryExitRecord.parse(text)?.let { r ->
             val kind = MainlandEntryExitRecord.documentKind(r.documentLabel)
@@ -306,7 +306,7 @@ object IdentityBundle {
             }
             val numbers = (listOfNotNull(r.documentNumber) + r.movements.mapNotNull { it.documentNumber }).map { normalize(it) }.toSet()
             val permits = if (kind?.claim == TRAVEL_PERMIT_NUMBER) numbers else emptySet()
-            return Source(id, Kind.MAINLAND_ENTRY_EXIT, title, sha256, numbers, r.birthDate?.toString(), claims, verdict, tier, at, permits = permits)
+            return Source(id, Kind.MAINLAND_ENTRY_EXIT, title, sha256, numbers, r.birthDate?.toString(), claims, verdict, tier, at, r.name?.let { nameKeys(it) }.orEmpty(), permits)
         }
         EntryExitCertificate.parse(text)?.let { c ->
             val claims = buildList {
@@ -314,7 +314,8 @@ object IdentityBundle {
                 c.englishName?.let { add(claim(ENGLISH_NAME, it)) }
                 taiwanIdIn(c.idNumber)?.let { add(claim(NATIONAL_ID_NUMBER, it)) }
             }
-            return Source(id, Kind.TAIWAN_ENTRY_EXIT, title, sha256, setOfNotNull(c.idNumber?.let { normalize(it) }), c.birthDate?.toString(), claims, verdict, tier, at)
+            val names = listOfNotNull(c.name, c.englishName).flatMap { nameKeys(it) }.toSet()
+            return Source(id, Kind.TAIWAN_ENTRY_EXIT, title, sha256, setOfNotNull(c.idNumber?.let { normalize(it) }), c.birthDate?.toString(), claims, verdict, tier, at, names)
         }
         // A household record lists every person: only the block matched to the holder speaks for them, else nothing.
         DocumentFields.householdHolder(text, holders)?.let { own -> return if (own.isEmpty()) null else fromClaims(id, title, sha256, own, report) }
