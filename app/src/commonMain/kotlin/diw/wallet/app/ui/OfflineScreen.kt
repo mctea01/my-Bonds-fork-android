@@ -186,8 +186,13 @@ private fun BondsChooseView(model: WalletModel, s: OfflineUi.BondsChoose) {
                 if (card.selective) Checkbox(checked = locked || name in chosen, enabled = !locked, onCheckedChange = { on -> chosen = if (on) chosen + name else chosen - name })
                 Column(if (card.selective) Modifier else Modifier.padding(start = 12.dp)) {
                     val label = model.claimLabel(name.split('.'), null, record)
-                    Text(label, style = MaterialTheme.typography.bodyMedium)
-                    ClaimValueView(model, label, value)
+                    val table = remember(name, value) { claimTableOf(name.substringAfterLast('.'), value) }
+                    if (table != null) {
+                        ClaimTableView(label, table)
+                    } else {
+                        Text(label, style = MaterialTheme.typography.bodyMedium)
+                        ClaimValueView(model, label, value)
+                    }
                 }
             }
         }
