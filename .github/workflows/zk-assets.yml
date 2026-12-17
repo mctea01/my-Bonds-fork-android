@@ -1,0 +1,254 @@
+name: ZK assets
+
+# Publishes the frozen proving assets the app downloads (docs/release-assets.md), one kind per run, chosen by hand:
+#   zkpdf      the zkPDF circuits (10 ACIR, 10 verification keys, the CRS prefix) built from native/circuits with the
+#              pinned nargo and bb, checked against native/circuits/VERSIONS and native/assets.json, to zkpdf-v1-bb6;
+#   facematch  this project's 78 key attestation FaceMatch circuits built from native/circuits-zkpassport, every key
+#              hash equal to circuits.json, to zkpassport-facematch-v1;
+#   openac     a mirror of the OpenAC age proof keys and circuits (upstream openac-age-v1 release of Bonds) and of the
+#              witness graphs (openac-age-graph-v1), every file checked against native/assets.json, to openac-age-v1,
+#              the fallback URL the catalog lists after the upstream one.
+# The files never change for a toolchain, so an existing release is only completed, never overwritten: a file that
+# differs from the published one under the same name fails the run. The template pack is published by
+# zk-templates.yml on every change of templates/ instead.
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Assets to publish
+        type: choice
+        options: [zkpdf, facematch, openac]
+        default: zkpdf
+
+concurrency:
+  group: zk-assets-${{ inputs.target }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+env:
+  LANG: C.UTF-8
+  ZKPDF_TAG: zkpdf-v1-bb6
+  FACEMATCH_TAG: zkpassport-facematch-v1
+  OPENAC_TAG: openac-age-v1
+  NARGO_TAG: v1.0.0-rc.3
+  NOIR_URL: https://github.com/noir-lang/noir/releases/download/v1.0.0/noir-x86_64-unknown-linux-gnu.tar.gz
+  NOIR_SHA256: a62f5b44a6db8ca8f0c20f841aa788ea56776e5aaf2ebd672c02dcf397901264
+  BB_URL: https://github.com/AztecProtocol/aztec-packages/releases/download/v6.0.0/barretenberg-amd64-linux.tar.gz
+  BB_SHA256: 6a310ede6457cf47e6dcf11f8d6b59dd709328c272a70c03afb1417c5a798b67
+
+jobs:
+  zkpdf:
+    if: inputs.target == 'zkpdf'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Pinned nargo and bb
+        run: |
+          mkdir -p "$RUNNER_TEMP/tools"
+          cargo install --locked --git https://github.com/noir-lang/noir --tag "$NARGO_TAG" nargo_cli --root "$RUNNER_TEMP/nargo"
+          curl -sSLf -o "$RUNNER_TEMP/bb.tgz" "$BB_URL"
+          echo "$BB_SHA256  $RUNNER_TEMP/bb.tgz" | sha256sum -c -
+          tar xzf "$RUNNER_TEMP/bb.tgz" -C "$RUNNER_TEMP/tools" bb
+          echo "NARGO=$RUNNER_TEMP/nargo/bin/nargo" >> "$GITHUB_ENV"
+          echo "BB=$RUNNER_TEMP/tools/bb" >> "$GITHUB_ENV"
+      # Compiles every circuit, writes every verification key and fetches the CRS prefix; all checked by hash.
+      - name: Build and check assets
+        run: python3 -I native/circuits/tools/build_assets.py --download-crs
+      - name: Collect release files
+        run: |
+          mkdir -p dist
+          python3 -I - <<'EOF'
+          import json, pathlib, shutil
+          catalog = json.loads(pathlib.Path("native/assets.json").read_text())
+          source = pathlib.Path("native/circuits/target/zkpdf-assets")
+          names = []
+          for entry in catalog:
+              if entry["backend"] != "NOIR_ULTRAHONK":
+                  continue
+              name = entry["id"] + ".gz"
+              expected = f"https://github.com/${{ github.repository }}/releases/download/zkpdf-v1-bb6/{name}"
+              if entry["urls"] != [expected]:
+                  raise SystemExit(f"assets.json must list {expected}")
+              shutil.copyfile(source / name, pathlib.Path("dist") / name)
+              names.append(name)
+          if len(names) != 22:
+              raise SystemExit("expected 22 zkPDF assets")
+          EOF
+          (cd dist && sha256sum *.gz > SHA256SUMS && cat SHA256SUMS)
+      - name: Publish to the zkpdf-v1-bb6 release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "Frozen zkPDF v1 circuit assets (native/circuits at ${GITHUB_SHA::7}): ACIR and verification keys"
+            echo "built with nargo 1.0.0-rc.3 and bb 6.0.0, and the BN254 CRS prefix. The app downloads them as listed in"
+            echo "native/assets.json and checks each SHA-256 before use. SHA256SUMS lists the gzip files."
+          } > notes.md
+          if gh release view "$ZKPDF_TAG" > /dev/null 2>&1; then
+            # Frozen files: upload only what is missing; a different file under the same name is an error.
+            existing=$(gh release view "$ZKPDF_TAG" --json assets --jq '.assets[].name')
+            for file in dist/*; do
+              name=$(basename "$file")
+              if printf '%s\n' "$existing" | grep -qx "$name"; then
+                gh release download "$ZKPDF_TAG" --pattern "$name" --output "$RUNNER_TEMP/check" --clobber
+                cmp -s "$file" "$RUNNER_TEMP/check" || { echo "::error::$name differs from the published file"; exit 1; }
+              else
+                gh release upload "$ZKPDF_TAG" "$file"
+              fi
+            done
+          else
+            gh release create "$ZKPDF_TAG" dist/* --prerelease --latest=false --target "$GITHUB_SHA" \
+              --title "zkPDF assets v1 (bb 6.0.0)" --notes-file notes.md
+          fi
+
+  facematch:
+    if: inputs.target == 'facematch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Pinned nargo and bb
+        run: |
+          mkdir -p "$RUNNER_TEMP/tools"
+          curl -sSLf -o "$RUNNER_TEMP/noir.tgz" "$NOIR_URL"
+          echo "$NOIR_SHA256  $RUNNER_TEMP/noir.tgz" | sha256sum -c -
+          tar xzf "$RUNNER_TEMP/noir.tgz" -C "$RUNNER_TEMP/tools" ./nargo
+          curl -sSLf -o "$RUNNER_TEMP/bb.tgz" "$BB_URL"
+          echo "$BB_SHA256  $RUNNER_TEMP/bb.tgz" | sha256sum -c -
+          tar xzf "$RUNNER_TEMP/bb.tgz" -C "$RUNNER_TEMP/tools" bb
+          "$RUNNER_TEMP/tools/nargo" --version | grep -q 275d3ab1a5c916c6ea73e8d6b943f685f574500c
+          test "$("$RUNNER_TEMP/tools/bb" --version | sed 's/^v//')" = 6.0.0
+          echo "NARGO=$RUNNER_TEMP/tools/nargo" >> "$GITHUB_ENV"
+          echo "BB=$RUNNER_TEMP/tools/bb" >> "$GITHUB_ENV"
+      # The registry leaf of a verification key, as the wallet and the verifier compute it (pure Rust, no C++).
+      - name: Key hash tool
+        run: |
+          cargo build --release --locked --manifest-path native/Cargo.toml -p zkpassport-verify --example vkey_hash
+          echo "VKEY_HASH=$PWD/native/target/release/examples/vkey_hash" >> "$GITHUB_ENV"
+      # The CRS prefix zkPDF uses (2^21 points), checked by size and SHA-256 as native/circuits/tools/build_assets.py does.
+      - name: CRS
+        run: |
+          mkdir -p "$RUNNER_TEMP/crs"
+          python3 -I - "$RUNNER_TEMP/crs" <<'EOF'
+          import hashlib, pathlib, sys, urllib.request
+          crs = {"bn254_g1.dat": (134217792, "ea6069e3563ad79f186d1c0088499309cbdaeb54254346760ffec7fe15ae49cd", "g1.dat"),
+                 "bn254_g2.dat": (128, "01797bfc4de5a96f0e516a9ea4537d18786dc30cb991aca4274c95822b69c32f", "g2.dat")}
+          for name, (size, expected, remote) in crs.items():
+              request = urllib.request.Request("https://crs.aztec.network/" + remote, headers={"Range": "bytes=0-%d" % (size - 1)})
+              with urllib.request.urlopen(request, timeout=300) as response:
+                  data = response.read(size + 1)
+              if len(data) != size or hashlib.sha256(data).hexdigest() != expected:
+                  raise SystemExit("crs_integrity:" + name)
+              (pathlib.Path(sys.argv[1]) / name).write_bytes(data)
+          EOF
+      # Exits non-zero when any key hash differs from circuits.json.
+      - name: Build and check circuits
+        run: |
+          python3 -I native/circuits-zkpassport/tools/keyattest.py package --nargo "$NARGO" --bb "$BB" \
+            --vkey-hash "$VKEY_HASH" --crs "$RUNNER_TEMP/crs" --out "$RUNNER_TEMP/out" --jobs 2
+      - name: Collect release files
+        run: |
+          mkdir -p dist
+          python3 -I - "$RUNNER_TEMP/out" <<'EOF'
+          import hashlib, json, pathlib, shutil, sys
+          out = pathlib.Path(sys.argv[1])
+          index = json.loads((out / "index.json").read_text())["circuits"]
+          pinned = json.loads(pathlib.Path("native/circuits-zkpassport/circuits.json").read_text())["circuits"]
+          names = sorted(n for n in index if n.startswith("diw_facematch_keyattest_"))
+          if len(names) != 78 or set(names) != {n for n in pinned if n.startswith("diw_facematch_keyattest_")}:
+              raise SystemExit("expected the 78 key attestation circuits of circuits.json")
+          for name in names:
+              source = out / (name + ".json.gz")
+              if index[name]["hash"] != pinned[name] or hashlib.sha256(source.read_bytes()).hexdigest() != index[name]["sha256"]:
+                  raise SystemExit("mismatch: " + name)
+              shutil.copyfile(source, pathlib.Path("dist") / source.name)
+          EOF
+          (cd dist && sha256sum *.json.gz > SHA256SUMS && wc -l SHA256SUMS && du -sh .)
+      - name: Publish to the zkpassport-facematch-v1 release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "This project's FaceMatch key attestation circuits (native/circuits-zkpassport at ${GITHUB_SHA::7}),"
+            echo "compiled with nargo 1.0.0 for bb 6.0.0 UltraHonk. The wallet downloads the one its device's attestation"
+            echo "chain needs and checks its verification key against native/circuits-zkpassport/circuits.json."
+            echo "SHA256SUMS lists the gzip files."
+          } > notes.md
+          if gh release view "$FACEMATCH_TAG" > /dev/null 2>&1; then
+            # Frozen files: upload only what is missing; a different file under the same name is an error.
+            existing=$(gh release view "$FACEMATCH_TAG" --json assets --jq '.assets[].name')
+            for file in dist/*; do
+              name=$(basename "$file")
+              if printf '%s\n' "$existing" | grep -qx "$name"; then
+                gh release download "$FACEMATCH_TAG" --pattern "$name" --output "$RUNNER_TEMP/check" --clobber
+                cmp -s "$file" "$RUNNER_TEMP/check" || { echo "::error::$name differs from the published file"; exit 1; }
+              else
+                gh release upload "$FACEMATCH_TAG" "$file"
+              fi
+            done
+          else
+            gh release create "$FACEMATCH_TAG" dist/* --prerelease --latest=false --target "$GITHUB_SHA" \
+              --title "zkPassport FaceMatch circuits v1 (bb 6.0.0)" --notes-file notes.md
+          fi
+
+  openac:
+    if: inputs.target == 'openac'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # Every OPENAC_SPARTAN2 file of the catalog from its first URL (the upstream release, or openac-age-graph-v1 for
+      # the graphs), checked by gzip size and SHA-256 before it is mirrored.
+      - name: Download and check
+        run: |
+          mkdir -p dist
+          python3 -I - <<'PY'
+          import hashlib, json, pathlib, urllib.request
+          catalog = json.loads(pathlib.Path("native/assets.json").read_text())
+          entries = [e for e in catalog if e["backend"] == "OPENAC_SPARTAN2"]
+          if len(entries) != 8:
+              raise SystemExit("expected 8 OpenAC assets")
+          for e in entries:
+              name = e["id"] + ".gz"
+              mirror = f"https://github.com/${{ github.repository }}/releases/download/openac-age-v1/{name}"
+              if mirror not in e["urls"]:
+                  raise SystemExit(f"assets.json must list {mirror}")
+              source = next(u for u in e["urls"] if u != mirror)
+              with urllib.request.urlopen(source, timeout=600) as response:
+                  data = response.read()
+              if len(data) != e["gzipBytes"] or hashlib.sha256(data).hexdigest() != e["gzipSha256"]:
+                  raise SystemExit("mismatch: " + name)
+              pathlib.Path("dist", name).write_bytes(data)
+              print(name, len(data))
+          PY
+          (cd dist && sha256sum *.gz > SHA256SUMS && cat SHA256SUMS)
+      - name: Publish to the openac-age-v1 release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "Mirror of the OpenAC age proof assets the app downloads (native/assets.json at ${GITHUB_SHA::7}): the"
+            echo "R1CS circuits and Spartan2 keys of the openac-age-v1 release of bonds-tw/backupTW-iOS, and the witness"
+            echo "graphs of openac-age-graph-v1. Every file is byte-identical to its source; the app checks each SHA-256."
+            echo
+            echo "Licenses: MIT (zkID circuits); GPL-3.0-or-later (circomlib 2.0.5 templates compiled into the circuits)."
+            echo "Sources: https://github.com/privacy-ethereum/zkID and https://github.com/iden3/circomlib (tag v2.0.5)."
+          } > notes.md
+          if gh release view "$OPENAC_TAG" > /dev/null 2>&1; then
+            existing=$(gh release view "$OPENAC_TAG" --json assets --jq '.assets[].name')
+            for file in dist/*; do
+              name=$(basename "$file")
+              if printf '%s\n' "$existing" | grep -qx "$name"; then
+                gh release download "$OPENAC_TAG" --pattern "$name" --output "$RUNNER_TEMP/check" --clobber
+                cmp -s "$file" "$RUNNER_TEMP/check" || { echo "::error::$name differs from the published file"; exit 1; }
+              else
+                gh release upload "$OPENAC_TAG" "$file"
+              fi
+            done
+          else
+            gh release create "$OPENAC_TAG" dist/* --prerelease --latest=false --target "$GITHUB_SHA" \
+              --title "OpenAC age proof assets v1 (mirror)" --notes-file notes.md
+          fi
