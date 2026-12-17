@@ -378,7 +378,7 @@ private fun VerifierResultView(model: WalletModel, s: OfflineUi.VerifierResult) 
                     model.screen.value = Screen.Certificate(chain, 0, Screen.Offline, TrustRole.ISSUER)
                 }
             }
-            r.claims.forEach { (k, v) -> ClaimRow(model, model.claimLabel(k.split('.'), null, null), v) }
+            r.claims.forEach { (k, v) -> ClaimRow(model, model.claimLabel(k.split('.'), null, null), v, k.substringAfterLast('.')) }
             if (r.claims.isEmpty()) Text(stringResource(Res.string.reader_nothing_disclosed), style = MaterialTheme.typography.bodySmall)
             r.moica?.let { if (it.withheldClaims > 0) Text(stringResource(Res.string.offline_withheld, it.withheldClaims), style = MaterialTheme.typography.bodySmall) }
             EvidenceRows(r.evidence)

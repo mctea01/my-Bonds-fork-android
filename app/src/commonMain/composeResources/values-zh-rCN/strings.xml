@@ -5574,4 +5574,16 @@
     <string name="step_c2pa_external">下载外部数据</string>
     <string name="c2pa_external_stop">停止下载</string>
     <string name="core_c2pa_ext_too_large">未下载：声明的 %1$s 字节超过上限 %2$s 字节</string>
+    <string name="core_row_no">序号</string>
+    <string name="core_row_direction">出入境</string>
+    <string name="core_row_date">日期</string>
+    <string name="core_row_document">证件</string>
+    <string name="core_row_document_number">证件号码</string>
+    <string name="core_row_port">口岸</string>
+    <string name="core_row_flight">航班</string>
+    <string name="core_row_exit">出境日期</string>
+    <string name="core_row_entry">入境日期</string>
+    <string name="claim_table_count">%1$s（共 %2$s 笔）</string>
+    <string name="claim_table_show_all">显示全部 %1$s 笔</string>
+    <string name="claim_table_collapse">收合</string>
 </resources>

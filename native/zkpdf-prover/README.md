@@ -101,8 +101,8 @@ entries, including deterministic gzip files. Because frozen ACIR JSON contains
 absolute debug source paths, it canonicalizes only `file_map` paths to the
 frozen compilation root before checking the complete file hash.
 
-The catalog URLs point to the `zkpdf-v1-bb6` release (the bb 2.1.9 assets stay in `zkpdf-v1`), which the `zkPDF assets`
-workflow (`.github/workflows/zkpdf-assets.yml`, run by hand) builds with this tool
+The catalog URLs point to the `zkpdf-v1-bb6` release (the bb 2.1.9 assets of `zkpdf-v1` are no longer read), which the
+`ZK assets` workflow (`.github/workflows/zk-assets.yml`, run by hand with target `zkpdf`; docs/release-assets.md) builds with this tool
 and publishes without ever replacing a published file. Both Gradle feature
 allowlists accept zkpdf. To require the host backend and execute the Kotlin test:
 

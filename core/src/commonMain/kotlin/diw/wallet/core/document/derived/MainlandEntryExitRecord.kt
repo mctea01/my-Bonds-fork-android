@@ -49,6 +49,13 @@ data class MainlandMovement(
 )
 
 /**
+ * A kind of document an entry and exit record can be queried with, by the name the record prints before "号码":
+ * the claim name its number takes in a derived credential (the same in the text reading and the zkPDF template
+ * cn.nia.entry-exit/2) and its readable label.
+ */
+data class MainlandDocumentKind(val printed: String, val claim: String, val label: String)
+
+/**
  * The entry and exit record the mainland China National Immigration Administration issues as a signed PDF
  * (出入境记录查询结果（电子文件）), read from its text layer: the person, the record itself and every movement of the
  * queried period, oldest included. Each row prints the document name on the lines around it ("台湾居民来往大陆" before,
@@ -60,6 +67,8 @@ data class MainlandEntryExitRecord(
     val name: String?,
     val gender: String?,
     val birthDate: LocalDate?,
+    /** Printed for some holders of foreign documents only; null when the record has none. */
+    val nationality: String? = null,
     /** The document the record was queried with ("台湾居民来往大陆通行证") and its number. */
     val documentLabel: String?,
     val documentNumber: String?,
@@ -98,6 +107,30 @@ data class MainlandEntryExitRecord(
         private val number = Regex("^[A-Za-z]{0,2}\\d[A-Za-z0-9]{4,19}$")
         private const val DATE = "(\\d{4})\\s*年\\s*(\\d{1,2})\\s*月\\s*(\\d{1,2})\\s*日"
 
+        /**
+         * The documents a record can be queried with: Taiwan residents (the travel permit or the residence permit),
+         * Hong Kong and Macao residents (the travel permit or the residence permit), foreigners (a passport or the
+         * permanent residence ID card) and mainland residents (the resident ID card). The claim names of the two
+         * Taiwan permits are those of [MainlandPermitLink].
+         */
+        val documentKinds: List<MainlandDocumentKind> = listOf(
+            MainlandDocumentKind("台湾居民来往大陆通行证", "travelPermitNumber", "台灣居民來往大陸通行證號碼"),
+            MainlandDocumentKind("台湾居民居住证", "residencePermitNumber", "台灣居民居住證號碼"),
+            MainlandDocumentKind("港澳居民来往内地通行证", "hkMacaoTravelPermitNumber", "港澳居民來往內地通行證號碼"),
+            MainlandDocumentKind("港澳居民居住证", "hkMacaoResidencePermitNumber", "港澳居民居住證號碼"),
+            MainlandDocumentKind("护照", "passportNumber", "護照號碼"),
+            MainlandDocumentKind("外国人永久居留身份证", "permanentResidenceIdNumber", "外國人永久居留身分證號碼"),
+            MainlandDocumentKind("居民身份证", "residentIdNumber", "居民身分證號碼"),
+        )
+
+        /** The kind of the document named [printed] (as the record prints it, simplified or traditional); null for others. */
+        fun documentKind(printed: String?): MainlandDocumentKind? {
+            val name = printed?.let { MyDataText.halfWidth(it).trim() } ?: return null
+            return documentKinds.firstOrNull { it.printed == name || it.label.removeSuffix("號碼") == name }
+                // A passport may be named with its country or kind ("外国护照", "普通护照").
+                ?: documentKinds.firstOrNull { it.claim == "passportNumber" && (name.endsWith("护照") || name.endsWith("護照")) }
+        }
+
         /** True when [text] is the text layer of a mainland China entry and exit record. */
         fun recognize(text: String): Boolean {
             val t = MyDataText.halfWidth(text)
@@ -121,6 +154,7 @@ data class MainlandEntryExitRecord(
                 name = field("查询人姓名"),
                 gender = field("性别"),
                 birthDate = dateOf(Regex("出生日期\\s*:\\s*$DATE").find(t)),
+                nationality = field("国籍(?:\\(地区\\)|（地区）|/地区)?"),
                 documentLabel = document?.groupValues?.get(1),
                 documentNumber = document?.groupValues?.get(2),
                 periodFrom = dateOf(period),

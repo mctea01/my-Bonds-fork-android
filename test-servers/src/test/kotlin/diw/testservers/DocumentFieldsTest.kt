@@ -168,6 +168,13 @@ class DocumentFieldsTest {
         assertEquals("false", claims["inTaiwanAtPeriodEnd"])
         assertEquals("4", claims["entryExitCount"])
         assertTrue(claims["entryExitRecords"]!!.startsWith("1. 出境 2030-03-01，入境 無；2. 出境 2029-05-02"))
+        // The trips are carried as rows, one object per trip, and read back as a table.
+        val rows = DocumentFields.fromEntryExit(text).first { it.name == "entryExitRecords" }.json as kotlinx.serialization.json.JsonArray
+        assertEquals(4, rows.size)
+        assertEquals("""{"no":1,"exit":"2030-03-01"}""", rows[0].toString())
+        val table = assertNotNull(diw.wallet.core.credential.ClaimTables.of("entryExitRecords", rows))
+        assertEquals(listOf("no", "exit", "entry"), table.columns)
+        assertEquals(listOf("1", "2030-03-01", ""), table.rows[0])
         assertEquals("true", DocumentFields.insideOn(c, LocalDate(2028, 8, 1))?.value)
         // The suggested claims use the structure only, without the bilingual label pairs of the general reading.
         val report = DocumentReport(DocumentFormat.PDF, "00", 1, checkedAt = 0)
@@ -249,7 +256,26 @@ class DocumentFieldsTest {
         assertNull(c.insideOn(LocalDate(2009, 12, 31)), "before the queried period")
 
         val claims = DocumentFields.fromMainlandEntryExit(text).associate { it.name to it.value }
+        // The number goes under the claim of its document's kind, the name the zkPDF template proves.
+        assertEquals("00000001", claims["travelPermitNumber"])
+        assertEquals("台湾居民来往大陆通行证", claims["queryDocument"])
+        assertNull(claims["documentNumber"])
         assertEquals("6", claims["entryExitCount"])
+        val rows = DocumentFields.fromMainlandEntryExit(text).first { it.name == "entryExitRecords" }.json as kotlinx.serialization.json.JsonArray
+        assertEquals(
+            """{"no":6,"direction":"入境","date":"2012-01-10","document":"台湾居民来往大陆通行证","documentNumber":"0000000101","port":"上海浦东机场","flight":"CI501"}""",
+            rows.last().toString(),
+        )
+        // In the table every row shares the document name, which is stated once above it.
+        val table = assertNotNull(diw.wallet.core.credential.ClaimTables.of("entryExitRecords", rows))
+        assertEquals(listOf("no", "direction", "date", "documentNumber", "port", "flight"), table.columns)
+        assertEquals(listOf("證件" to "台湾居民来往大陆通行证"), table.common)
+        assertEquals(listOf("5", "出境", "2012-01-20", "0000000101", "西九龙口岸", ""), table.rows[4])
+        // A credential derived by an earlier version carries the same rows as text; they read back as a table too.
+        val legacy = assertNotNull(diw.wallet.core.credential.ClaimTables.of("entryExitRecords", kotlinx.serialization.json.JsonPrimitive(claims["entryExitRecords"]!!)))
+        assertEquals(listOf("no", "direction", "date", "port", "flight"), legacy.columns)
+        assertEquals(listOf("6", "入境", "2012-01-10", "上海浦东机场", "CI501"), legacy.rows.last())
+        assertNull(diw.wallet.core.credential.ClaimTables.of("note", kotlinx.serialization.json.JsonPrimitive("1. 入境 2012-01-10")))
         assertEquals("false", claims["inMainlandAtPeriodEnd"])
         assertTrue(claims["entryExitRecords"]!!.endsWith("6. 入境 2012-01-10 上海浦东机场 CI501"), claims["entryExitRecords"])
         val day = assertNotNull(DocumentFields.insideOn(c, LocalDate(2029, 6, 1)))
@@ -259,6 +285,37 @@ class DocumentFieldsTest {
         val report = DocumentReport(DocumentFormat.PDF, "00", 1, checkedAt = 0)
         val suggested = DerivedCredentials.suggestedClaims(report, "a.pdf", null, text).map { it.name }
         assertTrue("entryExitRecords" in suggested && "查询人姓名" !in suggested, suggested.toString())
+    }
+
+    /**
+     * The same record queried with other documents (synthetic): a foreigner's passport with a nationality, a Taiwan
+     * residence permit and a mainland resident ID card. Each number takes the claim of its kind.
+     */
+    @Test
+    fun mainlandEntryExitRecordOfOtherDocuments() {
+        fun record(document: String, number: String, extra: String = "") = """
+            中华人民共和国出入境管理局
+            出入境记录查询结果（电子文件）
+            编号：T000000000002 查询日期：2030年04月01日
+            查询人姓名: TEST TRAVELLER ，性别: 男 ，出生日期: 1990年01月02日 ，$extra
+            ${document}号码: $number ，通过中华人民共和国出入境管理局出入境记
+            录查询系统查询，其本人在 2020 年 01 月 01 日至 2030 年 04 月 01 日期间有下列
+            出入境记录：
+            序号 出境/入境 出入境日期 证件名称 证件号码 出入境口岸 航班号
+            1 入境 2029-05-02 $number 福州机场 AE211
+            第 1 页 / 共  1 页
+        """.trimIndent()
+        val passport = DocumentFields.fromMainlandEntryExit(record("护照", "E00000001", "国籍: 测试国 ，")).associate { it.name to it }
+        assertEquals("E00000001", passport["passportNumber"]?.value)
+        assertEquals("護照號碼", passport["passportNumber"]?.label)
+        assertEquals("测试国", passport["nationality"]?.value)
+        val residence = DocumentFields.fromMainlandEntryExit(record("台湾居民居住证", "830000199001020000")).associate { it.name to it.value }
+        assertEquals("830000199001020000", residence["residencePermitNumber"])
+        assertNull(residence["nationality"])
+        val resident = DocumentFields.fromMainlandEntryExit(record("居民身份证", "11000019900102000X")).associate { it.name to it.value }
+        assertEquals("11000019900102000X", resident["residentIdNumber"])
+        assertEquals("passportNumber", diw.wallet.core.document.derived.MainlandEntryExitRecord.documentKind("外国护照")?.claim)
+        assertNull(diw.wallet.core.document.derived.MainlandEntryExitRecord.documentKind("驾驶证"))
     }
 
     @Test

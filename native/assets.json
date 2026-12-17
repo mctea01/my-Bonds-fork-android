@@ -6,7 +6,8 @@
       "prover"
     ],
     "urls": [
-      "https://github.com/bonds-tw/backupTW-iOS/releases/download/openac-age-v1/jwt_2k.r1cs.gz"
+      "https://github.com/bonds-tw/backupTW-iOS/releases/download/openac-age-v1/jwt_2k.r1cs.gz",
+      "https://github.com/mctea01/my-Bonds-fork-android/releases/download/openac-age-v1/jwt_2k.r1cs.gz"
     ],
     "gzipSha256": "efb45ed790e81fb6e1e3947f3749ee6ee1b3f03c069fff0227bd7ccb94d974a6",
     "gzipBytes": 28202219,
@@ -21,7 +22,8 @@
       "prover"
     ],
     "urls": [
-      "https://github.com/bonds-tw/backupTW-iOS/releases/download/openac-age-v1/show.r1cs.gz"
+      "https://github.com/bonds-tw/backupTW-iOS/releases/download/openac-age-v1/show.r1cs.gz",
+      "https://github.com/mctea01/my-Bonds-fork-android/releases/download/openac-age-v1/show.r1cs.gz"
     ],
     "gzipSha256": "20d785277560fa96309832926bd7efc927e3976c0385b3e2bcae455ad4ad8c7d",
     "gzipBytes": 590365,
@@ -36,7 +38,8 @@
       "prover"
     ],
     "urls": [
-      "https://github.com/bonds-tw/backupTW-iOS/releases/download/openac-age-v1/prepare_proving.key.gz"
+      "https://github.com/bonds-tw/backupTW-iOS/releases/download/openac-age-v1/prepare_proving.key.gz",
+      "https://github.com/mctea01/my-Bonds-fork-android/releases/download/openac-age-v1/prepare_proving.key.gz"
     ],
     "gzipSha256": "3b45f8b1c24e5e82fc2462ed819a73fab0167dcce303e15e272fc6f99e44a277",
     "gzipBytes": 23609142,
@@ -52,7 +55,8 @@
       "verifier"
     ],
     "urls": [
-      "https://github.com/bonds-tw/backupTW-iOS/releases/download/openac-age-v1/prepare_verifying.key.gz"
+      "https://github.com/bonds-tw/backupTW-iOS/releases/download/openac-age-v1/prepare_verifying.key.gz",
+      "https://github.com/mctea01/my-Bonds-fork-android/releases/download/openac-age-v1/prepare_verifying.key.gz"
     ],
     "gzipSha256": "d84ef20b28f0dd26b836022fc023424592d476a80b54d9ab80d51e43f698ee6a",
     "gzipBytes": 23609093,
@@ -67,7 +71,8 @@
       "prover"
     ],
     "urls": [
-      "https://github.com/bonds-tw/backupTW-iOS/releases/download/openac-age-v1/show_proving.key.gz"
+      "https://github.com/bonds-tw/backupTW-iOS/releases/download/openac-age-v1/show_proving.key.gz",
+      "https://github.com/mctea01/my-Bonds-fork-android/releases/download/openac-age-v1/show_proving.key.gz"
     ],
     "gzipSha256": "fa34e2cefe8da70476843f0a7037e249c7b1cf13c5c26a3f09a268393de61223",
     "gzipBytes": 575666,
@@ -83,7 +88,8 @@
       "verifier"
     ],
     "urls": [
-      "https://github.com/bonds-tw/backupTW-iOS/releases/download/openac-age-v1/show_verifying.key.gz"
+      "https://github.com/bonds-tw/backupTW-iOS/releases/download/openac-age-v1/show_verifying.key.gz",
+      "https://github.com/mctea01/my-Bonds-fork-android/releases/download/openac-age-v1/show_verifying.key.gz"
     ],
     "gzipSha256": "b6daa9cefd23d27ce80bd182ced987caa1a4eeb91083fc6ceafbeb1210dfbad0",
     "gzipBytes": 575630,
@@ -98,7 +104,8 @@
       "prover"
     ],
     "urls": [
-      "https://github.com/mctea01/my-Bonds-fork-android/releases/download/openac-age-graph-v1/jwt_2k.graph.gz"
+      "https://github.com/mctea01/my-Bonds-fork-android/releases/download/openac-age-graph-v1/jwt_2k.graph.gz",
+      "https://github.com/mctea01/my-Bonds-fork-android/releases/download/openac-age-v1/jwt_2k.graph.gz"
     ],
     "gzipSha256": "245734ace2b95c595d94b7ca920bdebc0a2b78be6f61ec1c9628e958be2cca55",
     "gzipBytes": 29623857,
@@ -113,7 +120,8 @@
       "prover"
     ],
     "urls": [
-      "https://github.com/mctea01/my-Bonds-fork-android/releases/download/openac-age-graph-v1/show.graph.gz"
+      "https://github.com/mctea01/my-Bonds-fork-android/releases/download/openac-age-graph-v1/show.graph.gz",
+      "https://github.com/mctea01/my-Bonds-fork-android/releases/download/openac-age-v1/show.graph.gz"
     ],
     "gzipSha256": "062a85829dcac8d255ed17b5929c0cafd5f5573497daad1fa76bafba8f67e5b7",
     "gzipBytes": 197657,
