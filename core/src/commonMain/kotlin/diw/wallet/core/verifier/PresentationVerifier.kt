@@ -767,20 +767,17 @@ class PresentationVerifier(
             return PresentationVerification(emptyList(), "invalid_presentation", "signature/binding verification failed: ${e.message}")
         }
         val queries = (session.dcqlQuery["credentials"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
-        // Annex C carries no query ids, so each document takes an open query of its docType, preferring one whose
-        // claims and values it satisfies; the asked claims are then checked here.
-        val filled = mutableSetOf<String>()
-        val results = presentations.map { vp ->
-            val docType = (vp as? MdocVerifiedPresentation)?.docType
-            val disclosed = (vp as? MdocVerifiedPresentation)?.let { mdocDisclosed(it) }
-            // A query with multiple=true may take several documents; any other is filled once. Queries still without
-            // a document come first, so a multiple query never takes the document another query needs.
-            val open = queries.filter { q ->
-                q.str("format") == "mso_mdoc" && q.obj("meta")?.str("doctype_value") == docType && (q.str("id") !in filled || q.bool("multiple") == true)
-            }
-            val candidates = open.filter { it.str("id") !in filled } + open.filter { it.str("id") in filled }
-            val query = candidates.firstOrNull { q -> disclosed != null && requestedClaims(q, disclosed).status == CheckStatus.PASS } ?: candidates.firstOrNull()
-            query?.str("id")?.let { filled += it }
+        // Annex C carries no query ids; documents are assigned to queries of their docType (annexCAssignment).
+        val docs = presentations.map { vp ->
+            val mdoc = vp as? MdocVerifiedPresentation
+            mdoc?.docType to mdoc?.let { mdocDisclosed(it) }
+        }
+        val assigned = annexCAssignment(docs.map { it.first }, queries) { d, q ->
+            docs[d].second?.let { requestedClaims(q, it).status == CheckStatus.PASS } == true
+        }
+        val results = presentations.mapIndexed { i, vp ->
+            val (docType, disclosed) = docs[i]
+            val query = assigned[i]
             val result = evaluate(vp, JsonObject(emptyMap()), session.clientId, now, query?.str("id") ?: docType ?: "?")
             val claimsCheck = when {
                 query == null -> Check("requested claims", CheckStatus.FAIL, "document type $docType was not requested")
@@ -941,6 +938,45 @@ class PresentationVerifier(
     }
 
     companion object {
+        /**
+         * Which query each Annex C document answers ([docTypes] in response order; null for none). Documents go to
+         * mso_mdoc queries of their docType whose claims and values they [satisfy], as many queries as possible each
+         * with its own document (a maximum matching, so the order of the documents does not matter); a document left
+         * over joins a multiple=true query it satisfies, else an unfilled query of its docType, else any of its
+         * docType, whose claims check then reports what is missing.
+         */
+        fun annexCAssignment(docTypes: List<String?>, queries: List<JsonObject>, satisfies: (Int, JsonObject) -> Boolean): List<JsonObject?> {
+            fun ofType(docType: String?) = queries.filter { q -> q.str("format") == "mso_mdoc" && q.obj("meta")?.str("doctype_value") == docType }
+            val fits = docTypes.mapIndexed { d, t -> ofType(t).filter { q -> q.str("id") != null && satisfies(d, q) } }
+            val holder = HashMap<String, Int>()
+            fun augment(d: Int, seen: MutableSet<String>): Boolean {
+                for (q in fits[d]) {
+                    val id = q.str("id")!!
+                    if (!seen.add(id)) continue
+                    val other = holder[id]
+                    if (other == null || augment(other, seen)) {
+                        holder[id] = d
+                        return true
+                    }
+                }
+                return false
+            }
+            docTypes.indices.forEach { augment(it, mutableSetOf()) }
+            val assigned = arrayOfNulls<JsonObject>(docTypes.size)
+            holder.forEach { (id, d) -> assigned[d] = fits[d].first { it.str("id") == id } }
+            val filled = holder.keys.toMutableSet()
+            docTypes.indices.filter { assigned[it] == null }.forEach { d ->
+                val all = ofType(docTypes[d])
+                val query = fits[d].firstOrNull { it.bool("multiple") == true }
+                    ?: all.firstOrNull { it.str("id") !in filled }
+                    ?: all.firstOrNull { it.bool("multiple") == true }
+                    ?: all.firstOrNull()
+                assigned[d] = query
+                query?.str("id")?.let { filled += it }
+            }
+            return assigned.toList()
+        }
+
         /** DCQL formats of Data Integrity credentials and presentations. */
         val LDP_FORMATS = setOf("ldp_vc", "ldp_vp", "ldp", "di_vc", "di_vp")
 
