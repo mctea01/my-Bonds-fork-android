@@ -31,8 +31,7 @@ libraries and third-party/components.json (see third-party/README.md).
 - Compose Multiplatform (JetBrains; runtime, foundation, material3, ui,
   components-resources, navigation, lifecycle, savedstate) and the AndroidX
   libraries it builds on - Apache License 2.0
-- Bouncy Castle (bcprov, bcpkix, bcutil, bcpg) - MIT-style Bouncy Castle
-  License
+- Bouncy Castle (bcprov, bcpkix, bcutil) - MIT-style Bouncy Castle License
 - ZXing core (com.google.zxing:core, QR Code reading from images) - Apache
   License 2.0
 - JNA (net.java.dev.jna:jna) - Apache License 2.0 or LGPL 2.1 or later

@@ -40,10 +40,9 @@ Kotlin 程式編成靜態 framework `DiwShared`，由 Xcode 的建置步驟呼�
 
 | 功能 | 原因 | 移植方向 |
 |---|---|---|
-| OFD、OpenPGP、C2PA 的簽章檢查；OFD 簽署、SM2 金鑰檔、PKCS#12；中國 GM/T 0010 SignedData | JVM 版用 Bouncy Castle | 依第 6 節順序改寫（PDF、CMS、時戳、XML 簽章與 ASiC 容器檢查，PAdES、CAdES、ASiC-E、XAdES 各等級簽署、OCSP／CRL 收集、自發憑證與公文簽核點已改用共用程式） |
+| OFD、C2PA 的簽章檢查；OFD 簽署、SM2 金鑰檔、PKCS#12；中國 GM/T 0010 SignedData | JVM 版用 Bouncy Castle | 依第 6 節順序改寫（PDF、CMS、時戳、XML 簽章與 ASiC 容器檢查，PAdES、CAdES、ASiC-E、XAdES 各等級簽署、OCSP／CRL 收集、自發憑證、公文簽核點與 OpenPGP 已改用共用程式） |
 | AATL、EUTL 下載 | XML 簽章驗證已是共用程式，下載與 AATL 的 PDF 簽章仍在 JVM 版 | 把 `TrustListLoader` 搬到共用程式 |
 | bbs-2023 | 原生 BBS（JSON-LD 已改為共用程式，RDFC 的 Data Integrity 在 iOS 可用） | iOS 原生程式庫 |
-| OpenPGP | bcpg | 純 Kotlin 封包已部分存在 |
 | 零知識證明（zkPDF、zkTLS、年齡證明、zkPassport 證明、Longfellow） | 原生程式庫尚未建 iOS 版 | `native/` 加 `aarch64-apple-ios` 目標與 Kotlin/Native cinterop |
 | 電子護照晶片讀取、NFC、自然人憑證卡 | 需要 CoreNFC 與其 entitlement | CoreNFC（只限有付費開發者帳號的簽章） |
 | BLE 與區網的 Bonds 連線、ISO 18013-5 近距離 | 尚未實作 iOS 傳輸 | Multipaz 的 iOS 傳輸 |
@@ -77,7 +76,7 @@ Kotlin 程式編成靜態 framework `DiwShared`，由 Xcode 的建置步驟呼�
 | 3 | XML 解析、正規化與 XMLDSig 驗證（XAdES、AATL／EUTL） | 完成：`document/xml/XmlParser`（自寫，所有平台）、`XmlC14n`、`XmlDsig`（驗章與 XAdES B-B 到 B-LTA 簽署）、`ApprovalSignatures`（公文簽核點）與 `XmlTree` 都是共用程式；Android 不再帶 Xerces，iOS 不再用 NSXMLParser；iOS 可檢查 XML 簽章、簽 XAdES B-B／B-T 與公文簽核點 |
 | 4 | Brotli 解碼 | 完成：`core/.../util/brotli`（google/brotli 官方 Kotlin 解碼器改為共用程式），C2PA 的 brob 與外部資料的 `br` 內容編碼改用它，取代 org.brotli:dec（只留在測試做比對） |
 | 5 | 簽署端（CAdES、PAdES、ASiC-E、XAdES）與驗證資料收集 | 完成：`pki/DerWriter`（DER 編碼）、`document/sign/SigningCore`（CMS SignedData 與 CAdES 屬性、B-B 到 B-LTA、PAdES 增量簽署與延長、ASiC-E、CSC 回傳 CMS 的檢查、錢包自發憑證）、`ValidationCollector`（OCSP 請求、CRL、AIA 補鏈）與 `Asic`（ASiC 清單與容器檢查）都是共用程式；JVM 的 `DocumentSigning` 只剩轉接，Bouncy Castle 只用於 OFD、SM2 金鑰檔與 PKCS#12；iOS 可簽 PAdES、CAdES、ASiC-E、XAdES 各等級、收集撤銷資訊並檢查 ASiC 容器 |
-| 6 | OpenPGP | 未做 |
+| 6 | OpenPGP | 完成：`document/pgp` 的 `PgpReader`（封包）、`PgpKey`／`PgpSig`／`PgpAlgorithms`（v3、v4、v6 金鑰與簽章）、`PgpCert`（憑證、綁定、撤銷、到期、合併）、`PgpMessages`（armor、解壓、SEIPD v1／v2 與 LibrePGP AEAD 解密、加密）與 `OpenPgpInspection` 都是共用程式，底層為 `crypto` 的 `Aes`、`BlockModes`（CFB、AES Key Wrap、EAX、OCB、GCM、HKDF）、`Curve25519`（Ed25519、X25519）與 `util/Bzip2`；core 不再依賴 bcpg，iOS 可查驗 OpenPGP 檔、讀公開金鑰、加密與以卡解密 |
 | 7 | 原生程式庫：UniFFI 綁定改用 Gobley（0.3.7 與本專案同為 UniFFI 0.29.4），同一份 Rust 介面產生 JVM（JNA）與 Kotlin/Native（cinterop）綁定；iOS 的 `aarch64-apple-ios` 靜態程式庫在 macOS CI 建置 | 未做 |
 
 第 1 項的驗章支援 RSA PKCS#1 v1.5、RSASSA-PSS、ECDSA（P-256、P-384、P-521、secp256k1、brainpoolP256r1／P384r1／P512r1）與 SM2（SM3，預設 ID）；Ed25519、DSA 回報「不支援的演算法」（檢查結果為未檢查，不判為失敗）。`test-servers` 的 `PortablePkiTest` 以 Bouncy Castle 產生的簽章、CMS（DER、BER、SKI、無簽署屬性）、時戳、OCSP 與 CRL 比對；文件檢查的既有測試（`DocumentInspectorTest`、`LongTermSigningTest`、`DocumentSigningTest`、C2PA、zkPDF、電子護照等）在 JVM 上改走純 Kotlin 版後全數通過。
@@ -89,6 +88,8 @@ Kotlin 程式編成靜態 framework `DiwShared`，由 Xcode 的建置步驟呼�
 第 4 項的 `PortableBrotliTest` 以 org.brotli:dec 比對 google/brotli 的測試串流（35 個，含靜態字典與轉換）、逐位元組截斷與隨機翻轉位元的損壞串流（兩邊同樣成功或失敗，唯一差異是新解碼器依 RFC 7932 第 3.4 節拒絕超出字母表的簡單前綴碼符號）與錢包自己的編碼器輸出；環境變數 `DIW_BROTLI_TESTDATA` 指向 google/brotli 的 tests/testdata 時另外比對全部原檔。
 
 第 3 項的 `PortableXmlTest` 以舊的 JDK DOM 與正規化比對：內嵌的邊界案例（C14N 規格範例、實體、預設屬性、命名空間、UTF-16、billion laughs）、測試資料的 XML 與 OFD 內的 XML，每份文件比對六種正規化與每個元素子樹的結果；環境變數 `DIW_XMLTS` 指向 W3C XML 測試集（xmlconf）時，2,021 個檔案的接受與拒絕、正規化結果都與 JDK 相同。刻意不同的只有 XML 1.0 第五版的名稱字元與 1.x 版本號（JDK 依第四版）、XML 1.1 文件（當 1.0 讀），以及實體值裡 `&#13;` 保留為 CR（測試集的預期輸出如此，JDK 轉成 LF）。既有的 XAdES、公文、OFD、信任清單、C2PA 測試（165 項）全數通過。
+
+第 6 項的 `PortablePrimitivesTest` 以 JDK 與 Bouncy Castle 比對 AES、CFB、AES Key Wrap、EAX、OCB、GCM、HKDF、Ed25519（含 RFC 8032 向量）、X25519 與 bzip2（含 Bouncy Castle 在高度重複資料上改寫的隨機化區塊）；`PortableOpenPgpTest` 以 Bouncy Castle 產生的 RSA、DSA／ElGamal、ECDSA／ECDH（P-256、P-384、P-521、brainpoolP256r1、brainpoolP512r1）、舊式 EdDSA 與 Curve25519、v4 與 v6 的 Ed25519／X25519 金鑰比對指紋、到期、旗標與重新編碼，驗證其 v3、v4、v6 簽章（各雜湊、二進位與文字），由 Bouncy Castle 解開共用程式加密的訊息（v6 收件人時為 SEIPD v2 OCB），並解開 Bouncy Castle 以 AES、3DES、SEIPD v2（EAX、OCB、GCM）、LibrePGP AEAD 與 ZIP、ZLIB、BZip2 壓縮加密的訊息；裝有 gpg 時另以 GnuPG 2.4 的 RSA、Ed25519／Cv25519、NIST P-384、brainpoolP256r1 金鑰互相加解密（含 GnuPG 預設的 OCB 封包）與驗證其簽章。不支援的演算法：CAST5、IDEA、Blowfish、Twofish、Camellia（解密時回報）、RIPEMD-160 雜湊與 Ed448／X448（簽章回報為無法驗證）、LibrePGP v5 金鑰的簽章。文字簽章（0x01）的換行與 Bouncy Castle 相同：前面不是 CR 的 LF 轉成 CR LF，單獨的 CR 不變。v6 主金鑰的到期依 RFC 9580 讀直接金鑰簽章（Bouncy Castle 1.87 不讀）。
 
 Kotlin/Native 直接以 cinterop 使用 C 與 Objective-C（結構、指標、回呼；靜態程式庫連進執行檔），C++ 要包 `extern "C"`，Swift 要經 `@objc`；回呼不能捕捉閉包（用 `StableRef`），記憶體以 `memScoped` 管理。
 

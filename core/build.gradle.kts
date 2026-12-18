@@ -124,7 +124,6 @@ kotlin {
         jvmCommonMain.dependencies {
             implementation(libs.bcprov)
             implementation(libs.bcpkix)
-            implementation(libs.bcpg)
             implementation(libs.zxing.core)
         }
         androidMain.dependencies {

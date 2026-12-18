@@ -206,6 +206,10 @@ object Signatures {
         return PrimeField(key.n).pow(s, key.e).toBytes(k)
     }
 
+    /** RSA PKCS#1 v1.5 verification of [hash] for a key given by its numbers (OpenPGP keys are not SPKI). */
+    internal fun verifyRsaPkcs1(key: Key.Rsa, digestOid: String, hash: ByteArray, signature: ByteArray): Boolean =
+        pkcs1Verify(key, digestOid, hash, signature)
+
     /** EMSA-PKCS1-v1_5 (RFC 8017 9.2): 00 01 FF..FF 00 DigestInfo; the DigestInfo NULL parameter may be absent. */
     private fun pkcs1Verify(key: Key.Rsa, digestOid: String, hash: ByteArray, signature: ByteArray): Boolean {
         val em = rsaPublic(key, signature) ?: return false
