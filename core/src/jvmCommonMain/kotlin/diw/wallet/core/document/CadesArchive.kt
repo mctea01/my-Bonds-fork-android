@@ -1,6 +1,5 @@
 package diw.wallet.core.document
 
-import diw.wallet.core.i18n.ct
 import org.bouncycastle.asn1.ASN1Encodable
 import org.bouncycastle.asn1.ASN1EncodableVector
 import org.bouncycastle.asn1.ASN1Encoding
@@ -26,7 +25,7 @@ import java.io.ByteArrayOutputStream
  * CAdES archive-time-stamp-v3 (ETSI EN 319 122-1 5.5.2 and 5.5.3), the time stamp of baseline B-LTA. The time stamp
  * covers the content, the signature and an ats-hash-index-v3 listing the hash of every certificate, revocation value
  * and unsigned attribute value present when it was made; the index rides in the time-stamp token's own unsigned
- * attributes, so validation data added later does not break it.
+ * attributes, so validation data added later does not break it. Checking is common code ([CadesArchiveCheck]).
  */
 internal object CadesArchive {
     val ATS_V3 = ASN1ObjectIdentifier("0.4.0.1733.2.4")
@@ -97,40 +96,5 @@ internal object CadesArchive {
         }
         val newSd = SignedData(sd.digestAlgorithms, sd.encapContentInfo, sd.certificates, sd.crLs, DERSet(signers))
         return ContentInfo(ci.contentType, newSd).getEncoded(ASN1Encoding.DER)
-    }
-
-    /** One archive time stamp found on a signer. */
-    class Found(val token: ByteArray, val input: ByteArray?, val problem: String?)
-
-    /**
-     * The archive-time-stamp-v3 tokens on [si] of [sd] with the data each should cover, rebuilt from the hash index
-     * the token carries; [content] is the signed content (null when it is not available).
-     */
-    fun find(sd: SignedData, si: SignerInfo, content: ByteArray?): List<Found> {
-        val attrs = si.unauthenticatedAttributes?.map { Attribute.getInstance(it) }.orEmpty().filter { it.attrType == ATS_V3 }
-        return attrs.flatMap { a -> a.attrValues.map { v -> found(sd, si, content, der(v)) } }
-    }
-
-    private fun found(sd: SignedData, si: SignerInfo, content: ByteArray?, token: ByteArray): Found {
-        val parsed = runCatching {
-            val tst = CMSSignedData(ContentInfo.getInstance(Bc.parse(token)))
-            val tsi = tst.signerInfos.signers.first()
-            val index = tsi.unsignedAttributes?.get(HASH_INDEX_V3)?.attrValues?.getObjectAt(0)
-            val imprintAlg = org.bouncycastle.tsp.TimeStampToken(tst).timeStampInfo.messageImprintAlgOID.id
-            index to imprintAlg
-        }.getOrNull() ?: return Found(token, null, ct("core_ats_unparsable"))
-        val (index, imprintAlg) = parsed
-        if (index == null) return Found(token, null, ct("core_ats_no_index"))
-        if (content == null) return Found(token, null, ct("core_ats_needs_content"))
-        val seq = ASN1Sequence.getInstance(index)
-        // hashIndAlgorithm is present only when it is not SHA-256.
-        val offset = if (seq.size() == 4) 1 else 0
-        val indexAlg = if (offset == 1) AlgorithmIdentifier.getInstance(seq.getObjectAt(0)).algorithm.id else SHA256_OID
-        val listed = (0 until 3).map { i -> ASN1Sequence.getInstance(seq.getObjectAt(offset + i)).map { ASN1OctetString.getInstance(it).octets } }
-        val alg = AlgorithmNames.jcaDigest(indexAlg)
-        val present = listOf(certificateItems(sd), revocationItems(sd), attributeItems(si)).map { hashes(it, alg) }
-        val missing = listed.indices.any { i -> listed[i].any { h -> present[i].none { it.contentEquals(h) } } }
-        val problem = if (missing) ct("core_ats_changed") else null
-        return Found(token, imprintInput(sd, si, DocCrypto.digest(AlgorithmNames.jcaDigest(imprintAlg), content), index), problem)
     }
 }
