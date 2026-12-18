@@ -99,10 +99,19 @@ object Curve25519 {
         return Ext(x, y, BigNat.ONE, F.mul(x, y))
     }
 
+    /** Whether [p] times the cofactor 8 is the identity. */
+    private fun smallOrder(p: Ext): Boolean {
+        val q = double(double(double(p)))
+        return q.x.isZero && q.y == q.z
+    }
+
     /** Whether [signature] (R || S, 64 bytes) by the Ed25519 public key [publicKey] (32 bytes) covers [message]. */
     fun verify(publicKey: ByteArray, message: ByteArray, signature: ByteArray): Boolean {
         if (publicKey.size != 32 || signature.size != 64) return false
         val a = decode(publicKey) ?: return false
+        // A key of small order (the identity among them) lets R = identity, S = 0 pass for any message; Bouncy
+        // Castle rejects such keys too.
+        if (smallOrder(a)) return false
         val r = signature.copyOfRange(0, 32)
         if (decode(r) == null) return false
         val s = le(signature.copyOfRange(32, 64))

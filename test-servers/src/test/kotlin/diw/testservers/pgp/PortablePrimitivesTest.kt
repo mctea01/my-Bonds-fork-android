@@ -15,6 +15,7 @@ import org.bouncycastle.crypto.modes.GCMBlockCipher
 import org.bouncycastle.crypto.modes.OCBBlockCipher
 import org.bouncycastle.crypto.params.AEADParameters
 import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
+import org.bouncycastle.crypto.params.Ed25519PublicKeyParameters
 import org.bouncycastle.crypto.params.HKDFParameters
 import org.bouncycastle.crypto.params.KeyParameter
 import org.bouncycastle.crypto.params.X25519PrivateKeyParameters
@@ -123,6 +124,32 @@ class PortablePrimitivesTest {
         val pub = hex("d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a")
         val sig = hex("e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b")
         assertTrue(Curve25519.verify(pub, ByteArray(0), sig))
+    }
+
+    @Test
+    fun ed25519RefusesSmallOrderKeysAsBouncyCastle() {
+        // The points of order 1, 2, 4 and 8: with such a key, R = identity and S = 0 would pass for any message.
+        val smallOrder = listOf(
+            "0100000000000000000000000000000000000000000000000000000000000000",
+            "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+            "0000000000000000000000000000000000000000000000000000000000000000",
+            "0000000000000000000000000000000000000000000000000000000000000080",
+            "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a",
+            "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa",
+            "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05",
+            "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc85",
+        ).map(::hex)
+        val forged = hex("01" + "00".repeat(63))
+        for (key in smallOrder) {
+            for (msg in listOf("a".encodeToByteArray(), "another document".encodeToByteArray())) {
+                // Bouncy Castle refuses such a key when it is read.
+                val bc = runCatching {
+                    Ed25519Signer().apply { init(false, Ed25519PublicKeyParameters(key, 0)); update(msg, 0, msg.size) }.verifySignature(forged)
+                }.getOrElse { e -> assertTrue(e is IllegalArgumentException, e.toString()); false }
+                assertFalse(bc)
+                assertFalse(Curve25519.verify(key, msg, forged))
+            }
+        }
     }
 
     @Test
