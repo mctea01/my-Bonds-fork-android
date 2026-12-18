@@ -136,7 +136,7 @@ P4 之後合併的工作：
 | Release 附上原生桌面版 | `release` 工作打包 `desktop-native` 的 Windows 與 Linux 執行檔附到 nightly 與穩定版，下載指引列在「實驗版」，README 與使用教程補上解壓與執行步驟；改過的 `github-actions-ci.yml` 已由使用者貼上（PR #168） | 合併後確認下一次 nightly 有這兩個檔案 |
 | TWDIW 新版夥伴卡與數發部驗證 | 應用簽章格式已照 1.0.14 實作（appHash 為 `tw.gov.moda.diw`，簽章金鑰是本錢包自己的應用配對）；數發部系統更新後未公開實作細節，模擬部分內容仍不被系統接受，數發部提供的憑證及驗證目前不支持，App 與文件已加註請使用官方 App；官方 App 已到 1.0.15（2026-11，更新說明為調整無障礙功能、新增點對點驗證），尚未對照 | 數發部公開實作細節、合法的應用金鑰或官方契約；對照 1.0.15 的點對點驗證 |
 | P4 驗收文件 | P4 沒有寫獨立的驗收文件，結果記在 [p4-work-packages.md](design/p4-work-packages.md) 第 2.1 節與 [p4-benchmarks.md](research/p4-benchmarks.md) | 視需要補 |
-| ZK 資產發佈 workflow | `ZK assets`（target：zkpdf、facematch、openac）已由使用者加入，`openac-age-graph-v1` 與 `openac-age-v1` 已於 2026-12-17 發佈；舊的 `zkpdf-v1` Release 已無引用，可刪除 | 年齡證明 v2：使用者貼上新版 workflow（target `openac` 建置 `openac-age-v2`、新增 `openac-v1` 鏡像），再執行一次 target `openac`；發佈前 App 無法下載 v2 檔案 |
+| ZK 資產發佈 workflow | `ZK assets`（target：zkpdf、facematch、openac）已由使用者加入，`openac-age-graph-v1` 與 `openac-age-v1` 已於 2026-12-17 發佈；舊的 `zkpdf-v1` Release 已無引用，可刪除 | 年齡證明 v2：新版 workflow（target `openac` 建置 `openac-age-v2`、新增 `openac-v1` 鏡像）已由使用者加入，合併後執行一次 target `openac`；發佈前 App 無法下載 v2 檔案 |
 | zkPassport 官方人臉比對電路與加鹽唯一識別碼 | 以 zkPassport 的 App 身分產生證明不做；官方 Android 電路以本 App 身分與本專案 Play Integrity 金鑰產生的「平台完整性」證明已實作（只有本錢包查驗端接受，金鑰值只放服務端 secret）。本專案 OPRF 的服務端已實作，FaceMatch 授權未接 | 使用者在 Play Console 下載回應加密金鑰並設定服務端 secret；實機驗證 |
 | CSC `authorization_details` | RFC 9396 | 可測的服務 |
 | CAWG 身分聲明的預設編碼 | 規格要求決定性編碼，c2pa-rs 0.92 以自己的欄位順序驗證；預設照規格，互通選項可改 | c2pa-rs 修正或使用者決定 |
