@@ -96,7 +96,7 @@
 | 項目 | 位置 | 要檢查 |
 |---|---|---|
 | 達到的層級 | `app/FilesModel.kt` 的 `sign`、`reachedLevel` | 簽完回報的是檢查報告實際讀出的層級，不是選擇的層級；取不到撤銷資訊時 B-LT 以上不寫入（PAdES）或明確顯示「低於所選」 |
-| CAdES archive-time-stamp-v3 | `core/document/CadesArchive.kt` | ats-hash-index-v3 一律寫出演算法（EU DSS 以此重算）；檢查時只要求索引列出的項目仍存在，新增的驗證資料不影響；移除或修改任何列出的項目判為問題 |
+| CAdES archive-time-stamp-v3 | `core/document/sign/SigningCore.kt`（寫入）、`CmsCore.kt` 的 `CadesArchiveCheck`（檢查） | ats-hash-index-v3 一律寫出演算法（EU DSS 以此重算）；檢查時只要求索引列出的項目仍存在，新增的驗證資料不影響；移除或修改任何列出的項目判為問題 |
 | XAdES ArchiveTimeStamp | `core/document/XmlSignatures.kt` 的 `archiveInput` | 輸入依 EN 319 132-1 5.5.2.2 的順序，全程 Exclusive C14N；ATS 之後的 UnsignedSignatureProperties 不列入 |
 | PDF 認證簽章 | `core/document/pdf/PdfWriter.kt`、`DocumentInspector.jvmCommon.kt` | 只能是第一個簽章；`/Perms /DocMDP` 與簽章字典的 `/Reference` 一致；P=1 之後只允許 DSS 與文件時戳（ISO 32000-2），其他變更或後續一般簽章判為違反 |
 | 延長保存 | `DocumentSigning.extendPdf` | 為每個簽章（含文件時戳）收集憑證鏈與撤銷資訊，VRI 鍵為修剪後 CMS 的 SHA-1；沒有任何可補的資料時不寫入 |

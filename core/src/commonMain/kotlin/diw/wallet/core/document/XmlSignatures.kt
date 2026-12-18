@@ -9,6 +9,7 @@ import diw.wallet.core.document.xml.DomNode
 import diw.wallet.core.i18n.ct
 import diw.wallet.core.pki.Ber
 import diw.wallet.core.pki.Cert
+import diw.wallet.core.pki.DerWriter
 import diw.wallet.core.pki.Digests
 import diw.wallet.core.pki.Signatures
 import diw.wallet.core.x509.Der
@@ -86,32 +87,13 @@ object XmlDsig {
         else -> null
     }
 
-    private val NULL = byteArrayOf(0x05, 0x00)
+    private val NULL = DerWriter.NULL
 
-    private fun tlv(tag: Int, content: ByteArray): ByteArray = byteArrayOf(tag.toByte()) + Ber.encodeLength(content.size) + content
+    private fun tlv(tag: Int, content: ByteArray): ByteArray = DerWriter.tlv(tag, content)
 
-    private fun oid(dotted: String): ByteArray {
-        val parts = dotted.split('.').map { it.toLong() }
-        val body = ArrayList<Byte>()
-        fun base128(v: Long) {
-            val groups = ArrayList<Int>()
-            var x = v
-            do { groups.add((x and 0x7F).toInt()); x = x shr 7 } while (x > 0)
-            for (i in groups.indices.reversed()) body.add((groups[i] or if (i > 0) 0x80 else 0).toByte())
-        }
-        base128(parts[0] * 40 + parts[1])
-        parts.drop(2).forEach(::base128)
-        return tlv(0x06, body.toByteArray())
-    }
+    private fun algId(oid: String, params: ByteArray? = null): ByteArray = DerWriter.algorithm(oid, params)
 
-    private fun algId(oid: String, params: ByteArray? = null): ByteArray = tlv(0x30, oid(oid) + (params ?: ByteArray(0)))
-
-    private fun integer(magnitude: ByteArray): ByteArray {
-        var start = 0
-        while (start < magnitude.size - 1 && magnitude[start].toInt() == 0) start++
-        val v = magnitude.copyOfRange(start, magnitude.size)
-        return tlv(0x02, if (v.isNotEmpty() && v[0] < 0) byteArrayOf(0) + v else v)
-    }
+    private fun integer(magnitude: ByteArray): ByteArray = DerWriter.integer(magnitude)
 
     private fun pss(hash: String, salt: Int): ByteArray = algId(
         Signatures.RSA_PSS,

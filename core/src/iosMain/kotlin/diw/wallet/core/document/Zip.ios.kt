@@ -96,19 +96,21 @@ internal object IosZip {
         return out
     }
 
-    /** A ZIP archive of [files] in order (deflated; UTF-8 names flagged). */
-    fun write(files: List<Pair<String, ByteArray>>): ByteArray {
+    /** A ZIP archive of [files] in order (deflated, or stored for the names in [stored] such as the ASiC mimetype; UTF-8 names flagged). */
+    fun write(files: List<Pair<String, ByteArray>>, stored: Set<String> = emptySet()): ByteArray {
         val out = Bytes()
         val central = Bytes()
         for ((name, data) in files) {
             val nameBytes = name.encodeToByteArray()
-            val deflated = Zlib.deflate(data, Zlib.RAW)
+            val method = if (name in stored) 0 else 8
+            val deflated = if (method == 0) data else Zlib.deflate(data, Zlib.RAW)
             val crc = Zlib.crc32(data)
             val offset = out.size
-            out.u32(0x04034b50L); out.u16(20); out.u16(0x800); out.u16(8); out.u16(0); out.u16(0x21)
+            // The ASiC mimetype must come first, stored, with no extra field (ETSI EN 319 162-1 A.1).
+            out.u32(0x04034b50L); out.u16(if (method == 0) 10 else 20); out.u16(0x800); out.u16(method); out.u16(0); out.u16(0x21)
             out.u32(crc); out.u32(deflated.size.toLong()); out.u32(data.size.toLong()); out.u16(nameBytes.size); out.u16(0)
             out.add(nameBytes); out.add(deflated)
-            central.u32(0x02014b50L); central.u16(20); central.u16(20); central.u16(0x800); central.u16(8); central.u16(0); central.u16(0x21)
+            central.u32(0x02014b50L); central.u16(20); central.u16(if (method == 0) 10 else 20); central.u16(0x800); central.u16(method); central.u16(0); central.u16(0x21)
             central.u32(crc); central.u32(deflated.size.toLong()); central.u32(data.size.toLong()); central.u16(nameBytes.size)
             central.u16(0); central.u16(0); central.u16(0); central.u16(0); central.u32(0); central.u32(offset.toLong())
             central.add(nameBytes)

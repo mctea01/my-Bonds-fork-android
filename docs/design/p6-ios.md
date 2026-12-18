@@ -40,7 +40,7 @@ Kotlin 程式編成靜態 framework `DiwShared`，由 Xcode 的建置步驟呼�
 
 | 功能 | 原因 | 移植方向 |
 |---|---|---|
-| OFD、ASiC、OpenPGP、C2PA 的簽章檢查；PAdES、CAdES、ASiC、OFD 簽署與 XAdES B-LT／B-LTA、PKCS#12；中國 GM/T 0010 SignedData | JVM 版用 Bouncy Castle | 依第 6 節順序改寫（PDF、CMS、時戳與 XML 簽章檢查、XAdES B-B／B-T 與公文簽核點簽署已改用共用程式） |
+| OFD、ASiC、OpenPGP、C2PA 的簽章檢查；OFD 簽署、SM2 金鑰檔、PKCS#12；中國 GM/T 0010 SignedData | JVM 版用 Bouncy Castle | 依第 6 節順序改寫（PDF、CMS、時戳與 XML 簽章檢查，PAdES、CAdES、ASiC-E、XAdES 各等級簽署、OCSP／CRL 收集、自發憑證與公文簽核點已改用共用程式） |
 | AATL、EUTL 下載 | XML 簽章驗證已是共用程式，下載與 AATL 的 PDF 簽章仍在 JVM 版 | 把 `TrustListLoader` 搬到共用程式 |
 | bbs-2023 | 原生 BBS（JSON-LD 已改為共用程式，RDFC 的 Data Integrity 在 iOS 可用） | iOS 原生程式庫 |
 | OpenPGP | bcpg | 純 Kotlin 封包已部分存在 |
@@ -76,11 +76,13 @@ Kotlin 程式編成靜態 framework `DiwShared`，由 Xcode 的建置步驟呼�
 | 2 | JSON-LD 1.1 expand／compact／toRdf | 完成：`core/.../w3c/ld` 的 `LdContext`、`LdExpansion`、`LdCompaction`、`LdToRdf`、`LdIri`，取代 Titanium JSON-LD 與 Jakarta JSON（只留在測試做比對） |
 | 3 | XML 解析、正規化與 XMLDSig 驗證（XAdES、AATL／EUTL） | 完成：`document/xml/XmlParser`（自寫，所有平台）、`XmlC14n`、`XmlDsig`（驗章與 XAdES B-B 到 B-LTA 簽署）、`ApprovalSignatures`（公文簽核點）與 `XmlTree` 都是共用程式；Android 不再帶 Xerces，iOS 不再用 NSXMLParser；iOS 可檢查 XML 簽章、簽 XAdES B-B／B-T 與公文簽核點 |
 | 4 | Brotli 解碼 | 完成：`core/.../util/brotli`（google/brotli 官方 Kotlin 解碼器改為共用程式），C2PA 的 brob 與外部資料的 `br` 內容編碼改用它，取代 org.brotli:dec（只留在測試做比對） |
-| 5 | 簽署端（CAdES、PAdES、XAdES） | 未做 |
+| 5 | 簽署端（CAdES、PAdES、ASiC-E、XAdES）與驗證資料收集 | 完成：`pki/DerWriter`（DER 編碼）、`document/sign/SigningCore`（CMS SignedData 與 CAdES 屬性、B-B 到 B-LTA、PAdES 增量簽署與延長、ASiC-E、CSC 回傳 CMS 的檢查、錢包自發憑證）、`ValidationCollector`（OCSP 請求、CRL、AIA 補鏈）與 `AsicManifest` 都是共用程式；JVM 的 `DocumentSigning` 只剩轉接，Bouncy Castle 只用於 OFD、SM2 金鑰檔與 PKCS#12；iOS 可簽 PAdES、CAdES、ASiC-E、XAdES 各等級並收集撤銷資訊 |
 | 6 | OpenPGP | 未做 |
 | 7 | 原生程式庫：UniFFI 綁定改用 Gobley（0.3.7 與本專案同為 UniFFI 0.29.4），同一份 Rust 介面產生 JVM（JNA）與 Kotlin/Native（cinterop）綁定；iOS 的 `aarch64-apple-ios` 靜態程式庫在 macOS CI 建置 | 未做 |
 
 第 1 項的驗章支援 RSA PKCS#1 v1.5、RSASSA-PSS、ECDSA（P-256、P-384、P-521、secp256k1、brainpoolP256r1／P384r1／P512r1）與 SM2（SM3，預設 ID）；Ed25519、DSA 回報「不支援的演算法」（檢查結果為未檢查，不判為失敗）。`test-servers` 的 `PortablePkiTest` 以 Bouncy Castle 產生的簽章、CMS（DER、BER、SKI、無簽署屬性）、時戳、OCSP 與 CRL 比對；文件檢查的既有測試（`DocumentInspectorTest`、`LongTermSigningTest`、`DocumentSigningTest`、C2PA、zkPDF、電子護照等）在 JVM 上改走純 Kotlin 版後全數通過。
+
+第 5 項的輸出與 Bouncy Castle 逐位元比對（`PortableSigningTest`、`LongTermSigningTest`）：CMS 各等級是 Bouncy Castle 重新編碼後不變的 DER，簽署者、簽章時戳與封存時戳以 Bouncy Castle 驗證通過，OCSP 請求與 `OCSPReqBuilder` 相同，時間、OID、整數與 SET OF 排序與其編碼器一致，自發憑證的延伸欄位與其產生的相同；`tools/dss-check`（EU DSS 6.5）驗證測試簽出的 PAdES、CAdES、ASiC-E、XAdES 由 B-B 到 B-LTA 全部 TOTAL_PASSED。
 
 第 2 項通過 W3C JSON-LD 1.1 測試集的 expand、compact、toRdf 全部適用案例（1,081 項；未跑的是 JSON-LD 1.0 專屬、HTML 輸入與廣義 RDF），`JsonLdSuiteTest` 在環境變數 `DIW_JSONLD_SUITE` 指向 w3c/json-ld-api 的 tests 資料夾時執行；`PortableJsonLdTest` 每次以 Titanium 比對測試資料裡的 JSON-LD 文件（展開、壓縮、RDFC-1.0 正規化 N-Quads 與安全模式的拒絕都一致）。語言標籤比照 jsonld.js 與 Titanium 轉小寫，簽署的 RDF 才會與發證端一致。
 

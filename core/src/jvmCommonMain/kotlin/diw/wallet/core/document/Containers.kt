@@ -166,9 +166,8 @@ object Zip {
 
 /** ASiC-E and ASiC-S containers (ETSI EN 319 162-1) with CAdES or XAdES signatures. */
 internal object Asic {
-    const val MIME_E = "application/vnd.etsi.asic-e+zip"
-    const val MIME_S = "application/vnd.etsi.asic-s+zip"
-    private const val ASIC_NS = "http://uri.etsi.org/02918/v1.2.1#"
+    const val MIME_E = AsicManifest.MIME_E
+    const val MIME_S = AsicManifest.MIME_S
 
     fun isAsic(files: Map<String, ByteArray>): Boolean {
         val mime = files["mimetype"]?.decodeToString()?.trim()
@@ -232,31 +231,5 @@ internal object Asic {
         }
         val notes = if (missing.isEmpty()) r.notes else r.notes + (ct("core_asic_uncovered") + missing.take(5).joinToString(ct("core_sep_list")))
         return r.copy(integrity = integrity, problems = r.problems + problems, notes = notes, coversWholeDocument = missing.isEmpty())
-    }
-
-    /** ASiCManifest for [files] (SHA-256), naming [signaturePath] as the signature that covers it. */
-    fun manifest(files: List<Pair<String, ByteArray>>, signaturePath: String): ByteArray = buildString {
-        append("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\"?>")
-        append("<asic:ASiCManifest xmlns:asic=\"$ASIC_NS\" xmlns:ds=\"${XmlDsig.DS}\">")
-        append("<asic:SigReference MimeType=\"application/pkcs7-signature\" URI=\"$signaturePath\"/>")
-        for ((name, data) in files) {
-            append("<asic:DataObjectReference MimeType=\"${mimeOf(name)}\" URI=\"${xmlAttr(java.net.URLEncoder.encode(name, "UTF-8").replace("+", "%20").replace("%2F", "/"))}\">")
-            append("<ds:DigestMethod Algorithm=\"${XmlDsig.SHA256}\"/><ds:DigestValue>" + Base64.getEncoder().encodeToString(DocCrypto.digest("SHA-256", data)) + "</ds:DigestValue>")
-            append("</asic:DataObjectReference>")
-        }
-        append("</asic:ASiCManifest>")
-    }.toByteArray(Charsets.UTF_8)
-
-    private fun xmlAttr(s: String) = s.replace("&", "&amp;").replace("\"", "&quot;").replace("<", "&lt;")
-
-    fun mimeOf(name: String): String = when (name.substringAfterLast('.', "").lowercase()) {
-        "pdf" -> "application/pdf"
-        "xml", "di" -> "application/xml"
-        "json" -> "application/json"
-        "txt" -> "text/plain"
-        "png" -> "image/png"
-        "jpg", "jpeg" -> "image/jpeg"
-        "ofd" -> "application/ofd"
-        else -> "application/octet-stream"
     }
 }
