@@ -583,10 +583,8 @@ class PresentationVerifier(
         return claims
     }
 
-    /** The JWT (or SD-JWT) string of a jwt_vc_json entry: a DCQL array of one, or the string itself; null otherwise. */
     /** The JWT presentations (or bare credentials) of one vp_token entry; empty when it holds anything else. */
     private fun jwtVcEntries(entry: JsonElement?): List<String> {
-        if (didResolver == null) return emptyList()
         val items = (entry as? JsonArray)?.toList() ?: listOfNotNull(entry)
         val tokens = items.map { e -> (e as? JsonPrimitive)?.takeIf { it.isString && it.content.count { c -> c == '.' } >= 2 }?.content?.trim() }
         return if (tokens.isNotEmpty() && tokens.all { it != null }) tokens.filterNotNull() else emptyList()
@@ -613,7 +611,7 @@ class PresentationVerifier(
                 VerificationKey.fromCertificate(chain.first()) to trustRegistry.decide(TrustRole.ISSUER, chain)
             }
             iss.startsWith("did:") -> {
-                val k = didResolver!!.resolveKey(iss, jws.kid?.takeIf { it.startsWith("did:") || it.startsWith("#") }).key
+                val k = jwtDidResolver().resolveKey(iss, jws.kid?.takeIf { it.startsWith("did:") || it.startsWith("#") }).key
                 k to (didTrust.decide(iss, TrustRole.ISSUER) ?: TrustDecision.unknown("issuer identified by a DID that this verifier does not trust"))
             }
             else -> throw IllegalArgumentException("no x5c and the issuer is not a DID")
@@ -625,12 +623,15 @@ class PresentationVerifier(
         return IssuedJwtVc(vc, resolved, iss, trust)
     }
 
+    /** The DID resolver of a JWT credential's DID branches; x5c-secured credentials need none. */
+    private fun jwtDidResolver(): DidResolver = didResolver ?: throw IllegalArgumentException("DID resolution is not available to this verifier")
+
     /** True when the DID [did] names [holderKey]: the same string as [holder], or a did:key or did:jwk of the same key. */
     private suspend fun sameHolder(did: String?, holder: String, holderKey: VerificationKey): Boolean {
         if (did == null) return false
         if (did == holder) return true
         if (!did.startsWith("did:key:") && !did.startsWith("did:jwk:")) return false
-        return runCatching { didResolver!!.resolveKey(did, null).key }.getOrNull() == holderKey
+        return runCatching { jwtDidResolver().resolveKey(did, null).key }.getOrNull() == holderKey
     }
 
     /**
@@ -668,7 +669,7 @@ class PresentationVerifier(
             }
             holderKey = try {
                 val headerKey = outer.jwk?.let { VerificationKey.fromJwk(it) }
-                val didKey = did?.let { didResolver!!.resolveKey(it, kid).key }
+                val didKey = did?.let { jwtDidResolver().resolveKey(it, kid).key }
                 if (didKey != null && headerKey != null && didKey != headerKey) return failed("presentation jwk is not a key of $did")
                 didKey ?: headerKey
             } catch (e: Exception) {
@@ -768,14 +769,18 @@ class PresentationVerifier(
         val queries = (session.dcqlQuery["credentials"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
         // Annex C carries no query ids, so each document takes an open query of its docType, preferring one whose
         // claims and values it satisfies; the asked claims are then checked here.
-        val used = mutableSetOf<String>()
+        val filled = mutableSetOf<String>()
         val results = presentations.map { vp ->
             val docType = (vp as? MdocVerifiedPresentation)?.docType
             val disclosed = (vp as? MdocVerifiedPresentation)?.let { mdocDisclosed(it) }
-            val candidates = queries.filter { it.str("format") == "mso_mdoc" && it.obj("meta")?.str("doctype_value") == docType && it.str("id") !in used }
+            // A query with multiple=true may take several documents; any other is filled once. Queries still without
+            // a document come first, so a multiple query never takes the document another query needs.
+            val open = queries.filter { q ->
+                q.str("format") == "mso_mdoc" && q.obj("meta")?.str("doctype_value") == docType && (q.str("id") !in filled || q.bool("multiple") == true)
+            }
+            val candidates = open.filter { it.str("id") !in filled } + open.filter { it.str("id") in filled }
             val query = candidates.firstOrNull { q -> disclosed != null && requestedClaims(q, disclosed).status == CheckStatus.PASS } ?: candidates.firstOrNull()
-            // A query with multiple=true may take several documents; any other is filled once.
-            query?.takeIf { it.bool("multiple") != true }?.str("id")?.let { used += it }
+            query?.str("id")?.let { filled += it }
             val result = evaluate(vp, JsonObject(emptyMap()), session.clientId, now, query?.str("id") ?: docType ?: "?")
             val claimsCheck = when {
                 query == null -> Check("requested claims", CheckStatus.FAIL, "document type $docType was not requested")
