@@ -1,63 +1,46 @@
-package diw.wallet.core.document
+package diw.testservers.xml
 
 import org.w3c.dom.Attr
 import org.w3c.dom.Document
 import org.w3c.dom.Element
 import org.w3c.dom.Node
-import org.xml.sax.InputSource
-import org.xml.sax.XMLReader
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
-import java.io.StringReader
-import java.util.Collections
-import java.util.IdentityHashMap
-import javax.xml.XMLConstants
 import javax.xml.parsers.DocumentBuilderFactory
-import javax.xml.parsers.SAXParserFactory
 
-/** Namespace-aware XML parsing that never loads external DTDs or entities and bounds declared ones (also on Android). */
-internal object XmlParsing {
+/**
+ * The wallet's former JVM XML code, kept as the reference the common parser and canonicalization are compared with:
+ * the JDK DOM parser configured as before (no external DTDs or entities) and canonicalization over that DOM.
+ */
+internal object JdkXmlParsing {
     /**
      * Android's bundled DOM only accepts ASCII names, so a document whose root element or DOCTYPE is Chinese (every
      * official document "函" or exchange form) fails there; Android uses the Xerces factory shipped with the app instead.
      */
-    private fun factory(): DocumentBuilderFactory = xerces("DocumentBuilderFactoryImpl") as DocumentBuilderFactory? ?: DocumentBuilderFactory.newInstance()
-
-    /** The reader of the same parser [factory] gives. */
-    private fun reader(): XMLReader {
-        val f = xerces("SAXParserFactoryImpl") as SAXParserFactory? ?: SAXParserFactory.newInstance()
-        runCatching { f.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true) }
-        f.isNamespaceAware = true
-        val reader = f.newSAXParser().xmlReader
-        for ((feature, value) in features) runCatching { reader.setFeature(feature, value) }
-        return reader
+    private fun factory(): DocumentBuilderFactory {
+        val android = runCatching { Class.forName("android.os.Build") }.isSuccess
+        if (android) runCatching {
+            return Class.forName("org.apache.xerces.jaxp.DocumentBuilderFactoryImpl").getDeclaredConstructor().newInstance() as DocumentBuilderFactory
+        }
+        return DocumentBuilderFactory.newInstance()
     }
-
-    private fun xerces(name: String): Any? {
-        if (runCatching { Class.forName("android.os.Build") }.isFailure) return null
-        return runCatching { Class.forName("org.apache.xerces.jaxp.$name").getDeclaredConstructor().newInstance() }.getOrNull()
-    }
-
-    private val features = listOf(
-        "http://apache.org/xml/features/nonvalidating/load-external-dtd" to false,
-        "http://xml.org/sax/features/external-general-entities" to false,
-        "http://xml.org/sax/features/external-parameter-entities" to false,
-    )
 
     fun parse(bytes: ByteArray): Document {
-        val text = XmlLimits.decode(bytes)
-        XmlLimits.check(text, ::reader)
         val f = factory()
-        runCatching { f.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true) }
         f.isNamespaceAware = true
         f.isExpandEntityReferences = true
         f.isCoalescing = false
-        for ((feature, value) in features) runCatching { f.setFeature(feature, value) }
+        for ((feature, value) in listOf(
+            "http://apache.org/xml/features/nonvalidating/load-external-dtd" to false,
+            "http://xml.org/sax/features/external-general-entities" to false,
+            "http://xml.org/sax/features/external-parameter-entities" to false,
+        )) runCatching { f.setFeature(feature, value) }
         runCatching { f.setAttribute("http://javax.xml.XMLConstants/property/accessExternalDTD", "") }
         runCatching { f.setAttribute("http://javax.xml.XMLConstants/property/accessExternalSchema", "") }
         val builder = f.newDocumentBuilder()
-        builder.setEntityResolver { _, _ -> InputSource(StringReader("")) }
+        builder.setEntityResolver { _, _ -> org.xml.sax.InputSource(ByteArrayInputStream(ByteArray(0))) }
         builder.setErrorHandler(null)
-        return builder.parse(InputSource(StringReader(text)))
+        return builder.parse(ByteArrayInputStream(bytes))
     }
 
     fun children(e: Node): List<Element> {
@@ -92,37 +75,6 @@ internal object XmlParsing {
 
     fun text(e: Element?): String? = e?.textContent?.trim()
 
-    /**
-     * The text nodes of [doc] that are only layout: the text of an element that is nothing but whitespace with a line
-     * break in it, as written between tags by a program that indents a file it saves. An element with any other text
-     * of its own, a CDATA section or an entity reference is content and keeps every character, as does whitespace on
-     * one line and anything under xml:space="preserve".
-     */
-    fun layoutText(doc: Document): List<Node> {
-        val out = ArrayList<Node>()
-        fun walk(e: Element, preserved: Boolean) {
-            val preserve = when (e.getAttributeNS(XMLConstants.XML_NS_URI, "space")) {
-                "preserve" -> true
-                "default" -> false
-                else -> preserved
-            }
-            val own = ArrayList<Node>()
-            var content = false
-            var c = e.firstChild
-            while (c != null) {
-                when (c.nodeType) {
-                    Node.TEXT_NODE -> own.add(c)
-                    Node.CDATA_SECTION_NODE, Node.ENTITY_REFERENCE_NODE -> content = true
-                    Node.ELEMENT_NODE -> walk(c as Element, preserve)
-                }
-                c = c.nextSibling
-            }
-            if (!preserve && !content && own.all { t -> t.nodeValue.all { it in " \t\r\n" } } && own.any { '\n' in it.nodeValue }) out.addAll(own)
-        }
-        doc.documentElement?.let { walk(it, false) }
-        return out
-    }
-
     /** The element whose ID-like attribute (Id, ID, id, xml:id, wsu:Id) equals [id]. */
     fun byId(doc: Document, id: String): Element? {
         var found: Element? = null
@@ -146,9 +98,9 @@ internal object XmlParsing {
 /**
  * XML canonicalization over a DOM: Canonical XML 1.0 and 1.1 (with and without comments) and Exclusive XML
  * Canonicalization 1.0. The input is a whole document or an element (document subset of that element's subtree);
- * [exclude] removes nodes (the enveloped signature, every signature for an XPath Filter 2.0 subtract, or layout text).
+ * [exclude] removes elements (the enveloped signature, or every signature for an XPath Filter 2.0 subtract).
  */
-internal object XmlC14n {
+internal object JdkXmlC14n {
     const val C14N = "http://www.w3.org/TR/2001/REC-xml-c14n-20010315"
     const val C14N_COMMENTS = "http://www.w3.org/TR/2001/REC-xml-c14n-20010315#WithComments"
     const val C14N11 = "http://www.w3.org/2006/12/xml-c14n11"
@@ -166,7 +118,7 @@ internal object XmlC14n {
             comments = algorithm.endsWith("#WithComments") || algorithm == EXC_COMMENTS,
             exclusive = algorithm == EXC || algorithm == EXC_COMMENTS,
             c11 = algorithm == C14N11 || algorithm == C14N11_COMMENTS,
-            exclude = Collections.newSetFromMap(IdentityHashMap<Node, Boolean>()).apply { addAll(exclude) },
+            exclude = exclude,
             inclusivePrefixes = inclusivePrefixes,
         )
         when (node) {
@@ -181,8 +133,7 @@ internal object XmlC14n {
         val comments: Boolean,
         val exclusive: Boolean,
         val c11: Boolean,
-        /** By identity. */
-        val exclude: Set<Node>,
+        val exclude: Collection<Node>,
         val inclusivePrefixes: Set<String>,
     ) {
         val out = ByteArrayOutputStream()
@@ -194,7 +145,7 @@ internal object XmlC14n {
             var c = doc.firstChild
             while (c != null) {
                 when (c.nodeType) {
-                    Node.ELEMENT_NODE -> { if (c !in exclude) element(c as Element, emptyMap(), true); seenRoot = true }
+                    Node.ELEMENT_NODE -> { if (exclude.none { it === c }) element(c as Element, emptyMap(), true); seenRoot = true }
                     Node.PROCESSING_INSTRUCTION_NODE -> { if (seenRoot) write("\n"); pi(c); if (!seenRoot) write("\n") }
                     Node.COMMENT_NODE -> if (comments) { if (seenRoot) write("\n"); comment(c); if (!seenRoot) write("\n") }
                 }
@@ -290,7 +241,7 @@ internal object XmlC14n {
         }
 
         fun node(n: Node, rendered: Map<String, String>) {
-            if (n in exclude) return
+            if (exclude.any { it === n }) return
             when (n.nodeType) {
                 Node.ELEMENT_NODE -> element(n as Element, rendered, false)
                 Node.TEXT_NODE, Node.CDATA_SECTION_NODE -> write(textEscape(n.nodeValue))

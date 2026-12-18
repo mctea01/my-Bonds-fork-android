@@ -40,8 +40,8 @@ Kotlin 程式編成靜態 framework `DiwShared`，由 Xcode 的建置步驟呼�
 
 | 功能 | 原因 | 移植方向 |
 |---|---|---|
-| XML、OFD、ASiC、OpenPGP、C2PA 的簽章檢查；所有簽署（PAdES、CAdES、XAdES、ASiC、OFD、.si）、PKCS#12；中國 GM/T 0010 SignedData | JVM 版用 Bouncy Castle 與 Java XML 簽章 | 依第 6 節順序改寫（PDF、CMS、時戳檢查已改用共用程式） |
-| AATL、EUTL 下載 | 需要 XML 簽章驗證 | 同上 |
+| OFD、ASiC、OpenPGP、C2PA 的簽章檢查；PAdES、CAdES、ASiC、OFD 簽署與 XAdES B-LT／B-LTA、PKCS#12；中國 GM/T 0010 SignedData | JVM 版用 Bouncy Castle | 依第 6 節順序改寫（PDF、CMS、時戳與 XML 簽章檢查、XAdES B-B／B-T 與公文簽核點簽署已改用共用程式） |
+| AATL、EUTL 下載 | XML 簽章驗證已是共用程式，下載與 AATL 的 PDF 簽章仍在 JVM 版 | 把 `TrustListLoader` 搬到共用程式 |
 | bbs-2023 | 原生 BBS（JSON-LD 已改為共用程式，RDFC 的 Data Integrity 在 iOS 可用） | iOS 原生程式庫 |
 | OpenPGP | bcpg | 純 Kotlin 封包已部分存在 |
 | 零知識證明（zkPDF、zkTLS、年齡證明、zkPassport 證明、Longfellow） | 原生程式庫尚未建 iOS 版 | `native/` 加 `aarch64-apple-ios` 目標與 Kotlin/Native cinterop |
@@ -74,7 +74,7 @@ Kotlin 程式編成靜態 framework `DiwShared`，由 Xcode 的建置步驟呼�
 | 0 | TIFF、JBIG2 解碼與 PNG 輸出（`TiffDecoder`、`Jbig2`、`ImageConversion`，壓縮經 `Inflate`、`PlatformCrypto.deflate`） | 已搬到 commonMain |
 | 1 | CMS 簽章、RFC 3161 時戳、OCSP／CRL 驗證 | 完成：`core/.../pki`（BER、`Signatures`、`Cert`、`CmsSignedData`、`TimeStampToken`、`OcspResponse`、`Crl`）與 `document/PkiCore`、`CmsCore`、`SignedFileInspection`；JVM 的 `CmsChecks`、`PkiSupport` 只剩轉接，PDF、.p7s／.p7m、時戳檔與 CAdES 封存時戳在所有平台走同一份程式 |
 | 2 | JSON-LD 1.1 expand／compact／toRdf | 完成：`core/.../w3c/ld` 的 `LdContext`、`LdExpansion`、`LdCompaction`、`LdToRdf`、`LdIri`，取代 Titanium JSON-LD 與 Jakarta JSON（只留在測試做比對） |
-| 3 | XML 正規化與 XMLDSig 驗證（XAdES、AATL／EUTL） | 未做 |
+| 3 | XML 解析、正規化與 XMLDSig 驗證（XAdES、AATL／EUTL） | 完成：`document/xml/XmlParser`（自寫，所有平台）、`XmlC14n`、`XmlDsig`（驗章與 XAdES B-B 到 B-LTA 簽署）、`ApprovalSignatures`（公文簽核點）與 `XmlTree` 都是共用程式；Android 不再帶 Xerces，iOS 不再用 NSXMLParser；iOS 可檢查 XML 簽章、簽 XAdES B-B／B-T 與公文簽核點 |
 | 4 | Brotli 解碼 | 完成：`core/.../util/brotli`（google/brotli 官方 Kotlin 解碼器改為共用程式），C2PA 的 brob 與外部資料的 `br` 內容編碼改用它，取代 org.brotli:dec（只留在測試做比對） |
 | 5 | 簽署端（CAdES、PAdES、XAdES） | 未做 |
 | 6 | OpenPGP | 未做 |
@@ -85,6 +85,8 @@ Kotlin 程式編成靜態 framework `DiwShared`，由 Xcode 的建置步驟呼�
 第 2 項通過 W3C JSON-LD 1.1 測試集的 expand、compact、toRdf 全部適用案例（1,081 項；未跑的是 JSON-LD 1.0 專屬、HTML 輸入與廣義 RDF），`JsonLdSuiteTest` 在環境變數 `DIW_JSONLD_SUITE` 指向 w3c/json-ld-api 的 tests 資料夾時執行；`PortableJsonLdTest` 每次以 Titanium 比對測試資料裡的 JSON-LD 文件（展開、壓縮、RDFC-1.0 正規化 N-Quads 與安全模式的拒絕都一致）。語言標籤比照 jsonld.js 與 Titanium 轉小寫，簽署的 RDF 才會與發證端一致。
 
 第 4 項的 `PortableBrotliTest` 以 org.brotli:dec 比對 google/brotli 的測試串流（35 個，含靜態字典與轉換）、逐位元組截斷與隨機翻轉位元的損壞串流（兩邊同樣成功或失敗，唯一差異是新解碼器依 RFC 7932 第 3.4 節拒絕超出字母表的簡單前綴碼符號）與錢包自己的編碼器輸出；環境變數 `DIW_BROTLI_TESTDATA` 指向 google/brotli 的 tests/testdata 時另外比對全部原檔。
+
+第 3 項的 `PortableXmlTest` 以舊的 JDK DOM 與正規化比對：內嵌的邊界案例（C14N 規格範例、實體、預設屬性、命名空間、UTF-16、billion laughs）、測試資料的 XML 與 OFD 內的 XML，每份文件比對六種正規化與每個元素子樹的結果；環境變數 `DIW_XMLTS` 指向 W3C XML 測試集（xmlconf）時，2,021 個檔案的接受與拒絕、正規化結果都與 JDK 相同。刻意不同的只有 XML 1.0 第五版的名稱字元與 1.x 版本號（JDK 依第四版）、XML 1.1 文件（當 1.0 讀），以及實體值裡 `&#13;` 保留為 CR（測試集的預期輸出如此，JDK 轉成 LF）。既有的 XAdES、公文、OFD、信任清單、C2PA 測試（165 項）全數通過。
 
 Kotlin/Native 直接以 cinterop 使用 C 與 Objective-C（結構、指標、回呼；靜態程式庫連進執行檔），C++ 要包 `extern "C"`，Swift 要經 `@objc`；回呼不能捕捉閉包（用 `StableRef`），記憶體以 `memScoped` 管理。
 

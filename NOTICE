@@ -73,9 +73,6 @@ libraries and third-party/components.json (see third-party/README.md).
   License 2.0
 - Compottie and keight (io.github.alexzhirkevich) - MIT License
 - JJ2000 (edu.ucar:jj2000, JPEG 2000 decoding) - JJ2000 License
-- Apache Xerces2 (xercesImpl) and a subset of xml-apis (W3C DOM and StAX
-  interface classes Android lacks) - Apache License 2.0; xml-apis also
-  carries the W3C Software License and SAX public domain notices
 - Tesseract4Android (Tesseract OCR 5 for Android) - Apache License 2.0;
   with Leptonica - BSD 2-Clause, libjpeg-turbo - IJG and BSD 3-Clause, libpng -
   libpng License; tessdata_fast eng.traineddata (app/src/androidMain/assets/

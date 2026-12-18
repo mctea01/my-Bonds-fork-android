@@ -370,4 +370,17 @@ class PortablePkiTest {
         assertEquals(CMSObjectIdentifiers.signedData.id, CmsSignedData.SIGNED_DATA)
         assertEquals(org.bouncycastle.asn1.pkcs.PKCSObjectIdentifiers.id_ct_TSTInfo.id, CmsSignedData.TST_INFO)
     }
+    @Test
+    fun zeroPaddedContentsKeepOnlyTheFirstObject() {
+        // adbe.x509.rsa_sha1 keeps the signature in a DER OCTET STRING, CMS in a SEQUENCE; both are padded with zeros.
+        val signature = ByteArray(300) { (it * 7 + 1).toByte() }
+        val octets = org.bouncycastle.asn1.DEROctetString(signature).encoded
+        val sequence = org.bouncycastle.asn1.DERSequence(org.bouncycastle.asn1.DEROctetString(signature)).encoded
+        for (der in listOf(octets, sequence)) {
+            val padded = der + ByteArray(512)
+            kotlin.test.assertContentEquals(der, diw.wallet.core.document.SignedFileInspection.trimDer(padded))
+        }
+        val parsed = diw.wallet.core.x509.Der.parse(diw.wallet.core.document.SignedFileInspection.trimDer(octets + ByteArray(64)))
+        kotlin.test.assertContentEquals(signature, parsed.content)
+    }
 }
