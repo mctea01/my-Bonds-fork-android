@@ -170,7 +170,7 @@ OpenID4VP（2026-11-06）：查驗方在 DCQL 的 `claims` 列出要的欄位與
 
 ### 5.3 OpenAC 年齡證明（Bonds 相容）
 
-完全沿用 Bonds 的格式【確認：Bonds-iOS `backupTW/Presentation/AgePredicateProof.swift`、`docs/zkp-web-verification-2026-09-04.md`】：
+2026-12-18 起預設電路為 zkID 6.0.0（`openac-age-v2`，修正上游的電路安全問題），Bonds 的 zkID 5.0.0（`openac-age-v1`）改為可選下載。兩版的輸入與公開訊號相同，但證明不互通。版本協商是本錢包的延伸，Bonds 忽略未知鍵：本錢包的請求加 `z`（可接受的最新證明包版本，目前 2），沒有 `z` 時只接受 1；證明包 `version` 1 為 v1、2 為 v2，查驗端依它選驗證金鑰。Bonds 會拒絕 `version` 2，所以回應 Bonds 的請求一定用 v1。其餘完全沿用 Bonds 的格式【確認：Bonds-iOS `backupTW/Presentation/AgePredicateProof.swift`、`docs/zkp-web-verification-2026-09-04.md`】：
 
 - 請求 QR：`{"a":<最低年齡>,"b":"<UUID>","c":"<nonce>","d":"<cutoff YYYY-MM-DD>","p":"<用途>","s":"g"|"s","t":<秒>,"u":"<回應網址，可省略>","v":1}`。`s=g` 為政府皮夾卡片，`s=s` 為自發卡。
 - 證明包：`AgePredicateProofPackage` v1（JSON、鍵排序、日期為毫秒），欄位 `version`、`requestNonce`、`credentialSource`、`claimName`、`claimFormat`（2 為 ISO，3 為民國 YYYMMDD）、`cutoffDate`、`minimumAge`、`issuerDID`、`prepareProof`、`showProof`、`prepareMilliseconds`、`showMilliseconds`、`createdAt`。單一證明上限 2,000,000 bytes。
@@ -232,9 +232,10 @@ zkPDF 的完整洩漏分析見 p4-circuits.md 第 3.9 節。同意畫面要以�
 
 | 資產 | 角色 | 下載 | 安裝後 | 來源 |
 |---|---|---|---|---|
-| OpenAC `jwt_2k.r1cs`、`show.r1cs`、prepare／show proving key | 持有端 | 約 53 MB | 約 815 MB | Bonds `openac-age-v1`【確認】 |
-| OpenAC `jwt_2k`、`show` 見證計算圖 | 持有端 | 約 30 MB | 約 94 MB | 本專案 `openac-age-graph-v1`（WP7） |
-| OpenAC prepare／show verifying key | 兩端（持有端自驗） | 約 24 MB | 約 437 MB | 同上【確認】 |
+| OpenAC v2 `jwt_2k.r1cs`、`show.r1cs`、prepare／show proving key | 持有端 | 約 57 MB | 約 894 MB | 本專案 `openac-age-v2`（zkID 6.0.0）【確認】 |
+| OpenAC v2 `jwt_2k`、`show` 見證計算圖 | 持有端 | 約 32 MB | 約 101 MB | 同上 |
+| OpenAC v2 prepare／show verifying key | 兩端（持有端自驗） | 約 26 MB | 約 476 MB | 同上 |
+| OpenAC v1 的同一組 8 個檔案（可選，回應 Bonds 請求用） | 兩端 | 約 107 MB | 約 1.35 GB | Bonds `openac-age-v1` 與本專案 `openac-age-graph-v1`【確認】 |
 | zkPDF ACIR 與驗證金鑰 | 兩端 | 數 MB【推論】 | 數 MB | 本專案建置，隨 App 或 release 發布 |
 | UltraHonk 的 BN254 SRS（Aztec 公開儀式） | 持有端 | 依電路大小，2^22 點約 256 MB【推論】 | 同左 | Aztec 公開檔案，SHA-256 釘選 |
 | Longfellow 電路 | 兩端 | 約 1 MB | 同左 | Multipaz 內建【確認】 |

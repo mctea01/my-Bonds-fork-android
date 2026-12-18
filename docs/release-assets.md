@@ -17,8 +17,9 @@
 | `nightly` | 每次推到 main 的 App 建置，另附一份 `zk-templates.jwt` | `github-actions-ci.yml` | `ZkTemplatePack.RELEASE_URL` | 自動 |
 | `zkpdf-v1-bb6` | zkPDF 電路：10 個 ACIR、10 個驗證金鑰、CRS 前段（共 22 個 gzip 與 `SHA256SUMS`） | `ZK assets`（target `zkpdf`），從 `native/circuits` 以釘選的 nargo 1.0.0-rc.3、bb 6.0.0 建置 | `native/assets.json`（`NOIR_ULTRAHONK`）、`native/circuits/VERSIONS` | 電路或工具鏈改變時（同時換 tag） |
 | `zkpassport-facematch-v1` | 本專案的 78 個人臉比對金鑰證明電路與 `SHA256SUMS` | `ZK assets`（target `facematch`），從 `native/circuits-zkpassport` 以 nargo 1.0.0、bb 6.0.0 建置，金鑰雜湊須與 `circuits.json` 相同 | `ZkPassportRegistry.PROJECT_CIRCUITS`、`native/circuits-zkpassport/circuits.json` | 電路或工具鏈改變時（同時換 tag） |
-| `openac-age-v1` | 年齡證明（OpenAC）的 R1CS、Spartan2 金鑰與見證計算圖的鏡像（8 個檔案與 `SHA256SUMS`） | `ZK assets`（target `openac`），Bonds 的檔案從第一個來源下載、見證計算圖在同一次執行中建置，全部以 `assets.json` 核對後上傳 | `native/assets.json`（`OPENAC_SPARTAN2`）的第二個網址，第一個來源無法下載時才用 | 上游換版或新增檔案時 |
-| `openac-age-graph-v1` | 年齡證明的見證計算圖 `jwt_2k.graph.gz`、`show.graph.gz` 與 `SHA256SUMS` | `ZK assets`（target `openac`），以 `native/openac-age/build-graphs.sh --graph-sources` 從釘選的原始碼建置，位元組須與 `VERSIONS.json` 相同 | `native/assets.json` 的第一個網址 | 電路改變時 |
+| `openac-age-v2` | 年齡證明（OpenAC）的預設版本：zkID 6.0.0 的 R1CS、Spartan2 金鑰與見證計算圖（8 個檔案與 `SHA256SUMS`） | `ZK assets`（target `openac`），以 `native/openac-age/build-assets.sh` 從釘選的原始碼建置（circom 2.2.3），每個檔案須與 `native/openac-age/VERSIONS.json` 及 `assets.json` 相同 | `native/assets.json`（群組 `openac-age-v2`，編號以 `age-v2.` 開頭）、`native/openac-age/VERSIONS.json` | 電路或工具鏈改變時（同時換 tag） |
+| `openac-age-v1` | 可選的 Bonds 相容版本（zkID 5.0.0）的鏡像：Bonds 的 R1CS 與金鑰，加上 `openac-age-graph-v1` 的見證計算圖（8 個檔案與 `SHA256SUMS`） | `ZK assets`（target `openac-v1`），不建置，從第一個來源下載並以 `assets.json` 核對後上傳 | `native/assets.json`（群組 `openac-age-v1`）的第二個網址，第一個來源無法下載時才用 | 上游換版或新增檔案時 |
+| `openac-age-graph-v1` | Bonds 相容版本的見證計算圖 `jwt_2k.graph.gz`、`show.graph.gz` 與 `SHA256SUMS` | 已凍結；2026-12-17 由當時的 `ZK assets`（target `openac`）從 zkID 5.0.0 建置，位元組與 `native/openac-age-v1/VERSIONS.json` 相同 | `native/assets.json` 的第一個網址 | 不再重建 |
 
 已停用：`zkpdf-v1`（bb 2.1.9 時期的 zkPDF 電路）。P4 在 2026-11-06 合併進 main 時已改用 bb 6.0.0，main 的任何版本都不讀它，可以刪除。
 
@@ -39,7 +40,10 @@
 
 - `zkpdf`：建置並核對 zkPDF 電路，發佈到 `zkpdf-v1-bb6`。
 - `facematch`：建置並核對人臉比對電路，發佈到 `zkpassport-facematch-v1`（約 2 到 4 小時）。
-- `openac`：建置年齡證明的 2 個見證計算圖並發佈到 `openac-age-graph-v1`，再把全部 8 個檔案鏡像到 `openac-age-v1`。檔案授權為 MIT（zkID 電路）與 GPL-3.0-or-later（編進電路的 circomlib 2.0.5），Release 說明寫明原始碼位置，與 NOTICE 一致。
+- `openac`：從原始碼建置年齡證明預設版本的全部 8 個檔案（2 個 R1CS、4 個金鑰、2 個見證計算圖），核對後發佈到 `openac-age-v2`。App 下載年齡證明檔案前必須先執行一次。
+- `openac-v1`：把可選 Bonds 相容版本的 8 個檔案鏡像到 `openac-age-v1`，不建置。
+
+年齡證明檔案的授權為 MIT（zkID 電路）與 GPL-3.0-or-later（編進電路的 circomlib 2.0.5），Release 說明寫明原始碼位置，與 NOTICE 一致。兩個版本的證明不能互相驗證：本錢包的請求帶 `z: 2`，持有端用 v2 回應、套件 `version` 為 2；Bonds 的請求沒有 `z`，持有端改用 v1（需先在零知識設定下載 Bonds 相容檔案）。
 
 它取代原本分開的 `zkPDF assets`（`zkpdf-assets.yml`）與 `zkPassport FaceMatch assets`（`zkpassport-facematch-assets.yml`），兩者的建置與核對步驟原封不動搬入。workflow 檔只能由 repo 管理員提交，草稿與貼上步驟見 PR 說明。
 

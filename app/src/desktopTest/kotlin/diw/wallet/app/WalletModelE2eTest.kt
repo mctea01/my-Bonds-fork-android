@@ -496,11 +496,12 @@ class WalletModelE2eTest {
         screen("08g-settings-security", Screen.SettingsPage(diw.wallet.app.SettingsSection.SECURITY))
         screen("08h-zk-settings", Screen.SettingsPage(diw.wallet.app.SettingsSection.ZK))
         screen("08h2-zk-hosts", Screen.ZkSettings(diw.wallet.app.ui.ZkPart.HOSTS), height = 1900)
+        screen("08h3-zk-assets", Screen.ZkSettings(diw.wallet.app.ui.ZkPart.ASSETS), height = 1900)
         screen("08j-settings-general", Screen.SettingsPage(diw.wallet.app.SettingsSection.GENERAL), height = 1400)
         shot("08i-zk-choice") {
             val readiness = ZkReadiness(
                 ZkProofKind.AGE, true, "可用記憶體偏低，仍可嘗試產生，或改用電腦版",
-                m.zk.catalog.filter { it.backend == diw.wallet.core.zk.ZkBackend.OPENAC_SPARTAN2 && "prover" in it.role },
+                m.zk.catalog.filter { it.id in m.zk.ageAssets(diw.wallet.core.zk.OpenAcProfile.DEFAULT) },
                 diw.wallet.core.zk.ZkPlatformInfo("arm64-v8a", 6144, 1500, 20000, false),
             )
             androidx.compose.material3.MaterialTheme {
@@ -2017,12 +2018,24 @@ class WalletModelE2eTest {
         }
         val (verifier, _) = newWallet()
         val (holder, _) = newWallet()
+        // With only the Bonds keys the request asks for no zkID 6.0.0 proof (no z), so it can check what it gets.
+        val bondsOnly = object : diw.wallet.core.zk.OpenAcAgeVerifier by engine {
+            override val maxPackageVersion = 1
+        }
+        verifier.taiwan.ageVerifier.engines = { diw.wallet.core.zk.ZkResult.Ok(bondsOnly) }
+        verifier.taiwan.ageVerifier.startNearby(20, BondsCredentialSource.SELF_ISSUED, "年齡確認")
+        val old = assertIs<OfflineUi.AgeVerifierWaiting>(withTimeout(30.seconds) {
+            verifier.taiwan.offline.first { it is OfflineUi.AgeVerifierWaiting || it is OfflineUi.Failed }
+        }).request
+        assertEquals(1, old.maxPackageVersion)
+        assertTrue("\"z\"" !in old.encode())
         verifier.taiwan.ageVerifier.engines = { diw.wallet.core.zk.ZkResult.Ok(engine) }
         verifier.taiwan.ageVerifier.startNearby(20, BondsCredentialSource.SELF_ISSUED, "年齡確認")
         val waiting = assertIs<OfflineUi.AgeVerifierWaiting>(withTimeout(30.seconds) {
-            verifier.taiwan.offline.first { it is OfflineUi.AgeVerifierWaiting || it is OfflineUi.Failed }
+            verifier.taiwan.offline.first { it is OfflineUi.AgeVerifierWaiting && it.request != old || it is OfflineUi.Failed }
         })
         val request = waiting.request
+        assertEquals(2, request.maxPackageVersion)
         assertTrue(request.nearby && request.responseUrl == null)
         assertTrue("\"u\"" !in request.encode() && request.linkServiceId == request.requestId, "Bonds' two-device request")
 
