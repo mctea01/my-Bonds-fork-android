@@ -1,6 +1,6 @@
 # 專案現況
 
-最後更新：2026-12-18（以純 Kotlin 取代 JVM 元件第一步：CMS 簽章、RFC 3161 時戳、OCSP／CRL 驗證與 PDF、.p7s／.p7m、時戳檔檢查改為 commonMain 的共用程式（`core/.../pki`、`PkiCore`、`CmsCore`、`SignedFileInspection`），Android、電腦版與 iOS 走同一份；TIFF、JBIG2 與 PNG 輸出也搬到共用程式；同日修正 iOS 的影像辨識與 PDF 預覽旋轉，iOS 的 http 時戳、OCSP、CRL 與 AIA 下載改走 socket 避開 ATS；前一日：iOS 版（P6）第一階段，見 `docs/design/p6-ios.md`；彙整身分憑證，任何文件都可當基礎與來源、每欄標示來源）。變更細節看 git 紀錄與各列備註。
+最後更新：2026-12-18（以純 Kotlin 取代 JVM 元件第一步：CMS 簽章、RFC 3161 時戳、OCSP／CRL 驗證與 PDF、.p7s／.p7m、時戳檔檢查改為 commonMain 的共用程式（`core/.../pki`、`PkiCore`、`CmsCore`、`SignedFileInspection`），Android、電腦版與 iOS 走同一份；TIFF、JBIG2 與 PNG 輸出也搬到共用程式；JSON-LD 1.1 處理器也改為共用的純 Kotlin（通過 W3C 測試集，取代 Titanium），iOS 可檢查 RDFC 的 Data Integrity；同日修正 iOS 的影像辨識與 PDF 預覽旋轉，iOS 的 http 時戳、OCSP、CRL 與 AIA 下載改走 socket 避開 ATS，連結系統 SQLite，ZIP 中文檔名比照 JVM 選字；前一日：iOS 版（P6）第一階段，見 `docs/design/p6-ios.md`；彙整身分憑證，任何文件都可當基礎與來源、每欄標示來源）。變更細節看 git 紀錄與各列備註。
 
 這一頁是專案狀態的唯一來源：各階段、各功能目前做到哪裡、還缺什麼、哪些等實機驗證。其他文件不再各自寫「目前狀態」，需要時連到這裡。
 
@@ -24,7 +24,7 @@
 | P3 | 文件、簽章、時戳、衍生憑證、電子公文、取件入口 | 完成（PR #8、#9、#11） | [p3-acceptance.md](acceptance/p3-acceptance.md)、[p1-p3-followup-2026-10-16.md](acceptance/p1-p3-followup-2026-10-16.md) |
 | P4 | 零知識證明：zkPDF、zkTLS、年齡證明、mdoc ZK | 完成（PR #12，2026-11-06） | [p4-zkp.md](design/p4-zkp.md)、[p4-work-packages.md](design/p4-work-packages.md) |
 | P5 | 驗證者透明與主動驗證（查驗方身分、代表關係、線上與近距離查驗） | 完成（PR #152）；實機驗收見第 5 節 | [p5-verifier.md](design/p5-verifier.md) |
-| P6 | iOS | 第一階段進行中：core 與 App 的 Kotlin 程式可編譯為 iOS，標準核心（OpenID4VCI、OpenID4VP、SD-JWT VC、mdoc、W3C JWT VC、狀態清單、信任評定）與文件保存可用；PDF、CMS（.p7s／.p7m）與時戳檔的簽章檢查以共用的純 Kotlin 程式支援（與 Android、電腦版同一份）；XML、OFD、ASiC、OpenPGP、C2PA 的簽章檢查、所有簽署、JSON-LD、零知識證明、NFC、藍牙與區網、相機掃描尚未支援；只經 Linux 編譯，macOS 建置待 iOS workflow，未經 iDroid 或實機驗證 | [p6-ios.md](design/p6-ios.md) |
+| P6 | iOS | 第一階段進行中：core 與 App 的 Kotlin 程式可編譯為 iOS，標準核心（OpenID4VCI、OpenID4VP、SD-JWT VC、mdoc、W3C JWT VC、狀態清單、信任評定）與文件保存可用；PDF、CMS（.p7s／.p7m）與時戳檔的簽章檢查及 JSON-LD（RDFC 的 Data Integrity）以共用的純 Kotlin 程式支援（與 Android、電腦版同一份）；XML、OFD、ASiC、OpenPGP、C2PA 的簽章檢查、所有簽署、bbs-2023、零知識證明、NFC、藍牙與區網、相機掃描尚未支援；iOS workflow 已在 macOS 建置（第一次因缺系統 SQLite 連結失敗，已補），未經 iDroid 或實機驗證 | [p6-ios.md](design/p6-ios.md) |
 
 P4 之後合併的工作：
 

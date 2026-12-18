@@ -35,10 +35,6 @@ libraries and third-party/components.json (see third-party/README.md).
   License
 - ZXing core (com.google.zxing:core, QR Code reading from images) - Apache
   License 2.0
-- Titanium JSON-LD (com.apicatalog:titanium-json-ld-jre8) - Apache License 2.0
-- Eclipse Parsson / Glassfish Jakarta JSON Processing
-  (org.glassfish:jakarta.json) - Eclipse Public License 2.0 (used under
-  EPL-2.0; also offered under GPL 2.0 with the Classpath Exception)
 - JNA (net.java.dev.jna:jna) - Apache License 2.0 or LGPL 2.1 or later
 - Google Tink (com.google.crypto.tink) - Apache License 2.0
 - Guava, failureaccess and listenablefuture; Gson - Apache License 2.0
@@ -326,6 +322,16 @@ Linux runtime linked by Zig
 - Ktor server (core, Netty engine, WebSockets, test host) and Netty (test
   servers, tools/zk-prover-server and tests) - Apache License 2.0
 - SLF4J Simple (test servers and tools) - MIT License
+- Titanium JSON-LD (com.apicatalog:titanium-json-ld-jre8) and Glassfish
+  Jakarta JSON Processing (org.glassfish:jakarta.json), cross-checking the
+  wallet's own JSON-LD processor in tests - Apache License 2.0 and Eclipse
+  Public License 2.0. The wallet's processor (core/.../w3c/ld) follows the
+  JSON-LD 1.1 API algorithms; its term selection and compaction details were
+  adapted from Titanium JSON-LD, Copyright 2020 the original author or
+  authors, Apache License 2.0.
+- W3C JSON-LD 1.1 test suite (w3c/json-ld-api, fetched only when running
+  JsonLdSuiteTest locally; not in this repository) - W3C test suite license
+  (3-clause BSD)
 - EU DSS (tools/dss-check, downloaded at build time) - GNU LGPL 2.1
 - Rust toolchain, cargo-ndk - Apache License 2.0 or MIT
 - Circom 2.2.3 - GNU GPL 3.0
