@@ -8,6 +8,10 @@ import diw.wallet.app.PinOrPlatformUnlock
 import diw.wallet.app.PlatformServices
 import diw.wallet.app.decodeImageBytes
 import diw.wallet.app.softwareBackend
+import diw.wallet.core.document.sign.KtorSignedDataHttp
+import diw.wallet.core.document.sign.SignedDataHttp
+import diw.wallet.core.document.sign.SignedDataRoutes
+import diw.wallet.core.document.sign.SocketCleartextHttp
 import diw.wallet.core.storage.EncryptedStorage
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.darwin.Darwin
@@ -119,6 +123,13 @@ class IosPlatform : PlatformServices {
         PinOrPlatformUnlock(pinPrompt, SecureEnclaveDefaultKeyUnlockDataProvider)
 
     override fun httpClient(): HttpClient = HttpClient(Darwin) { followRedirects = false }
+
+    /**
+     * App Transport Security refuses http in NSURLSession, but time-stamp authorities (the default DigiCert TSA),
+     * OCSP responders, CRL distribution points and AIA links publish over http with signed replies: those URLs go
+     * through a plain socket client, and every other request stays under ATS.
+     */
+    override fun signedDataHttp(http: HttpClient): SignedDataHttp = SignedDataRoutes(KtorSignedDataHttp(http), SocketCleartextHttp())
 
     /**
      * App Transport Security allows clear text only on the local network (NSAllowsLocalNetworking): IP addresses,

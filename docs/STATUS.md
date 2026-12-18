@@ -1,6 +1,6 @@
 # 專案現況
 
-最後更新：2026-12-18（以純 Kotlin 取代 JVM 元件第一步：CMS 簽章、RFC 3161 時戳、OCSP／CRL 驗證與 PDF、.p7s／.p7m、時戳檔檢查改為 commonMain 的共用程式（`core/.../pki`、`PkiCore`、`CmsCore`、`SignedFileInspection`），Android、電腦版與 iOS 走同一份；TIFF、JBIG2 與 PNG 輸出也搬到共用程式；同日修正 iOS 的影像辨識與 PDF 預覽旋轉；前一日：iOS 版（P6）第一階段，見 `docs/design/p6-ios.md`）。變更細節看 git 紀錄與各列備註。
+最後更新：2026-12-18（以純 Kotlin 取代 JVM 元件第一步：CMS 簽章、RFC 3161 時戳、OCSP／CRL 驗證與 PDF、.p7s／.p7m、時戳檔檢查改為 commonMain 的共用程式（`core/.../pki`、`PkiCore`、`CmsCore`、`SignedFileInspection`），Android、電腦版與 iOS 走同一份；TIFF、JBIG2 與 PNG 輸出也搬到共用程式；同日修正 iOS 的影像辨識與 PDF 預覽旋轉，iOS 的 http 時戳、OCSP、CRL 與 AIA 下載改走 socket 避開 ATS；前一日：iOS 版（P6）第一階段，見 `docs/design/p6-ios.md`）。變更細節看 git 紀錄與各列備註。
 
 這一頁是專案狀態的唯一來源：各階段、各功能目前做到哪裡、還缺什麼、哪些等實機驗證。其他文件不再各自寫「目前狀態」，需要時連到這裡。
 

@@ -141,6 +141,7 @@ kotlin {
             api(libs.serialization.json)
             api(libs.kotlinx.io)
             api(libs.ktor.client.core)
+            implementation(libs.ktor.network)
         }
         jvmCommonMain.dependencies {
             implementation(libs.bcprov)

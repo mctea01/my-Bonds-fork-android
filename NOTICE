@@ -26,7 +26,8 @@ libraries and third-party/components.json (see third-party/README.md).
 - Kotlin standard library, kotlinx.coroutines, kotlinx.serialization,
   kotlinx-io, kotlinx-datetime, atomicfu - Apache License 2.0
 - Ktor client (core, OkHttp engine on Android, Java engine on desktop, Darwin
-  engine on iOS) - Apache License 2.0
+  engine on iOS) and Ktor network (plain sockets for http time stamp, OCSP
+  and CRL requests on iOS) - Apache License 2.0
 - Compose Multiplatform (JetBrains; runtime, foundation, material3, ui,
   components-resources, navigation, lifecycle, savedstate) and the AndroidX
   libraries it builds on - Apache License 2.0

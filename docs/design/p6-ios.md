@@ -26,7 +26,7 @@ Kotlin 程式編成靜態 framework `DiwShared`，由 Xcode 的建置步驟呼�
 |---|---|
 | 儲存 | Multipaz `IosStorage`（SQLite）放在 Application Support/DIW-MY-WALLET，不備份到 iCloud；值以 `EncryptedStorage` 的 AES-256-GCM 加密，金鑰放鑰匙圈（本機限定、第一次解鎖後可讀）。鑰匙圈拒絕 App 時（沒有 entitlement 的簽章，例如 iDroid）改放同資料夾內有資料保護的金鑰檔，安全性較低 |
 | 憑證金鑰 | Secure Enclave（`SecureEnclaveSecureArea`，需要使用者驗證時用 Face ID、Touch ID 或密碼）；先試建立並刪除一把金鑰，不能用（模擬器、iDroid）時只用 App PIN 軟體金鑰。裝置沒設密碼時新憑證先用軟體金鑰 |
-| HTTP | Ktor Darwin（NSURLSession）；明文 HTTP 只允許區網（`NSAllowsLocalNetworking`） |
+| HTTP | Ktor Darwin（NSURLSession）；明文 HTTP 只允許區網（`NSAllowsLocalNetworking`）。時戳、OCSP、CRL 與 AIA 憑證多半以 http 公布，ATS 會擋，所以 `SignedDataHttp` 的 http 網址交給 `SocketCleartextHttp`（ktor-network 的 socket 上的最小 HTTP/1.1，不經 NSURLSession），https 仍走 Darwin；回應本身有簽章，不需另開 ATS 例外 |
 | 連結 | `Info.plist` 登記與 Android 相同的 URL scheme（`openid-credential-offer`、`openid4vp`、`haip-*`、`diw-wallet` 等），OID4VCI 轉址為 `diw-wallet://oid4vci/callback`；其他 App「以此開啟」或分享的檔案進文件保存 |
 | 檔案 | `UIDocumentPickerViewController` 挑選與匯出、`UIActivityViewController` 分享 |
 | PDF 預覽 | CoreGraphics `CGPDFDocument` |
