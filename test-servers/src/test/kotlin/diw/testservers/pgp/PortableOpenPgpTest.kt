@@ -400,6 +400,33 @@ class PortableOpenPgpTest {
             home.deleteRecursively()
         }
     }
+
+    @Test
+    fun degenerateDsaKeysVerifyNothing() {
+        // With g = 1 or y = 1 (or y = p - 1), r = s = 1 would verify for any data; Bouncy Castle refuses such keys.
+        val params = (KeyPairGenerator.getInstance("DSA").apply { initialize(2048) }.generateKeyPair().public as java.security.interfaces.DSAPublicKey).params
+        fun mpi(v: BigInteger): ByteArray {
+            val raw = v.toByteArray().dropWhile { it == 0.toByte() }.toByteArray().let { if (it.isEmpty()) byteArrayOf(0) else it }
+            val bits = v.bitLength()
+            return byteArrayOf((bits ushr 8).toByte(), bits.toByte()) + raw
+        }
+        val created = byteArrayOf(0x60, 0, 0, 0)
+        // A v4 binary signature (type 0) with a hashed creation time, SHA-256, r = s = 1.
+        val sigBody = byteArrayOf(4, 0, 17, 8, 0, 6, 5, 2) + created + byteArrayOf(0, 0, 0x12, 0x34) + mpi(BigInteger.ONE) + mpi(BigInteger.ONE)
+        val sig = byteArrayOf(0xC2.toByte(), sigBody.size.toByte()) + sigBody
+        val pm1 = params.p - BigInteger.ONE
+        val cases = listOf(BigInteger.ONE to BigInteger.ONE, params.g to BigInteger.ONE, BigInteger.ONE to params.g, params.g to pm1)
+        for ((g, y) in cases) {
+            val key = byteArrayOf(4) + created + byteArrayOf(17) + mpi(params.p) + mpi(params.q) + mpi(g) + mpi(y)
+            for (data in listOf("a".encodeToByteArray(), "another document".encodeToByteArray())) {
+                assertFalse(OpenPgp.verifyDetached(key, data, sig), "g=${g.bitLength()} bits, y=${y.bitLength()} bits")
+            }
+            val bcRefuses = runCatching {
+                org.bouncycastle.crypto.params.DSAPublicKeyParameters(y, org.bouncycastle.crypto.params.DSAParameters(params.p, params.q, g))
+            }.isFailure
+            if (y == BigInteger.ONE || y == pm1) assertTrue(bcRefuses, "Bouncy Castle accepts y")
+        }
+    }
 }
 
 private object DiwHex {

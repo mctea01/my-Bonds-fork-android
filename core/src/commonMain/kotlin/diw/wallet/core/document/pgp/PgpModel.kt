@@ -536,6 +536,14 @@ internal object PgpAlgorithms {
         val g = BigNat.of(params[2])
         val y = BigNat.of(params[3])
         if (r.isZero || s.isZero || r >= q || s >= q || !p.testBit(0) || !q.testBit(0)) return false
+        // The group and the key (FIPS 186-4 4.2, SP 800-89 5.3.1): q divides p - 1, g and y lie in the subgroup of
+        // order q, neither is 1 or p - 1. With g = 1 or y = 1, r = s = 1 would verify for any message.
+        val two = BigNat.ONE + BigNat.ONE
+        val pMinus1 = p - BigNat.ONE
+        if (q.bitLength() < 2 || q >= p || !(pMinus1 % q).isZero) return false
+        if (g < two || g >= pMinus1 || y < two || y >= pMinus1) return false
+        val fp = PrimeField(p)
+        if (fp.pow(g, q) != BigNat.ONE || fp.pow(y, q) != BigNat.ONE) return false
         val qBits = q.bitLength()
         val hBytes = hash.copyOfRange(0, minOf(hash.size, (qBits + 7) / 8))
         var z = BigNat.of(hBytes)
@@ -545,7 +553,6 @@ internal object PgpAlgorithms {
         val w = fq.inv(s)
         val u1 = fq.mul(z % q, w)
         val u2 = fq.mul(r, w)
-        val fp = PrimeField(p)
         val v = fp.mul(fp.pow(g, u1), fp.pow(y, u2)) % q
         return v == r
     }
