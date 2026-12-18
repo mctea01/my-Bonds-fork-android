@@ -39,8 +39,10 @@ object Zlib {
     /**
      * Decompresses one stream of [framing] that starts at [offset]; at most [limit] bytes, otherwise
      * IllegalArgumentException. [consumed] is the number of input bytes the stream used (data after it is left).
+     * [lenient] returns what decoded so far instead of failing on truncated or invalid input and stops (without
+     * failing) once more than [limit] bytes came out.
      */
-    fun inflate(input: ByteArray, framing: Int, limit: Long, offset: Int = 0): Inflated = memScoped {
+    fun inflate(input: ByteArray, framing: Int, limit: Long, offset: Int = 0, lenient: Boolean = false): Inflated = memScoped {
         val strm = alloc<z_stream>()
         check(inflateInit2_(strm.ptr, framing, zlibVersion(), sizeOf<z_stream>().toInt()) == Z_OK) { "inflateInit2 failed" }
         val out = ArrayList<ByteArray>()
@@ -59,14 +61,17 @@ object Zlib {
                         val produced = chunk.size - strm.avail_out.toInt()
                         if (produced > 0) {
                             total += produced
-                            if (total > limit) throw IllegalArgumentException("Decompressed data exceeds $limit bytes")
                             out.add(chunk.copyOf(produced))
+                            if (total > limit) {
+                                if (lenient) break
+                                throw IllegalArgumentException("Decompressed data exceeds $limit bytes")
+                            }
                         }
                         when (rc) {
                             Z_STREAM_END -> break
                             Z_OK -> continue
-                            Z_BUF_ERROR -> if (strm.avail_in == 0u) throw IllegalArgumentException("compressed data truncated") else continue
-                            else -> throw IllegalArgumentException("compressed data invalid ($rc)")
+                            Z_BUF_ERROR -> if (strm.avail_in != 0u) continue else if (lenient) break else throw IllegalArgumentException("compressed data truncated")
+                            else -> if (lenient) break else throw IllegalArgumentException("compressed data invalid ($rc)")
                         }
                     }
                 }

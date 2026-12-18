@@ -1,10 +1,8 @@
 package diw.wallet.core.document.image
 
-import java.io.ByteArrayOutputStream
-import java.io.DataOutputStream
-import java.util.zip.CRC32
-import java.util.zip.Deflater
-import java.util.zip.DeflaterOutputStream
+import diw.wallet.core.document.c2pa.C2paCrc
+import diw.wallet.core.jose.PlatformCrypto
+import diw.wallet.core.util.ByteSink
 
 /**
  * Images the platform decoder may not read, turned into PNG: every page of a TIFF (Android has no TIFF decoder) and
@@ -47,34 +45,34 @@ object ImageConversion {
     /** [img] as a PNG file (8 bits per channel, no filtering). */
     fun png(img: RasterImage): ByteArray {
         val colorType = when (img.channels) { 1 -> 0; 2 -> 4; 3 -> 2; else -> 6 }
-        val raw = ByteArrayOutputStream()
-        DeflaterOutputStream(raw, Deflater(6)).use { z ->
-            val row = img.width * img.channels
-            for (y in 0 until img.height) {
-                z.write(0)
-                z.write(img.pixels, y * row, row)
-            }
+        val row = img.width * img.channels
+        val raw = ByteSink(img.height * (row + 1))
+        for (y in 0 until img.height) {
+            raw.write(0)
+            raw.write(img.pixels, y * row, row)
         }
-        val out = ByteArrayOutputStream()
+        val out = ByteSink()
         out.write(byteArrayOf(0x89.toByte(), 'P'.code.toByte(), 'N'.code.toByte(), 'G'.code.toByte(), 13, 10, 26, 10))
-        val ihdr = ByteArrayOutputStream().also { s ->
-            DataOutputStream(s).apply { writeInt(img.width); writeInt(img.height); writeByte(8); writeByte(colorType); writeByte(0); writeByte(0); writeByte(0) }
+        val ihdr = ByteSink(13).apply {
+            writeInt(img.width)
+            writeInt(img.height)
+            write(8)
+            write(colorType)
+            write(0)
+            write(0)
+            write(0)
         }.toByteArray()
         chunk(out, "IHDR", ihdr)
-        chunk(out, "IDAT", raw.toByteArray())
+        chunk(out, "IDAT", PlatformCrypto.deflate(raw.toByteArray(), raw = false))
         chunk(out, "IEND", ByteArray(0))
         return out.toByteArray()
     }
 
-    private fun chunk(out: ByteArrayOutputStream, type: String, data: ByteArray) {
-        val d = DataOutputStream(out)
-        d.writeInt(data.size)
+    private fun chunk(out: ByteSink, type: String, data: ByteArray) {
+        out.writeInt(data.size)
         val t = type.encodeToByteArray()
-        d.write(t)
-        d.write(data)
-        val crc = CRC32()
-        crc.update(t)
-        crc.update(data)
-        d.writeInt(crc.value.toInt())
+        out.write(t)
+        out.write(data)
+        out.writeInt(C2paCrc.crc32(t + data).toInt())
     }
 }
