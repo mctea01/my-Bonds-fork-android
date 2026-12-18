@@ -943,9 +943,10 @@ class PresentationVerifier(
          * Which query each Annex C document answers ([docTypes] in response order; null for none). Documents go to
          * mso_mdoc queries of their docType whose claims and values they [satisfy], each query with its own document, by
          * augmenting paths from the query side, so the order of the documents does not matter and a query once filled
-         * stays filled. Queries are filled by priority: an option of each required credential set (`required` defaults
-         * to true) as a whole, then an option of each optional set, then every other query; an option that cannot be
-         * filled completely is undone, leaving its documents to the next option. A document left over joins a
+         * stays filled. Queries are filled by priority: one whole option of every required credential set (`required`
+         * defaults to true), searched together so that an earlier set's choice gives way when a later set needs its
+         * documents; then an option of each optional set; then every other query. An option that cannot be filled
+         * completely is undone, leaving its documents to the next option. A document left over joins a
          * multiple=true query it satisfies, else an unfilled query of its docType, else any of its docType, whose
          * claims check then reports what is missing.
          */
@@ -974,13 +975,16 @@ class PresentationVerifier(
                 return false
             }
             fun fill(id: String) = id in docOf || augment(id, mutableSetOf())
+            fun snapshot() = HashMap(queryOf) to HashMap(docOf)
+            fun restore(saved: Pair<Map<Int, String>, Map<String, Int>>) {
+                queryOf.clear(); queryOf.putAll(saved.first)
+                docOf.clear(); docOf.putAll(saved.second)
+            }
             /** Fills every query of [option] or none of them. */
             fun fillAll(option: List<String>): Boolean {
-                val savedQueries = HashMap(queryOf)
-                val savedDocs = HashMap(docOf)
+                val saved = snapshot()
                 if (option.isNotEmpty() && option.all { fill(it) }) return true
-                queryOf.clear(); queryOf.putAll(savedQueries)
-                docOf.clear(); docOf.putAll(savedDocs)
+                restore(saved)
                 return false
             }
             val options = credentialSets.map { set ->
@@ -988,9 +992,22 @@ class PresentationVerifier(
                     (o as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
                 }
             }
-            for (required in listOf(true, false)) {
-                options.filter { it.first == required }.forEach { (_, opts) -> opts.firstOrNull { fillAll(it) } }
+            // Required sets together: an option chosen for one set is revisited when a later set cannot be met with it.
+            val required = options.filter { it.first }.map { it.second }
+            var tries = 0
+            fun search(i: Int): Boolean {
+                if (i == required.size) return true
+                for (option in required[i]) {
+                    if (++tries > MAX_SET_SEARCH) return false
+                    val saved = snapshot()
+                    if (option.isNotEmpty() && option.all { fill(it) } && search(i + 1)) return true
+                    restore(saved)
+                }
+                return false
             }
+            // No combination meets them all (or too many to try): each set then takes its first option that fits.
+            if (!search(0)) required.forEach { opts -> opts.firstOrNull { fillAll(it) } }
+            options.filter { !it.first }.forEach { (_, opts) -> opts.firstOrNull { fillAll(it) } }
             queries.mapNotNull { it.str("id") }.forEach { fill(it) }
             val assigned = arrayOfNulls<JsonObject>(docTypes.size)
             docOf.forEach { (id, d) -> assigned[d] = fits[d].first { it.str("id") == id } }
@@ -1006,6 +1023,9 @@ class PresentationVerifier(
             }
             return assigned.toList()
         }
+
+        /** Options tried across the required credential sets before falling back to each set's first fitting option. */
+        private const val MAX_SET_SEARCH = 4096
 
         /** DCQL formats of Data Integrity credentials and presentations. */
         val LDP_FORMATS = setOf("ldp_vc", "ldp_vp", "ldp", "di_vc", "di_vp")
