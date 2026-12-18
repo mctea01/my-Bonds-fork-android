@@ -57,6 +57,9 @@ class BondsAgeService(
 
     val serverVerification: Boolean get() = engine != null
 
+    /** The newest package version this server's own verifier checks. */
+    val serverMaxPackageVersion: Int get() = engine?.maxPackageVersion ?: OpenAcProfile.DEFAULT.packageVersion
+
     /** [maxPackageVersion] is the relaying wallet's `z`: the newest proof its own verifier checks. */
     fun create(source: BondsCredentialSource, minimumAge: Int, purpose: String, relay: Boolean,
                maxPackageVersion: Int = OpenAcProfile.DEFAULT.packageVersion): Session {
@@ -138,11 +141,11 @@ fun Route.bondsAgeRoutes(service: BondsAgeService) {
         if (!relay && !service.serverVerification) {
             return@post call.respondError(HttpStatusCode.ServiceUnavailable, "unavailable", "This server has no OpenAC verifier; use relay")
         }
-        // A relaying wallet names the newest proof it checks; this server checks every profile it has keys for.
+        // A relaying wallet names the newest proof it checks; in server mode the keys installed here decide.
         val newest = OpenAcProfile.DEFAULT.packageVersion
         val z = body["z"]?.let { (it as? JsonPrimitive)?.takeIf { p -> !p.isString }?.content?.toIntOrNull() } ?: newest
         if (z !in 1..newest) return@post call.respondError(HttpStatusCode.BadRequest, "invalid_request", "z is 1 to $newest")
-        val s = service.create(source, age, body.str("purpose").orEmpty(), relay, if (relay) z else newest)
+        val s = service.create(source, age, body.str("purpose").orEmpty(), relay, if (relay) z else service.serverMaxPackageVersion)
         call.respondJson(buildJsonObject {
             put("sessionId", s.id)
             put("token", s.token)

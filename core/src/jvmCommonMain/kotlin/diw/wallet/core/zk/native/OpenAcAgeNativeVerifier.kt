@@ -2,6 +2,7 @@ package diw.wallet.core.zk.native
 
 import diw.wallet.core.zk.OpenAcAgeCheck
 import diw.wallet.core.zk.OpenAcAgeVerifier
+import diw.wallet.core.zk.OpenAcProfile
 import diw.wallet.core.zk.ZkErrors
 import diw.wallet.core.zk.ZkResult
 import diw.wallet.core.zk.native.bindings.ZkCancelToken
@@ -29,6 +30,11 @@ class OpenAcAgeNativeVerifier(
     private val workDirectory: File,
 ) : OpenAcAgeVerifier {
     private val lock = Mutex()
+
+    /** The newest profile whose verifying keys are installed, so a server never asks for a proof it cannot check. */
+    override val maxPackageVersion: Int
+        get() = OpenAcProfile.entries.filter { p -> KEYS.all { store.installedFile(p.assetId(it)) != null } }
+            .maxOfOrNull { it.packageVersion } ?: OpenAcProfile.DEFAULT.packageVersion
 
     override suspend fun verify(check: OpenAcAgeCheck): ZkResult<Boolean> = lock.withLock {
         withContext(Dispatchers.IO) {

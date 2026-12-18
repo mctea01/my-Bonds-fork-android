@@ -37,6 +37,25 @@ class ZkAssetStoreTest {
         finally { client.close(); directory.deleteRecursively() }
     }
 
+    /** A verifier with only the Bonds keys asks for v1 proofs; with the zkID 6.0.0 keys too, for v2. */
+    @Test fun verifierOffersTheNewestInstalledProfile() = runBlocking<Unit> {
+        val keys = listOf("prepare_verifying.key", "show_verifying.key").flatMap { name ->
+            OpenAcProfile.entries.map { it.assetId(name) }
+        }.map { asset.copy(id = it, installedBytes = 4) }
+        val directory = Files.createTempDirectory("diw-zk-assets").toFile()
+        val client = HttpClient(MockEngine { respond(compressed) })
+        try {
+            FileZkAssetStore(directory, client, keys).use { store ->
+                val verifier = diw.wallet.core.zk.native.OpenAcAgeNativeVerifier(store, File(directory, "work"))
+                assertEquals(OpenAcProfile.DEFAULT.packageVersion, verifier.maxPackageVersion)
+                keys.filter { !it.id.startsWith("age-v2.") }.forEach { File(directory, it.id).writeBytes(ByteArray(4)) }
+                assertEquals(1, verifier.maxPackageVersion)
+                keys.forEach { File(directory, it.id).writeBytes(ByteArray(4)) }
+                assertEquals(2, verifier.maxPackageVersion)
+            }
+        } finally { client.close(); directory.deleteRecursively() }
+    }
+
     @Test fun installVerifyTamperAndDelete() = runBlocking<Unit> {
         fixture { store, directory ->
             assertEquals(ZkAssetStatus.MISSING, store.status(asset.id))
