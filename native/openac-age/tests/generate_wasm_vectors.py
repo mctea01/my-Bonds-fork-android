@@ -13,8 +13,8 @@ def main():
     output = ROOT / "build/wasm-vectors"
     output.mkdir(parents=True, exist_ok=True)
     for name, folder, expected in [
-        ("jwt_2k", "jwt", "a3ac60db590b8e8e0e3d5483febda90bf8c89a73c2df9be4108a13c51ea149ac"),
-        ("show", "show", "53538ff17f49eb1a9a1615e3794f3a257ff4e88f67f4d02f1ab4f3b599389ef8"),
+        ("jwt_2k", "jwt", "a7b052edcdb64e44ff4c140abcd429a3699cfc511f51aa5cec6e0cdb7ce3b1b2"),
+        ("show", "show", "c899982a27c86acbddfc786e406624cda64fe33cedfe8dbb28c044692aea5431"),
     ]:
         generated = circom / f"build/{name}/{name}_js"
         target = output / (name + ".wtns")

@@ -2,25 +2,15 @@
 use super::*;
 
 pub(crate) fn calculate(documents: &str, prepare: bool) -> Result<Vec<u8>, ZkProofError> {
-    let (name, bytes, sha256, input) = if prepare {
-        (
-            "jwt_2k",
-            93_459_128,
-            "cc49cb201e406a03089d72217718b38941c893a970d5d809996605148a2ed63c",
-            "jwt_input.json",
-        )
+    let (name, pin, input) = if prepare {
+        ("jwt_2k", super::pins::JWT_GRAPH, "jwt_input.json")
     } else {
-        (
-            "show",
-            551_178,
-            "352eeef11b56b48d2ffe71ea6f4a7c305fa4840cd2c111ae10878722891482a3",
-            "show_input.json",
-        )
+        ("show", super::pins::SHOW_GRAPH, "show_input.json")
     };
     let graph = Path::new(documents)
         .join("graphs")
         .join(format!("{name}.graph"));
-    pinned_asset(&graph, bytes, sha256)?;
+    pinned_asset(&graph, pin)?;
     let input = Path::new(documents).join(input);
     if fs::metadata(&input).map_err(|_| storage_error())?.len() > 1024 * 1024 {
         return Err(ZkProofError::InvalidInput {

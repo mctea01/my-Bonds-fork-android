@@ -496,11 +496,12 @@ class WalletModelE2eTest {
         screen("08g-settings-security", Screen.SettingsPage(diw.wallet.app.SettingsSection.SECURITY))
         screen("08h-zk-settings", Screen.SettingsPage(diw.wallet.app.SettingsSection.ZK))
         screen("08h2-zk-hosts", Screen.ZkSettings(diw.wallet.app.ui.ZkPart.HOSTS), height = 1900)
+        screen("08h3-zk-assets", Screen.ZkSettings(diw.wallet.app.ui.ZkPart.ASSETS), height = 1900)
         screen("08j-settings-general", Screen.SettingsPage(diw.wallet.app.SettingsSection.GENERAL), height = 1400)
         shot("08i-zk-choice") {
             val readiness = ZkReadiness(
                 ZkProofKind.AGE, true, "可用記憶體偏低，仍可嘗試產生，或改用電腦版",
-                m.zk.catalog.filter { it.backend == diw.wallet.core.zk.ZkBackend.OPENAC_SPARTAN2 && "prover" in it.role },
+                m.zk.catalog.filter { it.id in m.zk.ageAssets(diw.wallet.core.zk.OpenAcProfile.DEFAULT) },
                 diw.wallet.core.zk.ZkPlatformInfo("arm64-v8a", 6144, 1500, 20000, false),
             )
             androidx.compose.material3.MaterialTheme {

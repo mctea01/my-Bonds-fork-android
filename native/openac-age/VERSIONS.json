@@ -1,29 +1,45 @@
 {
-  "profile": "openac-age-v1",
-  "zkid": "b395e09c225ff45b003f0087c28e2e208e22f944",
-  "bonds_ios": "e22de5f114a593e90f28b0525f6e4f230154c641",
+  "profile": "openac-age-v2",
+  "zkid": "df6b190aaa23d204017aba84a433fc1f8986802b",
+  "zkid_tag": "v6.0.0",
   "host_bindings": "WP0 UniFFI 0.29.4",
-  "spartan2": "d687dbb639eccbdd21e62fecec97c5826bc4dbbf",
+  "spartan2": "0578977f51cf0989dc90ec4fec5a951e5cec7fe8",
   "circom_scotia": "bd39c019dba20d32ce5727e2408632dbca269e82",
   "circom": "2.2.3",
   "field": "secq256r1",
   "optimization": 2,
-  "jwt_2k_r1cs_sha256": "d4f8b34dfd454234872a34f47ea486545cb4d989c41ed75f856268718251dc6a",
-  "show_r1cs_sha256": "3809e70502fa90f2038760da5f1399a1e3eb17923e5af872edf3dfa0b7d37a9a",
-  "prepare_verifying_key_sha256": "9b45cc7462a236b1056d21c19e1e4dfc2cf52fd20538d43fbe072d9ed106e9d6",
-  "show_verifying_key_sha256": "f0c447a9757d182e8aa23083bc3dba5a9a22f3e0fcbb344724568cc3c83352d8",
+  "jwt_2k_r1cs_sha256": "499989c21e19d1b3134a652a35a5f1df00e55c81072e47b84998943fbb1606d0",
+  "show_r1cs_sha256": "3c2e7c71419cbc66be9c8d6171b7f85fbd2ed2971a5903f9088db5db5d1acbc2",
+  "keys": {
+    "prepare_proving.key": {
+      "bytes": 471528314,
+      "sha256": "5c812c01686f495cfd6eb350471b94546039d4095105341e8c9663ee346d236a"
+    },
+    "prepare_verifying.key": {
+      "bytes": 471528282,
+      "sha256": "a3d7c020d2a33d48f5ea2dc1ad0b4612460995d4f03b997857b7fa9e52b33a45"
+    },
+    "show_proving.key": {
+      "bytes": 4921098,
+      "sha256": "2f8c3a3ed83410047a8b46f2a74a97d3fa819fd81766563408109138a53cdb96"
+    },
+    "show_verifying.key": {
+      "bytes": 4921066,
+      "sha256": "c88d52e2e1cb7a27e1ba950c85bca50fdd80663b7a4a70a32097a77113b8c7ac"
+    }
+  },
   "noir_acir_bb": "not applicable to this Circom/Spartan2 profile",
   "circom_witnesscalc": "d48eb7c97857d46b8a75c94ab96f769207263245",
   "circom_witnesscalc_patch_sha256": "4df808ab5e31c9669d4df51155e951c2357909fb830bd2bbcb09c7de09f0cd56",
   "build_circuit_compiler": "ad44e915a12bb047b05745c2884aad9cc8326bc6",
   "graphs": {
     "jwt_2k": {
-      "bytes": 93459128,
-      "sha256": "cc49cb201e406a03089d72217718b38941c893a970d5d809996605148a2ed63c"
+      "bytes": 100217520,
+      "sha256": "664333b6084c3b6441eb5ad89c7f204426771725b7229d0be6881d12920c4522"
     },
     "show": {
-      "bytes": 551178,
-      "sha256": "352eeef11b56b48d2ffe71ea6f4a7c305fa4840cd2c111ae10878722891482a3"
+      "bytes": 558653,
+      "sha256": "4104e6f0bcc08874e2fd06155edd64c82384669b2794196b8383309068ed6317"
     }
   },
   "patched_source_sha256": {

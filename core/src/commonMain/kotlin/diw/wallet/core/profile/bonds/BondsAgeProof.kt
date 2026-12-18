@@ -10,6 +10,7 @@ import diw.wallet.core.util.Jcs
 import diw.wallet.core.util.ProtocolException
 import diw.wallet.core.util.str
 import diw.wallet.core.w3c.SdJwtDisclosures
+import diw.wallet.core.zk.OpenAcProfile
 import io.ktor.http.URLProtocol
 import io.ktor.http.Url
 import kotlinx.datetime.DatePeriod
@@ -47,7 +48,9 @@ import kotlin.time.Instant
  * This wallet also accepts a plain http u on a local network address ([lan]): the verifier's phone listens there
  * (BondsLanLink), with l listing every address it listens on when it has several network cards ([lanUrls]); and q:1
  * on a nearby request ([qr]), which says the verifier can also scan the package as an animated
- * QR (AnimatedQrTransport) when Bluetooth fails. Bonds ignores q. Everything in it is untrusted text from the verifier.
+ * QR (AnimatedQrTransport) when Bluetooth fails. Bonds ignores q. z names the newest age package version the verifier
+ * checks ([maxPackageVersion], OpenAcProfile.packageVersion): this wallet's requests carry z:2 (zkID v6 proofs), Bonds'
+ * carry none and get Bonds' own version 1. Everything in it is untrusted text from the verifier.
  */
 data class BondsAgeRequest(
     val minimumAge: Int,
@@ -65,7 +68,12 @@ data class BondsAgeRequest(
     val qr: Boolean = false,
     /** Every local network URL the verifier listens on, [responseUrl] first; empty unless answered over the local network. */
     val lanUrls: List<String> = emptyList(),
+    /** The newest package version the verifier checks: 1 (Bonds, zkID v5) unless the request says more. */
+    val maxPackageVersion: Int = BondsAgePackage.VERSION,
 ) {
+    /** The proof profile to answer with: the newest one both sides support. */
+    val profile: OpenAcProfile get() = OpenAcProfile.forRequest(maxPackageVersion)
+
     val nearby: Boolean get() = responseUrl == null
 
     /** The one-time BLE service UUID of a nearby request (Bonds uses the request id), which the holder advertises. */
@@ -106,6 +114,7 @@ data class BondsAgeRequest(
         put("t", createdAt.epochSeconds)
         responseUrl?.let { put("u", it) }
         put("v", VERSION)
+        if (maxPackageVersion > BondsAgePackage.VERSION) put("z", maxPackageVersion)
     }.toString()
 
     companion object {
@@ -135,6 +144,8 @@ data class BondsAgeRequest(
             qr: Boolean = false,
             /** Further local network URLs the verifier listens on, besides [responseUrl]. */
             otherLanUrls: List<String> = emptyList(),
+            /** The newest package version this verifier checks; Bonds-compatible package version 1 is always accepted too. */
+            maxPackageVersion: Int = OpenAcProfile.DEFAULT.packageVersion,
         ): BondsAgeRequest {
             if (minimumAge !in 1..120) throw ProtocolException("invalid_request", "Minimum age out of range")
             if (source == BondsCredentialSource.ANY) throw ProtocolException("invalid_request", "Age requests name g or s")
@@ -143,7 +154,7 @@ data class BondsAgeRequest(
                 minimumAge, BondsPresentationRequest.randomUuid(), PlatformCrypto.randomBytes(NONCE_BYTES).toBase64Url(),
                 today.minus(DatePeriod(years = minimumAge)), purpose.filter { !it.isISOControl() }.take(BondsPresentationRequest.MAX_PURPOSE),
                 source, Instant.fromEpochSeconds(now.epochSeconds), responseUrl, qr && responseUrl == null,
-                lanUrls(responseUrl, otherLanUrls),
+                lanUrls(responseUrl, otherLanUrls), maxPackageVersion,
             )
         }
 
@@ -204,14 +215,18 @@ data class BondsAgeRequest(
             val purpose = o.str("p").orEmpty().filter { !it.isISOControl() }.take(BondsPresentationRequest.MAX_PURPOSE)
             val qr = url == null && (o["q"] as? JsonPrimitive)?.content == "1"
             val others = BondsLanPresentation.urlList(o["l"]) ?: throw ProtocolException("invalid_request", "Malformed local network addresses")
-            return BondsAgeRequest(age, id, nonce, cutoff, purpose, source, Instant.fromEpochSeconds(created), url, qr, lanUrls(url, others))
+            // An unknown newer version still gets the newest this wallet makes; Bonds' requests have no z.
+            val max = if ("z" in o) (o["z"] as? JsonPrimitive)?.takeIf { !it.isString }?.intOrNull?.takeIf { it >= 1 }
+                ?: throw ProtocolException("invalid_request", "Malformed package version") else BondsAgePackage.VERSION
+            return BondsAgeRequest(age, id, nonce, cutoff, purpose, source, Instant.fromEpochSeconds(created), url, qr, lanUrls(url, others), max)
         }
     }
 }
 
 /**
  * What is posted to the verifier: the two linked OpenAC proofs and the statement they answer, never a claim. The JSON
- * mirrors Bonds' encoder (sorted keys, standard base64 proofs, createdAt in milliseconds).
+ * mirrors Bonds' encoder (sorted keys, standard base64 proofs, createdAt in milliseconds). Its version is the proof
+ * profile's ([OpenAcProfile.packageVersion]): 1 is Bonds' own (zkID v5), 2 carries zkID v6 proofs, which Bonds rejects.
  */
 class BondsAgePackage(
     val request: BondsAgeRequest,
@@ -223,6 +238,7 @@ class BondsAgePackage(
     val prepareMs: Long,
     val showMs: Long,
     val createdAt: Instant,
+    val profile: OpenAcProfile = OpenAcProfile.BONDS_V1,
 ) {
     init {
         if (claimName !in BondsAgeCredential.BIRTH_CLAIMS || claimName.encodeToByteArray().size > 31 ||
@@ -252,11 +268,12 @@ class BondsAgePackage(
             "requestNonce" to JsonPrimitive(request.nonce),
             "showMilliseconds" to JsonPrimitive(showMs),
             "showProof" to JsonPrimitive(Base64.Default.encode(showProof)),
-            "version" to JsonPrimitive(VERSION),
+            "version" to JsonPrimitive(profile.packageVersion),
         ),
     ).toString()
 
     companion object {
+        /** Bonds' package version, which every Bonds verifier checks. */
         const val VERSION = 1
         const val MAX_PROOF = 2_000_000
 
@@ -273,7 +290,8 @@ class BondsAgePackage(
             fun long(name: String) = (o[name] as? JsonPrimitive)?.takeIf { !it.isString }?.longOrNull
             fun bytes(name: String) = o.str(name)?.let { runCatching { Base64.Default.decode(it) }.getOrNull() }
                 ?: throw ProtocolException("invalid_request", "Malformed $name")
-            if (int("version") != VERSION) throw ProtocolException("invalid_request", "Unsupported package version")
+            val profile = int("version")?.let { OpenAcProfile.ofPackageVersion(it) }
+                ?: throw ProtocolException("invalid_request", "Unsupported package version")
             if (o.str("requestNonce") != request.nonce || o.str("cutoffDate") != request.cutoff.toString() ||
                 int("minimumAge") != request.minimumAge || o.str("credentialSource") != request.source.wire
             ) throw ProtocolException("invalid_request", "The proof answers a different request")
@@ -287,6 +305,7 @@ class BondsAgePackage(
                 long("prepareMilliseconds")?.coerceAtLeast(0) ?: 0,
                 long("showMilliseconds")?.coerceAtLeast(0) ?: 0,
                 long("createdAt")?.let { Instant.fromEpochMilliseconds(it) } ?: throw ProtocolException("invalid_request", "No creation time"),
+                profile,
             )
         }
     }

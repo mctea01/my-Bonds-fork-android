@@ -16,4 +16,4 @@ for name in show jwt_2k; do
     (cd build/graphs && "$runtime" "$root/.cache/zkid/wallet-unit-poc/circom/circuits/main/$name.circom" \
         "$name.graph" -l "$root/.cache/zkid/wallet-unit-poc/circom/node_modules" -p secq256r1)
 done
-python3 -I package_graphs.py
+python3 -I package_assets.py --graphs

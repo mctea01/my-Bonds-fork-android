@@ -5650,4 +5650,19 @@
     <string name="core_bundle_untrusted">至少一份来源没有受信任的签章</string>
     <string name="core_bundle_hidden">；另有 %1$s 份来源的字段这次没有出示</string>
     <string name="core_bundle_date_unknown">未知日期</string>
+    <string name="core_age_circuit_missing_bonds">Bonds 兼容（v1）的年龄证明电路档尚未下载：请到零知识设置的电路档页下载</string>
+    <string name="zk_asset_outdated">已下载旧版，可更新</string>
+    <string name="zk_part_assets_updates">・%1$d 个可更新</string>
+    <string name="zk_group_optional">（可选）</string>
+    <string name="zk_group_version">版本 %1$s・Release %2$s</string>
+    <string name="zk_group_optional_bonds">只有和 Bonds 钱包或查验端互通时需要：Bonds 兼容的 v1 年龄证明（zkID 5.0.0）。本钱包自己的年龄证明使用上方的 v2（zkID 6.0.0）。</string>
+    <string name="zk_group_current">已下载，是这个 App 版本使用的版本</string>
+    <string name="zk_group_update">有更新：%1$d 个文件是旧版，更新需下载 %2$s</string>
+    <string name="zk_group_not_downloaded">尚未下载・需下载 %1$s，安装后 %2$s</string>
+    <string name="zk_update_files">更新</string>
+    <string name="age_bonds_profile">这个查验端只查验 Bonds 兼容的 v1 证明（zkID 5.0.0），需要可选的 Bonds 兼容电路档。</string>
+    <string name="age_v1_received">这份证明使用 Bonds 兼容的 v1 格式（zkID 5.0.0）。本钱包正改用 v2 新版证明（zkID 6.0.0，修正了电路安全问题），v1 只保留为可选的兼容支持。</string>
+    <string name="age_proof_profile">证明格式：%1$s</string>
+    <string name="age_profile_v2">v2（zkID 6.0.0）</string>
+    <string name="age_profile_v1">v1，Bonds 兼容（zkID 5.0.0）</string>
 </resources>

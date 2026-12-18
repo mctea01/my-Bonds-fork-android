@@ -13,9 +13,19 @@ data class ZkAsset(
     val installedSha256: String,
     val installedBytes: Long,
     val license: String,
+    /** The release set the file belongs to (a Release tag, e.g. openac-age-v2): its files are listed and updated together. */
+    val group: String = "",
+    /** The circuit version shown for [group], e.g. zkID 6.0.0. */
+    val version: String = "",
+    /** Not needed by the wallet's own proofs; downloaded only when the user asks (the Bonds-compatible age proof). */
+    val optional: Boolean = false,
 )
 
-enum class ZkAssetStatus { MISSING, PARTIAL, READY, CORRUPT }
+/**
+ * OUTDATED: a file from an earlier pin is installed under this name (this app version pins a newer one), so an update
+ * can be downloaded. CORRUPT: the file does not match the pin it was installed with.
+ */
+enum class ZkAssetStatus { MISSING, PARTIAL, READY, OUTDATED, CORRUPT }
 
 interface ZkAssetStore {
     suspend fun status(id: String): ZkAssetStatus

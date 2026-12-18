@@ -57,6 +57,29 @@ class ZkAssetStoreTest {
         }
     }
 
+    /** A file installed under an earlier pin reads as an update, not as damage, and the download replaces it. */
+    @Test fun earlierPinIsOutdated() = runBlocking<Unit> {
+        fixture { store, directory ->
+            val file = File(directory, asset.id)
+            // Recorded pin from an earlier catalog.
+            file.writeBytes(ByteArray(plain.size))
+            File(directory, asset.id + ".sha256").writeText("0".repeat(64))
+            assertEquals(ZkAssetStatus.OUTDATED, store.status(asset.id))
+            // Installed before pins were recorded: a different length means another release under the same name.
+            File(directory, asset.id + ".sha256").delete()
+            file.writeBytes(ByteArray(plain.size + 1))
+            assertEquals(ZkAssetStatus.OUTDATED, store.status(asset.id))
+            file.writeBytes(ByteArray(plain.size))
+            assertEquals(ZkAssetStatus.CORRUPT, store.status(asset.id))
+            assertIs<ZkResult.Ok<Unit>>(store.download(asset.id) { _, _ -> })
+            assertEquals(ZkAssetStatus.READY, store.status(asset.id))
+            assertEquals(asset.installedSha256, File(directory, asset.id + ".sha256").readText())
+            // Damage after a recorded install of this pin is still damage.
+            file.writeBytes(ByteArray(plain.size))
+            assertEquals(ZkAssetStatus.CORRUPT, store.status(asset.id))
+        }
+    }
+
     @Test fun resumesAtVerifiedRangeBoundary() = runBlocking<Unit> {
         val prefix = compressed.size / 2
         fixture(handler = { request ->

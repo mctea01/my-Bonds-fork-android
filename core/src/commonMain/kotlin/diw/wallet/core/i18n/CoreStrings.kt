@@ -19,6 +19,7 @@ object CoreStrings {
         "core_addr_region" to "地區",
         "core_addr_street" to "街道",
         "core_age_circuit_missing" to "年齡證明的電路檔尚未下載完成",
+        "core_age_circuit_missing_bonds" to "Bonds 相容（v1）的年齡證明電路檔尚未下載：請到零知識設定的電路檔頁下載",
         "core_age_not_verified" to "產生的證明沒有通過這台裝置的驗證，未送出",
         "core_age_step_prepare" to "準備憑證",
         "core_age_step_prove" to "產生年齡證明",

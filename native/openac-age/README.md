@@ -1,9 +1,22 @@
 # OpenAC age profile
 
-This package hosts Bonds `openac-age-v1` on WP0's shared `diw_zk` library.
-`VERSIONS.json` pins zkID, the original Bonds overlay, Spartan2, both R1CS and
-verifying keys, and the witness-graph runtime and assets. The Circom constraints
-and Bonds public-signal order remain unchanged.
+This package hosts the OpenAC age proof on WP0's shared `diw_zk` library in two
+profiles that share one host source:
+
+- `openac-age` (this directory) is the default `openac-age-v2` profile: zkID tag
+  v6.0.0 (`df6b190a`) with Spartan2 `0578977f`, used unmodified. `VERSIONS.json`
+  pins both R1CS, the four Spartan2 keys and both witness graphs.
+- `../openac-age-v1` compiles the same `src` with feature `v1` against the
+  Bonds-compatible zkID v5.0.0 tree (`b395e09`, original Bonds overlay in
+  `patches/zkid-mobile.patch`) and Spartan2 `d687dbb6`. Its `VERSIONS.json` keeps
+  the Bonds `openac-age-v1` pins. The App downloads these files only on request.
+
+Proofs of one profile do not verify with the other's keys. Both keep the same
+circuit inputs and public-signal layout (Prepare 6, Show 156 fields). The FFI
+picks the profile from the length of `keys/show_verifying.key`; the chosen
+profile then checks every file against its own pins. Upstream v6 writes a
+Spartan digest sidecar next to each key; the host ignores it and derives the
+digest from the pinned key, because restoring it made honest proofs fail.
 
 The application uses the MIT circom-witnesscalc runtime at
 `d48eb7c97857d46b8a75c94ab96f769207263245`, with Claude's checked-in secq256r1
@@ -46,40 +59,40 @@ Python is used only on the development host for builds and test orchestration.
 Android calls Rust through Kotlin/UniFFI; no Python interpreter or Python
 bindings are packaged or executed on the device.
 
-## Build and package separate graph assets
+## Build and package separate assets
 
-Graph generation additionally needs Node/Corepack and Circom 2.2.3. Sources use
-circomlib 2.0.5 and @zk-email/circuits 6.3.4 from the pinned yarn lockfile.
-The compiler tool is built with its upstream Cargo.lock (Circom revision
-`ad44e915a12bb047b05745c2884aad9cc8326bc6`).
+Asset generation additionally needs Node/Corepack and Circom 2.2.3. Sources use
+the pinned yarn lockfile of zkID. The graph compiler is built with its upstream
+Cargo.lock (Circom revision `ad44e915a12bb047b05745c2884aad9cc8326bc6`).
 
 ```sh
-./native/openac-age/build-graphs.sh
+./native/openac-age/build-graphs.sh   # the two witness graphs only
+./native/openac-age/build-assets.sh   # all eight openac-age-v2 files
 ```
 
-The script checks the original Bonds R1CS hashes, builds both graphs and checks
-their exact lengths and hashes from the design. `package_graphs.py` writes
-reproducible gzip archives and `build/graphs/assets.fragment.json` for the WP0
-asset-manifest integration. Re-run the generator to check graph reproducibility.
-The graph files and archives stay outside Git and outside the native library.
-These scripts do not create or publish Releases. The `ZK assets` workflow
-(target `openac`) runs `build-graphs.sh --graph-sources` (pinned sources and
-circuit dependencies, no circom; the graph hashes are still checked), publishes
-the archives to `openac-age-graph-v1`, and mirrors them with the Bonds keys to
-`openac-age-v1`, the fallback URL of each catalog entry (docs/release-assets.md).
+`build-assets.sh` checks both R1CS hashes, builds both graphs, runs the setup
+tool of the pinned zkID tree (`show setup` and `prepare setup`, size 2k) and
+checks every output against `VERSIONS.json`. `package_assets.py` writes
+reproducible gzip archives and `build/release/assets.fragment.json`.
+The files stay outside Git and outside the native library. These scripts do not
+publish Releases: the `ZK assets` workflow (target `openac`) rebuilds and
+publishes `openac-age-v2`; target `openac-v1` mirrors the Bonds files and the
+existing `openac-age-graph-v1` graphs to `openac-age-v1` (docs/release-assets.md).
 
 The native engine loads graphs from `<documents>/graphs/jwt_2k.graph` and
 `<documents>/graphs/show.graph`, checking their SHA-256 before evaluation.
-The test asset installer copies verified local graph builds and downloads the
-six existing Bonds assets using WP0's manifest with compressed/expanded size
-and hash checks. The application will use WP0's asset store after Claude merges
-the generated graph manifest fragment; the test installer is not an App downloader.
+`install_assets.py --profile v2|v1` installs one profile in this layout: it uses
+verified local builds first and otherwise downloads with compressed/expanded size
+and hash checks. It is a test installer, not the App downloader.
 
 ## Synthetic acceptance
 
 ```sh
 python3 -I native/openac-age/tests/generate_wasm_vectors.py
 python3 -I native/openac-age/install_assets.py native/openac-age/build/assets/circom
+python3 -I native/openac-age/install_assets.py native/openac-age/build/assets-v1/circom --profile v1
+OPENAC_TEST_ASSETS="$PWD/native/openac-age/build/assets-v1/circom" \
+  cargo test --release --locked --manifest-path native/Cargo.toml -p openac-age-v1 -- --include-ignored
 cargo test --release --locked --manifest-path native/Cargo.toml -p openac-age
 OPENAC_TEST_ASSETS="$PWD/native/openac-age/build/assets/circom" \
   cargo test --release --locked --manifest-path native/Cargo.toml -p openac-age \
@@ -134,8 +147,8 @@ The App's runtime is MIT/Apache-compatible source plus the existing WP0 bindings
 GPL/LGPL witnesscalc and GMP are absent. Circom and the linked `build-circuit`
 compiler are GPL build tools, not application dependencies.
 
-The separately downloaded R1CS, keys and graphs compile MIT zkID circuits and
-GPL-3.0-or-later circomlib 2.0.5 templates. The design distributes these assets
+The separately downloaded R1CS, keys and graphs of both profiles compile MIT zkID circuits and
+GPL-3.0-or-later circomlib templates. The design distributes these assets
 under GPL-3.0 separately from the App; this is the design's licensing inference,
 not a legal opinion. NOTICE lists corresponding source and rebuild instructions.
 License copies are in `licenses`. The original Bonds predicate/patch retain

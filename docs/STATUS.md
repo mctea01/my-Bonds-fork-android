@@ -1,6 +1,6 @@
 # 專案現況
 
-最後更新：2026-12-17（新增彙整身分憑證：任何文件都可當基礎與來源、不限臺灣證件，推薦有簽章背書的來源，每欄標示來源）。變更細節看 git 紀錄與各列備註。
+最後更新：2026-12-18（年齡證明升級為 zkID 6.0.0，保留可選的 Bonds 相容版本）。變更細節看 git 紀錄與各列備註。
 
 這一頁是專案狀態的唯一來源：各階段、各功能目前做到哪裡、還缺什麼、哪些等實機驗證。其他文件不再各自寫「目前狀態」，需要時連到這裡。
 
@@ -100,7 +100,7 @@ P4 之後合併的工作：
 
 | 功能 | 狀態 | 備註 |
 |---|---|---|
-| 年齡證明（OpenAC，與 Bonds 相容） | 可用 | 主機、藍牙、區網、動態 QR |
+| 年齡證明（OpenAC） | 可用 | 主機、藍牙、區網、動態 QR；預設 zkID 6.0.0（`openac-age-v2`），回應 Bonds 的請求需另外下載可選的 v1 檔案 |
 | 網站查驗證明（zkTLS，TLSNotary） | 可用 | 查驗頁：學信網學籍報告（中、英文）、移民署入出國日期證明書；手機實測 11–12 秒、峰值約 0.45–0.48 GB |
 | mdoc 零知識出示（Longfellow） | 可用 | 只支援 P-256 發行端；Windows 沒有 Longfellow 函式庫 |
 | zkPDF | 可用；手機上很慢 | 版型：福州大學在學證明、國家移民管理局通行證關聯查詢結果與出入境記錄（2 頁；第 2 版以 `claimSets` 接受台胞證與港澳通行證，持有端用最新版本）；欄位可在任一頁（每頁一串證明，最多 4 頁），其他頁整頁不公開（[p4-circuits.md](design/p4-circuits.md) 第 3.13 節）。手機實測（arm64-v8a、15 GB）約 670–730 秒、峰值約 2.4–2.5 GB，建議改在電腦版或自架主機產生；版型與電路的 Release 見 [release-assets.md](release-assets.md) |
@@ -136,7 +136,7 @@ P4 之後合併的工作：
 | Release 附上原生桌面版 | `release` 工作打包 `desktop-native` 的 Windows 與 Linux 執行檔附到 nightly 與穩定版，下載指引列在「實驗版」，README 與使用教程補上解壓與執行步驟；改過的 `github-actions-ci.yml` 已由使用者貼上（PR #168） | 合併後確認下一次 nightly 有這兩個檔案 |
 | TWDIW 新版夥伴卡與數發部驗證 | 應用簽章格式已照 1.0.14 實作（appHash 為 `tw.gov.moda.diw`，簽章金鑰是本錢包自己的應用配對）；數發部系統更新後未公開實作細節，模擬部分內容仍不被系統接受，數發部提供的憑證及驗證目前不支持，App 與文件已加註請使用官方 App；官方 App 已到 1.0.15（2026-11，更新說明為調整無障礙功能、新增點對點驗證），尚未對照 | 數發部公開實作細節、合法的應用金鑰或官方契約；對照 1.0.15 的點對點驗證 |
 | P4 驗收文件 | P4 沒有寫獨立的驗收文件，結果記在 [p4-work-packages.md](design/p4-work-packages.md) 第 2.1 節與 [p4-benchmarks.md](research/p4-benchmarks.md) | 視需要補 |
-| ZK 資產發佈 workflow | `ZK assets`（target：zkpdf、facematch、openac）取代 `zkpdf-assets.yml` 與 `zkpassport-facematch-assets.yml`，已由使用者加入 | `openac-age-graph-v1` 從未上傳，target `openac` 在 2026-12-17 因此失敗；改由同一次執行建置見證計算圖並發佈到 `openac-age-graph-v1` 與 `openac-age-v1`（workflow 檔由使用者貼上），之後執行一次 target `openac`；舊的 `zkpdf-v1` Release 已無引用，可刪除 |
+| ZK 資產發佈 workflow | `ZK assets`（target：zkpdf、facematch、openac）已由使用者加入，`openac-age-graph-v1` 與 `openac-age-v1` 已於 2026-12-17 發佈；舊的 `zkpdf-v1` Release 已無引用，可刪除 | 年齡證明 v2：使用者貼上新版 workflow（target `openac` 建置 `openac-age-v2`、新增 `openac-v1` 鏡像），再執行一次 target `openac`；發佈前 App 無法下載 v2 檔案 |
 | zkPassport 官方人臉比對電路與加鹽唯一識別碼 | 以 zkPassport 的 App 身分產生證明不做；官方 Android 電路以本 App 身分與本專案 Play Integrity 金鑰產生的「平台完整性」證明已實作（只有本錢包查驗端接受，金鑰值只放服務端 secret）。本專案 OPRF 的服務端已實作，FaceMatch 授權未接 | 使用者在 Play Console 下載回應加密金鑰並設定服務端 secret；實機驗證 |
 | CSC `authorization_details` | RFC 9396 | 可測的服務 |
 | CAWG 身分聲明的預設編碼 | 規格要求決定性編碼，c2pa-rs 0.92 以自己的欄位順序驗證；預設照規格，互通選項可改 | c2pa-rs 修正或使用者決定 |
@@ -201,6 +201,6 @@ P4 之後合併的工作：
 |---|---|---|
 | bincode 1.3（zktls） | Renovate 限制在 2 以下 | 3.0.0 是只會編譯失敗的空版本，專案已停止維護（RUSTSEC-2025-0141）；之後改用其他格式時再換 |
 | LiteRT 1.4 | Renovate 限制在 2 以下 | Multipaz FaceNet 以 LiteRT 1.4 建置，2.x 可以編譯但臉部比對要實機確認 |
-| Noir（acvm 等）、TLSNotary、Spartan2 的 git 版本 | digest 更新要在儀表板核准 | Noir 版本跟著 `native/circuits/VERSIONS` 與已編譯的電路；TLSNotary 仍是 beta 協定，版本間不互通；Spartan2 對應 OpenAC 年齡電路金鑰 |
+| Noir（acvm 等）、TLSNotary、Spartan2 的 git 版本 | digest 更新要在儀表板核准 | Noir 版本跟著 `native/circuits/VERSIONS` 與已編譯的電路；TLSNotary 仍是 beta 協定，版本間不互通；Spartan2 對應 OpenAC 年齡電路金鑰（v2 用 `0578977f`、Bonds 相容 v1 用 `d687dbb6`，兩個版本各自釘選） |
 | crypto-bigint 0.5.5（RUSTSEC-2026-0387，部分運算時間不固定） | 等上游 | 由 elliptic-curve 0.13 帶入（TLSNotary 的 k256／p256 0.13、zkryptium 的 bls12_381_plus）；修正在 0.7.6，要等它們改用 elliptic-curve 0.14。本專案自己的 P-256 用 p256 0.14 |
 | tracing-subscriber 0.2.25（CVE-2025-58160，記錄中的 ANSI 跳脫字元） | 未編譯進產物 | 只是 ark-relations 的選用相依留在 `Cargo.lock`，`cargo tree` 沒有任何建置路徑用到；Dependabot 告警可標為不受影響 |
