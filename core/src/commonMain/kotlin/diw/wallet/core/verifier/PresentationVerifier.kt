@@ -772,7 +772,8 @@ class PresentationVerifier(
             val mdoc = vp as? MdocVerifiedPresentation
             mdoc?.docType to mdoc?.let { mdocDisclosed(it) }
         }
-        val assigned = annexCAssignment(docs.map { it.first }, queries) { d, q ->
+        val sets = (session.dcqlQuery["credential_sets"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
+        val assigned = annexCAssignment(docs.map { it.first }, queries, sets) { d, q ->
             docs[d].second?.let { requestedClaims(q, it).status == CheckStatus.PASS } == true
         }
         val results = presentations.mapIndexed { i, vp ->
@@ -940,31 +941,60 @@ class PresentationVerifier(
     companion object {
         /**
          * Which query each Annex C document answers ([docTypes] in response order; null for none). Documents go to
-         * mso_mdoc queries of their docType whose claims and values they [satisfy], as many queries as possible each
-         * with its own document (a maximum matching, so the order of the documents does not matter); a document left
-         * over joins a multiple=true query it satisfies, else an unfilled query of its docType, else any of its
-         * docType, whose claims check then reports what is missing.
+         * mso_mdoc queries of their docType whose claims and values they [satisfy], each query with its own document, by
+         * augmenting paths from the query side, so the order of the documents does not matter and a query once filled
+         * stays filled. Queries are filled by priority: an option of each required credential set (`required` defaults
+         * to true) as a whole, then an option of each optional set, then every other query; an option that cannot be
+         * filled completely is undone, leaving its documents to the next option. A document left over joins a
+         * multiple=true query it satisfies, else an unfilled query of its docType, else any of its docType, whose
+         * claims check then reports what is missing.
          */
-        fun annexCAssignment(docTypes: List<String?>, queries: List<JsonObject>, satisfies: (Int, JsonObject) -> Boolean): List<JsonObject?> {
+        fun annexCAssignment(
+            docTypes: List<String?>,
+            queries: List<JsonObject>,
+            credentialSets: List<JsonObject> = emptyList(),
+            satisfies: (Int, JsonObject) -> Boolean,
+        ): List<JsonObject?> {
             fun ofType(docType: String?) = queries.filter { q -> q.str("format") == "mso_mdoc" && q.obj("meta")?.str("doctype_value") == docType }
             val fits = docTypes.mapIndexed { d, t -> ofType(t).filter { q -> q.str("id") != null && satisfies(d, q) } }
-            val holder = HashMap<String, Int>()
-            fun augment(d: Int, seen: MutableSet<String>): Boolean {
-                for (q in fits[d]) {
-                    val id = q.str("id")!!
-                    if (!seen.add(id)) continue
-                    val other = holder[id]
+            val candidates = HashMap<String, MutableList<Int>>()
+            fits.forEachIndexed { d, qs -> qs.forEach { q -> candidates.getOrPut(q.str("id")!!) { mutableListOf() } += d } }
+            val queryOf = HashMap<Int, String>()
+            val docOf = HashMap<String, Int>()
+            fun augment(id: String, seen: MutableSet<Int>): Boolean {
+                for (d in candidates[id].orEmpty()) {
+                    if (!seen.add(d)) continue
+                    val other = queryOf[d]
                     if (other == null || augment(other, seen)) {
-                        holder[id] = d
+                        queryOf[d] = id
+                        docOf[id] = d
                         return true
                     }
                 }
                 return false
             }
-            docTypes.indices.forEach { augment(it, mutableSetOf()) }
+            fun fill(id: String) = id in docOf || augment(id, mutableSetOf())
+            /** Fills every query of [option] or none of them. */
+            fun fillAll(option: List<String>): Boolean {
+                val savedQueries = HashMap(queryOf)
+                val savedDocs = HashMap(docOf)
+                if (option.isNotEmpty() && option.all { fill(it) }) return true
+                queryOf.clear(); queryOf.putAll(savedQueries)
+                docOf.clear(); docOf.putAll(savedDocs)
+                return false
+            }
+            val options = credentialSets.map { set ->
+                ((set["required"] as? JsonPrimitive)?.booleanOrNull != false) to (set["options"] as? JsonArray).orEmpty().map { o ->
+                    (o as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+                }
+            }
+            for (required in listOf(true, false)) {
+                options.filter { it.first == required }.forEach { (_, opts) -> opts.firstOrNull { fillAll(it) } }
+            }
+            queries.mapNotNull { it.str("id") }.forEach { fill(it) }
             val assigned = arrayOfNulls<JsonObject>(docTypes.size)
-            holder.forEach { (id, d) -> assigned[d] = fits[d].first { it.str("id") == id } }
-            val filled = holder.keys.toMutableSet()
+            docOf.forEach { (id, d) -> assigned[d] = fits[d].first { it.str("id") == id } }
+            val filled = docOf.keys.toMutableSet()
             docTypes.indices.filter { assigned[it] == null }.forEach { d ->
                 val all = ofType(docTypes[d])
                 val query = fits[d].firstOrNull { it.bool("multiple") == true }
