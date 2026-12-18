@@ -57,6 +57,7 @@
 | `document/zkpdf` | zkPDF：公開側（`PdfZkSupport`、`Sha256Chain`）、文件版型（`ZkPdfProfile`、`ZkPdfProfiles`）、分段規劃與詞法（`ZkPdfPlanner`、`ZkPdfLexer`）、證據與查驗（`ZkPdfEvidence`、`ZkPdfVerifier`）；證明器在 `native/zkpdf-prover` |
 | `w3c`、`status`、`trust`、`did`、`holder` | W3C VC、狀態清單、信任錨與 DID 信任、DID 解析、錢包層級持有者金鑰 |
 | `federation`、`verifier`、`server` | OpenID Federation 1.0（`FederationResolver`、`MetadataPolicy`）、查驗端（`PresentationVerifier`、`RequestObjectBuilder`）、正式服務端的分享連結（`ServerShare`） |
+| `pki` | 純 Kotlin 的 PKI 底層（所有平台共用）：BER 轉定長（`Ber`）、驗章（`Signatures`：RSA PKCS#1 v1.5、PSS、ECDSA 七種曲線、SM2）、憑證（`Cert`、`Names`）、CMS SignedData（`CmsSignedData`、`CmsSigner`、ESS）、RFC 3161（`TimeStampToken`、`TimeStamps`）、OCSP 與 CRL；文件層的鏈、信任與撤銷在 `document/PkiCore`，CMS 與時戳檢查在 `document/CmsCore`，PDF、CMS 檔與時戳檔的報告在 `document/SignedFileInspection`；JVM 的 `CmsChecks`、`PkiSupport` 只是給持有 Bouncy Castle 憑證的程式（XML、OFD、C2PA、CAWG、公文簽核點）用的轉接，新程式直接用共用版 |
 | `credential`、`jose`、`x509`、`storage`、`i18n`、`env`、`util` | 欄位讀取與敏感度、卡面影像、JOSE、X.509 擴充、加密儲存、core 訊息代碼（`CoreText`）、信任環境、JCS 與 QR 編解碼 |
 
 ## 已定的設計規則
@@ -236,8 +237,9 @@
 ## iOS 平台要點（P6）
 
 - core 的 `jvmCommonMain` 是自訂階層，預設階層範本因此關閉：`iosMain` 在 `core/build.gradle.kts` 手動建立，`iosArm64Main`、`iosSimulatorArm64Main` 都依賴它；app 模組沿用預設階層。
-- commonMain 不可用 JVM 限定的 API（`putIfAbsent`、`toSortedMap`、`sortedMapOf`、`String(CharArray)`、`@Volatile` 要 import `kotlin.concurrent.Volatile`）；app 的 commonMain 只能用 core commonMain 的類別，JVM 才有的功能經 `expect` 門面（`FileNameRepair`、`ImagePages`、`TrustListDownloads`）。改完 commonMain 跑 `:core:compileKotlinIosArm64 :app:compileKotlinIosArm64`（Linux 也能編譯，連結與 .ipa 要 macOS）。
+- commonMain 不可用 JVM 限定的 API（`putIfAbsent`、`toSortedMap`、`sortedMapOf`、`String(CharArray)`、`@Volatile` 要 import `kotlin.concurrent.Volatile`）；app 的 commonMain 只能用 core commonMain 的類別，JVM 才有的功能經 `expect` 門面（`FileNameRepair`、`TrustListDownloads`）。改完 commonMain 跑 `:core:compileKotlinIosArm64 :app:compileKotlinIosArm64`（Linux 也能編譯，連結與 .ipa 要 macOS）。
 - iOS 的 JWS／ECDSA 驗證與 SEC1 點解碼用 `crypto/EcMath`（Montgomery 乘法），`PortableCryptoTest` 與 JVM 實作逐一比對。
+- 只有 JVM 才有的元件逐一改寫成 commonMain 的純 Kotlin，Android 與電腦版也改用同一份（順序與狀態見 `docs/design/p6-ios.md` 第 6 節）；改寫時在 `test-servers` 以 Bouncy Castle 交叉比對（`PortablePkiTest`），並跑該功能的既有測試。
 - 儲存值以鑰匙圈的 AES 金鑰加密；鑰匙圈拒絕時（沒有 entitlement 的簽章，例如 iDroid）退回資料夾內有資料保護的金鑰檔。Secure Enclave 先試建立與刪除一把金鑰，不能用時只用 App PIN 軟體金鑰。
 - iOS 的介面語言由 App 的 `AppleLanguages` 決定（`IosLanguageStore`），Compose 資源同樣讀它，`languageEnvironment` 回傳 null。
 - 明文 HTTP 只限區網（`NSAllowsLocalNetworking`），`cleartextPermitted` 與它一致。

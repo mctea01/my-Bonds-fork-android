@@ -177,19 +177,10 @@ internal object XmlDsig {
     }
 
     /** The baseline level a signature reaches: B-B, B-T (signature time stamp), B-LT (revocation data), B-LTA (archive time stamp). */
-    fun baselineLevel(timestamp: Boolean, revocation: Boolean, archive: Boolean): String = when {
-        timestamp && revocation && archive -> "B-LTA"
-        timestamp && revocation -> "B-LT"
-        timestamp -> "B-T"
-        else -> "B-B"
-    }
+    fun baselineLevel(timestamp: Boolean, revocation: Boolean, archive: Boolean): String = SignatureLevels.baselineLevel(timestamp, revocation, archive)
 
     /** One line on an archive time stamp for the report. */
-    fun archiveNote(ts: TimestampInfo): String {
-        val ok = ts.imprint == Check.PASS && ts.signature == Check.PASS
-        val time = kotlin.time.Instant.fromEpochSeconds(ts.time).toString().replace('T', ' ').removeSuffix("Z") + " UTC"
-        return ct("core_archive_tst", ts.tsa ?: ct("core_tsa"), time) + if (ok) ct("core_archive_tst_ok") else ct("core_check_failed")
-    }
+    fun archiveNote(ts: TimestampInfo): String = SignatureLevels.archiveNote(ts)
 
     /** What the integrity check of one signature found; [integrity] covers every reference and the signature value. */
     class Integrity(

@@ -1112,7 +1112,7 @@
     <string name="core_lf_missing">Longfellow is not included in this version</string>
     <string name="core_lf_no_arch">No Longfellow native library for this processor architecture</string>
     <string name="core_ios_unsupported">Not available in the iOS version yet: %1$s</string>
-    <string name="core_ios_feature_signature_check">document signature and time stamp checks</string>
+    <string name="core_ios_feature_signature_check">XML, OFD, ASiC, OpenPGP and C2PA signature checks</string>
     <string name="core_lta_needs_tsa">B-LTA needs a time stamp authority</string>
     <string name="core_lta_needs_tsa_revocation">B-LTA needs a time stamp authority and revocation data</string>
     <string name="core_lta_no_revocation">No revocation data could be obtained (neither OCSP nor CRL), so B-LTA cannot be reached: </string>

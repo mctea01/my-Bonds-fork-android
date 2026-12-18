@@ -1112,7 +1112,7 @@
     <string name="core_lf_missing">Longfellow 未包含在此版本</string>
     <string name="core_lf_no_arch">此处理器架构没有 Longfellow 原生函数库</string>
     <string name="core_ios_unsupported">iOS 版尚未支持：%1$s</string>
-    <string name="core_ios_feature_signature_check">文件签章与时间戳检查</string>
+    <string name="core_ios_feature_signature_check">XML、OFD、ASiC、OpenPGP 与 C2PA 签章检查</string>
     <string name="core_lta_needs_tsa">B-LTA 需要时间戳机构</string>
     <string name="core_lta_needs_tsa_revocation">B-LTA 需要时间戳机构与撤销信息</string>
     <string name="core_lta_no_revocation">取不到撤销信息（OCSP 与 CRL 都无法取得），无法做到 B-LTA：</string>

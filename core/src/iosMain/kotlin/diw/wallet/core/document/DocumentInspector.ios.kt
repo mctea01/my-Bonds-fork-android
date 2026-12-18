@@ -3,13 +3,14 @@ package diw.wallet.core.document
 import diw.wallet.core.document.c2pa.C2paFetch
 import diw.wallet.core.document.ofd.OfdStamp
 import diw.wallet.core.i18n.ct
-import diw.wallet.core.ios.iosUnsupported
+import diw.wallet.core.pki.CmsSignedData
 import kotlin.time.Instant
 
 /**
- * iOS: checking signatures (PAdES, CAdES, XAdES, ASiC, OFD, OpenPGP, C2PA) and time stamps needs the CMS and PDF code
- * of the JVM targets and is not available yet. A file is still recognised and kept, and its report says plainly that
- * its signatures were not checked on this device.
+ * iOS: PDF signatures (PAdES, PDF PKCS#7, document time stamps), CMS files (.p7s, .p7m) and RFC 3161 tokens are
+ * checked by the common code ([SignedFileInspection], [CmsCore]) as on the other platforms. XML, OFD, ASiC, OpenPGP
+ * and C2PA signatures are not checked on iOS yet: such a file is still recognised and kept, and its report says
+ * plainly that its signatures were not checked on this device.
  */
 actual object DocumentInspector {
     actual suspend fun inspect(
@@ -20,27 +21,49 @@ actual object DocumentInspector {
         now: Instant,
         related: Map<String, ByteArray>,
         externalData: C2paFetch?,
-    ): DocumentReport = DocumentReport(
-        format = sniff(bytes, fileName),
-        sha256 = DocCryptoUtil.hex(DocCrypto.digest("SHA-256", bytes)),
-        size = bytes.size.toLong(),
+    ): DocumentReport {
+        val base = DocumentReport(
+            format = DocumentFormat.OTHER,
+            sha256 = DocCryptoUtil.hex(DocCrypto.digest("SHA-256", bytes)),
+            size = bytes.size.toLong(),
+            checkedAt = now.epochSeconds,
+        )
+        val format = sniff(bytes, fileName)
+        val core = CmsCore(PkiCore(trust))
+        return try {
+            when (format) {
+                DocumentFormat.PDF -> SignedFileInspection.pdf(bytes, base, core, now)
+                DocumentFormat.CMS_SIGNED -> if (CmsSignedData.orNull(bytes) == null) unsupported(bytes, base, format)
+                else SignedFileInspection.cms(bytes, detachedContent, fileName, base, core, now) { sniff(it, null) }
+                DocumentFormat.TIMESTAMP -> SignedFileInspection.timestampFile(bytes, detachedContent, base, core)
+                DocumentFormat.IMAGE, DocumentFormat.TEXT, DocumentFormat.JSON -> base.copy(format = format)
+                else -> unsupported(bytes, base, format)
+            }
+        } catch (e: Exception) {
+            base.copy(format = format, problems = listOf(ct("core_file_unreadable") + (e.message ?: e::class.simpleName)))
+        }
+    }
+
+    private fun unsupported(bytes: ByteArray, base: DocumentReport, format: DocumentFormat): DocumentReport = base.copy(
+        format = format,
         entries = if (bytes.size > 4 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte()) runCatching { IosZip.read(bytes).keys.toList() }.getOrDefault(emptyList()) else emptyList(),
         problems = listOf(ct("core_ios_unsupported", ct("core_ios_feature_signature_check"))),
-        checkedAt = now.epochSeconds,
     )
 
     actual suspend fun inspectWithheldPdf(bytes: ByteArray, byteRange: IntArray, sha256: ByteArray, trust: DocumentTrustSource, now: Instant): DocumentReport =
-        inspect(bytes, null, trust, null, now, emptyMap(), null)
+        SignedFileInspection.withheldPdf(bytes, byteRange, sha256, trust, now)
 
-    actual suspend fun verifyTimestamp(token: ByteArray, data: ByteArray, trust: DocumentTrustSource): TimestampInfo = iosUnsupported("RFC 3161")
+    actual suspend fun verifyTimestamp(token: ByteArray, data: ByteArray, trust: DocumentTrustSource): TimestampInfo =
+        CmsCore(PkiCore(trust)).timestamp(CmsCore.tokenOf(token), data)
 
-    actual suspend fun verifyTimestampDigest(token: ByteArray, sha256: ByteArray, trust: DocumentTrustSource): TimestampInfo = iosUnsupported("RFC 3161")
+    actual suspend fun verifyTimestampDigest(token: ByteArray, sha256: ByteArray, trust: DocumentTrustSource): TimestampInfo =
+        CmsCore(PkiCore(trust)).timestamp(CmsCore.tokenOf(token), ByteArray(0), sha256)
 
-    actual fun timestampRequest(data: ByteArray): ByteArray = iosUnsupported("RFC 3161")
+    actual fun timestampRequest(data: ByteArray): ByteArray = SignedFileInspection.timestampRequestForDigest(DocCrypto.digest("SHA-256", data))
 
-    actual fun timestampToken(response: ByteArray): ByteArray = iosUnsupported("RFC 3161")
+    actual fun timestampToken(response: ByteArray): ByteArray = SignedFileInspection.timestampToken(response)
 
-    actual fun encapsulatedContent(cms: ByteArray): ByteArray? = null
+    actual fun encapsulatedContent(cms: ByteArray): ByteArray? = SignedFileInspection.encapsulatedContent(cms)
 
     actual fun ofdStamps(bytes: ByteArray): List<OfdStamp> = emptyList()
 
@@ -61,6 +84,9 @@ actual object DocumentInspector {
             head.startsWith("<") -> DocumentFormat.XML
             head.startsWith("{") -> DocumentFormat.JSON
             head.startsWith("-----BEGIN PGP") -> DocumentFormat.OPENPGP
+            b.isNotEmpty() && b[0] == 0x30.toByte() && CmsSignedData.orNull(b) != null ->
+                if (SignedFileInspection.isTimestamp(b)) DocumentFormat.TIMESTAMP else DocumentFormat.CMS_SIGNED
+            b.isNotEmpty() && b[0] == 0x30.toByte() && SignedFileInspection.isTimestamp(b) -> DocumentFormat.TIMESTAMP
             ext in setOf("p7s", "p7m", "p7b") -> DocumentFormat.CMS_SIGNED
             ext in setOf("tsr", "tst") -> DocumentFormat.TIMESTAMP
             ext == "txt" -> DocumentFormat.TEXT

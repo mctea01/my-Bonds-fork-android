@@ -40,7 +40,7 @@ Kotlin 程式編成靜態 framework `DiwShared`，由 Xcode 的建置步驟呼�
 
 | 功能 | 原因 | 移植方向 |
 |---|---|---|
-| 文件簽章與時戳檢查、簽署（PAdES、CAdES、XAdES、ASiC、OFD、.si）、OCSP／CRL、PKCS#12 | JVM 版用 Bouncy Castle 與 Java XML 簽章 | 以 commonMain 的 ASN.1／CMS 與 `EcMath`、Multipaz 的 X.509 重寫 |
+| XML、OFD、ASiC、OpenPGP、C2PA 的簽章檢查；所有簽署（PAdES、CAdES、XAdES、ASiC、OFD、.si）、PKCS#12；中國 GM/T 0010 SignedData | JVM 版用 Bouncy Castle 與 Java XML 簽章 | 依第 6 節順序改寫（PDF、CMS、時戳檢查已改用共用程式） |
 | AATL、EUTL 下載 | 需要 XML 簽章驗證 | 同上 |
 | JSON-LD（Data Integrity）、bbs-2023 | Titanium JSON-LD、原生 BBS | 純 Kotlin JSON-LD 與 iOS 原生程式庫 |
 | OpenPGP | bcpg | 純 Kotlin 封包已部分存在 |
@@ -72,13 +72,15 @@ Kotlin 程式編成靜態 framework `DiwShared`，由 Xcode 的建置步驟呼�
 | 順序 | 元件 | 狀態 |
 |---|---|---|
 | 0 | TIFF、JBIG2 解碼與 PNG 輸出（`TiffDecoder`、`Jbig2`、`ImageConversion`，壓縮經 `Inflate`、`PlatformCrypto.deflate`） | 已搬到 commonMain |
-| 1 | CMS 簽章、RFC 3161 時戳、OCSP／CRL 驗證 | 進行中 |
+| 1 | CMS 簽章、RFC 3161 時戳、OCSP／CRL 驗證 | 完成：`core/.../pki`（BER、`Signatures`、`Cert`、`CmsSignedData`、`TimeStampToken`、`OcspResponse`、`Crl`）與 `document/PkiCore`、`CmsCore`、`SignedFileInspection`；JVM 的 `CmsChecks`、`PkiSupport` 只剩轉接，PDF、.p7s／.p7m、時戳檔與 CAdES 封存時戳在所有平台走同一份程式 |
 | 2 | JSON-LD 1.1 expand／toRdf | 未做 |
 | 3 | XML 正規化與 XMLDSig 驗證（XAdES、AATL／EUTL） | 未做 |
 | 4 | Brotli 解碼 | 未做 |
 | 5 | 簽署端（CAdES、PAdES、XAdES） | 未做 |
 | 6 | OpenPGP | 未做 |
 | 7 | 原生程式庫：UniFFI 綁定改用 Gobley（0.3.7 與本專案同為 UniFFI 0.29.4），同一份 Rust 介面產生 JVM（JNA）與 Kotlin/Native（cinterop）綁定；iOS 的 `aarch64-apple-ios` 靜態程式庫在 macOS CI 建置 | 未做 |
+
+第 1 項的驗章支援 RSA PKCS#1 v1.5、RSASSA-PSS、ECDSA（P-256、P-384、P-521、secp256k1、brainpoolP256r1／P384r1／P512r1）與 SM2（SM3，預設 ID）；Ed25519、DSA 回報「不支援的演算法」（檢查結果為未檢查，不判為失敗）。`test-servers` 的 `PortablePkiTest` 以 Bouncy Castle 產生的簽章、CMS（DER、BER、SKI、無簽署屬性）、時戳、OCSP 與 CRL 比對；文件檢查的既有測試（`DocumentInspectorTest`、`LongTermSigningTest`、`DocumentSigningTest`、C2PA、zkPDF、電子護照等）在 JVM 上改走純 Kotlin 版後全數通過。
 
 Kotlin/Native 直接以 cinterop 使用 C 與 Objective-C（結構、指標、回呼；靜態程式庫連進執行檔），C++ 要包 `extern "C"`，Swift 要經 `@objc`；回呼不能捕捉閉包（用 `StableRef`），記憶體以 `memScoped` 管理。
 
