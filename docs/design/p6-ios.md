@@ -12,7 +12,7 @@
 
 | 位置 | 內容 |
 |---|---|
-| `core/src/iosMain` | 平台實作：CommonCrypto 雜湊與 AES、`SecRandomCopyBytes`、zlib、`SecTrust`、ImageIO（TIFF 頁面）、CoreImage（圖片中的 QR Code）、`NSXMLParser`、Big5 與 GB18030 解碼、ZIP 讀寫 |
+| `core/src/iosMain` | 平台實作：CommonCrypto 雜湊與 AES、`SecRandomCopyBytes`、zlib、`SecTrust`、CoreImage（圖片中的 QR Code）、`NSXMLParser`、Big5 與 GB18030 解碼、ZIP 讀寫 |
 | `core/src/commonMain/.../crypto` | 跨平台純 Kotlin：`EcMath`（P-256、P-384、secp256k1 的點解碼、解壓縮與 ECDSA 驗證，Montgomery 乘法）、`Hashes`（Keccak-256、SHA-3、SM3）、`Secp256k1`（以太坊位址還原）；`PortableCryptoTest` 與 JVM（Bouncy Castle）逐一比對 |
 | `app/src/iosMain` | `IosPlatform`、`IosApp`、`MainViewController`、介面的 actual（語言、主題、網頁檢視） |
 | `iosApp/` | SwiftUI 宿主、`Info.plist`、App 圖示、XcodeGen 的 `project.yml` |
@@ -30,7 +30,7 @@ Kotlin 程式編成靜態 framework `DiwShared`，由 Xcode 的建置步驟呼�
 | 連結 | `Info.plist` 登記與 Android 相同的 URL scheme（`openid-credential-offer`、`openid4vp`、`haip-*`、`diw-wallet` 等），OID4VCI 轉址為 `diw-wallet://oid4vci/callback`；其他 App「以此開啟」或分享的檔案進文件保存 |
 | 檔案 | `UIDocumentPickerViewController` 挑選與匯出、`UIActivityViewController` 分享 |
 | PDF 預覽 | CoreGraphics `CGPDFDocument` |
-| 圖片 | Skia，其他格式（TIFF、HEIC、JPEG 2000 晶片照片）先由 UIKit 轉 PNG |
+| 圖片 | Skia，其他格式（HEIC、JPEG 2000 晶片照片）先由 UIKit 轉 PNG；TIFF 多頁與 JBIG2 由共用的純 Kotlin 解碼器（`TiffDecoder`、`Jbig2`、`ImageConversion`，與 Android 相同）處理 |
 | 語言 | App 的 `AppleLanguages`，Compose 資源同樣讀它 |
 | 主題 | iOS 不提供系統配色，「跟隨系統」用靛色；視窗的淺色或深色跟著 App |
 
@@ -48,7 +48,7 @@ Kotlin 程式編成靜態 framework `DiwShared`，由 Xcode 的建置步驟呼�
 | 電子護照晶片讀取、NFC、自然人憑證卡 | 需要 CoreNFC 與其 entitlement | CoreNFC（只限有付費開發者帳號的簽章） |
 | BLE 與區網的 Bonds 連線、ISO 18013-5 近距離 | 尚未實作 iOS 傳輸 | Multipaz 的 iOS 傳輸 |
 | 相機掃描 QR Code 與機讀區 | 尚未接相機 | Multipaz compose 相機；目前可從圖片讀 QR Code |
-| C2PA 的 brob（Brotli）與外部資料下載、JBIG2 | 平台沒有 Brotli；其餘待移植 | 純 Kotlin Brotli 解碼 |
+| C2PA 的 brob（Brotli）與外部資料下載 | 平台沒有 Brotli；外部下載待移植 | 純 Kotlin Brotli 解碼 |
 | Digital Credentials API、人臉比對 | iOS 的對應 API 不同 | 待評估 |
 
 ## 5. 以 iDroid 測試
@@ -65,7 +65,24 @@ Kotlin 程式編成靜態 framework `DiwShared`，由 Xcode 的建置步驟呼�
 
 參考：iDroid 專案頁 <https://github.com/tiann/iDroid>；Android Authority 報導 <https://www.androidauthority.com/idroid-run-ios-on-android-3745743/>；Techaeris 報導 <https://techaeris.com/2026/12/11/idroid-ios-on-android/>。
 
-## 6. 建置與 CI
+## 6. 以純 Kotlin 取代 JVM 元件
+
+電腦版不能整個改成 Kotlin/Native：Compose Multiplatform 1.13 的原生版本只有 iOS 與 macosArm64，Multipaz 0.102 的原生版本只有 iOS（2026-12-18 查 Maven 發佈檔）。改為把只有 JVM 才有的元件逐一寫成 commonMain 的純 Kotlin，以 JVM 的既有測試與 Bouncy Castle 比對後，Android 與電腦版也改用同一份程式，iOS 同時補上功能，電腦原生版要維護的反射設定也跟著減少。
+
+| 順序 | 元件 | 狀態 |
+|---|---|---|
+| 0 | TIFF、JBIG2 解碼與 PNG 輸出（`TiffDecoder`、`Jbig2`、`ImageConversion`，壓縮經 `Inflate`、`PlatformCrypto.deflate`） | 已搬到 commonMain |
+| 1 | CMS 簽章、RFC 3161 時戳、OCSP／CRL 驗證 | 進行中 |
+| 2 | JSON-LD 1.1 expand／toRdf | 未做 |
+| 3 | XML 正規化與 XMLDSig 驗證（XAdES、AATL／EUTL） | 未做 |
+| 4 | Brotli 解碼 | 未做 |
+| 5 | 簽署端（CAdES、PAdES、XAdES） | 未做 |
+| 6 | OpenPGP | 未做 |
+| 7 | 原生程式庫：UniFFI 綁定改用 Gobley（0.3.7 與本專案同為 UniFFI 0.29.4），同一份 Rust 介面產生 JVM（JNA）與 Kotlin/Native（cinterop）綁定；iOS 的 `aarch64-apple-ios` 靜態程式庫在 macOS CI 建置 | 未做 |
+
+Kotlin/Native 直接以 cinterop 使用 C 與 Objective-C（結構、指標、回呼；靜態程式庫連進執行檔），C++ 要包 `extern "C"`，Swift 要經 `@objc`；回呼不能捕捉閉包（用 `StableRef`），記憶體以 `memScoped` 管理。
+
+## 7. 建置與 CI
 
 - Linux 能編譯 iOS 的 Kotlin（`:core:compileKotlinIosArm64`、`:app:compileKotlinIosArm64`），連結 framework 與產生 `.ipa` 要 macOS、Xcode 與 XcodeGen。
 - CI 的 iOS workflow（`.github/workflows/ios.yml`）在 push 到 main 與 pull request 時於 macOS 執行：編譯、`tools/ios-build.sh device Release` 與 `simulator Debug`，上傳 `ios` Artifact（保留 14 天）。`.ipa` 為 ad-hoc 簽章：iDroid 與側載工具（以使用者自己的憑證重簽）可用，App Store 與 TestFlight 需要正式簽章，尚未設定。

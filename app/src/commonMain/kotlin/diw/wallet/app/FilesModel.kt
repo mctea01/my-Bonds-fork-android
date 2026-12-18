@@ -5,7 +5,8 @@ import diw.wallet.app.res.*
 import diw.wallet.app.res.Res
 import diw.wallet.core.i18n.CoreText
 import diw.wallet.core.document.official.BundleMatch
-import diw.wallet.core.document.image.ImagePages
+import diw.wallet.core.document.image.ImageConversion
+import diw.wallet.core.document.image.TiffDecoder
 import diw.wallet.core.util.FileNameRepair
 import diw.wallet.core.document.image.ImageKind
 import diw.wallet.core.document.official.ApprovalFile
@@ -1113,9 +1114,9 @@ class FilesModel(private val model: WalletModel) {
             DocumentFormat.IMAGE -> when (val kind = ImageKind.of(bytes)) {
                 // A TIFF can hold several pages (official document page images); each is shown like a PDF page.
                 ImageKind.TIFF -> {
-                    val pages = ImagePages.tiffPages(bytes, FilePreview.PREVIEW_PAGES, PREVIEW_WIDTH).mapNotNull { model.platform.decodeImage(it) }
+                    val pages = ImageConversion.tiffPages(bytes, FilePreview.PREVIEW_PAGES, PREVIEW_WIDTH).mapNotNull { model.platform.decodeImage(it) }
                     if (pages.isEmpty()) FilePreview.Unavailable(tr(Res.string.msg_tiff_unreadable))
-                    else FilePreview.Pages(pages, ImagePages.tiffPageCount(bytes), null)
+                    else FilePreview.Pages(pages, TiffDecoder.pageCount(bytes), null)
                 }
                 else -> model.platform.decodeImage(bytes)?.let { FilePreview.Picture(it) }
                     ?: FilePreview.Unavailable(tr(Res.string.msg_image_no_render, kind?.title?.let { " $it " } ?: " "))
@@ -1211,8 +1212,8 @@ class FilesModel(private val model: WalletModel) {
 
     /** An image resource of an OFD, decoded by the platform (TIFF and JBIG2 converted first); null for formats it cannot show. */
     private fun ofdImage(media: OfdMedia, width: Int): ImageBitmap? = when (media.format) {
-        "TIFF" -> ImagePages.tiffPages(media.bytes, 1, width).firstOrNull()?.let { model.platform.decodeImage(it) }
-        "JB2", "JBIG2" -> ImagePages.jbig2(media.bytes, width)?.let { model.platform.decodeImage(it) }
+        "TIFF" -> ImageConversion.tiffPages(media.bytes, 1, width).firstOrNull()?.let { model.platform.decodeImage(it) }
+        "JB2", "JBIG2" -> ImageConversion.jbig2(media.bytes, width)?.let { model.platform.decodeImage(it) }
         "OFD", "UNKNOWN" -> null
         else -> model.platform.decodeImage(media.bytes)
     }

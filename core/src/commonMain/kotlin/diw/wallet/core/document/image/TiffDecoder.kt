@@ -1,8 +1,9 @@
 package diw.wallet.core.document.image
 
+import kotlin.math.roundToInt
 import diw.wallet.core.i18n.ct
-import java.io.ByteArrayOutputStream
-import java.util.zip.Inflater
+import diw.wallet.core.util.ByteSink
+import diw.wallet.core.util.Inflate
 
 /** Decoded pixels: 8 bits per channel, [channels] 1 (gray), 3 (RGB) or 4 (RGBA), rows top to bottom. */
 class RasterImage(val width: Int, val height: Int, val channels: Int, val pixels: ByteArray)
@@ -207,7 +208,7 @@ object TiffDecoder {
                 val out = ByteArray(n * 3)
                 for (i in 0 until n) {
                     // The sample was scaled to 0..255; the palette index is the raw value.
-                    val idx = if (bps == 8 || bps == 16) s[i * spp] else Math.round(s[i * spp] * (size - 1) / 255f)
+                    val idx = if (bps == 8 || bps == 16) s[i * spp] else (s[i * spp] * (size - 1) / 255f).roundToInt()
                     for (c in 0 until 3) out[i * 3 + c] = (map[c * size + idx.coerceIn(0, size - 1)] shr 8).toByte()
                 }
                 RasterImage(width, height, 3, out)
@@ -236,26 +237,10 @@ object TiffDecoder {
         }
     }
 
-    private fun inflate(raw: ByteArray, expected: Int): ByteArray {
-        val inf = Inflater()
-        inf.setInput(raw)
-        val out = ByteArrayOutputStream(expected.coerceAtLeast(16))
-        val buf = ByteArray(64 * 1024)
-        try {
-            while (!inf.finished()) {
-                val n = inf.inflate(buf)
-                if (n == 0 && (inf.needsInput() || inf.needsDictionary())) break
-                out.write(buf, 0, n)
-                if (out.size() > expected + 1024 * 1024) break
-            }
-        } finally {
-            inf.end()
-        }
-        return out.toByteArray()
-    }
+    private fun inflate(raw: ByteArray, expected: Int): ByteArray = Inflate.lenient(raw, raw = false, maxBytes = expected + 1024 * 1024)
 
     private fun packBits(raw: ByteArray, expected: Int): ByteArray {
-        val out = ByteArrayOutputStream(expected.coerceAtLeast(16))
+        val out = ByteSink(expected.coerceAtLeast(16))
         var i = 0
         while (i < raw.size && out.size() < expected) {
             val n = raw[i++].toInt()
@@ -269,7 +254,7 @@ object TiffDecoder {
 
     /** TIFF LZW: codes MSB first from 9 bits, Clear 256, EOI 257, widths grow one code early. */
     private fun lzw(raw: ByteArray, expected: Int): ByteArray {
-        val out = ByteArrayOutputStream(expected.coerceAtLeast(16))
+        val out = ByteSink(expected.coerceAtLeast(16))
         val prefix = IntArray(4096)
         val suffix = ByteArray(4096)
         val length = IntArray(4096)
