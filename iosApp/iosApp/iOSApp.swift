@@ -7,6 +7,11 @@ import DiwShared
 struct DiwWalletApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
+    init() {
+        // The Rust library linked into the app (BBS for bbs-2023), through the Kotlin/Native bindings.
+        IosZkNative.shared.install()
+    }
+
     var body: some Scene {
         WindowGroup {
             WalletView()

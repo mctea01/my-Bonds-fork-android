@@ -29,13 +29,17 @@ targets:
         FRAMEWORK_SEARCH_PATHS: ["$(inherited)", "$(SRCROOT)/../app/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"]
         # The static Kotlin framework brings no link flags of its own: androidx.sqlite (Multipaz storage) needs the
         # system SQLite.
-        OTHER_LDFLAGS: ["$(inherited)", "-framework", "DiwShared", "-lsqlite3"]
+        OTHER_LDFLAGS: ["$(inherited)", "-framework", "DiwShared", "-lsqlite3", "-ldiw_zk", "-framework", "Security"]
+        # The Rust library (native/ios-staticlib.sh, run below) that the Kotlin/Native bindings in zk-native-ios call.
+        "LIBRARY_SEARCH_PATHS[sdk=iphoneos*]": ["$(inherited)", "$(SRCROOT)/../native/target/aarch64-apple-ios/release"]
+        "LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]": ["$(inherited)", "$(SRCROOT)/../native/target/aarch64-apple-ios-sim/release"]
         # Gradle reads and writes the repository, which the script sandbox would refuse.
         ENABLE_USER_SCRIPT_SANDBOXING: NO
     preBuildScripts:
-      - name: Kotlin framework
+      - name: Rust library and Kotlin framework
         basedOnDependencyAnalysis: false
         script: |
           cd "$SRCROOT/.."
+          native/ios-staticlib.sh "$PLATFORM_NAME"
           export DIW_ZK_NATIVE="${DIW_ZK_NATIVE:-skip}"
           ./gradlew :app:embedAndSignAppleFrameworkForXcode

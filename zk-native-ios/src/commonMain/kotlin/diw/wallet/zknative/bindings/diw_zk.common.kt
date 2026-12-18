@@ -1,0 +1,1298 @@
+
+
+@file:Suppress("RemoveRedundantBackticks")
+
+package diw.wallet.zknative.bindings
+
+// Common helper code.
+//
+// Ideally this would live in a separate .kt file where it can be unittested etc
+// in isolation, and perhaps even published as a re-useable package.
+//
+// However, it's important that the details of how this helper code works (e.g. the
+// way that different builtin types are passed across the FFI) exactly match what's
+// expected by the Rust code on the other side of the interface. In practice right
+// now that means coming from the exact some version of `uniffi` that was used to
+// compile the Rust component. The easiest way to ensure this is to bundle the Kotlin
+// helpers directly inline like we're doing here.
+
+public class InternalException(message: String) : kotlin.Exception(message)
+
+// Public interface members begin here.
+
+
+// Interface implemented by anything that can contain an object reference.
+//
+// Such types expose a `destroy()` method that must be called to cleanly
+// dispose of the contained objects. Failure to call this method may result
+// in memory leaks.
+//
+// The easiest way to ensure this method is called is to use the `.use`
+// helper method to execute a block and destroy the object at the end.
+@OptIn(ExperimentalStdlibApi::class)
+public interface Disposable : AutoCloseable {
+    public fun destroy()
+    override fun close(): Unit = destroy()
+    public companion object {
+        internal fun destroy(vararg args: Any?) {
+            for (arg in args) {
+                when (arg) {
+                    is Disposable -> arg.destroy()
+                    is ArrayList<*> -> {
+                        for (idx in arg.indices) {
+                            val element = arg[idx]
+                            if (element is Disposable) {
+                                element.destroy()
+                            }
+                        }
+                    }
+                    is Map<*, *> -> {
+                        for (element in arg.values) {
+                            if (element is Disposable) {
+                                element.destroy()
+                            }
+                        }
+                    }
+                    is Array<*> -> {
+                        for (element in arg) {
+                            if (element is Disposable) {
+                                element.destroy()
+                            }
+                        }
+                    }
+                    is Iterable<*> -> {
+                        for (element in arg) {
+                            if (element is Disposable) {
+                                element.destroy()
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(kotlin.contracts.ExperimentalContracts::class)
+public inline fun <T : Disposable?, R> T.use(block: (T) -> R): R {
+    kotlin.contracts.contract {
+        callsInPlace(block, kotlin.contracts.InvocationKind.EXACTLY_ONCE)
+    }
+    return try {
+        block(this)
+    } finally {
+        try {
+            // N.B. our implementation is on the nullable type `Disposable?`.
+            this?.destroy()
+        } catch (e: Throwable) {
+            // swallow
+        }
+    }
+}
+
+/** Used to instantiate an interface without an actual pointer, for fakes in tests, mostly. */
+public object NoPointer
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+public interface ZkCancelTokenInterface {
+    
+    public fun `cancel`()
+    
+    public companion object
+}
+
+
+public expect open class ZkCancelToken: Disposable, ZkCancelTokenInterface {
+    /**
+     * This constructor can be used to instantiate a fake object. Only used for tests. Any
+     * attempt to actually use an object constructed this way will fail as there is no
+     * connected Rust object.
+     */
+    public constructor(noPointer: NoPointer)
+
+    
+    public constructor()
+
+    override fun destroy()
+    override fun close()
+
+    
+    public override fun `cancel`()
+    
+
+    
+    public companion object
+}
+
+
+
+
+/**
+ * zkPassport's proving pipeline (Z3), sequenced by its own sans-IO driver: `next` returns the command as JSON
+ * (`fetch`, `prove`, `bridge_send`, `done`, `error` or `await`) and `provide` feeds back a fetched body or, for
+ * `prove`, the hex of public inputs and proof that [zkpassport_prove] returns. The config carries the request
+ * (`query`, `service_scope`, `chain_id`, `circuit_version`, `certificates_root`, ...) and the chip files.
+ */
+public interface ZkPassportProofSessionInterface {
+    
+    /**
+     * The next command as JSON.
+     */
+    public fun `next`(): kotlin.String
+    
+    /**
+     * Feeds back the result of the command named [id]. Input generation runs here once the certificates and the
+     * manifest are both in, so the call runs on a worker with a large stack.
+     */
+    @Throws(ZkException::class)
+    public fun `provide`(`id`: kotlin.String, `data`: kotlin.String)
+    
+    public companion object
+}
+
+
+/**
+ * zkPassport's proving pipeline (Z3), sequenced by its own sans-IO driver: `next` returns the command as JSON
+ * (`fetch`, `prove`, `bridge_send`, `done`, `error` or `await`) and `provide` feeds back a fetched body or, for
+ * `prove`, the hex of public inputs and proof that [zkpassport_prove] returns. The config carries the request
+ * (`query`, `service_scope`, `chain_id`, `circuit_version`, `certificates_root`, ...) and the chip files.
+ */
+public expect open class ZkPassportProofSession: Disposable, ZkPassportProofSessionInterface {
+    /**
+     * This constructor can be used to instantiate a fake object. Only used for tests. Any
+     * attempt to actually use an object constructed this way will fail as there is no
+     * connected Rust object.
+     */
+    public constructor(noPointer: NoPointer)
+
+    
+    public constructor(`configJson`: kotlin.String)
+
+    override fun destroy()
+    override fun close()
+
+    
+    /**
+     * The next command as JSON.
+     */
+    public override fun `next`(): kotlin.String
+    
+    /**
+     * Feeds back the result of the command named [id]. Input generation runs here once the certificates and the
+     * manifest are both in, so the call runs on a worker with a large stack.
+     */
+    @Throws(ZkException::class)
+    public override fun `provide`(`id`: kotlin.String, `data`: kotlin.String)
+    
+
+    
+    public companion object
+}
+
+
+
+
+
+public data class AgePrepareInput (
+    var `claimName`: kotlin.String, 
+    var `claimFormat`: kotlin.UByte
+) {
+    public companion object
+}
+
+
+
+
+public data class BbsCommitment (
+    var `commitmentWithProof`: kotlin.ByteArray, 
+    var `secretProverBlind`: kotlin.ByteArray
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || this::class != other::class) return false
+
+        other as BbsCommitment
+        if (!`commitmentWithProof`.contentEquals(other.`commitmentWithProof`)) return false
+        if (!`secretProverBlind`.contentEquals(other.`secretProverBlind`)) return false
+
+        return true
+    }
+    override fun hashCode(): Int {
+        var result = `commitmentWithProof`.contentHashCode()
+        result = 31 * result + `secretProverBlind`.contentHashCode()
+        return result
+    }
+    public companion object
+}
+
+
+
+
+public data class BbsKeyPair (
+    var `secretKey`: kotlin.ByteArray, 
+    var `publicKey`: kotlin.ByteArray
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || this::class != other::class) return false
+
+        other as BbsKeyPair
+        if (!`secretKey`.contentEquals(other.`secretKey`)) return false
+        if (!`publicKey`.contentEquals(other.`publicKey`)) return false
+
+        return true
+    }
+    override fun hashCode(): Int {
+        var result = `secretKey`.contentHashCode()
+        result = 31 * result + `publicKey`.contentHashCode()
+        return result
+    }
+    public companion object
+}
+
+
+
+
+public data class BbsNymProof (
+    var `proof`: kotlin.ByteArray, 
+    var `pseudonym`: kotlin.ByteArray
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || this::class != other::class) return false
+
+        other as BbsNymProof
+        if (!`proof`.contentEquals(other.`proof`)) return false
+        if (!`pseudonym`.contentEquals(other.`pseudonym`)) return false
+
+        return true
+    }
+    override fun hashCode(): Int {
+        var result = `proof`.contentHashCode()
+        result = 31 * result + `pseudonym`.contentHashCode()
+        return result
+    }
+    public companion object
+}
+
+
+
+
+public data class OpenAcProofResult (
+    var `prepMs`: kotlin.ULong, 
+    var `proveMs`: kotlin.ULong, 
+    var `totalMs`: kotlin.ULong, 
+    var `proofSizeBytes`: kotlin.ULong, 
+    var `commWShared`: kotlin.String
+) {
+    public companion object
+}
+
+
+
+
+public data class OpenAcPublicSignals (
+    var `prepare`: List<kotlin.String>, 
+    var `show`: List<kotlin.String>
+) {
+    public companion object
+}
+
+
+
+/**
+ * A decoded picture as 8-bit RGBA rows, top to bottom.
+ */
+
+public data class RgbaImage (
+    var `width`: kotlin.UInt, 
+    var `height`: kotlin.UInt, 
+    var `rgba`: kotlin.ByteArray
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || this::class != other::class) return false
+
+        other as RgbaImage
+        if (`width` != other.`width`) return false
+        if (`height` != other.`height`) return false
+        if (!`rgba`.contentEquals(other.`rgba`)) return false
+
+        return true
+    }
+    override fun hashCode(): Int {
+        var result = `width`.hashCode()
+        result = 31 * result + `height`.hashCode()
+        result = 31 * result + `rgba`.contentHashCode()
+        return result
+    }
+    public companion object
+}
+
+
+
+
+public data class ZkNativeInfo (
+    var `crateVersion`: kotlin.String, 
+    var `features`: List<kotlin.String>, 
+    var `tlsn`: kotlin.String?, 
+    var `noir`: kotlin.String?, 
+    var `bb`: kotlin.String?, 
+    var `zkid`: kotlin.String?
+) {
+    public companion object
+}
+
+
+
+
+public data class ZkPdfAnchorInput (
+    var `record`: ZkPdfRecord, 
+    var `ordinal`: kotlin.UInt
+) {
+    public companion object
+}
+
+
+
+
+public data class ZkPdfAnchorPublic (
+    var `record`: ZkPdfRecord, 
+    var `ordinal`: kotlin.UInt, 
+    var `total`: kotlin.UInt
+) {
+    public companion object
+}
+
+
+
+
+public data class ZkPdfBundle (
+    var `composition`: kotlin.String, 
+    var `segments`: List<ZkPdfSegmentProof>
+) {
+    public companion object
+}
+
+
+
+
+public data class ZkPdfDigitTable (
+    var `font`: kotlin.ByteArray, 
+    var `width`: kotlin.UByte, 
+    var `codes`: List<kotlin.UInt>
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || this::class != other::class) return false
+
+        other as ZkPdfDigitTable
+        if (!`font`.contentEquals(other.`font`)) return false
+        if (`width` != other.`width`) return false
+        if (`codes` != other.`codes`) return false
+
+        return true
+    }
+    override fun hashCode(): Int {
+        var result = `font`.contentHashCode()
+        result = 31 * result + `width`.hashCode()
+        result = 31 * result + `codes`.hashCode()
+        return result
+    }
+    public companion object
+}
+
+
+
+
+public data class ZkPdfPlan (
+    var `composition`: kotlin.String, 
+    var `totalSegments`: kotlin.UInt, 
+    var `shaSegments`: kotlin.UInt, 
+    var `inflateSegments`: kotlin.UInt, 
+    var `lexSegments`: kotlin.UInt, 
+    var `claimSegments`: kotlin.UInt, 
+    var `predicateSegments`: kotlin.UInt, 
+    var `estimatedProofBytes`: kotlin.ULong, 
+    var `publicInputBytes`: kotlin.ULong
+) {
+    public companion object
+}
+
+
+
+
+public data class ZkPdfPredicateInput (
+    var `kind`: kotlin.UByte, 
+    var `slot`: kotlin.UInt, 
+    var `format`: kotlin.UByte, 
+    var `cutoff`: kotlin.UInt
+) {
+    public companion object
+}
+
+
+
+
+public data class ZkPdfProveInput (
+    var `composition`: kotlin.String, 
+    var `binding`: kotlin.ByteArray, 
+    var `windows`: List<ZkPdfWindowInput>, 
+    var `anchors`: List<ZkPdfAnchorInput>, 
+    var `slots`: List<ZkPdfSlotInput>, 
+    var `digitTables`: List<ZkPdfDigitTable>, 
+    var `predicates`: List<ZkPdfPredicateInput>, 
+    var `assetsDir`: kotlin.String
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || this::class != other::class) return false
+
+        other as ZkPdfProveInput
+        if (`composition` != other.`composition`) return false
+        if (!`binding`.contentEquals(other.`binding`)) return false
+        if (`windows` != other.`windows`) return false
+        if (`anchors` != other.`anchors`) return false
+        if (`slots` != other.`slots`) return false
+        if (`digitTables` != other.`digitTables`) return false
+        if (`predicates` != other.`predicates`) return false
+        if (`assetsDir` != other.`assetsDir`) return false
+
+        return true
+    }
+    override fun hashCode(): Int {
+        var result = `composition`.hashCode()
+        result = 31 * result + `binding`.contentHashCode()
+        result = 31 * result + `windows`.hashCode()
+        result = 31 * result + `anchors`.hashCode()
+        result = 31 * result + `slots`.hashCode()
+        result = 31 * result + `digitTables`.hashCode()
+        result = 31 * result + `predicates`.hashCode()
+        result = 31 * result + `assetsDir`.hashCode()
+        return result
+    }
+    public companion object
+}
+
+
+
+
+public data class ZkPdfProveOutput (
+    var `bundle`: ZkPdfBundle, 
+    var `midOuts`: List<kotlin.ByteArray>, 
+    var `anchorOrdinals`: List<kotlin.UInt>, 
+    var `anchorTotals`: List<kotlin.UInt>, 
+    var `claimRecords`: List<kotlin.ByteArray>, 
+    var `claimDigests`: List<kotlin.ByteArray>, 
+    var `proveMs`: kotlin.ULong
+) {
+    public companion object
+}
+
+
+
+
+public data class ZkPdfRecord (
+    var `font`: kotlin.ByteArray, 
+    var `kind`: kotlin.UByte, 
+    var `strings`: List<kotlin.ByteArray>
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || this::class != other::class) return false
+
+        other as ZkPdfRecord
+        if (!`font`.contentEquals(other.`font`)) return false
+        if (`kind` != other.`kind`) return false
+        if (`strings` != other.`strings`) return false
+
+        return true
+    }
+    override fun hashCode(): Int {
+        var result = `font`.contentHashCode()
+        result = 31 * result + `kind`.hashCode()
+        result = 31 * result + `strings`.hashCode()
+        return result
+    }
+    public companion object
+}
+
+
+
+
+public data class ZkPdfSegmentProof (
+    var `kind`: kotlin.String, 
+    var `index`: kotlin.UInt, 
+    var `proof`: kotlin.ByteArray, 
+    var `publicInputs`: kotlin.ByteArray
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || this::class != other::class) return false
+
+        other as ZkPdfSegmentProof
+        if (`kind` != other.`kind`) return false
+        if (`index` != other.`index`) return false
+        if (!`proof`.contentEquals(other.`proof`)) return false
+        if (!`publicInputs`.contentEquals(other.`publicInputs`)) return false
+
+        return true
+    }
+    override fun hashCode(): Int {
+        var result = `kind`.hashCode()
+        result = 31 * result + `index`.hashCode()
+        result = 31 * result + `proof`.contentHashCode()
+        result = 31 * result + `publicInputs`.contentHashCode()
+        return result
+    }
+    public companion object
+}
+
+
+
+
+public data class ZkPdfSlotInput (
+    var `slot`: kotlin.UInt, 
+    var `beforeAnchor`: kotlin.UInt, 
+    var `afterAnchor`: kotlin.UInt, 
+    var `salt`: kotlin.ByteArray
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || this::class != other::class) return false
+
+        other as ZkPdfSlotInput
+        if (`slot` != other.`slot`) return false
+        if (`beforeAnchor` != other.`beforeAnchor`) return false
+        if (`afterAnchor` != other.`afterAnchor`) return false
+        if (!`salt`.contentEquals(other.`salt`)) return false
+
+        return true
+    }
+    override fun hashCode(): Int {
+        var result = `slot`.hashCode()
+        result = 31 * result + `beforeAnchor`.hashCode()
+        result = 31 * result + `afterAnchor`.hashCode()
+        result = 31 * result + `salt`.contentHashCode()
+        return result
+    }
+    public companion object
+}
+
+
+
+
+public data class ZkPdfSlotPublic (
+    var `slot`: kotlin.UInt, 
+    var `beforeAnchor`: kotlin.UInt, 
+    var `afterAnchor`: kotlin.UInt
+) {
+    public companion object
+}
+
+
+
+
+public data class ZkPdfVerified (
+    var `midOuts`: List<kotlin.ByteArray>, 
+    var `claimDigests`: List<kotlin.ByteArray>
+) {
+    public companion object
+}
+
+
+
+
+public data class ZkPdfVerifierSpec (
+    var `composition`: kotlin.String, 
+    var `binding`: kotlin.ByteArray, 
+    var `windows`: List<ZkPdfWindowPublic>, 
+    var `anchors`: List<ZkPdfAnchorPublic>, 
+    var `slots`: List<ZkPdfSlotPublic>, 
+    var `digitTables`: List<ZkPdfDigitTable>, 
+    var `predicates`: List<ZkPdfPredicateInput>
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || this::class != other::class) return false
+
+        other as ZkPdfVerifierSpec
+        if (`composition` != other.`composition`) return false
+        if (!`binding`.contentEquals(other.`binding`)) return false
+        if (`windows` != other.`windows`) return false
+        if (`anchors` != other.`anchors`) return false
+        if (`slots` != other.`slots`) return false
+        if (`digitTables` != other.`digitTables`) return false
+        if (`predicates` != other.`predicates`) return false
+
+        return true
+    }
+    override fun hashCode(): Int {
+        var result = `composition`.hashCode()
+        result = 31 * result + `binding`.contentHashCode()
+        result = 31 * result + `windows`.hashCode()
+        result = 31 * result + `anchors`.hashCode()
+        result = 31 * result + `slots`.hashCode()
+        result = 31 * result + `digitTables`.hashCode()
+        result = 31 * result + `predicates`.hashCode()
+        return result
+    }
+    public companion object
+}
+
+
+
+
+public data class ZkPdfWindowInput (
+    var `role`: kotlin.String, 
+    var `midIn`: kotlin.ByteArray, 
+    var `head`: kotlin.ByteArray, 
+    var `privateData`: kotlin.ByteArray, 
+    var `tail`: kotlin.ByteArray, 
+    var `keyStream`: kotlin.ByteArray?
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || this::class != other::class) return false
+
+        other as ZkPdfWindowInput
+        if (`role` != other.`role`) return false
+        if (!`midIn`.contentEquals(other.`midIn`)) return false
+        if (!`head`.contentEquals(other.`head`)) return false
+        if (!`privateData`.contentEquals(other.`privateData`)) return false
+        if (!`tail`.contentEquals(other.`tail`)) return false
+        if (`keyStream` != null) {
+            if (other.`keyStream` == null) return false
+            if (!`keyStream`.contentEquals(other.`keyStream`)) return false
+        }
+
+        return true
+    }
+    override fun hashCode(): Int {
+        var result = `role`.hashCode()
+        result = 31 * result + `midIn`.contentHashCode()
+        result = 31 * result + `head`.contentHashCode()
+        result = 31 * result + `privateData`.contentHashCode()
+        result = 31 * result + `tail`.contentHashCode()
+        result = 31 * result + (`keyStream`?.contentHashCode() ?: 0)
+        return result
+    }
+    public companion object
+}
+
+
+
+
+public data class ZkPdfWindowPublic (
+    var `role`: kotlin.String, 
+    var `midIn`: kotlin.ByteArray, 
+    var `blocks`: kotlin.UInt, 
+    var `head`: kotlin.ByteArray, 
+    var `tail`: kotlin.ByteArray, 
+    var `keyStream`: kotlin.ByteArray?
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || this::class != other::class) return false
+
+        other as ZkPdfWindowPublic
+        if (`role` != other.`role`) return false
+        if (!`midIn`.contentEquals(other.`midIn`)) return false
+        if (`blocks` != other.`blocks`) return false
+        if (!`head`.contentEquals(other.`head`)) return false
+        if (!`tail`.contentEquals(other.`tail`)) return false
+        if (`keyStream` != null) {
+            if (other.`keyStream` == null) return false
+            if (!`keyStream`.contentEquals(other.`keyStream`)) return false
+        }
+
+        return true
+    }
+    override fun hashCode(): Int {
+        var result = `role`.hashCode()
+        result = 31 * result + `midIn`.contentHashCode()
+        result = 31 * result + `blocks`.hashCode()
+        result = 31 * result + `head`.contentHashCode()
+        result = 31 * result + `tail`.contentHashCode()
+        result = 31 * result + (`keyStream`?.contentHashCode() ?: 0)
+        return result
+    }
+    public companion object
+}
+
+
+
+
+public data class ZkRange (
+    var `start`: kotlin.UInt, 
+    var `end`: kotlin.UInt
+) {
+    public companion object
+}
+
+
+
+/**
+ * A TLSNotary salted SHA-256 transcript commitment, not a raw plaintext hash.
+ */
+
+public data class ZkTlsCommitment (
+    var `range`: ZkRange, 
+    var `alg`: kotlin.String, 
+    var `digest`: kotlin.ByteArray
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || this::class != other::class) return false
+
+        other as ZkTlsCommitment
+        if (`range` != other.`range`) return false
+        if (`alg` != other.`alg`) return false
+        if (!`digest`.contentEquals(other.`digest`)) return false
+
+        return true
+    }
+    override fun hashCode(): Int {
+        var result = `range`.hashCode()
+        result = 31 * result + `alg`.hashCode()
+        result = 31 * result + `digest`.contentHashCode()
+        return result
+    }
+    public companion object
+}
+
+
+
+
+public data class ZkTlsRequest (
+    var `host`: kotlin.String, 
+    var `port`: kotlin.UShort, 
+    var `request`: kotlin.ByteArray, 
+    var `maxSent`: kotlin.UInt, 
+    var `maxRecv`: kotlin.UInt, 
+    var `mode`: kotlin.String, 
+    /**
+     * The holder's key for a receipt from the verifier; empty asks for none.
+     */
+    var `binding`: kotlin.ByteArray
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || this::class != other::class) return false
+
+        other as ZkTlsRequest
+        if (`host` != other.`host`) return false
+        if (`port` != other.`port`) return false
+        if (!`request`.contentEquals(other.`request`)) return false
+        if (`maxSent` != other.`maxSent`) return false
+        if (`maxRecv` != other.`maxRecv`) return false
+        if (`mode` != other.`mode`) return false
+        if (!`binding`.contentEquals(other.`binding`)) return false
+
+        return true
+    }
+    override fun hashCode(): Int {
+        var result = `host`.hashCode()
+        result = 31 * result + `port`.hashCode()
+        result = 31 * result + `request`.contentHashCode()
+        result = 31 * result + `maxSent`.hashCode()
+        result = 31 * result + `maxRecv`.hashCode()
+        result = 31 * result + `mode`.hashCode()
+        result = 31 * result + `binding`.contentHashCode()
+        return result
+    }
+    public companion object
+}
+
+
+
+
+public data class ZkTlsReveal (
+    var `sent`: List<ZkRange>, 
+    var `received`: List<ZkRange>, 
+    var `commitSha256`: List<ZkRange>
+) {
+    public companion object
+}
+
+
+
+
+public data class ZkTlsTranscript (
+    var `sent`: kotlin.ByteArray, 
+    var `received`: kotlin.ByteArray, 
+    var `serverName`: kotlin.String, 
+    var `certChainDer`: List<kotlin.ByteArray>, 
+    var `time`: kotlin.ULong, 
+    var `cipherSuite`: kotlin.String, 
+    /**
+     * The verifier's receipt; empty when none was asked for or given. Empty while the reveal is chosen.
+     */
+    var `receipt`: kotlin.ByteArray
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || this::class != other::class) return false
+
+        other as ZkTlsTranscript
+        if (!`sent`.contentEquals(other.`sent`)) return false
+        if (!`received`.contentEquals(other.`received`)) return false
+        if (`serverName` != other.`serverName`) return false
+        if (`certChainDer` != other.`certChainDer`) return false
+        if (`time` != other.`time`) return false
+        if (`cipherSuite` != other.`cipherSuite`) return false
+        if (!`receipt`.contentEquals(other.`receipt`)) return false
+
+        return true
+    }
+    override fun hashCode(): Int {
+        var result = `sent`.contentHashCode()
+        result = 31 * result + `received`.contentHashCode()
+        result = 31 * result + `serverName`.hashCode()
+        result = 31 * result + `certChainDer`.hashCode()
+        result = 31 * result + `time`.hashCode()
+        result = 31 * result + `cipherSuite`.hashCode()
+        result = 31 * result + `receipt`.contentHashCode()
+        return result
+    }
+    public companion object
+}
+
+
+
+
+public data class ZkTlsVerified (
+    var `serverName`: kotlin.String, 
+    var `certChainDer`: List<kotlin.ByteArray>, 
+    var `time`: kotlin.ULong, 
+    var `sent`: kotlin.ByteArray, 
+    var `received`: kotlin.ByteArray, 
+    var `sentMask`: List<ZkRange>, 
+    var `receivedMask`: List<ZkRange>, 
+    var `commitments`: List<ZkTlsCommitment>
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || this::class != other::class) return false
+
+        other as ZkTlsVerified
+        if (`serverName` != other.`serverName`) return false
+        if (`certChainDer` != other.`certChainDer`) return false
+        if (`time` != other.`time`) return false
+        if (!`sent`.contentEquals(other.`sent`)) return false
+        if (!`received`.contentEquals(other.`received`)) return false
+        if (`sentMask` != other.`sentMask`) return false
+        if (`receivedMask` != other.`receivedMask`) return false
+        if (`commitments` != other.`commitments`) return false
+
+        return true
+    }
+    override fun hashCode(): Int {
+        var result = `serverName`.hashCode()
+        result = 31 * result + `certChainDer`.hashCode()
+        result = 31 * result + `time`.hashCode()
+        result = 31 * result + `sent`.contentHashCode()
+        result = 31 * result + `received`.contentHashCode()
+        result = 31 * result + `sentMask`.hashCode()
+        result = 31 * result + `receivedMask`.hashCode()
+        result = 31 * result + `commitments`.hashCode()
+        return result
+    }
+    public companion object
+}
+
+
+
+
+
+public sealed class ZkException: kotlin.Exception() {
+    
+    public class InvalidInput(
+        public val `reason`: kotlin.String,
+    ) : ZkException() {
+        override val message: String
+            get() = "reason=${ `reason` }"
+    }
+    
+    public class Unsupported(
+        public val `reason`: kotlin.String,
+    ) : ZkException() {
+        override val message: String
+            get() = "reason=${ `reason` }"
+    }
+    
+    public class ResourceExhausted(
+        public val `reason`: kotlin.String,
+    ) : ZkException() {
+        override val message: String
+            get() = "reason=${ `reason` }"
+    }
+    
+    public class Cancelled(
+    ) : ZkException() {
+        override val message: String
+            get() = ""
+    }
+    
+    public class Internal(
+        public val `code`: kotlin.UInt,
+    ) : ZkException() {
+        override val message: String
+            get() = "code=${ `code` }"
+    }
+    
+}
+
+
+
+
+
+public interface ZkProgress {
+    
+    /**
+     * One-based position in the complete composition, emitted before the segment.
+     */
+    public fun `onProgress`(`kind`: kotlin.String, `index`: kotlin.UInt, `total`: kotlin.UInt)
+    
+    public companion object
+}
+
+
+
+
+
+/**
+ * Implementations must allow concurrent send/receive and close must unblock both.
+ */
+public interface ZkTlsChannel {
+    
+    @Throws(ZkException::class)
+    public fun `send`(`data`: kotlin.ByteArray)
+    
+    @Throws(ZkException::class)
+    public fun `receive`(): kotlin.ByteArray
+    
+    public fun `close`()
+    
+    public companion object
+}
+
+
+
+
+
+/**
+ * Signs the receipt a holder asked for, over what was verified and the holder's binding (its public key). Returns
+ * the receipt bytes, or empty to give none. Called only after every check has passed.
+ */
+public interface ZkTlsReceiptIssuer {
+    
+    public fun `issue`(`verified`: ZkTlsVerified, `binding`: kotlin.ByteArray): kotlin.ByteArray
+    
+    public companion object
+}
+
+
+
+
+
+public interface ZkTlsRevealChooser {
+    
+    public fun `choose`(`transcript`: ZkTlsTranscript): ZkTlsReveal
+    
+    public companion object
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/**
+ * Proof for a blind signature. The committed messages (the holder_secret) stay hidden.
+ */
+@Throws(ZkException::class)
+public expect fun `bbsBlindProofGen`(`publicKeyBytes`: kotlin.ByteArray, `signature`: kotlin.ByteArray, `header`: kotlin.ByteArray, `presentationHeader`: kotlin.ByteArray, `messages`: List<kotlin.ByteArray>, `committedMessages`: List<kotlin.ByteArray>, `disclosedIndexes`: List<kotlin.ULong>, `secretProverBlind`: kotlin.ByteArray): kotlin.ByteArray
+
+/**
+ * `length_messages` is the number of signer messages (lengthBBSMessages of bbs-2023).
+ */
+public expect fun `bbsBlindProofVerify`(`publicKeyBytes`: kotlin.ByteArray, `proofBytes`: kotlin.ByteArray, `header`: kotlin.ByteArray, `presentationHeader`: kotlin.ByteArray, `lengthMessages`: kotlin.ULong, `disclosedMessages`: List<kotlin.ByteArray>, `disclosedIndexes`: List<kotlin.ULong>): kotlin.Boolean
+
+@Throws(ZkException::class)
+public expect fun `bbsBlindSign`(`secretKeyBytes`: kotlin.ByteArray, `publicKeyBytes`: kotlin.ByteArray, `commitmentWithProof`: kotlin.ByteArray, `header`: kotlin.ByteArray, `messages`: List<kotlin.ByteArray>): kotlin.ByteArray
+
+public expect fun `bbsBlindVerify`(`publicKeyBytes`: kotlin.ByteArray, `signature`: kotlin.ByteArray, `header`: kotlin.ByteArray, `messages`: List<kotlin.ByteArray>, `committedMessages`: List<kotlin.ByteArray>, `secretProverBlind`: kotlin.ByteArray): kotlin.Boolean
+
+/**
+ * Commitment for anonymous holder binding (Blind BBS): committed_messages holds the holder_secret.
+ */
+@Throws(ZkException::class)
+public expect fun `bbsCommit`(`committedMessages`: List<kotlin.ByteArray>): BbsCommitment
+
+/**
+ * KeyGen of the BBS draft: a deterministic key pair from at least 32 bytes of key material.
+ */
+@Throws(ZkException::class)
+public expect fun `bbsGenerateKeyPair`(`keyMaterial`: kotlin.ByteArray, `keyInfo`: kotlin.ByteArray): BbsKeyPair
+
+/**
+ * Commitment for credential-bound pseudonyms: committed_messages is empty (pseudonym) or holds the holder_secret
+ * (holder binding and pseudonym); prover_nym is the holder's part of the nym secret.
+ */
+@Throws(ZkException::class)
+public expect fun `bbsNymCommit`(`committedMessages`: List<kotlin.ByteArray>, `proverNym`: kotlin.ByteArray): BbsCommitment
+
+/**
+ * Verification and finalization: checks the signature and returns the nym_secret (prover_nym + signer_nym_entropy).
+ */
+@Throws(ZkException::class)
+public expect fun `bbsNymFinalize`(`publicKeyBytes`: kotlin.ByteArray, `signature`: kotlin.ByteArray, `header`: kotlin.ByteArray, `messages`: List<kotlin.ByteArray>, `committedMessages`: List<kotlin.ByteArray>, `proverNym`: kotlin.ByteArray, `signerNymEntropy`: kotlin.ByteArray, `secretProverBlind`: kotlin.ByteArray): kotlin.ByteArray
+
+@Throws(ZkException::class)
+public expect fun `bbsNymProofGen`(`publicKeyBytes`: kotlin.ByteArray, `signature`: kotlin.ByteArray, `header`: kotlin.ByteArray, `presentationHeader`: kotlin.ByteArray, `nymSecretBytes`: kotlin.ByteArray, `contextId`: kotlin.ByteArray, `messages`: List<kotlin.ByteArray>, `committedMessages`: List<kotlin.ByteArray>, `disclosedIndexes`: List<kotlin.ULong>, `secretProverBlind`: kotlin.ByteArray): BbsNymProof
+
+public expect fun `bbsNymProofVerify`(`publicKeyBytes`: kotlin.ByteArray, `proofBytes`: kotlin.ByteArray, `header`: kotlin.ByteArray, `presentationHeader`: kotlin.ByteArray, `pseudonym`: kotlin.ByteArray, `contextId`: kotlin.ByteArray, `lengthMessages`: kotlin.ULong, `disclosedMessages`: List<kotlin.ByteArray>, `disclosedIndexes`: List<kotlin.ULong>): kotlin.Boolean
+
+@Throws(ZkException::class)
+public expect fun `bbsNymSign`(`secretKeyBytes`: kotlin.ByteArray, `publicKeyBytes`: kotlin.ByteArray, `commitmentWithProof`: kotlin.ByteArray, `header`: kotlin.ByteArray, `signerNymEntropy`: kotlin.ByteArray, `messages`: List<kotlin.ByteArray>): kotlin.ByteArray
+
+@Throws(ZkException::class)
+public expect fun `bbsProofGen`(`publicKeyBytes`: kotlin.ByteArray, `signature`: kotlin.ByteArray, `header`: kotlin.ByteArray, `presentationHeader`: kotlin.ByteArray, `messages`: List<kotlin.ByteArray>, `disclosedIndexes`: List<kotlin.ULong>): kotlin.ByteArray
+
+public expect fun `bbsProofVerify`(`publicKeyBytes`: kotlin.ByteArray, `proofBytes`: kotlin.ByteArray, `header`: kotlin.ByteArray, `presentationHeader`: kotlin.ByteArray, `disclosedMessages`: List<kotlin.ByteArray>, `disclosedIndexes`: List<kotlin.ULong>): kotlin.Boolean
+
+/**
+ * SkToPk.
+ */
+@Throws(ZkException::class)
+public expect fun `bbsPublicKey`(`secretKeyBytes`: kotlin.ByteArray): kotlin.ByteArray
+
+/**
+ * A uniformly random non-zero scalar (prover_nym, signer_nym_entropy).
+ */
+public expect fun `bbsRandomScalar`(): kotlin.ByteArray
+
+@Throws(ZkException::class)
+public expect fun `bbsSign`(`secretKeyBytes`: kotlin.ByteArray, `publicKeyBytes`: kotlin.ByteArray, `header`: kotlin.ByteArray, `messages`: List<kotlin.ByteArray>): kotlin.ByteArray
+
+public expect fun `bbsVerify`(`publicKeyBytes`: kotlin.ByteArray, `signature`: kotlin.ByteArray, `header`: kotlin.ByteArray, `messages`: List<kotlin.ByteArray>): kotlin.Boolean
+
+@Throws(ZkException::class)
+public expect fun `createAgePrepareInput`(`documentsPath`: kotlin.String, `sdJwt`: kotlin.String, `issuerKeyX`: kotlin.String, `issuerKeyY`: kotlin.String): AgePrepareInput
+
+@Throws(ZkException::class)
+public expect fun `createAgeShowInput`(`documentsPath`: kotlin.String, `nonce`: kotlin.String, `deviceSignature`: kotlin.String, `claimName`: kotlin.String, `claimFormat`: kotlin.UByte, `cutoff`: kotlin.ULong)
+
+@Throws(ZkException::class)
+public expect fun `generateSharedBlinds`(`documentsPath`: kotlin.String, `cancel`: ZkCancelToken): kotlin.String
+
+/**
+ * Decodes a JPEG 2000 file (JP2) or bare codestream (J2K) into RGBA.
+ */
+@Throws(ZkException::class)
+public expect fun `jpeg2000Decode`(`data`: kotlin.ByteArray): RgbaImage
+
+public expect fun `nativeInfo`(): ZkNativeInfo
+
+/**
+ * Wallet side: blinds [query]; returns `beta` (keep it private) and `blinded_query`.
+ */
+@Throws(ZkException::class)
+public expect fun `oprfBlind`(`query`: kotlin.String): kotlin.String
+
+/**
+ * Server side: answers `{"blinded_query": {x, y}}` with `pk`, `response_blinded`, `dlog_e` and `dlog_s`.
+ */
+@Throws(ZkException::class)
+public expect fun `oprfEvaluate`(`secret`: kotlin.String, `requestJson`: kotlin.String): kotlin.String
+
+/**
+ * Wallet side: `{query, beta, pk, response_blinded, dlog_e, dlog_s}` to the circuit's `oprf_proof` and `output`,
+ * once the proof shows the server used the key behind `pk` (the caller checks `pk` is the project's key).
+ */
+@Throws(ZkException::class)
+public expect fun `oprfFinalize`(`requestJson`: kotlin.String): kotlin.String
+
+/**
+ * The public key `{x, y, hash}` of the OPRF secret key [secret] (a nonzero BabyJubJub scalar); `hash` is the
+ * `oprf_pk_hash` the disclosure circuits output for it.
+ */
+@Throws(ZkException::class)
+public expect fun `oprfPublicKey`(`secret`: kotlin.String): kotlin.String
+
+/**
+ * The `oprf_pk_hash` (0x hex) of a public key `{"x", "y"}`, as a verifier compares it.
+ */
+@Throws(ZkException::class)
+public expect fun `oprfPublicKeyHash`(`pkJson`: kotlin.String): kotlin.String
+
+@Throws(ZkException::class)
+public expect fun `proveJwt`(`documentsPath`: kotlin.String, `cancel`: ZkCancelToken): OpenAcProofResult
+
+@Throws(ZkException::class)
+public expect fun `proveShow`(`documentsPath`: kotlin.String, `cancel`: ZkCancelToken): OpenAcProofResult
+
+@Throws(ZkException::class)
+public expect fun `readPublicSignals`(`documentsPath`: kotlin.String, `cancel`: ZkCancelToken): OpenAcPublicSignals
+
+@Throws(ZkException::class)
+public expect fun `reblindJwt`(`documentsPath`: kotlin.String, `cancel`: ZkCancelToken): OpenAcProofResult
+
+@Throws(ZkException::class)
+public expect fun `reblindShow`(`documentsPath`: kotlin.String, `cancel`: ZkCancelToken): OpenAcProofResult
+
+public expect fun `selfTest`(): kotlin.Boolean
+
+@Throws(ZkException::class)
+public expect fun `verifyAgePresentation`(`documentsPath`: kotlin.String, `nonce`: kotlin.String, `claimName`: kotlin.String, `claimFormat`: kotlin.UByte, `cutoff`: kotlin.ULong, `expectedIssuerKeyX`: kotlin.String, `expectedIssuerKeyY`: kotlin.String, `cancel`: ZkCancelToken): kotlin.Boolean
+
+/**
+ * The certificate registry root a packaged certificates file hashes to, and its CSCA keys by country, as JSON.
+ */
+@Throws(ZkException::class)
+public expect fun `zkpassportCertificates`(`packageJson`: kotlin.String): kotlin.String
+
+/**
+ * The circuit registry root a manifest hashes to; fails when it differs from the declared root.
+ */
+@Throws(ZkException::class)
+public expect fun `zkpassportCircuitRoot`(`manifestJson`: kotlin.String): kotlin.String
+
+/**
+ * The verification key hashes of this project's FaceMatch circuits: `{"version", "circuits": {name: hash}}`.
+ */
+@Throws(ZkException::class)
+public expect fun `zkpassportFacematchCircuits`(): kotlin.String
+
+/**
+ * The inputs of a FaceMatch circuit for a document. The request carries `kind` (`self`, `keyattest` or `platform`), the
+ * document and service fields of the proof session (`sod`, `dg1`, `dg2`, `salt`, `service_scope`,
+ * `service_subscope`, `current_date_timestamp`), `mode` and `app_id`; for `keyattest` also `chain` (base64 DER,
+ * leaf first), `client_data`, `signature` and `signer_digest`; for `platform` the chain, `client_data` and
+ * `signature`, and `integrity_payload`, `integrity_signature` and `integrity_key`. The answer names the circuit (and holds the
+ * self-declared one), its `inputs`, the `committed` inputs and the commitment per `environments`.
+ */
+@Throws(ZkException::class)
+public expect fun `zkpassportFacematchInputs`(`requestJson`: kotlin.String): kotlin.String
+
+/**
+ * The Play Integrity nonce for a signed statement: the request carries `client_data` and `signature` (base64, the
+ * signature DER as the keystore makes it); the answer `nonce`, for a classic integrity request.
+ */
+@Throws(ZkException::class)
+public expect fun `zkpassportFacematchNonce`(`requestJson`: kotlin.String): kotlin.String
+
+/**
+ * The statement of a face comparison for the keystore key to sign. The request carries `sod` and optionally
+ * `dg2` (base64), `app_version`, `mode` (`regular` or `strict`), the reference `embedding`, and the `cosine`
+ * score and `threshold` as integers; the answer `clientData` and the 32 bytes `toSign` (base64).
+ */
+@Throws(ZkException::class)
+public expect fun `zkpassportFacematchStatement`(`requestJson`: kotlin.String): kotlin.String
+
+/**
+ * Version, circuit names, certificate registry root and proof date of a JSON array of proofs.
+ */
+@Throws(ZkException::class)
+public expect fun `zkpassportInspect`(`proofsJson`: kotlin.String): kotlin.String
+
+/**
+ * The hash a verifier pins for a Play Integrity verification key: `key` is the point as base64 of x and y (64
+ * bytes); the answer is the field's hex, as the platform FaceMatch kind's `integrityKeyHash`. Needs only the
+ * light `oprf` feature, so servers on the compatible library can publish it.
+ */
+@Throws(ZkException::class)
+public expect fun `zkpassportIntegrityKeyHash`(`key`: kotlin.String): kotlin.String
+
+/**
+ * Opens the Barretenberg 5 library at [library] (a path, or a name the platform loader already loaded) for
+ * [zkpassport_verify_legacy]; returns its Barretenberg revision. Later calls return the library opened first.
+ */
+@Throws(ZkException::class)
+public expect fun `zkpassportLegacyBackend`(`library`: kotlin.String): kotlin.String
+
+/**
+ * Proves one `prove` command of [ZkPassportProofSession] with the full CRS in `crs_dir`. The key this
+ * Barretenberg derives from the command's packaged circuit must hash to `vkey_hash`, the circuit's leaf in a
+ * manifest already checked against the circuit registry, before the circuit runs on the chip data: a circuit the
+ * registry does not list could make private data public. Circuits keyed by another Barretenberg fail here too.
+ * Returns JSON with `proof` (hex of public inputs then proof, as the driver and the bridge expect) and `vkey`.
+ */
+@Throws(ZkException::class)
+public expect fun `zkpassportProve`(`commandJson`: kotlin.String, `vkeyHash`: kotlin.String, `crsDir`: kotlin.String, `cancel`: ZkCancelToken): kotlin.String
+
+/**
+ * Checks a bundle and verifies every proof with Barretenberg. `crs_dir` is the zkPDF asset directory when
+ * its full CRS is installed, so proving keeps working afterwards; without it only the two CRS points
+ * verification needs are loaded. The JSON result carries `verified` and the error codes.
+ */
+@Throws(ZkException::class)
+public expect fun `zkpassportVerify`(`requestJson`: kotlin.String, `crsDir`: kotlin.String?): kotlin.String
+
+/**
+ * [zkpassport_verify] for bundles of circuit versions before 0.22.0, with the Barretenberg 5 library that
+ * [zkpassport_legacy_backend] opened. Every check other than the proofs themselves is the same.
+ */
+@Throws(ZkException::class)
+public expect fun `zkpassportVerifyLegacy`(`requestJson`: kotlin.String): kotlin.String
+
+@Throws(ZkException::class)
+public expect fun `zkpdfCheck`(`input`: ZkPdfProveInput): ZkPdfPlan
+
+@Throws(ZkException::class)
+public expect fun `zkpdfProve`(`input`: ZkPdfProveInput, `cancel`: ZkCancelToken, `progress`: ZkProgress): ZkPdfProveOutput
+
+@Throws(ZkException::class)
+public expect fun `zkpdfVerify`(`spec`: ZkPdfVerifierSpec, `bundle`: ZkPdfBundle, `assetsDir`: kotlin.String): ZkPdfVerified
+
+@Throws(ZkException::class)
+public expect fun `zktlsProve`(`channel`: ZkTlsChannel, `request`: ZkTlsRequest, `choose`: ZkTlsRevealChooser, `cancel`: ZkCancelToken, `requestHash`: kotlin.ByteArray, `verifierStaticPublic`: kotlin.ByteArray, `extraRootsDer`: List<kotlin.ByteArray>): ZkTlsTranscript
+
+@Throws(ZkException::class)
+public expect fun `zktlsVerify`(`channel`: ZkTlsChannel, `expectedHost`: kotlin.String, `port`: kotlin.UShort, `maxSent`: kotlin.UInt, `maxRecv`: kotlin.UInt, `mode`: kotlin.String, `cancel`: ZkCancelToken, `requestHash`: kotlin.ByteArray, `verifierStaticPrivate`: kotlin.ByteArray, `extraRootsDer`: List<kotlin.ByteArray>, `issuer`: ZkTlsReceiptIssuer): ZkTlsVerified
+

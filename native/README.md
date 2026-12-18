@@ -18,6 +18,12 @@ native/generate-bindings.sh
 ./gradlew :app:assembleRelease
 ```
 
+`generate-bindings.sh` writes two sets of Kotlin bindings from the same library: UniFFI's own JNA bindings for
+the JVM and Android (`core/src/jvmCommonMain`, `diw-zk-ffi/uniffi.toml`) and Gobley's Kotlin/Native bindings
+for iOS (`zk-native-ios`, `diw-zk-ffi/gobley.toml`; it installs `gobley-uniffi-bindgen` 0.3.7, which follows
+the same UniFFI 0.29.4, under `target/gobley`). On macOS, `native/ios-staticlib.sh iphoneos|iphonesimulator`
+builds `libdiw_zk.a` (default features) for the iOS app; the Xcode project runs it before Gradle.
+
 The Gradle JVM resource task builds the host library; the Android JNI merge
 task builds arm64-v8a and x86_64. `-Pdiw.zkNative` (or `DIW_ZK_NATIVE`) picks
 how: `auto` (default) builds only when bash and cargo (and, for Android,
