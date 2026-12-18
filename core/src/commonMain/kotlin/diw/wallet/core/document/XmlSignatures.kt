@@ -330,7 +330,7 @@ object XmlDsig {
     }?.split(' ', '\t', '\n')?.filter { it.isNotBlank() }?.toSet().orEmpty()
 
     /** %XX escapes as UTF-8, as java.net.URLDecoder reads them ("+" becomes a space); null when malformed. */
-    private fun urlDecode(s: String): String? {
+    internal fun urlDecode(s: String): String? {
         val bytes = ArrayList<Byte>()
         var i = 0
         while (i < s.length) {

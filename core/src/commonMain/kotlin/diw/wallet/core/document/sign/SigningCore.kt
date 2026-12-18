@@ -1,6 +1,6 @@
 package diw.wallet.core.document.sign
 
-import diw.wallet.core.document.AsicManifest
+import diw.wallet.core.document.Asic
 import diw.wallet.core.document.CadesArchiveCheck
 import diw.wallet.core.document.DocCrypto
 import diw.wallet.core.document.DocCryptoUtil
@@ -307,10 +307,10 @@ internal object SigningCore {
             throw SigningException(ct("core_asic_bad_name"))
         }
         val sigPath = "META-INF/signature001.p7s"
-        val manifest = AsicManifest.manifest(files, sigPath)
+        val manifest = Asic.manifest(files, sigPath)
         val signature = cms(manifest, signer, encapsulate = false, pades = false, timestamper = timestamper, validation = validation, archive = archive)
         val entries = ArrayList<Pair<String, ByteArray>>()
-        entries.add("mimetype" to AsicManifest.MIME_E.encodeToByteArray())
+        entries.add("mimetype" to Asic.MIME_E.encodeToByteArray())
         entries.addAll(files)
         entries.add("META-INF/ASiCManifest001.xml" to manifest)
         entries.add(sigPath to signature)

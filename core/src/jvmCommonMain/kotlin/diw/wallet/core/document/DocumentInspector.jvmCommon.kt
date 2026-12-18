@@ -344,7 +344,7 @@ actual object DocumentInspector {
                     entries = entries, signaturePlacements = pkg?.let { ofdPlacements(it, ofd.stamps()) }.orEmpty(), notes = notes,
                 )
             }
-            Asic.isAsic(files) -> base.copy(format = DocumentFormat.ASIC_E, signatures = Asic.verify(files, checks, now), entries = entries.filter { !it.startsWith("META-INF/") && it != "mimetype" })
+            Asic.isAsic(files) -> base.copy(format = DocumentFormat.ASIC_E, signatures = Asic.verify(files, checks.core, now), entries = entries.filter { !it.startsWith("META-INF/") && it != "mimetype" })
             else -> base.copy(format = DocumentFormat.ZIP, entries = entries, notes = listOf(ct("core_zip_entries", entries.size)))
         }
     }

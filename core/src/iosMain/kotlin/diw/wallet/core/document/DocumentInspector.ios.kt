@@ -9,9 +9,9 @@ import kotlin.time.Instant
 /**
  * iOS: PDF signatures (PAdES, PDF PKCS#7, document time stamps), CMS files (.p7s, .p7m) and RFC 3161 tokens are
  * checked by the common code ([SignedFileInspection], [CmsCore]) as on the other platforms, and so are XML signatures
- * (XMLDSig, XAdES, the signing points of official approval files). OFD, ASiC, OpenPGP and C2PA signatures are not
- * checked on iOS yet: such a file is still recognised and kept, and its report says
- * plainly that its signatures were not checked on this device.
+ * (XMLDSig, XAdES, the signing points of official approval files) and ASiC-E and ASiC-S containers. OFD, OpenPGP and
+ * C2PA signatures are not checked on iOS yet: such a file is still recognised and kept, and its report says plainly
+ * that its signatures were not checked on this device.
  */
 actual object DocumentInspector {
     actual suspend fun inspect(
@@ -39,10 +39,22 @@ actual object DocumentInspector {
                 DocumentFormat.TIMESTAMP -> SignedFileInspection.timestampFile(bytes, detachedContent, base, core)
                 DocumentFormat.XML -> SignedFileInspection.xml(bytes, fileName, base, core, now, related)
                 DocumentFormat.IMAGE, DocumentFormat.TEXT, DocumentFormat.JSON -> base.copy(format = format)
+                DocumentFormat.ASIC_E, DocumentFormat.ZIP -> container(bytes, base, core, now) ?: unsupported(bytes, base, format)
                 else -> unsupported(bytes, base, format)
             }
         } catch (e: Exception) {
             base.copy(format = format, problems = listOf(ct("core_file_unreadable") + (e.message ?: e::class.simpleName)))
+        }
+    }
+
+    /** ASiC-E and ASiC-S through the common [Asic] checks, other ZIP files as a list of entries; null for an OFD package. */
+    private suspend fun container(bytes: ByteArray, base: DocumentReport, core: CmsCore, now: Instant): DocumentReport? {
+        val files = IosZip.read(bytes)
+        val entries = files.keys.toList()
+        return when {
+            "OFD.xml" in files -> null
+            Asic.isAsic(files) -> base.copy(format = DocumentFormat.ASIC_E, signatures = Asic.verify(files, core, now), entries = entries.filter { !it.startsWith("META-INF/") && it != "mimetype" })
+            else -> base.copy(format = DocumentFormat.ZIP, entries = entries, notes = listOf(ct("core_zip_entries", entries.size)))
         }
     }
 
