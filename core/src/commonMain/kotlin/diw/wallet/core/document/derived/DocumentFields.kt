@@ -294,6 +294,17 @@ object DocumentFields {
         return ContentFields(unique(own + household + count), note)
     }
 
+    /**
+     * The claims of the holder's own block of a household record [text], the person [holders] picks: null when [text]
+     * is not a household record, empty when no person in it can be matched to the holder.
+     */
+    fun householdHolder(text: String, holders: List<HolderHint>): List<DerivedClaim>? {
+        if (MyDataParsers.recognize(text) != HolderDerivedTypes.HOUSEHOLD) return null
+        val layout = MyDataParsers.householdLayout(text)
+        val holder = MyDataParsers.holderOf(layout.blocks, holders) { it.member } ?: return emptyList()
+        return fromText(holder.lines.joinToString("\n"))
+    }
+
     private const val DATE = "(\\d{4}\\s*年\\s*\\d{1,2}\\s*月\\s*\\d{1,2}\\s*日|民國\\s*\\d{2,3}\\s*年\\s*\\d{1,2}\\s*月\\s*\\d{1,2}\\s*日)"
 
     /** Facts certificates state in a sentence rather than as "label: value" (学籍证明: "出生于 2007 年 02 月 16 日"). */

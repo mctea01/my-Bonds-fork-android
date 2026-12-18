@@ -128,6 +128,7 @@ import diw.wallet.core.document.sign.DocumentSigning
 import diw.wallet.core.credential.ClaimPictures
 import diw.wallet.core.credential.ClaimTables
 import diw.wallet.core.document.derived.TravelDocumentFields
+import diw.wallet.core.document.derived.IdentityBundle
 import diw.wallet.core.document.derived.DerivedClaim
 import diw.wallet.core.document.derived.DerivedCredentials
 import diw.wallet.core.document.derived.EvidenceResult
@@ -2452,6 +2453,12 @@ fun FileDeriveScreen(model: WalletModel, screen: Screen.FileDerive) {
     var dayClaims by remember(f) { mutableStateOf<List<DerivedClaim>>(emptyList()) }
     var zkForm by remember(f) { mutableStateOf(ZkPdfDeriveForm()) }
     var zkGate by remember(f) { mutableStateOf(false) }
+    // An identity bundle: the sources the holder confirmed as theirs and those whose claims they added.
+    var confirmed by remember(f) { mutableStateOf(emptySet<String>()) }
+    var included by remember(f) { mutableStateOf(emptySet<String>()) }
+    val candidates = remember(fields, confirmed) { fields?.bundle?.candidates(confirmed).orEmpty() }
+    val merged = remember(candidates, included, suggested) { IdentityBundle.merge(suggested, candidates.filter { it.source.id in included }) }
+    val bundleClaims = merged.claims.drop(suggested.size)
     val composition = zkPdfComposition(model)
     ScreenColumn(spacing = 10.dp) {
         Text(stringResource(Res.string.derive_intro, f.report?.title ?: f.name),
@@ -2495,6 +2502,16 @@ fun FileDeriveScreen(model: WalletModel, screen: Screen.FileDerive) {
             }
         }
         if (fields != null && suggested.isEmpty()) Text(stringResource(Res.string.derive_no_fields), style = MaterialTheme.typography.bodySmall)
+        if (fields?.bundle != null) {
+            IdentityBundleSection(candidates, included, merged, bundleClaims, chosen,
+                onInclude = { c, on ->
+                    included = if (on) included + c.source.id else included - c.source.id
+                    if (on) chosen = chosen + c.source.claims.map { it.name }
+                },
+                onConfirm = { c -> confirmed = confirmed + c.source.id },
+                onChoose = { name, on -> chosen = if (on) chosen + name else chosen - name },
+            )
+        }
         val entryExit = fields?.entryExit
         if (entryExit != null) {
             Text(stringResource(Res.string.derive_presence, entryExit.inside), style = MaterialTheme.typography.bodyMedium)
@@ -2540,20 +2557,26 @@ fun FileDeriveScreen(model: WalletModel, screen: Screen.FileDerive) {
             }
         }
         FilesBusyLine(model, busy, error)
-        val claims = suggested.filter { it.name in chosen } + dayClaims + listOfNotNull(
+        val claims = (suggested + bundleClaims).filter { it.name in chosen } + dayClaims + listOfNotNull(
             if (showNote && noteName.isNotBlank() && noteValue.isNotBlank()) {
                 DerivedClaim(DerivedCredentials.SELF_ASSERTED_PREFIX + noteName.trim(), noteValue.trim(), stringResource(Res.string.derive_self_asserted) + noteName.trim())
             } else null,
         )
+        // The added sources go with every way of making the credential, so the bundle's evidence is never left out.
+        val bundle = candidates.filter { it.source.id in included }
         val zkMatch = fields?.zkPdf?.let { zkForm.match(it) }?.takeIf { zkForm.on }
         val zkProblem = zkMatch?.let { zkForm.predicates(it).second }
         Button(
-            onClick = { if (zkMatch != null) zkGate = true else model.files.derive(f, claims, timestamp, validDays) },
+            onClick = {
+                if (zkMatch != null) zkGate = true
+                else model.files.derive(f, claims, timestamp, validDays, bundle = bundle, bundleBase = suggested)
+            },
             enabled = busy == null && (claims.isNotEmpty() || zkMatch != null) && zkProblem == null,
         ) { Text(if (zkMatch != null) stringResource(Res.string.derive_make_zk) else stringResource(Res.string.derive_make)) }
         if (zkGate && zkMatch != null) {
             val chooseOne = stringResource(Res.string.derive_choose_one)
             val notOffered = stringResource(Res.string.derive_not_offered)
+            val noDesktop = stringResource(Res.string.derive_bundle_no_desktop)
             ZkProofGate(
                 zk = model.zk,
                 kind = ZkProofKind.PDF,
@@ -2568,12 +2591,14 @@ fun FileDeriveScreen(model: WalletModel, screen: Screen.FileDerive) {
                     zkGate = false
                     when (choice) {
                         ZkChoiceKind.ON_DEVICE -> model.files.derive(f, claims, timestamp, validDays,
-                            FilesModel.ZkPdfChoice(zkMatch.profile.id, zkForm.predicates(zkMatch).first, composition, extended))
-                        ZkChoiceKind.DESKTOP -> model.files.exportZkPdfRequest(f, claims, timestamp, validDays,
-                            FilesModel.ZkPdfChoice(zkMatch.profile.id, zkForm.predicates(zkMatch).first, ZkPdfStatement.DESKTOP, extended = true))
+                            FilesModel.ZkPdfChoice(zkMatch.profile.id, zkForm.predicates(zkMatch).first, composition, extended), bundle, suggested)
+                        // A request proven on a computer is finished later from what it saved, which holds no bundle sources.
+                        ZkChoiceKind.DESKTOP -> if (bundle.isNotEmpty()) model.message.value = noDesktop
+                            else model.files.exportZkPdfRequest(f, claims, timestamp, validDays,
+                                FilesModel.ZkPdfChoice(zkMatch.profile.id, zkForm.predicates(zkMatch).first, ZkPdfStatement.DESKTOP, extended = true))
                         ZkChoiceKind.SELF_HOSTED -> model.files.derive(f, claims, timestamp, validDays,
-                            FilesModel.ZkPdfChoice(zkMatch.profile.id, zkForm.predicates(zkMatch).first, composition, extended = true, selfHosted = true))
-                        ZkChoiceKind.WITHOUT_ZK -> if (claims.isNotEmpty()) model.files.derive(f, claims, timestamp, validDays)
+                            FilesModel.ZkPdfChoice(zkMatch.profile.id, zkForm.predicates(zkMatch).first, composition, extended = true, selfHosted = true), bundle, suggested)
+                        ZkChoiceKind.WITHOUT_ZK -> if (claims.isNotEmpty()) model.files.derive(f, claims, timestamp, validDays, bundle = bundle, bundleBase = suggested)
                             else model.message.value = chooseOne
                         else -> model.message.value = notOffered
                     }
@@ -2586,6 +2611,65 @@ fun FileDeriveScreen(model: WalletModel, screen: Screen.FileDerive) {
                 style = MaterialTheme.typography.bodySmall)
         }
     }
+}
+
+/**
+ * The documents that can join a credential made from a travel document chip (an identity bundle): each linked source
+ * with how it was linked, a checkbox to add its claims, and the added claims with the source each came from.
+ */
+@Composable
+private fun IdentityBundleSection(
+    candidates: List<IdentityBundle.Candidate>,
+    included: Set<String>,
+    merged: IdentityBundle.Merged,
+    bundleClaims: List<DerivedClaim>,
+    chosen: Set<String>,
+    onInclude: (IdentityBundle.Candidate, Boolean) -> Unit,
+    onConfirm: (IdentityBundle.Candidate) -> Unit,
+    onChoose: (String, Boolean) -> Unit,
+) {
+    SectionTitle(stringResource(Res.string.derive_bundle_title))
+    Text(stringResource(Res.string.derive_bundle_text), style = MaterialTheme.typography.bodySmall)
+    if (candidates.isEmpty()) Text(stringResource(Res.string.derive_bundle_none), style = MaterialTheme.typography.bodySmall)
+    candidates.forEach { c ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = c.source.id in included && c.usable, onCheckedChange = { onInclude(c, it) }, enabled = c.usable)
+            Column(Modifier.weight(1f)) {
+                Text(if (c.via == null) stringResource(Res.string.derive_bundle_self) else c.source.title, style = MaterialTheme.typography.bodyMedium)
+                val how = when (c.status) {
+                    IdentityBundle.LinkStatus.LINKED -> c.via?.let { stringResource(Res.string.derive_bundle_via, c.source.kind.label, IdentityBundle.labelOf(it)) } ?: c.source.kind.label
+                    IdentityBundle.LinkStatus.BIRTH_DATE_DIFFERS -> stringResource(Res.string.derive_bundle_birth_differs, c.source.kind.label)
+                    IdentityBundle.LinkStatus.NEEDS_CONFIRMATION -> stringResource(Res.string.derive_bundle_confirm_text, c.source.kind.label)
+                }
+                Text(how, style = MaterialTheme.typography.bodySmall,
+                    color = if (c.status == IdentityBundle.LinkStatus.BIRTH_DATE_DIFFERS) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                if (c.via != null) {
+                    val tier = c.source.trustTier
+                    if (c.source.endorsed && tier != null) Text(stringResource(Res.string.derive_bundle_endorsed, tier), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                    else Text(stringResource(Res.string.derive_bundle_unendorsed), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (c.source.claims.isNotEmpty()) Text(c.source.claims.joinToString("、") { DerivedCredentials.labelOf(it) }, style = MaterialTheme.typography.bodySmall)
+                if (c.status == IdentityBundle.LinkStatus.NEEDS_CONFIRMATION) {
+                    TextButton(onClick = { onConfirm(c) }) { Text(stringResource(Res.string.derive_bundle_confirm)) }
+                }
+            }
+        }
+    }
+    bundleClaims.forEach { c ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = c.name in chosen, onCheckedChange = { onChoose(c.name, it) })
+            Column(Modifier.weight(1f)) {
+                Text(DerivedCredentials.labelOf(c), style = MaterialTheme.typography.bodyMedium)
+                Text(c.value, style = MaterialTheme.typography.bodySmall)
+                merged.sourceOf[c.name]?.let { Text(stringResource(Res.string.derive_bundle_from, it.title), style = MaterialTheme.typography.labelSmall) }
+            }
+        }
+    }
+    merged.conflicts.forEach { x ->
+        Text(stringResource(Res.string.derive_bundle_conflict, IdentityBundle.labelOf(x.name), x.otherSource.title, x.other, x.kept),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+    }
+    if (included.isNotEmpty()) Text(stringResource(Res.string.derive_bundle_weakest), style = MaterialTheme.typography.bodySmall)
 }
 
 @Composable

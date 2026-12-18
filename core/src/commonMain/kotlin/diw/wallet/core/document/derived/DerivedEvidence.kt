@@ -56,6 +56,7 @@ object DerivedEvidence {
                 DerivedCredentials.EVIDENCE_TIMESTAMP -> listOf(timestamp(e, sha256, trust))
                 DerivedCredentials.EVIDENCE_SIGNATURE -> listOf(signature(e, own))
                 TravelDocumentFields.EVIDENCE -> TravelDocumentFields.verify(e, disclosed, trust, own, now)
+                IdentityBundle.EVIDENCE -> IdentityBundle.verify(e, disclosed, own)
                 else -> listOf(EvidenceResult(e.str("type") ?: "", "其他證據", Check.NOT_CHECKED, "本錢包不認識這種證據"))
             }
         }
