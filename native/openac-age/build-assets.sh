@@ -11,10 +11,14 @@ zkid="$PWD/.cache/zkid/wallet-unit-poc"
 for name in jwt_2k show; do
     cp "$zkid/circom/build/$name/$name.r1cs" "$zkid/circom/build/$name/${name}_js/$name.r1cs"
 done
-# Upstream's lock file; the C++ witness generator stays off, as in the app.
-export CARGO_TARGET_DIR="$PWD/build/setup-tool"
-cargo build --release --locked --no-default-features --manifest-path "$zkid/ecdsa-spartan2/Cargo.toml" --bin ecdsa-spartan2
 rm -rf "$zkid/ecdsa-spartan2/keys"
+# Upstream's lock file; the C++ witness generator stays off, as in the app. Inside native/ cargo would take the tool
+# for a member of the wallet workspace, so a copy outside it is built.
+tool="$(mktemp -d)"
+trap 'rm -rf "$tool"' EXIT
+cp -R "$zkid/ecdsa-spartan2/." "$tool/"
+export CARGO_TARGET_DIR="$PWD/build/setup-tool"
+cargo build --release --locked --no-default-features --manifest-path "$tool/Cargo.toml" --bin ecdsa-spartan2
 (cd "$zkid/ecdsa-spartan2" && "$CARGO_TARGET_DIR/release/ecdsa-spartan2" show setup --size 2k \
     && "$CARGO_TARGET_DIR/release/ecdsa-spartan2" prepare setup --size 2k)
 python3 -I package_assets.py
