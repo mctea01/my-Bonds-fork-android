@@ -148,7 +148,6 @@ kotlin {
             implementation(libs.bcpkix)
             implementation(libs.bcpg)
             implementation(libs.zxing.core)
-            implementation(libs.brotli.dec)
         }
         androidMain.dependencies {
             api("${libs.jna.get()}@aar")

@@ -219,7 +219,13 @@ class C2paSecureFetch(
             if (e is C2paFetchException) throw e
             bounded(InflaterInputStream(ByteArrayInputStream(data), Inflater(true)), maxBytes)
         }
-        "br" -> bounded(org.brotli.dec.BrotliInputStream(ByteArrayInputStream(data)), maxBytes)
+        "br" -> try {
+            diw.wallet.core.util.brotli.Brotli.decode(data, minOf(maxBytes, Int.MAX_VALUE - 9L).toInt())
+        } catch (e: diw.wallet.core.util.brotli.BrotliTooLargeException) {
+            throw C2paFetchException("larger than $maxBytes bytes", tooLarge = true)
+        } catch (e: IllegalArgumentException) {
+            throw C2paFetchException("invalid Brotli content")
+        }
         else -> throw C2paFetchException("content coding $coding")
     }
 

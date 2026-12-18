@@ -48,7 +48,7 @@ Kotlin 程式編成靜態 framework `DiwShared`，由 Xcode 的建置步驟呼�
 | 電子護照晶片讀取、NFC、自然人憑證卡 | 需要 CoreNFC 與其 entitlement | CoreNFC（只限有付費開發者帳號的簽章） |
 | BLE 與區網的 Bonds 連線、ISO 18013-5 近距離 | 尚未實作 iOS 傳輸 | Multipaz 的 iOS 傳輸 |
 | 相機掃描 QR Code 與機讀區 | 尚未接相機 | Multipaz compose 相機；目前可從圖片讀 QR Code |
-| C2PA 的 brob（Brotli）與外部資料下載 | 平台沒有 Brotli；外部下載待移植 | 純 Kotlin Brotli 解碼 |
+| C2PA 的外部資料下載 | 安全下載（DNS 固定、位址限制）只有 JVM 版 | 以 ktor-network 移植；brob 與 `br` 內容編碼已改用共用的 Brotli 解碼 |
 | Digital Credentials API、人臉比對 | iOS 的對應 API 不同 | 待評估 |
 
 ## 5. 以 iDroid 測試
@@ -75,7 +75,7 @@ Kotlin 程式編成靜態 framework `DiwShared`，由 Xcode 的建置步驟呼�
 | 1 | CMS 簽章、RFC 3161 時戳、OCSP／CRL 驗證 | 完成：`core/.../pki`（BER、`Signatures`、`Cert`、`CmsSignedData`、`TimeStampToken`、`OcspResponse`、`Crl`）與 `document/PkiCore`、`CmsCore`、`SignedFileInspection`；JVM 的 `CmsChecks`、`PkiSupport` 只剩轉接，PDF、.p7s／.p7m、時戳檔與 CAdES 封存時戳在所有平台走同一份程式 |
 | 2 | JSON-LD 1.1 expand／compact／toRdf | 完成：`core/.../w3c/ld` 的 `LdContext`、`LdExpansion`、`LdCompaction`、`LdToRdf`、`LdIri`，取代 Titanium JSON-LD 與 Jakarta JSON（只留在測試做比對） |
 | 3 | XML 正規化與 XMLDSig 驗證（XAdES、AATL／EUTL） | 未做 |
-| 4 | Brotli 解碼 | 未做 |
+| 4 | Brotli 解碼 | 完成：`core/.../util/brotli`（google/brotli 官方 Kotlin 解碼器改為共用程式），C2PA 的 brob 與外部資料的 `br` 內容編碼改用它，取代 org.brotli:dec（只留在測試做比對） |
 | 5 | 簽署端（CAdES、PAdES、XAdES） | 未做 |
 | 6 | OpenPGP | 未做 |
 | 7 | 原生程式庫：UniFFI 綁定改用 Gobley（0.3.7 與本專案同為 UniFFI 0.29.4），同一份 Rust 介面產生 JVM（JNA）與 Kotlin/Native（cinterop）綁定；iOS 的 `aarch64-apple-ios` 靜態程式庫在 macOS CI 建置 | 未做 |
@@ -83,6 +83,8 @@ Kotlin 程式編成靜態 framework `DiwShared`，由 Xcode 的建置步驟呼�
 第 1 項的驗章支援 RSA PKCS#1 v1.5、RSASSA-PSS、ECDSA（P-256、P-384、P-521、secp256k1、brainpoolP256r1／P384r1／P512r1）與 SM2（SM3，預設 ID）；Ed25519、DSA 回報「不支援的演算法」（檢查結果為未檢查，不判為失敗）。`test-servers` 的 `PortablePkiTest` 以 Bouncy Castle 產生的簽章、CMS（DER、BER、SKI、無簽署屬性）、時戳、OCSP 與 CRL 比對；文件檢查的既有測試（`DocumentInspectorTest`、`LongTermSigningTest`、`DocumentSigningTest`、C2PA、zkPDF、電子護照等）在 JVM 上改走純 Kotlin 版後全數通過。
 
 第 2 項通過 W3C JSON-LD 1.1 測試集的 expand、compact、toRdf 全部適用案例（1,081 項；未跑的是 JSON-LD 1.0 專屬、HTML 輸入與廣義 RDF），`JsonLdSuiteTest` 在環境變數 `DIW_JSONLD_SUITE` 指向 w3c/json-ld-api 的 tests 資料夾時執行；`PortableJsonLdTest` 每次以 Titanium 比對測試資料裡的 JSON-LD 文件（展開、壓縮、RDFC-1.0 正規化 N-Quads 與安全模式的拒絕都一致）。語言標籤比照 jsonld.js 與 Titanium 轉小寫，簽署的 RDF 才會與發證端一致。
+
+第 4 項的 `PortableBrotliTest` 以 org.brotli:dec 比對 google/brotli 的測試串流（35 個，含靜態字典與轉換）、逐位元組截斷與隨機翻轉位元的損壞串流（兩邊同樣成功或失敗，唯一差異是新解碼器依 RFC 7932 第 3.4 節拒絕超出字母表的簡單前綴碼符號）與錢包自己的編碼器輸出；環境變數 `DIW_BROTLI_TESTDATA` 指向 google/brotli 的 tests/testdata 時另外比對全部原檔。
 
 Kotlin/Native 直接以 cinterop 使用 C 與 Objective-C（結構、指標、回呼；靜態程式庫連進執行檔），C++ 要包 `extern "C"`，Swift 要經 `@objc`；回呼不能捕捉閉包（用 `StableRef`），記憶體以 `memScoped` 管理。
 
