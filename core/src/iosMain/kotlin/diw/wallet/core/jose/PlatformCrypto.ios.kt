@@ -1,58 +1,30 @@
 package diw.wallet.core.jose
 
-import diw.wallet.core.crypto.BigNat
-import diw.wallet.core.crypto.WeierstrassCurve
 import diw.wallet.core.ios.Zlib
 import diw.wallet.core.ios.secureRandomBytes
 import kotlinx.coroutines.runBlocking
 import kotlinx.io.bytestring.ByteString
-import org.multipaz.crypto.Algorithm
-import org.multipaz.crypto.Crypto
 import org.multipaz.crypto.RsaPublicKey
-import org.multipaz.crypto.RsaSignature
 import org.multipaz.crypto.X509Cert
 
-/**
- * iOS: hashes and RSA through Multipaz (CryptoKit and the Security framework), compression through the system zlib,
- * and the curves the platform does not offer (secp256k1, compressed points) through [WeierstrassCurve].
- */
+/** iOS: signatures and hashes through the crypto chain, compression through the system zlib, certificates through Multipaz. */
 actual object PlatformCrypto {
     actual fun rsaPublicKeyFromCertificate(der: ByteArray): VerificationKey.Rsa? {
         val key = runCatching { X509Cert(ByteString(der)).publicKey }.getOrNull() as? RsaPublicKey ?: return null
         return VerificationKey.Rsa(key.modulus.stripZero(), key.publicExponent.stripZero())
     }
 
-    actual fun verifyRsa(alg: String, key: VerificationKey.Rsa, data: ByteArray, signature: ByteArray): Boolean {
-        val algorithm = when (alg) {
-            "RS256" -> Algorithm.RS256
-            "RS384" -> Algorithm.RS384
-            "RS512" -> Algorithm.RS512
-            "PS256" -> Algorithm.PS256
-            "PS384" -> Algorithm.PS384
-            "PS512" -> Algorithm.PS512
-            else -> return false
-        }
-        return runCatching {
-            runBlocking { Crypto.checkSignature(RsaPublicKey(key.modulus, key.exponent), data, algorithm, RsaSignature(signature)) }
-        }.isSuccess
-    }
+    actual fun verifyRsa(alg: String, key: VerificationKey.Rsa, data: ByteArray, signature: ByteArray): Boolean =
+        JoseChain.verifyRsa(alg, key, data, signature)
 
-    actual fun sha256(data: ByteArray): ByteArray = runBlocking { Crypto.digest(Algorithm.SHA256, data) }
+    actual fun sha256(data: ByteArray): ByteArray = JoseChain.sha256(data)
 
     actual fun randomBytes(size: Int): ByteArray = secureRandomBytes(size)
 
-    actual fun decompressEcPoint(curveName: String, compressed: ByteArray): ByteArray {
-        val curve = WeierstrassCurve.named(curveName) ?: throw IllegalArgumentException("Unknown curve $curveName")
-        val point = curve.decode(compressed) ?: throw IllegalArgumentException("Invalid point on $curveName")
-        return curve.encodeUncompressed(point)
-    }
+    actual fun decompressEcPoint(curveName: String, compressed: ByteArray): ByteArray = JoseChain.decompressEcPoint(curveName, compressed)
 
-    actual fun verifyEcdsaRaw(curveName: String, x: ByteArray, y: ByteArray, data: ByteArray, signature: ByteArray): Boolean = try {
-        val curve = WeierstrassCurve.named(curveName) ?: throw IllegalArgumentException("Unknown curve $curveName")
-        curve.verify(WeierstrassCurve.Point(BigNat.of(x), BigNat.of(y)), sha256(data), signature)
-    } catch (_: Exception) {
-        false
-    }
+    actual fun verifyEcdsaRaw(curveName: String, x: ByteArray, y: ByteArray, data: ByteArray, signature: ByteArray): Boolean =
+        JoseChain.verifyEcdsaRaw(curveName, x, y, data, signature)
 
     actual fun gzip(data: ByteArray): ByteArray = Zlib.deflate(data, Zlib.GZIP)
 

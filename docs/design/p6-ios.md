@@ -40,10 +40,10 @@ Kotlin 程式編成靜態 framework `DiwShared`，由 Xcode 的建置步驟呼�
 
 | 功能 | 原因 | 移植方向 |
 |---|---|---|
-| OFD、OpenPGP、C2PA 的簽章檢查；OFD 簽署、SM2 金鑰檔、PKCS#12；中國 GM/T 0010 SignedData | JVM 版用 Bouncy Castle | 依第 6 節順序改寫（PDF、CMS、時戳、XML 簽章與 ASiC 容器檢查，PAdES、CAdES、ASiC-E、XAdES 各等級簽署、OCSP／CRL 收集、自發憑證與公文簽核點已改用共用程式） |
+| OFD、C2PA 的簽章檢查；OFD 簽署、SM2 金鑰檔、PKCS#12；中國 GM/T 0010 SignedData | JVM 版用 Bouncy Castle | 依第 6 節順序改寫（PDF、CMS、時戳、XML 簽章與 ASiC 容器檢查，PAdES、CAdES、ASiC-E、XAdES 各等級簽署、OCSP／CRL 收集、自發憑證、公文簽核點與 OpenPGP 已改用共用程式） |
 | AATL、EUTL 下載 | XML 簽章驗證已是共用程式，下載與 AATL 的 PDF 簽章仍在 JVM 版 | 把 `TrustListLoader` 搬到共用程式 |
-| bbs-2023 | 已接上 iOS 靜態程式庫的 BBS（第 6 節第 7 項），2026-12-18 iOS workflow 已在 macOS 建置靜態程式庫並連結成功，iDroid 執行尚未驗證 | iDroid 執行 bbs-2023 |
-| 零知識證明（zkPDF、zkTLS、年齡證明、zkPassport 證明、Longfellow） | iOS 靜態程式庫只含預設功能（BBS、JPEG 2000）；證明後端（Barretenberg、TLSNotary、OpenAC）尚未建 iOS 版 | `native/ios-staticlib.sh` 加證明功能，並把 core 的 `ZkNative` 用法搬到共用介面 |
+| bbs-2023 | 原生 BBS（JSON-LD 已改為共用程式，RDFC 的 Data Integrity 在 iOS 可用） | iOS 原生程式庫 |
+| 零知識證明（zkPDF、zkTLS、年齡證明、zkPassport 證明、Longfellow） | 原生程式庫尚未建 iOS 版 | `native/` 加 `aarch64-apple-ios` 目標與 Kotlin/Native cinterop |
 | 電子護照晶片讀取、NFC、自然人憑證卡 | 需要 CoreNFC 與其 entitlement | CoreNFC（只限有付費開發者帳號的簽章） |
 | BLE 與區網的 Bonds 連線、ISO 18013-5 近距離 | 尚未實作 iOS 傳輸 | Multipaz 的 iOS 傳輸 |
 | 相機掃描 QR Code 與機讀區 | 尚未接相機 | Multipaz compose 相機；目前可從圖片讀 QR Code |
@@ -76,10 +76,11 @@ Kotlin 程式編成靜態 framework `DiwShared`，由 Xcode 的建置步驟呼�
 | 3 | XML 解析、正規化與 XMLDSig 驗證（XAdES、AATL／EUTL） | 完成：`document/xml/XmlParser`（自寫，所有平台）、`XmlC14n`、`XmlDsig`（驗章與 XAdES B-B 到 B-LTA 簽署）、`ApprovalSignatures`（公文簽核點）與 `XmlTree` 都是共用程式；Android 不再帶 Xerces，iOS 不再用 NSXMLParser；iOS 可檢查 XML 簽章、簽 XAdES B-B／B-T 與公文簽核點 |
 | 4 | Brotli 解碼 | 完成：`core/.../util/brotli`（google/brotli 官方 Kotlin 解碼器改為共用程式），C2PA 的 brob 與外部資料的 `br` 內容編碼改用它，取代 org.brotli:dec（只留在測試做比對） |
 | 5 | 簽署端（CAdES、PAdES、ASiC-E、XAdES）與驗證資料收集 | 完成：`pki/DerWriter`（DER 編碼）、`document/sign/SigningCore`（CMS SignedData 與 CAdES 屬性、B-B 到 B-LTA、PAdES 增量簽署與延長、ASiC-E、CSC 回傳 CMS 的檢查、錢包自發憑證）、`ValidationCollector`（OCSP 請求、CRL、AIA 補鏈）與 `Asic`（ASiC 清單與容器檢查）都是共用程式；JVM 的 `DocumentSigning` 只剩轉接，Bouncy Castle 只用於 OFD、SM2 金鑰檔與 PKCS#12；iOS 可簽 PAdES、CAdES、ASiC-E、XAdES 各等級、收集撤銷資訊並檢查 ASiC 容器 |
-| 6 | OpenPGP | 完成：`document/pgp` 的 `PgpReader`（封包）、`PgpKey`／`PgpSig`／`PgpAlgorithms`（v3、v4、v6 金鑰與簽章）、`PgpCert`（憑證、綁定、撤銷、到期、合併）、`PgpMessages`（armor、解壓、SEIPD v1／v2 與 LibrePGP AEAD 解密、加密）與 `OpenPgpInspection` 都是共用程式，底層為 `crypto` 的 `Aes`、`BlockModes`（CFB、AES Key Wrap、EAX、OCB、GCM、HKDF）、`Curve25519`（Ed25519、X25519）與 `util/Bzip2`；core 不再依賴 bcpg，iOS 可查驗 OpenPGP 檔、讀公開金鑰、加密與以卡解密 |
+| 6 | OpenPGP | 完成：2026-12-18 先改為自寫的共用純 Kotlin；2026-12-19 依第 8 項改用 rPGP（原生，所有平台）並以 bcpg 退回（JVM、Android），自寫實作已刪除；iOS 可查驗 OpenPGP 檔、讀公開金鑰、加密與以卡解密 |
 | 7 | 原生程式庫：iOS 以 Gobley（`gobley-uniffi-bindgen` 0.3.7，與本專案同為 UniFFI 0.29.4）由同一份 Rust 介面產生 Kotlin/Native（cinterop）綁定 | 第一步完成：`native/generate-bindings.sh` 同時產生 JVM 與 iOS 綁定；iOS 綁定與轉接在 `zk-native-ios` 模組，`native/ios-staticlib.sh` 建 `aarch64-apple-ios`／`aarch64-apple-ios-sim` 靜態程式庫，Xcode 連結，Swift 啟動時呼叫 `IosZkNative.install()`；目前接上 BBS（bbs-2023）；2026-12-18 iOS workflow 在 macOS 建置與連結成功，iDroid 執行尚未驗證 |
+| 8 | 改用有人維護的專案（2026-12-19 使用者決定：自寫的密碼學元件無法及時處理 CVE）：順序為原生（Rust crate）、維護中的 Kotlin 套件、JVM | 第一步完成：雜湊、AES／3DES、RSA PKCS#1 v1.5／PSS、ECDSA、SM2、Ed25519、點解壓與 secp256k1 金鑰還原改走 `crypto/CryptoChain`（見下方「密碼學鏈」）；自寫的 `Hashes`（SHA-3、SM3、Keccak）、`Secp256k1` 已刪除，`Signatures` 只讀 DER 結構不再自己運算；第二步完成：OpenPGP 改 rPGP（bcpg 退回）；其餘依序替換：Brotli 改 Rust crate、XML 改 xmlutil、CMS／OCSP 評估 RustCrypto formats |
 
-第 1 項的驗章支援 RSA PKCS#1 v1.5、RSASSA-PSS、ECDSA（P-256、P-384、P-521、secp256k1、brainpoolP256r1／P384r1／P512r1）與 SM2（SM3，預設 ID）；Ed25519、DSA 回報「不支援的演算法」（檢查結果為未檢查，不判為失敗）。`test-servers` 的 `PortablePkiTest` 以 Bouncy Castle 產生的簽章、CMS（DER、BER、SKI、無簽署屬性）、時戳、OCSP 與 CRL 比對；文件檢查的既有測試（`DocumentInspectorTest`、`LongTermSigningTest`、`DocumentSigningTest`、C2PA、zkPDF、電子護照等）在 JVM 上改走純 Kotlin 版後全數通過。
+第 1 項的驗章支援 RSA PKCS#1 v1.5、RSASSA-PSS、ECDSA（P-256、P-384、P-521、secp256k1、brainpoolP256r1／P384r1／P512r1）與 SM2（SM3，預設 ID），2026-12-19 起也支援 Ed25519（RFC 8419）；DSA 回報「不支援的演算法」（檢查結果為未檢查，不判為失敗）。運算由第 8 項的密碼學鏈執行。`test-servers` 的 `PortablePkiTest` 以 Bouncy Castle 產生的簽章、CMS（DER、BER、SKI、無簽署屬性）、時戳、OCSP 與 CRL 比對；文件檢查的既有測試（`DocumentInspectorTest`、`LongTermSigningTest`、`DocumentSigningTest`、C2PA、zkPDF、電子護照等）在 JVM 上改走純 Kotlin 版後全數通過。
 
 第 5 項的輸出與 Bouncy Castle 逐位元比對（`PortableSigningTest`、`LongTermSigningTest`）：CMS 各等級是 Bouncy Castle 重新編碼後不變的 DER，簽署者、簽章時戳與封存時戳以 Bouncy Castle 驗證通過，OCSP 請求與 `OCSPReqBuilder` 相同，時間、OID、整數與 SET OF 排序與其編碼器一致，自發憑證的延伸欄位與其產生的相同；`tools/dss-check`（EU DSS 6.5）驗證測試簽出的 PAdES、CAdES、ASiC-E、XAdES 由 B-B 到 B-LTA 全部 TOTAL_PASSED。
 
@@ -92,6 +93,28 @@ Kotlin 程式編成靜態 framework `DiwShared`，由 Xcode 的建置步驟呼�
 第 6 項的 `PortablePrimitivesTest` 以 JDK 與 Bouncy Castle 比對 AES、CFB、AES Key Wrap、EAX、OCB、GCM、HKDF、Ed25519（含 RFC 8032 向量）、X25519 與 bzip2（含 Bouncy Castle 在高度重複資料上改寫的隨機化區塊）；`PortableOpenPgpTest` 以 Bouncy Castle 產生的 RSA、DSA／ElGamal、ECDSA／ECDH（P-256、P-384、P-521、brainpoolP256r1、brainpoolP512r1）、舊式 EdDSA 與 Curve25519、v4 與 v6 的 Ed25519／X25519 金鑰比對指紋、到期、旗標與重新編碼，驗證其 v3、v4、v6 簽章（各雜湊、二進位與文字），由 Bouncy Castle 解開共用程式加密的訊息（v6 收件人時為 SEIPD v2 OCB），並解開 Bouncy Castle 以 AES、3DES、SEIPD v2（EAX、OCB、GCM）、LibrePGP AEAD 與 ZIP、ZLIB、BZip2 壓縮加密的訊息；裝有 gpg 時另以 GnuPG 2.4 的 RSA、Ed25519／Cv25519、NIST P-384、brainpoolP256r1 金鑰互相加解密（含 GnuPG 預設的 OCB 封包）與驗證其簽章。不支援的演算法：CAST5、IDEA、Blowfish、Twofish、Camellia（解密時回報）、RIPEMD-160 雜湊與 Ed448／X448（簽章回報為無法驗證）、LibrePGP v5 金鑰的簽章。文字簽章（0x01）的換行與 Bouncy Castle 相同：前面不是 CR 的 LF 轉成 CR LF，單獨的 CR 不變。v6 主金鑰的到期依 RFC 9580 讀直接金鑰簽章（Bouncy Castle 1.87 不讀）。
 
 第 7 項的做法：JVM 與 Android 仍用 UniFFI 官方產生的 JNA 綁定（介面代理）。Gobley 的 JVM 綁定改為 JNA 直接對應，電腦原生版的 GraalVM 設定（`:test-servers:uniffiNativeMetadata`）要整份改寫並重新驗證，換來的只是同一套產生器，所以先不換。Kotlin/Native 只在 macOS 處理 cinterop，含 cinterop 的模組在 Linux 會停用 iOS 編譯，所以綁定放在獨立的 `zk-native-ios` 模組，App 只在 macOS 主機依賴它；core 的 iOS `Bbs` 經 `BbsEngine` 介面取得實作，Linux 仍能編譯 core 與 App 的 iOS 程式。綁定的型別檢查曾以暫時的 linuxX64 目標在 Linux 通過。Rust 靜態程式庫只能在 macOS 建（依賴需以 Xcode 連結），Kotlin framework 為靜態，`libdiw_zk.a` 由 Xcode 專案的 `OTHER_LDFLAGS` 連入。
+
+### 密碼學鏈（第 8 項）
+
+`core/.../crypto/CryptoChain` 依序詢問三層，第一個不是 null 的回答就是結果（驗章的 false 也是最終結果）；某層不提供某演算法、某種金鑰或某種輸入時回答 null，交給下一層：
+
+1. 原生：`native/diw-zk-ffi/src/crypto.rs`，只把名稱與位元組格式對應到 RustCrypto 的 crate（`rsa` 0.10、`p256`／`p384`／`p521`／`k256` 0.14、`bp256`／`bp384`、`sm2`、`sm3`、`sha1`／`sha2`／`sha3`／`md-5`、`aes`／`des`／`cbc`／`ecb`）與 `ed25519-dalek` 3.0（`verify_strict`，拒絕小階金鑰）。JVM 與 Android 在 `ZkNative` 載入程式庫後放上 `NativeCrypto`；iOS 由 `IosZkNative.install()` 放上 `IosNativeCrypto`。RSA PKCS#1 v1.5 依 RFC 8017 9.2 註 2 同時接受有無 NULL 參數的 DigestInfo，簽章前導零補齊或去除；ECDSA 先把 s 正規化為低值（secp256k1 的 crate 只收低 s）。brainpoolP512r1 與 MGF1 雜湊不同於內容雜湊的 PSS 沒有對應 crate，交給下一層。
+2. 維護中的 Kotlin 套件：`LibraryCrypto` 用 cryptography-kotlin 0.6.0（JVM 與 Android 走 JDK 的 JCA 提供者，以 `CryptographyProvider.JDK()` 取得，不經服務載入；iOS 走 CommonCrypto 與 Security framework）與 KotlinCrypto hash 0.8.0（SHA-3、Keccak，純 Kotlin）。RSA 需要原始訊息（提供者自己雜湊），只有雜湊時回答 null；SM2、3DES、金鑰還原不提供。
+3. JVM：`JvmCrypto` 用 Bouncy Castle（以雜湊驗章時用輕量 API：`NONEwithRSA` 對 DigestInfo、`PSSSigner.createRawSigner`、`ECDSASigner`、`SM2Signer`）與 JCA 的區塊加密，涵蓋鏈上所有演算法。iOS 這一層是系統的 CommonCrypto（雜湊、AES、3DES）。
+
+`DocCrypto`（雜湊、AES、3DES、Keccak、以太坊位址還原）、`PlatformCrypto` 的 JOSE 部分（RS*／PS*、SHA-256、點解壓、ECDSA）、`Signatures`（CMS、PDF、XML、OFD、時戳、OCSP、CRL 的驗章）與 OpenPGP 的 RSA、ECDSA、Ed25519 驗章都經過這條鏈。`test-servers` 的 `CryptoChainTest` 對每一層分別以 Bouncy Castle 與 JDK 比對雜湊（含 SM3、Keccak）、AES 與 3DES、RSA（1024／2048 位元，PKCS#1 有無 NULL、去掉前導零的簽章、PSS 各鹽長）、七條曲線的 ECDSA（壓縮與未壓縮點、20／32／64 位元組雜湊、高 s）、SM2（預設與自訂 ID）、Ed25519 與 secp256k1 還原；CI 的 JVM 測試帶有 Rust 程式庫，三層都會跑到，本機 `DIW_ZK_NATIVE=skip` 時可用 `DIW_ZK_NATIVE_LIBRARY` 指向自建的 `native/target/release/libdiw_zk.so`。
+
+第二步（OpenPGP）完成：引擎改為 rPGP 0.23.1（`native/diw-zk-ffi/src/pgp.rs`，JVM 與 Android 的 `NativePgpEngine`、iOS 的 `IosNativePgpEngine`），JVM 與 Android 沒有原生程式庫時、或 rPGP 回報不支援時用 Bouncy Castle bcpg（`BcPgpEngine`，`PgpEngines.Chain`）；引擎只回報事實，信任規則仍在共用的 `OpenPgpInspection`／`PgpFacts`。rPGP 不處理 brainpoolP512r1 的 ECDSA、雜湊短於曲線長度的 ECDSA（RFC 9580 禁止）、加密給 ElGamal 與部分 GnuPG AEAD 封包，iOS 沒有 bcpg，這幾項在 iOS 無法驗證或加密（見 openpgp.md 第 4 節）。自寫的 `EcMath`、`Curve25519`、`Aes`、`BlockModes`、`util/Bzip2` 與 OpenPGP 封包、憑證、訊息程式已刪除；OpenPGP 卡解密用的 AES Key Wrap 改走鏈上的 `KW` 模式（RustCrypto aes-kw、Bouncy Castle `RFC3394WrapEngine`）。
+
+第三步（Brotli）完成：原生程式庫載入後由 Dropbox 的 brotli-decompressor 6.4.2 解碼（`native/diw-zk-ffi/src/brotli.rs`，`NativeBrotli`／`IosNativeBrotli` 放上 `Brotli.native`），沒有程式庫時用 google/brotli 的 Kotlin 解碼器；原生解碼器拒絕大視窗串流、串流後的多餘位元組，並和 google/brotli 的 C 解碼器一樣拒絕不為零的填充位元（Kotlin 解碼器放行）。`PortableBrotliTest` 每項都對兩個解碼器各跑一次，原生解碼器的損壞串流結果須與 Kotlin 解碼器相同（填充位元除外），google/brotli 全部 45 個測試串流兩者皆通過。bzip2 只用在 OpenPGP，已隨 rPGP 改用 libbz2-rs-sys。
+
+XML（第四步）評估：xmlutil 0.91 的 `KtXmlReader` 會略過 DTD 的 ATTLIST，不補預設屬性也不認 ID 型別，而 C14N 要算入預設屬性、XAdES 以 ID 找被簽元素，換過去會改變含 DTD 文件的簽章結果；Rust 的 roxmltree、quick-xml 也不處理屬性預設值。2026-12-24 起請使用者決定是否保留自寫解析器（建議保留，它通過 W3C XML 測試集）。
+
+CMS／OCSP（第五步）評估：簽章運算已走密碼學鏈，剩下的是 ASN.1 結構讀取（`core/.../pki` 的 `Ber`、`Cms`、`Revocation`、`TimeStamps`）。維護中的選項都只收 DER：Multipaz 的 `org.multipaz.asn1` 遇到不定長度直接拒絕（"Indeterminate length not supported"），RustCrypto 的 `der`／`cms` crate 也只解 DER，而 PDF 與 .p7m 的 CMS 實際上常是 BER，所以保留自寫的 BER 讀取（Kotlin 有邊界檢查，`PortablePkiTest` 以 Bouncy Castle 交叉比對）。
+
+相依弱點檢查（第六步）：`native/.cargo/audit.toml` 是 `cargo audit` 的設定（在 `native/` 執行）。2026-12-24 的檢查修掉 rsa 0.9（Marvin）、curve25519-dalek 4、serde_json 1.0.154 與被撤回的 serde 1.0.229（rPGP 升到 0.23.1、釘選版本更新）；留下兩筆並寫明理由：crypto-bigint 0.5 只經 zkryptium 的 bls12_381_plus 與 TLSNotary 進來，tracing-subscriber 0.2 只是 ark-relations 的相依且沒有安裝 subscriber。使用者不要另加 CI 檢查（避免依賴更新混亂），所以不加 workflow：弱點由現有的 Renovate 追蹤，`renovate.json` 除了 GitHub 弱點警示（`vulnerabilityAlerts`）也開了 `osvVulnerabilityAlerts`，OSV 資料庫含 RustSec 公告，有修正版時開安全更新 PR；`cargo audit` 只在手動檢查時執行。
+
+尚未換掉的自寫元件：XML 解析改用 xmlutil（C14N 沒有維護中的 Kotlin 實作，仍自寫）；JSON-LD 沒有維護中的 Kotlin 多平台實作，JVM 可退回 Titanium。
 
 Kotlin/Native 直接以 cinterop 使用 C 與 Objective-C（結構、指標、回呼；靜態程式庫連進執行檔），C++ 要包 `extern "C"`，Swift 要經 `@objc`；回呼不能捕捉閉包（用 `StableRef`），記憶體以 `memScoped` 管理。
 

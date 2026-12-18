@@ -66,6 +66,9 @@ object ZkNative {
             }.toSet()
             val status = ZkNativeStatus(backends, info.crateVersion, statementChecks = "zkcheck" in info.features)
             loaded = status
+            // The library's crypto exports go first in the crypto chain, and rPGP becomes the OpenPGP engine.
+            diw.wallet.core.crypto.CryptoChain.native = NativeCrypto
+            diw.wallet.core.document.pgp.PgpEngines.native = NativePgpEngine
             ZkResult.Ok(status)
         } catch (e: LinkageError) {
             loadFailure = loadFailure ?: (e.message ?: e.javaClass.simpleName)

@@ -2,6 +2,7 @@ package diw.wallet.core.document
 
 import diw.wallet.core.document.c2pa.C2paFetch
 import diw.wallet.core.document.ofd.OfdStamp
+import diw.wallet.core.document.pgp.OpenPgpInspection
 import diw.wallet.core.i18n.ct
 import diw.wallet.core.pki.CmsSignedData
 import kotlin.time.Instant
@@ -9,9 +10,9 @@ import kotlin.time.Instant
 /**
  * iOS: PDF signatures (PAdES, PDF PKCS#7, document time stamps), CMS files (.p7s, .p7m) and RFC 3161 tokens are
  * checked by the common code ([SignedFileInspection], [CmsCore]) as on the other platforms, and so are XML signatures
- * (XMLDSig, XAdES, the signing points of official approval files) and ASiC-E and ASiC-S containers. OFD, OpenPGP and
- * C2PA signatures are not checked on iOS yet: such a file is still recognised and kept, and its report says plainly
- * that its signatures were not checked on this device.
+ * (XMLDSig, XAdES, the signing points of official approval files), ASiC-E and ASiC-S containers and OpenPGP files
+ * ([OpenPgpInspection]). OFD and C2PA signatures are not checked on iOS yet: such a file is still recognised and kept,
+ * and its report says plainly that its signatures were not checked on this device.
  */
 actual object DocumentInspector {
     actual suspend fun inspect(
@@ -40,6 +41,7 @@ actual object DocumentInspector {
                 DocumentFormat.XML -> SignedFileInspection.xml(bytes, fileName, base, core, now, related)
                 DocumentFormat.IMAGE, DocumentFormat.TEXT, DocumentFormat.JSON -> base.copy(format = format)
                 DocumentFormat.ASIC_E, DocumentFormat.ZIP -> container(bytes, base, core, now) ?: unsupported(bytes, base, format)
+                DocumentFormat.OPENPGP -> OpenPgpInspection.inspect(bytes, detachedContent, base, trust, now)
                 else -> unsupported(bytes, base, format)
             }
         } catch (e: Exception) {
@@ -93,11 +95,12 @@ actual object DocumentInspector {
                 "docx", "xlsx", "pptx", "odt", "ods", "odp" -> DocumentFormat.OFFICE
                 else -> DocumentFormat.ZIP
             }
+            // OpenPGP armor is text and binary OpenPGP starts with a packet tag (high bit set), as on the JVM.
+            OpenPgpInspection.detect(b, name) -> DocumentFormat.OPENPGP
             // Every format the wallet knows (TIFF and HEIC included), as on the JVM; UIKit decodes what Skia cannot.
             diw.wallet.core.document.image.ImageKind.of(b) != null -> DocumentFormat.IMAGE
             head.startsWith("<") -> DocumentFormat.XML
             head.startsWith("{") -> DocumentFormat.JSON
-            head.startsWith("-----BEGIN PGP") -> DocumentFormat.OPENPGP
             b.isNotEmpty() && b[0] == 0x30.toByte() && CmsSignedData.orNull(b) != null ->
                 if (SignedFileInspection.isTimestamp(b)) DocumentFormat.TIMESTAMP else DocumentFormat.CMS_SIGNED
             b.isNotEmpty() && b[0] == 0x30.toByte() && SignedFileInspection.isTimestamp(b) -> DocumentFormat.TIMESTAMP

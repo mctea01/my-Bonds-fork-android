@@ -1,5 +1,7 @@
 package diw.wallet.zknative
 
+import diw.wallet.core.crypto.CryptoChain
+import diw.wallet.core.document.pgp.PgpEngines
 import diw.wallet.core.w3c.bbs.Bbs
 import diw.wallet.core.w3c.bbs.BbsCommitment
 import diw.wallet.core.w3c.bbs.BbsEngine
@@ -31,6 +33,8 @@ import diw.wallet.zknative.bindings.nativeInfo
 object IosZkNative {
     fun install() {
         Bbs.engine = NativeBbs
+        CryptoChain.native = IosNativeCrypto
+        PgpEngines.native = IosNativePgpEngine
     }
 
     /** The library's version and features, or null when it does not answer. */

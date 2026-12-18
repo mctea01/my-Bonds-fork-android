@@ -9,6 +9,9 @@ bouncycastle = "1.87"
 # Floor for the Guava that libraries bring in (GHSA-xxph-c9ww-hj94 is fixed in 33.7.2); the flavor suffix is kept.
 guava = "33.8.0"
 jna = "5.19.1"
+# Maintained Kotlin crypto libraries, the second step of the crypto chain (after the Rust library, before the JVM).
+cryptographyKotlin = "0.6.0"
+kotlincryptoHash = "0.8.0"
 # Compose Multiplatform libraries; the plugin version in the root build.gradle.kts must match composeMultiplatform.
 composeMultiplatform = "1.13.0"
 composeMaterial3 = "1.13.0"
@@ -22,6 +25,10 @@ compose-material3 = { module = "org.jetbrains.compose.material3:material3", vers
 # Kotlin port of Google's Material Color Utilities: builds the theme presets and the desktop accent scheme.
 material-color-utilities = { module = "com.materialkolor:material-color-utilities", version = "6.1.0" }
 jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
+cryptography-core = { module = "dev.whyoleg.cryptography:cryptography-core", version.ref = "cryptographyKotlin" }
+cryptography-provider-jdk = { module = "dev.whyoleg.cryptography:cryptography-provider-jdk", version.ref = "cryptographyKotlin" }
+cryptography-provider-apple = { module = "dev.whyoleg.cryptography:cryptography-provider-apple", version.ref = "cryptographyKotlin" }
+kotlincrypto-sha3 = { module = "org.kotlincrypto.hash:sha3", version.ref = "kotlincryptoHash" }
 multipaz = { module = "org.multipaz:multipaz", version.ref = "multipaz" }
 multipaz-longfellow = { module = "org.multipaz:multipaz-longfellow", version.ref = "multipaz" }
 multipaz-doctypes = { module = "org.multipaz:multipaz-doctypes", version.ref = "multipaz" }

@@ -11,6 +11,7 @@
   "platformAutomerge": true,
   "automergeStrategy": "squash",
   "rebaseWhen": "auto",
+  "osvVulnerabilityAlerts": true,
   "vulnerabilityAlerts": {
     "enabled": true,
     "labels": [
