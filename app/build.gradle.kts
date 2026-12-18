@@ -279,6 +279,12 @@ val generateAppLanguages = tasks.register<GenerateAppLanguages>("generateAppLang
     resDir.set(layout.buildDirectory.dir("generated/appLanguages/res"))
 }
 
+
+/**
+ * iOS (P6): the Rust library's Kotlin/Native bindings (zk-native-ios) need a cinterop, which Kotlin/Native processes
+ * only on macOS; elsewhere the iOS code still compiles without them and BBS reports itself unavailable.
+ */
+val iosNativeBindings = System.getProperty("os.name").startsWith("Mac")
 kotlin {
     androidTarget { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
     jvm("desktop") {
@@ -294,6 +300,8 @@ kotlin {
         target.binaries.framework {
             baseName = "DiwShared"
             isStatic = true
+            // The Swift app installs the Rust library's bindings at start (IosZkNative.install).
+            if (iosNativeBindings) export(project(":zk-native-ios"))
         }
     }
     compilerOptions {
@@ -339,6 +347,7 @@ kotlin {
         }
         iosMain.dependencies {
             implementation(libs.ktor.client.darwin)
+            if (iosNativeBindings) api(project(":zk-native-ios"))
         }
         getByName("desktopMain") {
             dependencies {

@@ -2,6 +2,7 @@
 multipaz = "0.102.0"
 ktor = "3.6.2"
 coroutines = "1.11.0"
+atomicfu = "0.33.0"
 serialization = "1.13.0"
 kotlinxIo = "0.9.3"
 bouncycastle = "1.87"
@@ -27,6 +28,7 @@ multipaz-doctypes = { module = "org.multipaz:multipaz-doctypes", version.ref = "
 multipaz-compose = { module = "org.multipaz:multipaz-compose", version.ref = "multipaz" }
 multipaz-facenet = { module = "org.multipaz:multipaz-facenet", version.ref = "multipaz" }
 multipaz-dcapi = { module = "org.multipaz:multipaz-dcapi-credman", version.ref = "multipaz" }
+atomicfu = { module = "org.jetbrains.kotlinx:atomicfu", version.ref = "atomicfu" }
 coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
 coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 coroutines-swing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-swing", version.ref = "coroutines" }

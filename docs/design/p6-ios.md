@@ -42,8 +42,8 @@ Kotlin 程式編成靜態 framework `DiwShared`，由 Xcode 的建置步驟呼�
 |---|---|---|
 | OFD、C2PA 的簽章檢查；OFD 簽署、SM2 金鑰檔、PKCS#12；中國 GM/T 0010 SignedData | JVM 版用 Bouncy Castle | 依第 6 節順序改寫（PDF、CMS、時戳、XML 簽章與 ASiC 容器檢查，PAdES、CAdES、ASiC-E、XAdES 各等級簽署、OCSP／CRL 收集、自發憑證、公文簽核點與 OpenPGP 已改用共用程式） |
 | AATL、EUTL 下載 | XML 簽章驗證已是共用程式，下載與 AATL 的 PDF 簽章仍在 JVM 版 | 把 `TrustListLoader` 搬到共用程式 |
-| bbs-2023 | 原生 BBS（JSON-LD 已改為共用程式，RDFC 的 Data Integrity 在 iOS 可用） | iOS 原生程式庫 |
-| 零知識證明（zkPDF、zkTLS、年齡證明、zkPassport 證明、Longfellow） | 原生程式庫尚未建 iOS 版 | `native/` 加 `aarch64-apple-ios` 目標與 Kotlin/Native cinterop |
+| bbs-2023 | 已接上 iOS 靜態程式庫的 BBS（第 6 節第 7 項），macOS 建置、連結與 iDroid 執行尚未驗證 | 確認 iOS workflow 的連結結果與 iDroid 執行 |
+| 零知識證明（zkPDF、zkTLS、年齡證明、zkPassport 證明、Longfellow） | iOS 靜態程式庫只含預設功能（BBS、JPEG 2000）；證明後端（Barretenberg、TLSNotary、OpenAC）尚未建 iOS 版 | `native/ios-staticlib.sh` 加證明功能，並把 core 的 `ZkNative` 用法搬到共用介面 |
 | 電子護照晶片讀取、NFC、自然人憑證卡 | 需要 CoreNFC 與其 entitlement | CoreNFC（只限有付費開發者帳號的簽章） |
 | BLE 與區網的 Bonds 連線、ISO 18013-5 近距離 | 尚未實作 iOS 傳輸 | Multipaz 的 iOS 傳輸 |
 | 相機掃描 QR Code 與機讀區 | 尚未接相機 | Multipaz compose 相機；目前可從圖片讀 QR Code |
@@ -77,7 +77,7 @@ Kotlin 程式編成靜態 framework `DiwShared`，由 Xcode 的建置步驟呼�
 | 4 | Brotli 解碼 | 完成：`core/.../util/brotli`（google/brotli 官方 Kotlin 解碼器改為共用程式），C2PA 的 brob 與外部資料的 `br` 內容編碼改用它，取代 org.brotli:dec（只留在測試做比對） |
 | 5 | 簽署端（CAdES、PAdES、ASiC-E、XAdES）與驗證資料收集 | 完成：`pki/DerWriter`（DER 編碼）、`document/sign/SigningCore`（CMS SignedData 與 CAdES 屬性、B-B 到 B-LTA、PAdES 增量簽署與延長、ASiC-E、CSC 回傳 CMS 的檢查、錢包自發憑證）、`ValidationCollector`（OCSP 請求、CRL、AIA 補鏈）與 `Asic`（ASiC 清單與容器檢查）都是共用程式；JVM 的 `DocumentSigning` 只剩轉接，Bouncy Castle 只用於 OFD、SM2 金鑰檔與 PKCS#12；iOS 可簽 PAdES、CAdES、ASiC-E、XAdES 各等級、收集撤銷資訊並檢查 ASiC 容器 |
 | 6 | OpenPGP | 完成：`document/pgp` 的 `PgpReader`（封包）、`PgpKey`／`PgpSig`／`PgpAlgorithms`（v3、v4、v6 金鑰與簽章）、`PgpCert`（憑證、綁定、撤銷、到期、合併）、`PgpMessages`（armor、解壓、SEIPD v1／v2 與 LibrePGP AEAD 解密、加密）與 `OpenPgpInspection` 都是共用程式，底層為 `crypto` 的 `Aes`、`BlockModes`（CFB、AES Key Wrap、EAX、OCB、GCM、HKDF）、`Curve25519`（Ed25519、X25519）與 `util/Bzip2`；core 不再依賴 bcpg，iOS 可查驗 OpenPGP 檔、讀公開金鑰、加密與以卡解密 |
-| 7 | 原生程式庫：UniFFI 綁定改用 Gobley（0.3.7 與本專案同為 UniFFI 0.29.4），同一份 Rust 介面產生 JVM（JNA）與 Kotlin/Native（cinterop）綁定；iOS 的 `aarch64-apple-ios` 靜態程式庫在 macOS CI 建置 | 未做 |
+| 7 | 原生程式庫：iOS 以 Gobley（`gobley-uniffi-bindgen` 0.3.7，與本專案同為 UniFFI 0.29.4）由同一份 Rust 介面產生 Kotlin/Native（cinterop）綁定 | 第一步完成：`native/generate-bindings.sh` 同時產生 JVM 與 iOS 綁定；iOS 綁定與轉接在 `zk-native-ios` 模組，`native/ios-staticlib.sh` 建 `aarch64-apple-ios`／`aarch64-apple-ios-sim` 靜態程式庫，Xcode 連結，Swift 啟動時呼叫 `IosZkNative.install()`；目前接上 BBS（bbs-2023），尚未經 macOS 建置驗證 |
 
 第 1 項的驗章支援 RSA PKCS#1 v1.5、RSASSA-PSS、ECDSA（P-256、P-384、P-521、secp256k1、brainpoolP256r1／P384r1／P512r1）與 SM2（SM3，預設 ID）；Ed25519、DSA 回報「不支援的演算法」（檢查結果為未檢查，不判為失敗）。`test-servers` 的 `PortablePkiTest` 以 Bouncy Castle 產生的簽章、CMS（DER、BER、SKI、無簽署屬性）、時戳、OCSP 與 CRL 比對；文件檢查的既有測試（`DocumentInspectorTest`、`LongTermSigningTest`、`DocumentSigningTest`、C2PA、zkPDF、電子護照等）在 JVM 上改走純 Kotlin 版後全數通過。
 
@@ -91,9 +91,11 @@ Kotlin 程式編成靜態 framework `DiwShared`，由 Xcode 的建置步驟呼�
 
 第 6 項的 `PortablePrimitivesTest` 以 JDK 與 Bouncy Castle 比對 AES、CFB、AES Key Wrap、EAX、OCB、GCM、HKDF、Ed25519（含 RFC 8032 向量）、X25519 與 bzip2（含 Bouncy Castle 在高度重複資料上改寫的隨機化區塊）；`PortableOpenPgpTest` 以 Bouncy Castle 產生的 RSA、DSA／ElGamal、ECDSA／ECDH（P-256、P-384、P-521、brainpoolP256r1、brainpoolP512r1）、舊式 EdDSA 與 Curve25519、v4 與 v6 的 Ed25519／X25519 金鑰比對指紋、到期、旗標與重新編碼，驗證其 v3、v4、v6 簽章（各雜湊、二進位與文字），由 Bouncy Castle 解開共用程式加密的訊息（v6 收件人時為 SEIPD v2 OCB），並解開 Bouncy Castle 以 AES、3DES、SEIPD v2（EAX、OCB、GCM）、LibrePGP AEAD 與 ZIP、ZLIB、BZip2 壓縮加密的訊息；裝有 gpg 時另以 GnuPG 2.4 的 RSA、Ed25519／Cv25519、NIST P-384、brainpoolP256r1 金鑰互相加解密（含 GnuPG 預設的 OCB 封包）與驗證其簽章。不支援的演算法：CAST5、IDEA、Blowfish、Twofish、Camellia（解密時回報）、RIPEMD-160 雜湊與 Ed448／X448（簽章回報為無法驗證）、LibrePGP v5 金鑰的簽章。文字簽章（0x01）的換行與 Bouncy Castle 相同：前面不是 CR 的 LF 轉成 CR LF，單獨的 CR 不變。v6 主金鑰的到期依 RFC 9580 讀直接金鑰簽章（Bouncy Castle 1.87 不讀）。
 
+第 7 項的做法：JVM 與 Android 仍用 UniFFI 官方產生的 JNA 綁定（介面代理）。Gobley 的 JVM 綁定改為 JNA 直接對應，電腦原生版的 GraalVM 設定（`:test-servers:uniffiNativeMetadata`）要整份改寫並重新驗證，換來的只是同一套產生器，所以先不換。Kotlin/Native 只在 macOS 處理 cinterop，含 cinterop 的模組在 Linux 會停用 iOS 編譯，所以綁定放在獨立的 `zk-native-ios` 模組，App 只在 macOS 主機依賴它；core 的 iOS `Bbs` 經 `BbsEngine` 介面取得實作，Linux 仍能編譯 core 與 App 的 iOS 程式。綁定的型別檢查曾以暫時的 linuxX64 目標在 Linux 通過。Rust 靜態程式庫只能在 macOS 建（依賴需以 Xcode 連結），Kotlin framework 為靜態，`libdiw_zk.a` 由 Xcode 專案的 `OTHER_LDFLAGS` 連入。
+
 Kotlin/Native 直接以 cinterop 使用 C 與 Objective-C（結構、指標、回呼；靜態程式庫連進執行檔），C++ 要包 `extern "C"`，Swift 要經 `@objc`；回呼不能捕捉閉包（用 `StableRef`），記憶體以 `memScoped` 管理。
 
 ## 7. 建置與 CI
 
-- Linux 能編譯 iOS 的 Kotlin（`:core:compileKotlinIosArm64`、`:app:compileKotlinIosArm64`），連結 framework 與產生 `.ipa` 要 macOS、Xcode 與 XcodeGen。
+- Linux 能編譯 iOS 的 Kotlin（`:core:compileKotlinIosArm64`、`:app:compileKotlinIosArm64`），連結 framework 與產生 `.ipa` 要 macOS、Xcode 與 XcodeGen。`zk-native-ios`（cinterop）與 Rust 靜態程式庫（`native/ios-staticlib.sh`，需 rustup，自動安裝 `rust-toolchain.toml` 指定的版本與 iOS 目標）也只能在 macOS 建置；Xcode 專案的建置前步驟會先建靜態程式庫再跑 Gradle。
 - CI 的 iOS workflow（`.github/workflows/ios.yml`）在 push 到 main 與 pull request 時於 macOS 執行：編譯、`tools/ios-build.sh device Release` 與 `simulator Debug`，上傳 `ios` Artifact（保留 14 天）。`.ipa` 為 ad-hoc 簽章：iDroid 與側載工具（以使用者自己的憑證重簽）可用，App Store 與 TestFlight 需要正式簽章，尚未設定。

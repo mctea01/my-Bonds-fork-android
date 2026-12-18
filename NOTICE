@@ -147,6 +147,8 @@ Bindings and common crates
 - Rust standard library (core, alloc, std, compiler_builtins), compiled into
   every native library - MIT or Apache License 2.0
 - UniFFI (Rust/Kotlin bindings) - Mozilla Public License 2.0
+- Gobley (Kotlin Multiplatform bindings generator for UniFFI, iOS bindings in
+  zk-native-ios) - Mozilla Public License 2.0
 - RustCrypto sha2, sha1, sha3, digest, p256, k256, elliptic-curve, ff, group,
   aes-gcm, rand, rand_core, getrandom, num-bigint, num-traits, rayon,
   chrono, serde, serde_json, base64, hex, flate2, tempfile, thiserror, uuid,
