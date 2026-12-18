@@ -89,6 +89,7 @@ import diw.wallet.core.document.derived.DerivedDocument
 import diw.wallet.core.document.derived.TravelDocumentFields
 import diw.wallet.core.document.derived.TravelDocumentPhotoId
 import diw.wallet.core.document.derived.TravelDocumentLinks
+import diw.wallet.core.document.derived.IdentityBundle
 import diw.wallet.core.document.mrtd.Lds
 import diw.wallet.core.document.mrtd.LdsFile
 import diw.wallet.core.document.mrtd.MrtdDump
@@ -1007,6 +1008,60 @@ class FilesModel(private val model: WalletModel) {
         }
     }
 
+    /**
+     * What the stored file [f] says about its holder as identity bundle sources, read locally: a chip, the Bonds
+     * national ID card made from it (checked with its citizen certificate) and its content ([text] when the caller
+     * already has it, otherwise the text the wallet can read without asking for a password). A file may give two.
+     */
+    private suspend fun identitySources(f: StoredFile, year: Int, primary: Boolean, text: String? = null): List<IdentityBundle.Source> {
+        val title = f.report?.title ?: f.name
+        val card = f.nationalId?.let { runCatching { MoicaSignedCredential.parse(it) }.getOrNull() }?.let { c ->
+            val checked = runCatching { c.verify(model.didResolver()) }.getOrNull()
+            IdentityBundle.fromNationalIdCard(f.id + "#id", title, f.sha256, c, checked, Clock.System.now().epochSeconds)
+        }
+        val content = when (f.report?.format) {
+            DocumentFormat.EMRTD -> MrtdDump.decode(data(f.id))?.let { IdentityBundle.fromChip(f.id, title, f.sha256, it, f.report, primary, year) }
+            in LINKABLE, DocumentFormat.OFD -> (text ?: runCatching { documentText(f) }.getOrNull())?.let { IdentityBundle.fromText(f.id, title, f.sha256, it, f.report, holderHints()) }
+            else -> null
+        }
+        return listOfNotNull(content, card)
+    }
+
+    /**
+     * The base of an identity bundle made from [f]: its chip, else what its content or national ID card says (only
+     * to link; its own claims are already the credential's). Null when [f] names nobody.
+     */
+    private suspend fun bundlePrimary(f: StoredFile, year: Int, text: String? = null): IdentityBundle.Source? {
+        val sources = identitySources(f, year, primary = true, text = text)
+        val base = sources.firstOrNull { it.kind == IdentityBundle.Kind.TRAVEL_DOCUMENT } ?: sources.firstOrNull() ?: return null
+        if (base.kind == IdentityBundle.Kind.TRAVEL_DOCUMENT) return base
+        // Numbers and names of every reading of the file link; the birth date is the first one stated.
+        return base.copy(
+            id = f.id, claims = emptyList(),
+            numbers = sources.flatMap { it.numbers }.toSet(), names = sources.flatMap { it.names }.toSet(), permits = sources.flatMap { it.permits }.toSet(),
+            birthDate = sources.firstNotNullOfOrNull { it.birthDate },
+        )
+    }
+
+    /**
+     * Every stored document other than [f] that can be a source of an identity bundle based on [primary]. The files
+     * that can link (every one confirmed, so all that might be offered) are checked again against the trust settings
+     * of now, as a stored file is whenever it is opened, so a source is never offered or recommended by an old report.
+     */
+    private suspend fun bundleSources(f: StoredFile, year: Int, primary: IdentityBundle.Source): List<IdentityBundle.Source> {
+        val stored = files.value.filter { it.id != f.id }
+        val sources = stored.flatMap { identitySources(it, year, primary = false) }
+        val reach = IdentityBundle.link(primary, sources, sources.map { it.id }.toSet())
+        val involved = reach.flatMap { c -> c.path + c.source }.map { it.id.substringBefore('#') }.toSet()
+        if (involved.isEmpty()) return sources
+        val fresh = stored.filter { it.id in involved }.flatMap { identitySources(refreshed(it), year, primary = false) }
+        return sources.filter { it.id.substringBefore('#') !in involved } + fresh
+    }
+
+    /** The base [f] and the other documents an identity bundle made from it can take; null when [f] names nobody. */
+    private suspend fun bundleOf(f: StoredFile, year: Int, text: String? = null): BundleSources? =
+        bundlePrimary(f, year, text)?.let { BundleSources(it, bundleSources(f, year, it)) }
+
     /** The first page of a PDF (opened with the session password) or the image of [f], for card art; null otherwise. */
     suspend fun firstPage(f: StoredFile): ImageBitmap? = withContext(Dispatchers.Default) {
         val bytes = data(f.id)
@@ -1030,7 +1085,21 @@ class FilesModel(private val model: WalletModel) {
         val entryExit: MovementRecord? = null,
         /** zkPDF templates that fit the PDF, each with at least one field it can prove. */
         val zkPdf: List<ZkPdfMatch> = emptyList(),
+        /** For a travel document chip: the chip and the other stored documents that may join an identity bundle. */
+        val bundle: BundleSources? = null,
     )
+
+    /**
+     * The sources of an identity bundle made from a chip: [primary] (the chip itself, with what its zone claims do
+     * not carry) and every other stored document that reads as a source; [IdentityBundle.link] picks those that name
+     * the same person.
+     */
+    class BundleSources(val primary: IdentityBundle.Source, val others: List<IdentityBundle.Source>) {
+        /** The chip's own further data as a candidate, then the linked documents. */
+        fun candidates(confirmed: Set<String>): List<IdentityBundle.Candidate> =
+            listOfNotNull(IdentityBundle.Candidate(primary, IdentityBundle.LinkStatus.LINKED, null).takeIf { primary.claims.isNotEmpty() }) +
+                IdentityBundle.link(primary, others, confirmed)
+    }
 
     /** A zkPDF template that fits a PDF: the values it can prove (read from its proven pages) and the fields it cannot, with why. */
     class ZkPdfMatch(val profile: ZkPdfProfile, val fields: List<DerivedClaim>, val unavailable: List<Pair<String, String>>)
@@ -1087,11 +1156,15 @@ class FilesModel(private val model: WalletModel) {
         if (report.format == DocumentFormat.EMRTD) {
             // A travel document's claims are its zone, never the file name or a typed value.
             val dump = MrtdDump.decode(bytes) ?: return@withContext DeriveFields(emptyList(), false)
-            return@withContext DeriveFields(TravelDocumentFields.claims(dump, Clock.System.now().toString().take(4).toInt()), false)
+            val year = Clock.System.now().toString().take(4).toInt()
+            val bundle = bundleOf(f, year)
+            return@withContext DeriveFields(TravelDocumentFields.claims(dump, year), false, bundle = bundle)
         }
         val suggested = DerivedCredentials.suggested(report, f.name, f.source, text, xml, holderHints(), structured)
         val zk = if (report.format == DocumentFormat.PDF) zkPdfMatches(bytes) else emptyList()
-        DeriveFields(suggested.claims, locked, suggested.notice, text?.let { MovementRecord.parse(it) }, zk)
+        val year = Clock.System.now().toString().take(4).toInt()
+        val bundle = bundleOf(f, year, text ?: xml)
+        DeriveFields(suggested.claims, locked, suggested.notice, text?.let { MovementRecord.parse(it) }, zk, bundle)
     }
 
     private suspend fun makePreview(f: StoredFile, password: String?): FilePreview {
@@ -2576,7 +2649,17 @@ class FilesModel(private val model: WalletModel) {
      * document issuer key, with the document check and a time stamp as evidence. Signing the document itself is a
      * separate step (PAdES, CAdES, XAdES); a signature made before deriving is part of the document check.
      */
-    fun derive(f: StoredFile, claims: List<DerivedClaim>, timestamp: Boolean, validDays: Int?, zk: ZkPdfChoice? = null) = run(tr(Res.string.step_derive)) {
+    fun derive(
+        f: StoredFile,
+        claims: List<DerivedClaim>,
+        timestamp: Boolean,
+        validDays: Int?,
+        zk: ZkPdfChoice? = null,
+        /** The sources the holder added (an identity bundle when any of their claims is kept). */
+        bundle: List<IdentityBundle.Candidate> = emptyList(),
+        /** The claims the file itself gives, merged first on the screen, so the evidence credits the same sources. */
+        bundleBase: List<DerivedClaim> = emptyList(),
+    ) = run(tr(Res.string.step_derive)) {
         val data = data(f.id)
         // A zkPDF proof is planned first, so a file the template does not fit fails before anything is created.
         val zkPlan = zk?.let { choice ->
@@ -2591,7 +2674,7 @@ class FilesModel(private val model: WalletModel) {
                 Triple(choice, plan, local)
             }
         }
-        issueDerived(f, data, claims, timestamp, validDays, zkPlan?.second, key = null) { holderKey ->
+        issueDerived(f, data, claims, timestamp, validDays, zkPlan?.second, key = null, bundle = bundle, bundleBase = bundleBase) { holderKey ->
             zkPlan?.let { (choice, plan, engine) -> provePdf(f, data, plan, holderKey, choice, engine) }
         }
     }
@@ -2683,6 +2766,8 @@ class FilesModel(private val model: WalletModel) {
         validDays: Int?,
         plan: ZkPdfPlan?,
         key: HeldKey?,
+        bundle: List<IdentityBundle.Candidate> = emptyList(),
+        bundleBase: List<DerivedClaim> = emptyList(),
         prove: suspend (EcPublicKey) -> ZkPdfCreated?,
     ) {
         val zkNames = plan?.slots?.map { it.claim }.orEmpty().toSet()
@@ -2695,10 +2780,40 @@ class FilesModel(private val model: WalletModel) {
         val validUntil = validDays?.let { now + it.days }
         val document = DerivedDocument(f.sha256, f.mediaType, f.size)
         val travel = if (report.format == DocumentFormat.EMRTD) MrtdDump.decode(data) else null
-        val vct = if (travel != null) TravelDocumentFields.VCT else DerivedCredentials.VCT
+        // Merged as on the screen, with the file's own claims first, so a claim keeps the source that gave it.
+        val bundleEvidence = if (bundle.isNotEmpty()) {
+            // The base's own trust: the chip's passive authentication or the document's signatures as checked now.
+            val year = now.toString().take(4).toInt()
+            bundleOf(f, year)?.let { sources ->
+                // The sources and the documents their links go through are checked again now; one that no longer
+                // links as it did on the screen stops the credential, so its evidence never rests on an old report.
+                val chosen = bundle.associateBy { it.source.id }
+                val confirmed = chosen.keys + bundle.flatMap { c -> c.path.map { it.id } }
+                val fresh = sources.candidates(confirmed).filter { it.source.id in chosen }
+                // The kept claims must still come from the same sources with the same values as on the screen.
+                val names = textClaims.map { it.name }.toSet()
+                val shown = IdentityBundle.merge(bundleBase, bundle)
+                val merged = IdentityBundle.merge(bundleBase, fresh)
+                val values = merged.claims.associate { it.name to it.value }
+                val moved = names.any { shown.sourceOf[it]?.id != merged.sourceOf[it]?.id } ||
+                    textClaims.any { it.name in merged.sourceOf && values[it.name] != it.value }
+                if (fresh.size != chosen.size || fresh.any { !it.usable } || moved) {
+                    throw SigningException(tr(Res.string.derive_bundle_changed))
+                }
+                val p = sources.primary
+                val tier = IdentityBundle.effectiveTier(report.verdict.name, report.signatures.firstNotNullOfOrNull { it.trust?.tier })
+                IdentityBundle.evidence(p.copy(verdict = report.verdict.name, trustTier = tier), merged, names, now)
+            }
+        } else null
+        val vct = when {
+            bundleEvidence != null -> IdentityBundle.VCT
+            travel != null -> TravelDocumentFields.VCT
+            else -> DerivedCredentials.VCT
+        }
         val evidence = buildList {
             if (travel != null) TravelDocumentFields.evidence(report, travel)?.let { add(it) }
             else add(DerivedCredentials.signatureEvidence(report))
+            bundleEvidence?.let { add(it) }
             val stamp = f.timestamps.lastOrNull { it.trusted }?.let { it.token.fromBase64() }
                 ?: if (timestamp) { busy.value = tr(Res.string.step_get_timestamp); timestamper().timestamp(data) } else null
             stamp?.let { add(DerivedCredentials.timestampEvidence(it, DocumentInspector.verifyTimestamp(it, data, trustSource))) }
@@ -2712,7 +2827,8 @@ class FilesModel(private val model: WalletModel) {
             busy.value = tr(Res.string.step_derive)
             val issuer = identity(HolderIdentities.DOCUMENT_ISSUER)
             val keys = model.keyRequest()
-            val title = textClaims.firstOrNull { it.name == DerivedCredentials.CLAIM_TITLE }?.value ?: plan?.profile?.title ?: f.name
+            val title = if (bundleEvidence != null) tr(Res.string.derive_bundle_name)
+                else textClaims.firstOrNull { it.name == DerivedCredentials.CLAIM_TITLE }?.value ?: plan?.profile?.title ?: f.name
             val record = IssuanceRecord(
                 credentialIssuer = issuer.did!!,
                 configurationId = CONFIGURATION,
@@ -2726,7 +2842,8 @@ class FilesModel(private val model: WalletModel) {
                 issuedAt = now.epochSeconds,
                 keyStorage = keys.keyStorage,
                 specs = listOf("IETF SD-JWT VC"),
-                claimNames = DerivedCredentials.claimLabels + (if (travel != null) TravelDocumentFields.labels else emptyMap()) + textClaims.filter { it.label != null }.associate { it.name to it.label!! } + zkLabels,
+                claimNames = DerivedCredentials.claimLabels + (if (travel != null) TravelDocumentFields.labels else emptyMap()) +
+                    (if (bundleEvidence != null) IdentityBundle.labels else emptyMap()) + textClaims.filter { it.label != null }.associate { it.name to it.label!! } + zkLabels,
                 profile = PROFILE,
             )
             val created = model.documentStore.createDocument(displayName = title, typeDisplayName = tr(Res.string.files_derived), appData = record.encode())

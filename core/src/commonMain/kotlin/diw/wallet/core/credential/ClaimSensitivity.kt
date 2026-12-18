@@ -21,6 +21,8 @@ object ClaimSensitivity {
         // movement record (dates, ports and numbers) and the raw chip files of a travel document.
         "travelpermitnumber", "residencepermitnumber", "hkmacaotravelpermitnumber", "hkmacaoresidencepermitnumber",
         "permanentresidenceidnumber", "residentidnumber", "entryexitrecords", "traveldocumentdg1", "traveldocumentdg2",
+        // Identity bundles: the household address of the national ID card and the numbers other documents add.
+        "householdaddress", "personalnumber", "othertraveldocumentnumber",
     )
     private val HIGH_ZH = listOf("身分證", "身份證", "證號", "護照", "照片", "相片", "指紋", "地址", "住址", "戶籍", "出生地", "病", "健保", "帳號", "卡號")
 
@@ -28,7 +30,7 @@ object ClaimSensitivity {
         "name", "givenname", "familyname", "middlename", "fullname", "birthfamilyname", "birthgivenname",
         "familynamebirth", "givennamebirth", "birthdate", "dateofbirth", "ageinyears", "agebirthyear", "sex", "gender",
         "nationality", "nationalities", "email", "emailaddress", "phone", "phonenumber", "mobilephonenumber",
-        "residentcity", "residentpostalcode", "postalcode", "height", "weight",
+        "residentcity", "residentpostalcode", "postalcode", "height", "weight", "englishname",
     )
     private val MEDIUM_ZH = listOf("姓名", "姓", "名字", "生日", "出生", "性別", "國籍", "電話", "手機", "郵件", "信箱", "年齡")
 

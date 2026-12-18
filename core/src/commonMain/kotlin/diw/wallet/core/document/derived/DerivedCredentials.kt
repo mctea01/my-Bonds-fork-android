@@ -160,8 +160,8 @@ object DerivedCredentials {
     /** Claims shown as evidence rather than data: proof data and the chip files of a travel document. */
     fun isTechnicalClaim(name: String): Boolean = isProofClaim(name) || TravelDocumentFields.isRaw(name)
 
-    /** A credential this wallet derives from a document: from any file, or from a travel document chip. */
-    fun isDerived(vct: String?): Boolean = vct == VCT || vct == TravelDocumentFields.VCT
+    /** A credential this wallet derives from a document: from any file, a travel document chip, or a bundle of both. */
+    fun isDerived(vct: String?): Boolean = vct == VCT || vct == TravelDocumentFields.VCT || vct == IdentityBundle.VCT
 
     /**
      * [names] to disclose, plus the zkPDF opening of each disclosed field when the zkPDF bundle is among them, so a
