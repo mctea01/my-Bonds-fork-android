@@ -1,4 +1,4 @@
-package diw.wallet.core.document
+package diw.testservers.xml
 
 import org.w3c.dom.Attr
 import org.w3c.dom.Document
@@ -8,8 +8,11 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import javax.xml.parsers.DocumentBuilderFactory
 
-/** Namespace-aware XML parsing that never loads external DTDs or entities (also on Android). */
-internal object XmlParsing {
+/**
+ * The wallet's former JVM XML code, kept as the reference the common parser and canonicalization are compared with:
+ * the JDK DOM parser configured as before (no external DTDs or entities) and canonicalization over that DOM.
+ */
+internal object JdkXmlParsing {
     /**
      * Android's bundled DOM only accepts ASCII names, so a document whose root element or DOCTYPE is Chinese (every
      * official document "函" or exchange form) fails there; Android uses the Xerces factory shipped with the app instead.
@@ -97,7 +100,7 @@ internal object XmlParsing {
  * Canonicalization 1.0. The input is a whole document or an element (document subset of that element's subtree);
  * [exclude] removes elements (the enveloped signature, or every signature for an XPath Filter 2.0 subtract).
  */
-internal object XmlC14n {
+internal object JdkXmlC14n {
     const val C14N = "http://www.w3.org/TR/2001/REC-xml-c14n-20010315"
     const val C14N_COMMENTS = "http://www.w3.org/TR/2001/REC-xml-c14n-20010315#WithComments"
     const val C14N11 = "http://www.w3.org/2006/12/xml-c14n11"

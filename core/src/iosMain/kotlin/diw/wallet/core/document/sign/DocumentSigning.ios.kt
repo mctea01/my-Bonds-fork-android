@@ -1,15 +1,18 @@
 package diw.wallet.core.document.sign
 
+import diw.wallet.core.document.ApprovalSignatures
 import diw.wallet.core.document.IosZip
+import diw.wallet.core.document.XmlDsig
 import diw.wallet.core.document.official.ApprovalPoint
 import diw.wallet.core.document.pdf.PdfSignOptions
 import diw.wallet.core.i18n.ct
 import diw.wallet.core.x509.X509Details
+import kotlin.time.Clock
 
 /**
- * iOS: signing documents (PAdES, CAdES, XAdES, ASiC, OFD, approval points) and building validation data need the CMS
- * and PDF code of the JVM targets and are not available yet; each call says so. ZIP containers and certificate
- * summaries work.
+ * iOS: XAdES (B-B, B-T) and the signing points of official approval files are signed by the common code; signing
+ * PAdES, CAdES, ASiC and OFD and building validation data need the CMS and PDF code of the JVM targets and are not
+ * available yet, and each call says so. ZIP containers and certificate summaries work.
  */
 actual object DocumentSigning {
     private fun unsupported(feature: String): Nothing = throw SigningException(ct("core_ios_unsupported", feature))
@@ -22,7 +25,12 @@ actual object DocumentSigning {
 
     actual suspend fun buildAsic(files: List<Pair<String, ByteArray>>, signer: DocumentSigner, timestamper: Timestamper?, validation: HttpFetch?, archive: Boolean): ByteArray = unsupported("ASiC")
 
-    actual suspend fun signXml(xml: ByteArray, signer: DocumentSigner, timestamper: Timestamper?, validation: HttpFetch?, archive: Boolean): ByteArray = unsupported("XAdES")
+    /** XAdES B-B and B-T through the common [XmlDsig]; B-LT and B-LTA need validation data, not collected on iOS yet. */
+    actual suspend fun signXml(xml: ByteArray, signer: DocumentSigner, timestamper: Timestamper?, validation: HttpFetch?, archive: Boolean): ByteArray {
+        if (validation != null || archive) unsupported("XAdES B-LT / B-LTA")
+        notSm2(signer)
+        return XmlDsig.signEnveloped(xml, signer, Clock.System.now(), timestamper?.let { t -> { data: ByteArray -> t.timestamp(data) } })
+    }
 
     actual suspend fun extendPdf(pdf: ByteArray, validation: HttpFetch, timestamper: Timestamper?): PdfExtension = unsupported("PAdES B-LT / B-LTA")
 
@@ -30,7 +38,14 @@ actual object DocumentSigning {
 
     actual suspend fun timestampValidation(token: ByteArray, fetch: HttpFetch, known: List<ByteArray>): ValidationData = unsupported("OCSP / CRL")
 
-    actual suspend fun signApproval(approval: ByteArray?, files: List<Pair<String, ByteArray>>, signer: DocumentSigner, point: ApprovalPoint): ByteArray = unsupported(".si")
+    actual suspend fun signApproval(approval: ByteArray?, files: List<Pair<String, ByteArray>>, signer: DocumentSigner, point: ApprovalPoint): ByteArray {
+        notSm2(signer)
+        return ApprovalSignatures.sign(approval, files, signer, point)
+    }
+
+    private fun notSm2(signer: DocumentSigner) {
+        if (signer.keyType == SignerKeyType.SM2) throw SigningException(ct("core_sm2_key_only_ofd"))
+    }
 
     actual suspend fun signOfd(ofd: ByteArray, signer: DocumentSigner, timestamper: Timestamper?, seal: OfdSealOptions?): ByteArray = unsupported("OFD")
 

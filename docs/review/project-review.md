@@ -59,7 +59,7 @@
 
 | 項目 | 位置 | 要檢查 |
 |---|---|---|
-| XML 實體展開 | `core/src/jvmCommonMain/kotlin/diw/wallet/core/document/XmlC14n.kt` 的 `parse` | 已關閉外部實體與外部 DTD，實體解析器回傳空內容。公文需要 DOCTYPE，所以 DOCTYPE 不能整個拒絕；但沒有設定 `FEATURE_SECURE_PROCESSING` 或實體展開上限，Android 用的 Xerces 2.12.2 對內部實體的指數展開（billion laughs）是否有限制要確認 |
+| XML 實體展開 | `core/src/commonMain/kotlin/diw/wallet/core/document/xml/XmlParser.kt` | 2026-12-18 起所有平台用自寫的解析器：不讀外部 DTD 與外部實體，內部實體最多展開 64,000 次、合計 5,000 萬字元（與 JDK 的預設上限相同），billion laughs 會被拒絕（`PortableXmlTest`） |
 | ZIP | `core/src/jvmCommonMain/kotlin/diw/wallet/core/document/Containers.kt` | 已有項目數（5000）、總大小（256 MB）與 `..` 路徑檢查；確認單一項目的壓縮比、名稱以 `/` 開頭或含反斜線、cp950 等編碼還原後才出現的 `..` |
 | PDF | `core/document/pdf/PdfFile.kt`、`PdfTextExtractor.kt`、`PdfSignatures.kt` | stream 上限 64 MB、運算子上限、Form 深度；確認物件參照循環、xref stream 的巢狀、`/Length` 與實際長度不符、大量增量更新時的時間與記憶體 |
 | ASN.1、CMS | `core/document/`、BouncyCastle 呼叫處 | 「只讀第一個 ASN.1 物件」的寬鬆處理不會讓後面附加的內容被當成已簽署 |

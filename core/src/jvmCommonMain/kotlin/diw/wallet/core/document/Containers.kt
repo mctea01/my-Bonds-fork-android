@@ -207,7 +207,7 @@ internal object Asic {
         // XAdES signatures in the container: detached references resolve to container files.
         for ((path, xml) in files.filterKeys { it.startsWith("META-INF/") && it.contains("signatures", true) && it.endsWith(".xml") }) {
             usedSignatures.add(path)
-            val results = runCatching { XmlDsig.verify(xml, path.substringAfterLast('/'), checks, now) { uri -> files[uri] } }
+            val results = runCatching { XmlDsig.verify(xml, path.substringAfterLast('/'), checks.core, now) { uri -> files[uri] } }
                 .getOrElse { listOf(checks.failed(SignatureFormat.XADES, path, ct("core_asic_xades_bad") + (it.message ?: ""))) }
             val covered = runCatching {
                 XmlParsing.descendants(XmlParsing.parse(xml), XmlDsig.DS, "Reference").map { java.net.URLDecoder.decode(it.getAttribute("URI"), "UTF-8") }.toSet()

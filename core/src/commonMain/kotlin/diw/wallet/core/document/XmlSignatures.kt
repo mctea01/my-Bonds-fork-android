@@ -1,22 +1,23 @@
 package diw.wallet.core.document
 
-import diw.wallet.core.i18n.ct
 import diw.wallet.core.document.sign.DocumentSigner
 import diw.wallet.core.document.sign.SignerKeyType
-import org.bouncycastle.asn1.ASN1EncodableVector
-import org.bouncycastle.asn1.ASN1Integer
-import org.bouncycastle.asn1.ASN1Sequence
-import org.bouncycastle.asn1.DERSequence
-import org.bouncycastle.cert.X509CertificateHolder
-import org.w3c.dom.Document
-import org.w3c.dom.Element
-import java.math.BigInteger
-import java.util.Base64
+import diw.wallet.core.document.sign.ValidationData
+import diw.wallet.core.document.xml.DomDocument
+import diw.wallet.core.document.xml.DomElement
+import diw.wallet.core.document.xml.DomNode
+import diw.wallet.core.i18n.ct
+import diw.wallet.core.pki.Ber
+import diw.wallet.core.pki.Cert
+import diw.wallet.core.pki.Digests
+import diw.wallet.core.pki.Signatures
+import diw.wallet.core.x509.Der
+import kotlin.io.encoding.Base64
 import kotlin.time.Clock
 import kotlin.time.Instant
 
-/** XML Signature (XMLDSig 1.0/1.1) and XAdES (ETSI EN 319 132) verification and enveloped signing. */
-internal object XmlDsig {
+/** XML Signature (XMLDSig 1.0/1.1) and XAdES (ETSI EN 319 132) verification and enveloped signing, on every platform. */
+object XmlDsig {
     const val DS = "http://www.w3.org/2000/09/xmldsig#"
     const val XADES = "http://uri.etsi.org/01903/v1.3.2#"
     const val XADES141 = "http://uri.etsi.org/01903/v1.4.1#"
@@ -39,7 +40,18 @@ internal object XmlDsig {
         else -> null
     }
 
-    /** JCA signature name and whether the value is raw r||s (XML ECDSA) for a SignatureMethod URI. */
+    /** The digest of [data] with the algorithm [name] gives ([digestName]). */
+    fun digest(name: String, data: ByteArray): ByteArray? = when (name) {
+        "SHA-1" -> Digests.SHA1
+        "SHA-224" -> Digests.SHA224
+        "SHA-256" -> Digests.SHA256
+        "SHA-384" -> Digests.SHA384
+        "SHA-512" -> Digests.SHA512
+        "SM3" -> Digests.SM3
+        else -> null
+    }?.let { Digests.digest(it, data) }
+
+    /** JCA-style signature name and whether the value is raw r||s (XML ECDSA) for a SignatureMethod URI. */
     fun signatureName(uri: String?): Pair<String, Boolean>? = when (uri) {
         "http://www.w3.org/2000/09/xmldsig#rsa-sha1" -> "SHA1withRSA" to false
         RSA_SHA256 -> "SHA256withRSA" to false
@@ -57,21 +69,70 @@ internal object XmlDsig {
         else -> null
     }
 
-    fun rawToDer(raw: ByteArray): ByteArray {
-        val half = raw.size / 2
-        val v = ASN1EncodableVector()
-        v.add(ASN1Integer(BigInteger(1, raw.copyOfRange(0, half))))
-        v.add(ASN1Integer(BigInteger(1, raw.copyOfRange(half, raw.size))))
-        return DERSequence(v).encoded
+    /** The DER AlgorithmIdentifier [Signatures.verify] takes for a SignatureMethod URI. */
+    private fun algorithmIdentifier(uri: String?): ByteArray? = when (uri) {
+        "http://www.w3.org/2000/09/xmldsig#rsa-sha1" -> algId("1.2.840.113549.1.1.5", NULL)
+        RSA_SHA256 -> algId("1.2.840.113549.1.1.11", NULL)
+        "http://www.w3.org/2001/04/xmldsig-more#rsa-sha384" -> algId("1.2.840.113549.1.1.12", NULL)
+        "http://www.w3.org/2001/04/xmldsig-more#rsa-sha512" -> algId("1.2.840.113549.1.1.13", NULL)
+        "http://www.w3.org/2001/04/xmldsig-more#ecdsa-sha1" -> algId("1.2.840.10045.4.1")
+        ECDSA_SHA256 -> algId("1.2.840.10045.4.3.2")
+        "http://www.w3.org/2001/04/xmldsig-more#ecdsa-sha384" -> algId("1.2.840.10045.4.3.3")
+        "http://www.w3.org/2001/04/xmldsig-more#ecdsa-sha512" -> algId("1.2.840.10045.4.3.4")
+        "http://www.w3.org/2007/05/xmldsig-more#sha256-rsa-MGF1" -> pss(Digests.SHA256, 32)
+        "http://www.w3.org/2007/05/xmldsig-more#sha384-rsa-MGF1" -> pss(Digests.SHA384, 48)
+        "http://www.w3.org/2007/05/xmldsig-more#sha512-rsa-MGF1" -> pss(Digests.SHA512, 64)
+        "http://www.w3.org/2007/05/xmldsig-more#sm2-sm3", "http://www.w3.org/2001/04/xmldsig-more#sm2-sm3" -> algId(Signatures.SM2_SM3)
+        else -> null
     }
 
+    private val NULL = byteArrayOf(0x05, 0x00)
+
+    private fun tlv(tag: Int, content: ByteArray): ByteArray = byteArrayOf(tag.toByte()) + Ber.encodeLength(content.size) + content
+
+    private fun oid(dotted: String): ByteArray {
+        val parts = dotted.split('.').map { it.toLong() }
+        val body = ArrayList<Byte>()
+        fun base128(v: Long) {
+            val groups = ArrayList<Int>()
+            var x = v
+            do { groups.add((x and 0x7F).toInt()); x = x shr 7 } while (x > 0)
+            for (i in groups.indices.reversed()) body.add((groups[i] or if (i > 0) 0x80 else 0).toByte())
+        }
+        base128(parts[0] * 40 + parts[1])
+        parts.drop(2).forEach(::base128)
+        return tlv(0x06, body.toByteArray())
+    }
+
+    private fun algId(oid: String, params: ByteArray? = null): ByteArray = tlv(0x30, oid(oid) + (params ?: ByteArray(0)))
+
+    private fun integer(magnitude: ByteArray): ByteArray {
+        var start = 0
+        while (start < magnitude.size - 1 && magnitude[start].toInt() == 0) start++
+        val v = magnitude.copyOfRange(start, magnitude.size)
+        return tlv(0x02, if (v.isNotEmpty() && v[0] < 0) byteArrayOf(0) + v else v)
+    }
+
+    private fun pss(hash: String, salt: Int): ByteArray = algId(
+        Signatures.RSA_PSS,
+        tlv(0x30, tlv(0xA0, algId(hash, NULL)) + tlv(0xA1, algId("1.2.840.113549.1.1.8", algId(hash, NULL))) + tlv(0xA2, integer(byteArrayOf(salt.toByte())))),
+    )
+
+    /** Raw r||s (XML ECDSA) as a DER Ecdsa-Sig-Value. */
+    fun rawToDer(raw: ByteArray): ByteArray {
+        val half = raw.size / 2
+        return tlv(0x30, integer(raw.copyOfRange(0, half)) + integer(raw.copyOfRange(half, raw.size)))
+    }
+
+    /** A DER Ecdsa-Sig-Value as raw r||s of [size] bytes each. */
     fun derToRaw(der: ByteArray, size: Int = 32): ByteArray {
-        val seq = ASN1Sequence.getInstance(der)
-        fun fixed(i: BigInteger): ByteArray {
-            val b = i.toByteArray().dropWhile { it == 0.toByte() }.toByteArray()
+        val parts = Der.parse(der).children()
+        fun fixed(v: ByteArray): ByteArray {
+            val b = v.dropWhile { it == 0.toByte() }.toByteArray()
+            require(b.size <= size) { "ECDSA value too long" }
             return ByteArray(size - b.size) + b
         }
-        return fixed(ASN1Integer.getInstance(seq.getObjectAt(0)).value) + fixed(ASN1Integer.getInstance(seq.getObjectAt(1)).value)
+        return fixed(parts[0].content) + fixed(parts[1].content)
     }
 
     /**
@@ -81,20 +142,20 @@ internal object XmlDsig {
     suspend fun verify(
         bytes: ByteArray,
         label: String,
-        checks: CmsChecks,
+        core: CmsCore,
         now: Instant,
         resolve: (String) -> ByteArray? = { null },
     ): List<SignatureInfo> {
         val doc = XmlParsing.parse(bytes)
         val sigs = XmlParsing.descendants(doc, DS, "Signature").filter { XmlParsing.child(it, DS, "SignedInfo") != null }
-        return sigs.mapIndexed { i, s -> verifyOne(doc, s, if (sigs.size > 1) ct("core_xml_sig_n", label, i + 1) else label, checks, now, resolve) }
+        return sigs.mapIndexed { i, s -> verifyOne(doc, s, if (sigs.size > 1) ct("core_xml_sig_n", label, i + 1) else label, core, now, resolve) }
     }
 
     private suspend fun verifyOne(
-        doc: Document,
-        sig: Element,
+        doc: DomDocument,
+        sig: DomElement,
         label: String,
-        checks: CmsChecks,
+        core: CmsCore,
         now: Instant,
         resolve: (String) -> ByteArray?,
     ): SignatureInfo {
@@ -103,10 +164,7 @@ internal object XmlDsig {
         val notes = checked.notes
         val qp = checked.qualifyingProperties
         val format = if (qp != null) SignatureFormat.XADES else SignatureFormat.XMLDSIG
-        val certs = checked.certificates
         val signer = checked.signer
-        val integrity = checked.integrity
-        val coversWhole = checked.coversWhole
         val method = checked.method
         val alg = signatureName(method)
 
@@ -115,7 +173,7 @@ internal object XmlDsig {
         var timestamp: TimestampInfo? = null
         val ocsps = ArrayList<ByteArray>()
         val crls = ArrayList<ByteArray>()
-        val extra = ArrayList<X509CertificateHolder>()
+        val extra = ArrayList<Cert>()
         val archives = ArrayList<TimestampInfo>()
         if (qp != null) {
             XmlParsing.descendants(qp, null, "SigningTime").firstOrNull()?.let { claimed = runCatching { Instant.parse(it.textContent.trim()).epochSeconds }.getOrNull() }
@@ -123,33 +181,31 @@ internal object XmlDsig {
             if (signer != null && certDigests.isNotEmpty()) {
                 val bound = certDigests.any { cd ->
                     val a = digestName(XmlParsing.child(cd, DS, "DigestMethod")?.getAttribute("Algorithm")) ?: return@any false
-                    val v = runCatching { Base64.getMimeDecoder().decode(XmlParsing.text(XmlParsing.child(cd, DS, "DigestValue")).orEmpty()) }.getOrNull()
-                    v != null && DocCrypto.digest(a, signer.encoded).contentEquals(v)
+                    val v = XmlParsing.base64(XmlParsing.text(XmlParsing.child(cd, DS, "DigestValue")))
+                    v != null && digest(a, signer.der)?.contentEquals(v) == true
                 }
                 if (!bound) problems.add(ct("core_xades_signing_cert_mismatch"))
             } else if (signer != null) notes.add(ct("core_xades_no_signing_cert"))
             XmlParsing.descendants(qp, null, "SignatureTimeStamp").firstOrNull()?.let { ts ->
-                val token = XmlParsing.descendants(ts, null, "EncapsulatedTimeStamp").firstOrNull()?.textContent?.trim()
-                    ?.let { runCatching { Base64.getMimeDecoder().decode(it) }.getOrNull() }
+                val token = XmlParsing.base64(XmlParsing.descendants(ts, null, "EncapsulatedTimeStamp").firstOrNull()?.textContent)
                 val sv = XmlParsing.child(sig, DS, "SignatureValue")
                 if (token != null && sv != null) {
                     val alg2 = XmlParsing.child(ts, DS, "CanonicalizationMethod")?.getAttribute("Algorithm")?.takeIf { it in XmlC14n.supported } ?: XmlC14n.C14N
-                    timestamp = checks.timestamp(token, XmlC14n.canonicalize(sv, alg2))
+                    timestamp = core.timestamp(token, XmlC14n.canonicalize(sv, alg2))
                 }
             }
             // Archive time stamps (B-LTA), each over the signature and the unsigned properties before it.
             XmlParsing.descendants(qp, null, "ArchiveTimeStamp").forEach { ats ->
-                val token = XmlParsing.descendants(ats, null, "EncapsulatedTimeStamp").firstOrNull()?.textContent?.trim()
-                    ?.let { runCatching { Base64.getMimeDecoder().decode(it) }.getOrNull() } ?: return@forEach
+                val token = XmlParsing.base64(XmlParsing.descendants(ats, null, "EncapsulatedTimeStamp").firstOrNull()?.textContent) ?: return@forEach
                 val alg2 = XmlParsing.child(ats, DS, "CanonicalizationMethod")?.getAttribute("Algorithm")?.takeIf { it in XmlC14n.supported } ?: XmlC14n.C14N
                 val input = archiveInput(doc, sig, ats, alg2, resolve)
                 if (input == null) notes.add(ct("core_archive_file_missing"))
-                else archives.add(checks.timestamp(token, input))
+                else archives.add(core.timestamp(token, input))
             }
-            XmlParsing.descendants(qp, null, "EncapsulatedOCSPValue").forEach { e -> runCatching { ocsps.add(Base64.getMimeDecoder().decode(e.textContent.trim())) } }
-            XmlParsing.descendants(qp, null, "EncapsulatedCRLValue").forEach { e -> runCatching { crls.add(Base64.getMimeDecoder().decode(e.textContent.trim())) } }
+            XmlParsing.descendants(qp, null, "EncapsulatedOCSPValue").forEach { e -> XmlParsing.base64(e.textContent)?.let { ocsps.add(it) } }
+            XmlParsing.descendants(qp, null, "EncapsulatedCRLValue").forEach { e -> XmlParsing.base64(e.textContent)?.let { crls.add(it) } }
             XmlParsing.descendants(qp, null, "EncapsulatedX509Certificate").forEach { e ->
-                runCatching { Bc.holder(Base64.getMimeDecoder().decode(e.textContent.trim()))?.let { extra.add(it) } }
+                XmlParsing.base64(e.textContent)?.let { Cert.orNull(it) }?.let { extra.add(it) }
             }
         }
         if (method == "http://www.w3.org/2000/09/xmldsig#rsa-sha1") notes.add(ct("core_weak_rsa_sha1"))
@@ -158,13 +214,13 @@ internal object XmlDsig {
             archives.forEach { notes.add(archiveNote(it)) }
             archives.filter { it.imprint == Check.FAIL || it.signature == Check.FAIL }.forEach { problems.add(ct("core_cms_archive_invalid") + it.problems.joinToString(ct("core_sep_semicolon"))) }
         }
-        return checks.evaluate(
+        return core.evaluate(
             format = format,
             label = label,
             algorithm = alg?.first?.replace("with", " ")?.replace("SHA", "SHA-"),
             signer = signer,
-            pool = certs + extra,
-            integrity = integrity,
+            pool = checked.certificates + extra,
+            integrity = checked.integrity,
             claimed = claimed,
             timestamp = timestamp,
             ocsps = ocsps,
@@ -172,7 +228,7 @@ internal object XmlDsig {
             now = now,
             problems = problems,
             notes = notes,
-            coversWhole = coversWhole,
+            coversWhole = checked.coversWhole,
         )
     }
 
@@ -187,28 +243,26 @@ internal object XmlDsig {
         val integrity: Check,
         val problems: MutableList<String>,
         val notes: MutableList<String>,
-        val signer: X509CertificateHolder?,
-        val certificates: List<X509CertificateHolder>,
+        val signer: Cert?,
+        val certificates: List<Cert>,
         val coversWhole: Boolean,
         val method: String?,
-        val qualifyingProperties: Element?,
+        val qualifyingProperties: DomElement?,
     )
 
     /**
      * Checks [sig] of [doc] for integrity only: each reference digest (detached references through [resolve]) and the
      * signature value over the canonical SignedInfo with the first certificate in KeyInfo.
      */
-    fun integrity(doc: Document, sig: Element, resolve: (String) -> ByteArray? = { null }, ns: String? = DS): Integrity {
+    fun integrity(doc: DomDocument, sig: DomElement, resolve: (String) -> ByteArray? = { null }, ns: String? = DS): Integrity {
         val problems = ArrayList<String>()
         val notes = ArrayList<String>()
         val signedInfo = XmlParsing.child(sig, ns, "SignedInfo")!!
         val c14nEl = XmlParsing.child(signedInfo, ns, "CanonicalizationMethod")
         val c14n = c14nEl?.getAttribute("Algorithm").orEmpty()
         val method = XmlParsing.child(signedInfo, ns, "SignatureMethod")?.getAttribute("Algorithm")
-        val qp = XmlParsing.descendants(sig, null, "QualifyingProperties").firstOrNull { it.namespaceURI == XADES || it.namespaceURI == XADES141 || it.namespaceURI?.startsWith("http://uri.etsi.org/01903") == true }
-        val certs = XmlParsing.descendants(sig, ns, "X509Certificate").mapNotNull { e ->
-            runCatching { Base64.getMimeDecoder().decode(e.textContent.trim()) }.getOrNull()?.let { Bc.holder(it) }
-        }
+        val qp = XmlParsing.descendants(sig, null, "QualifyingProperties").firstOrNull { it.namespaceURI?.startsWith("http://uri.etsi.org/01903") == true }
+        val certs = XmlParsing.descendants(sig, ns, "X509Certificate").mapNotNull { e -> XmlParsing.base64(e.textContent)?.let { Cert.orNull(it) } }
         val signer = certs.firstOrNull()
 
         // References.
@@ -220,7 +274,7 @@ internal object XmlDsig {
             val uri = if (ref.hasAttribute("URI")) ref.getAttribute("URI") else null
             val transforms = XmlParsing.child(ref, ns, "Transforms")?.let { XmlParsing.childrenNamed(it, ns, "Transform") }.orEmpty()
             val digestAlg = digestName(XmlParsing.child(ref, ns, "DigestMethod")?.getAttribute("Algorithm"))
-            val expected = runCatching { Base64.getMimeDecoder().decode(XmlParsing.text(XmlParsing.child(ref, ns, "DigestValue")).orEmpty()) }.getOrNull()
+            val expected = XmlParsing.base64(XmlParsing.text(XmlParsing.child(ref, ns, "DigestValue")))
             if (digestAlg == null || expected == null) { problems.add(ct("core_ref_digest_unsupported", uri ?: "")); integrity = worst(integrity, Check.NOT_CHECKED); continue }
             val data: ByteArray? = try {
                 referenceData(doc, sig, uri, transforms, resolve)
@@ -232,7 +286,9 @@ internal object XmlDsig {
                 integrity = worst(integrity, Check.NOT_CHECKED)
                 continue
             }
-            if (!DocCrypto.digest(digestAlg, data).contentEquals(expected)) {
+            val actual = digest(digestAlg, data)
+            if (actual == null) { problems.add(ct("core_ref_digest_unsupported", uri ?: "")); integrity = worst(integrity, Check.NOT_CHECKED); continue }
+            if (!actual.contentEquals(expected)) {
                 problems.add(ct("core_ref_modified", uri?.ifEmpty { ct("core_whole_document") } ?: ct("core_whole_document")))
                 integrity = Check.FAIL
             }
@@ -247,23 +303,20 @@ internal object XmlDsig {
 
         // Signature value over the canonical SignedInfo.
         val alg = signatureName(method)
-        val value = runCatching { Base64.getMimeDecoder().decode(XmlParsing.text(XmlParsing.child(sig, ns, "SignatureValue")).orEmpty()) }.getOrNull()
+        val algId = algorithmIdentifier(method)
+        val value = XmlParsing.base64(XmlParsing.text(XmlParsing.child(sig, ns, "SignatureValue")))
         when {
             signer == null -> { problems.add(ct("core_sig_no_signer_cert")); integrity = worst(integrity, Check.NOT_CHECKED) }
-            alg == null || value == null -> { problems.add(ct("core_sig_alg_unsupported", method)); integrity = worst(integrity, Check.NOT_CHECKED) }
+            alg == null || algId == null || value == null -> { problems.add(ct("core_sig_alg_unsupported", method)); integrity = worst(integrity, Check.NOT_CHECKED) }
             c14n !in XmlC14n.supported -> { problems.add(ct("core_c14n_unsupported", c14n)); integrity = worst(integrity, Check.NOT_CHECKED) }
             else -> {
-                val prefixes = inclusivePrefixes(c14nEl)
-                val canonical = XmlC14n.canonicalize(signedInfo, c14n, inclusivePrefixes = prefixes)
+                val canonical = XmlC14n.canonicalize(signedInfo, c14n, inclusivePrefixes = inclusivePrefixes(c14nEl))
                 val sigBytes = if (alg.second) runCatching { rawToDer(value) }.getOrDefault(value) else value
-                val ok = runCatching {
-                    val key = org.bouncycastle.cert.jcajce.JcaX509CertificateConverter().setProvider(Bc.provider).getCertificate(signer).publicKey
-                    val s = java.security.Signature.getInstance(alg.first, Bc.provider)
-                    s.initVerify(key)
-                    s.update(canonical)
-                    s.verify(sigBytes)
-                }.getOrDefault(false)
-                if (!ok) { problems.add(ct("core_sig_value_mismatch")); integrity = Check.FAIL }
+                when (runCatching { Signatures.verify(signer.spki, algId, canonical, sigBytes) }.getOrDefault(false)) {
+                    true -> {}
+                    false -> { problems.add(ct("core_sig_value_mismatch")); integrity = Check.FAIL }
+                    null -> { problems.add(ct("core_sig_alg_unsupported", method)); integrity = worst(integrity, Check.NOT_CHECKED) }
+                }
             }
         }
 
@@ -274,9 +327,9 @@ internal object XmlDsig {
      * The certificate that signed [bytes] with an enveloped signature covering the whole document (a trusted list),
      * when the signature is intact; null otherwise. The certificate's trust is for the caller to decide.
      */
-    fun envelopedSigner(bytes: ByteArray): X509CertificateHolder? {
+    fun envelopedSigner(bytes: ByteArray): Cert? {
         val doc = XmlParsing.parse(bytes)
-        val sig = XmlParsing.childrenNamed(doc.documentElement, DS, "Signature").firstOrNull() ?: return null
+        val sig = XmlParsing.childrenNamed(doc.documentElement ?: return null, DS, "Signature").firstOrNull() ?: return null
         val r = integrity(doc, sig)
         return r.signer.takeIf { r.integrity == Check.PASS && r.coversWhole }
     }
@@ -290,13 +343,32 @@ internal object XmlDsig {
 
     private fun worst(a: Check, b: Check): Check = if (a == Check.FAIL || b == Check.FAIL) Check.FAIL else if (a == Check.PASS) b else a
 
-    private fun inclusivePrefixes(method: Element?): Set<String> = method?.let {
+    private fun inclusivePrefixes(method: DomElement?): Set<String> = method?.let {
         XmlParsing.descendants(it, null, "InclusiveNamespaces").firstOrNull()?.getAttribute("PrefixList")
     }?.split(' ', '\t', '\n')?.filter { it.isNotBlank() }?.toSet().orEmpty()
 
-    private fun referenceData(doc: Document, sig: Element, uri: String?, transforms: List<Element>, resolve: (String) -> ByteArray?): ByteArray? {
+    /** %XX escapes as UTF-8, as java.net.URLDecoder reads them ("+" becomes a space); null when malformed. */
+    private fun urlDecode(s: String): String? {
+        val bytes = ArrayList<Byte>()
+        var i = 0
+        while (i < s.length) {
+            val c = s[i]
+            when {
+                c == '+' -> { bytes.add(' '.code.toByte()); i++ }
+                c == '%' -> {
+                    if (i + 2 >= s.length) return null
+                    bytes.add((s.substring(i + 1, i + 3).toIntOrNull(16) ?: return null).toByte())
+                    i += 3
+                }
+                else -> { c.toString().encodeToByteArray().forEach { bytes.add(it) }; i++ }
+            }
+        }
+        return bytes.toByteArray().decodeToString()
+    }
+
+    private fun referenceData(doc: DomDocument, sig: DomElement, uri: String?, transforms: List<DomElement>, resolve: (String) -> ByteArray?): ByteArray? {
         // Same-document references are node sets; detached ones are octets.
-        var nodeSet: org.w3c.dom.Node? = null
+        var nodeSet: DomNode? = null
         var octets: ByteArray? = null
         when {
             uri == null -> return resolve("")
@@ -305,9 +377,9 @@ internal object XmlDsig {
             uri == "#xpointer(/)" -> nodeSet = doc
             uri.startsWith("#") -> nodeSet = XmlParsing.byId(doc, uri.removePrefix("#")) ?: return null
             // A file name as written first (official document names may hold "+" or "%"), then URI-decoded.
-            else -> octets = resolve(uri) ?: runCatching { resolve(java.net.URLDecoder.decode(uri, "UTF-8")) }.getOrNull() ?: return null
+            else -> octets = resolve(uri) ?: urlDecode(uri)?.let(resolve) ?: return null
         }
-        val exclude = ArrayList<org.w3c.dom.Node>()
+        val exclude = ArrayList<DomNode>()
         for (t in transforms) {
             val alg = t.getAttribute("Algorithm")
             when {
@@ -327,13 +399,13 @@ internal object XmlDsig {
                 alg in XmlC14n.supported -> {
                     val node = nodeSet ?: octets?.let { XmlParsing.parse(it) } ?: return null
                     // URI="" and bare-name references never keep comments (XMLDSig 4.4.3.3).
-                    val sameDocument = uri == "" || (uri != null && uri.startsWith("#") && !uri.startsWith("#xpointer"))
+                    val sameDocument = uri == "" || (uri.startsWith("#") && !uri.startsWith("#xpointer"))
                     octets = XmlC14n.canonicalize(node, if (sameDocument) withoutComments(alg) else alg, exclude, inclusivePrefixes(t))
                     nodeSet = null
                 }
                 alg == BASE64 -> {
                     val text = nodeSet?.textContent ?: octets?.decodeToString() ?: return null
-                    octets = Base64.getMimeDecoder().decode(text.filter { !it.isWhitespace() })
+                    octets = XmlParsing.base64(text) ?: throw UnsupportedOperationException(ct("core_transform_unsupported_n", alg))
                     nodeSet = null
                 }
                 else -> throw UnsupportedOperationException(ct("core_transform_unsupported_n", alg))
@@ -349,27 +421,30 @@ internal object XmlDsig {
      * them when it is null), and any ds:Object other than the one with the qualifying properties, each canonicalized
      * with [c14n]. Null when a reference cannot be read.
      */
-    fun archiveInput(doc: Document, sig: Element, ats: Element?, c14n: String, resolve: (String) -> ByteArray? = { null }): ByteArray? {
-        val out = java.io.ByteArrayOutputStream()
+    fun archiveInput(doc: DomDocument, sig: DomElement, ats: DomElement?, c14n: String, resolve: (String) -> ByteArray? = { null }): ByteArray? {
+        val parts = ArrayList<ByteArray>()
         val signedInfo = XmlParsing.child(sig, DS, "SignedInfo") ?: return null
         for (ref in XmlParsing.childrenNamed(signedInfo, DS, "Reference")) {
             val uri = if (ref.hasAttribute("URI")) ref.getAttribute("URI") else null
             val transforms = XmlParsing.child(ref, DS, "Transforms")?.let { XmlParsing.childrenNamed(it, DS, "Transform") }.orEmpty()
-            out.write(runCatching { referenceData(doc, sig, uri, transforms, resolve) }.getOrNull() ?: return null)
+            parts.add(runCatching { referenceData(doc, sig, uri, transforms, resolve) }.getOrNull() ?: return null)
         }
-        out.write(XmlC14n.canonicalize(signedInfo, c14n))
-        XmlParsing.child(sig, DS, "SignatureValue")?.let { out.write(XmlC14n.canonicalize(it, c14n)) }
-        XmlParsing.child(sig, DS, "KeyInfo")?.let { out.write(XmlC14n.canonicalize(it, c14n)) }
+        parts.add(XmlC14n.canonicalize(signedInfo, c14n))
+        XmlParsing.child(sig, DS, "SignatureValue")?.let { parts.add(XmlC14n.canonicalize(it, c14n)) }
+        XmlParsing.child(sig, DS, "KeyInfo")?.let { parts.add(XmlC14n.canonicalize(it, c14n)) }
         XmlParsing.descendants(sig, null, "UnsignedSignatureProperties").firstOrNull()?.let { usp ->
             for (c in XmlParsing.children(usp)) {
                 if (c === ats) break
-                out.write(XmlC14n.canonicalize(c, c14n))
+                parts.add(XmlC14n.canonicalize(c, c14n))
             }
         }
         for (o in XmlParsing.childrenNamed(sig, DS, "Object")) {
-            if (XmlParsing.descendants(o, null, "QualifyingProperties").isEmpty()) out.write(XmlC14n.canonicalize(o, c14n))
+            if (XmlParsing.descendants(o, null, "QualifyingProperties").isEmpty()) parts.add(XmlC14n.canonicalize(o, c14n))
         }
-        return out.toByteArray()
+        val out = ByteArray(parts.sumOf { it.size })
+        var at = 0
+        for (p in parts) { p.copyInto(out, at); at += p.size }
+        return out
     }
 
     /**
@@ -383,24 +458,25 @@ internal object XmlDsig {
         now: Instant = Clock.System.now(),
         timestamper: (suspend (ByteArray) -> ByteArray)? = null,
         /** Validation data for the signer and the time-stamp authority of the token (baseline LT), when wanted. */
-        validation: (suspend (ByteArray?) -> diw.wallet.core.document.sign.ValidationData)? = null,
+        validation: (suspend (ByteArray?) -> ValidationData)? = null,
         /** Add an ArchiveTimeStamp over the signature and its validation data (B-LTA); needs [timestamper]. */
         archive: Boolean = false,
     ): ByteArray {
         if (archive && timestamper == null) throw IllegalArgumentException(ct("core_lta_needs_tsa"))
-        val text = xml.decodeToString().removePrefix("﻿")
+        val text = xml.decodeToString().removePrefix("\uFEFF")
         val declared = Regex("<\\?xml[^>]*encoding=[\"']([^\"']+)[\"']").find(text.take(200))?.groupValues?.get(1)
         if (declared != null && !declared.equals("UTF-8", true) && !declared.equals("UTF8", true)) throw IllegalArgumentException(ct("core_xml_utf8_only", declared))
         val doc0 = XmlParsing.parse(xml)
         val root = doc0.documentElement ?: throw IllegalArgumentException(ct("core_xml_no_root"))
-        val endTag = "</" + root.nodeName
+        val endTag = "</" + root.name
         val insertAt = text.lastIndexOf(endTag)
         if (insertAt < 0) throw IllegalArgumentException(ct("core_xml_root_unclosed"))
         val id = DocCryptoUtil.hex(DocCrypto.randomBytes(8))
         val certs = signer.certificateChain
         val leaf = certs.first()
         val method = if (signer.keyType == SignerKeyType.RSA) RSA_SHA256 else ECDSA_SHA256
-        val b64 = Base64.getEncoder()
+        fun b64(b: ByteArray) = Base64.encode(b)
+        fun sha256(b: ByteArray) = b64(Digests.digest(Digests.SHA256, b)!!)
         val time = Instant.fromEpochSeconds(now.epochSeconds).toString()
         fun signature(docDigest: String, propDigest: String, value: String, unsigned: String) = buildString {
             append("<ds:Signature xmlns:ds=\"$DS\" Id=\"sig-$id\">")
@@ -411,32 +487,30 @@ internal object XmlDsig {
             append("<ds:DigestMethod Algorithm=\"$SHA256\"/><ds:DigestValue>$propDigest</ds:DigestValue></ds:Reference></ds:SignedInfo>")
             append("<ds:SignatureValue Id=\"value-$id\">$value</ds:SignatureValue>")
             append("<ds:KeyInfo><ds:X509Data>")
-            certs.forEach { append("<ds:X509Certificate>" + b64.encodeToString(it) + "</ds:X509Certificate>") }
+            certs.forEach { append("<ds:X509Certificate>" + b64(it) + "</ds:X509Certificate>") }
             append("</ds:X509Data></ds:KeyInfo>")
             append("<ds:Object><xades:QualifyingProperties xmlns:xades=\"$XADES\" Target=\"#sig-$id\"><xades:SignedProperties Id=\"xades-$id\"><xades:SignedSignatureProperties>")
             append("<xades:SigningTime>$time</xades:SigningTime><xades:SigningCertificateV2><xades:Cert><xades:CertDigest>")
-            append("<ds:DigestMethod Algorithm=\"$SHA256\"/><ds:DigestValue>" + b64.encodeToString(DocCrypto.digest("SHA-256", leaf)) + "</ds:DigestValue>")
+            append("<ds:DigestMethod Algorithm=\"$SHA256\"/><ds:DigestValue>" + sha256(leaf) + "</ds:DigestValue>")
             append("</xades:CertDigest></xades:Cert></xades:SigningCertificateV2></xades:SignedSignatureProperties>")
             // XAdES baseline B requires a DataObjectFormat for each signed data object (EN 319 132-1 6.3 k).
             append("<xades:SignedDataObjectProperties><xades:DataObjectFormat ObjectReference=\"#ref-$id\"><xades:MimeType>text/xml</xades:MimeType></xades:DataObjectFormat></xades:SignedDataObjectProperties></xades:SignedProperties>")
             append(unsigned)
             append("</xades:QualifyingProperties></ds:Object></ds:Signature>")
         }
-        fun assemble(sigXml: String) = (text.substring(0, insertAt) + sigXml + text.substring(insertAt)).toByteArray(Charsets.UTF_8)
+        fun assemble(sigXml: String) = (text.substring(0, insertAt) + sigXml + text.substring(insertAt)).encodeToByteArray()
+        fun signatureIn(d: DomDocument) = XmlParsing.descendants(d, DS, "Signature").first { it.getAttribute("Id") == "sig-$id" }
 
         // Digests of the document (signature excluded) and of the signed properties.
         val draft = XmlParsing.parse(assemble(signature("", "", "", "")))
-        val draftSig = XmlParsing.descendants(draft, DS, "Signature").first { it.getAttribute("Id") == "sig-$id" }
-        val docDigest = b64.encodeToString(DocCrypto.digest("SHA-256", XmlC14n.canonicalize(draft, XmlC14n.EXC, listOf(draftSig))))
-        val props = XmlParsing.byId(draft, "xades-$id")!!
-        val propDigest = b64.encodeToString(DocCrypto.digest("SHA-256", XmlC14n.canonicalize(props, XmlC14n.EXC)))
+        val docDigest = sha256(XmlC14n.canonicalize(draft, XmlC14n.EXC, listOf(signatureIn(draft))))
+        val propDigest = sha256(XmlC14n.canonicalize(XmlParsing.byId(draft, "xades-$id")!!, XmlC14n.EXC))
 
         // Signature over the canonical SignedInfo.
         val withDigests = XmlParsing.parse(assemble(signature(docDigest, propDigest, "", "")))
-        val si = XmlParsing.descendants(withDigests, DS, "Signature").first { it.getAttribute("Id") == "sig-$id" }
-            .let { XmlParsing.child(it, DS, "SignedInfo")!! }
+        val si = XmlParsing.child(signatureIn(withDigests), DS, "SignedInfo")!!
         val raw = signer.sign(XmlC14n.canonicalize(si, XmlC14n.EXC))
-        val value = b64.encodeToString(if (signer.keyType == SignerKeyType.EC_P256) derToRaw(raw) else raw)
+        val value = b64(if (signer.keyType == SignerKeyType.EC_P256) derToRaw(raw) else raw)
         if (timestamper == null && validation == null) return assemble(signature(docDigest, propDigest, value, ""))
 
         // XAdES-T: a time stamp over the canonical SignatureValue element.
@@ -447,7 +521,7 @@ internal object XmlDsig {
         val unsigned = StringBuilder("<xades:UnsignedProperties><xades:UnsignedSignatureProperties>")
         token?.let {
             unsigned.append("<xades:SignatureTimeStamp><ds:CanonicalizationMethod Algorithm=\"${XmlC14n.EXC}\"/><xades:EncapsulatedTimeStamp>")
-                .append(b64.encodeToString(it)).append("</xades:EncapsulatedTimeStamp></xades:SignatureTimeStamp>")
+                .append(b64(it)).append("</xades:EncapsulatedTimeStamp></xades:SignatureTimeStamp>")
         }
         // XAdES baseline LT: the certificates and revocation values of the signer and the time-stamp authority.
         validation?.invoke(token)?.let { v ->
@@ -477,10 +551,9 @@ internal object XmlDsig {
         // XAdES baseline LTA: an archive time stamp over the signature and everything before it.
         if (archive) {
             val draftLt = XmlParsing.parse(assemble(signature(docDigest, propDigest, value, unsigned.toString() + close)))
-            val sigLt = XmlParsing.descendants(draftLt, DS, "Signature").first { it.getAttribute("Id") == "sig-$id" }
-            val input = archiveInput(draftLt, sigLt, null, XmlC14n.EXC) ?: throw IllegalStateException(ct("core_archive_data_failed"))
+            val input = archiveInput(draftLt, signatureIn(draftLt), null, XmlC14n.EXC) ?: throw IllegalStateException(ct("core_archive_data_failed"))
             unsigned.append("<xadesv141:ArchiveTimeStamp xmlns:xadesv141=\"$XADES141\"><ds:CanonicalizationMethod Algorithm=\"${XmlC14n.EXC}\"/><xades:EncapsulatedTimeStamp>")
-                .append(b64.encodeToString(timestamper!!(input))).append("</xades:EncapsulatedTimeStamp></xadesv141:ArchiveTimeStamp>")
+                .append(b64(timestamper!!(input))).append("</xades:EncapsulatedTimeStamp></xadesv141:ArchiveTimeStamp>")
         }
         unsigned.append(close)
         return assemble(signature(docDigest, propDigest, value, unsigned.toString()))

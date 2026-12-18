@@ -314,4 +314,26 @@ object SignedFileInspection {
 
     /** Content of an enveloping CMS signature (.p7m), or null when the signature is detached. */
     fun encapsulatedContent(cms: ByteArray): ByteArray? = CmsSignedData.orNull(cms)?.content
+
+    /**
+     * An XML file: its XML signatures (XMLDSig, XAdES, detached references from [related]) and, for Taiwan's
+     * official documents, the kind of document and the signing points of an online approval file (.si).
+     */
+    suspend fun xml(bytes: ByteArray, fileName: String?, base: DocumentReport, core: CmsCore, now: Instant, related: Map<String, ByteArray>): DocumentReport {
+        val doc = runCatching { XmlParsing.parse(bytes) }.getOrElse {
+            return base.copy(format = DocumentFormat.XML, problems = listOf(ct("core_xml_malformed") + (it.message ?: "")))
+        }
+        val notes = ArrayList<String>()
+        val official = if (doc.documentElement != null) diw.wallet.core.document.official.OfficialDocuments.parse(bytes) else null
+        val title = official?.let { o ->
+            notes.add(ct("core_official_note", o.category?.takeIf { it != o.kind }?.let { c -> ct("core_pair_comma", o.kind, c) } ?: o.kind))
+            if (o.kind == "線上簽核") {
+                notes.add(ct("core_approval_not_xades"))
+            }
+            if (o.kind == "線上簽核") ct("core_approval_title", o.steps.size) else (o.subject ?: o.title).take(80)
+        }
+        val sigs = XmlDsig.verify(bytes, fileName ?: ct("core_xml_signature"), core, now) +
+            if (ApprovalSignatures.isApproval(doc)) ApprovalSignatures.verify(bytes, core, now, related) else emptyList()
+        return base.copy(format = DocumentFormat.XML, title = title, signatures = sigs, notes = notes)
+    }
 }

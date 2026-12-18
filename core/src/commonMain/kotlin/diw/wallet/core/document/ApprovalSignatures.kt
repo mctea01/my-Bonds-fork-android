@@ -5,9 +5,12 @@ import diw.wallet.core.document.official.ApprovalPoint
 import diw.wallet.core.document.official.OfficialDocuments
 import diw.wallet.core.document.sign.DocumentSigner
 import diw.wallet.core.document.sign.SignerKeyType
-import org.w3c.dom.Document
-import org.w3c.dom.Element
-import java.util.Base64
+import diw.wallet.core.document.xml.DomDocument
+import diw.wallet.core.document.xml.DomElement
+import diw.wallet.core.document.xml.DomParent
+import diw.wallet.core.pki.Cert
+import diw.wallet.core.pki.Names
+import kotlin.io.encoding.Base64
 import kotlin.time.Instant
 
 /**
@@ -25,10 +28,10 @@ internal object ApprovalSignatures {
     const val DIGEST = "http://www.w3.org/2001/04/xmldsig-more#sha256"
 
     /** True when [doc] is an online approval file. */
-    fun isApproval(doc: Document): Boolean = doc.documentElement?.let { (it.localName ?: it.nodeName) == ROOT } == true
+    fun isApproval(doc: DomDocument): Boolean = doc.documentElement?.localName == ROOT
 
     /** The namespace-less Signature of each signing point, in document order. */
-    private fun points(doc: Document): List<Pair<Element, Element>> =
+    private fun points(doc: DomDocument): List<Pair<DomElement, DomElement>> =
         XmlParsing.descendants(doc, null, POINT).mapNotNull { p ->
             XmlParsing.children(p).firstOrNull { it.localName == "Signature" && it.namespaceURI == null }?.let { p to it }
         }
@@ -37,7 +40,7 @@ internal object ApprovalSignatures {
      * Verifies every signing point of the approval in [bytes]. [related] holds the case files by name; a point whose
      * files are missing is reported as not fully checked, never as failed.
      */
-    suspend fun verify(bytes: ByteArray, checks: CmsChecks, now: Instant, related: Map<String, ByteArray>): List<SignatureInfo> {
+    suspend fun verify(bytes: ByteArray, checks: CmsCore, now: Instant, related: Map<String, ByteArray>): List<SignatureInfo> {
         val doc = XmlParsing.parse(bytes)
         val list = points(doc)
         return list.mapIndexed { i, (point, sig) ->
@@ -99,7 +102,7 @@ internal object ApprovalSignatures {
      * RSA-SHA256 over Canonical XML 1.0, a 簽核流程 the point names, and a temporary card (借卡) confirmed by a
      * later signature with the person's own certificate (補簽追認) before filing.
      */
-    private fun conformance(doc: Document, point: Element, sig: Element, method: String?, related: Map<String, ByteArray>): List<String> {
+    private fun conformance(doc: DomDocument, point: DomElement, sig: DomElement, method: String?, related: Map<String, ByteArray>): List<String> {
         val out = ArrayList<String>()
         if (method != null && method != XmlDsig.RSA_SHA256) {
             out.add(ct("core_approval_alg_nonstandard", XmlDsig.signatureName(method)?.first ?: method))
@@ -124,7 +127,7 @@ internal object ApprovalSignatures {
             out.add(when {
                 checks.isEmpty() -> ct("core_borrowed_unconfirmed")
                 checks.any { it?.integrity == Check.PASS } -> {
-                    val who = checks.first { it?.integrity == Check.PASS }!!.signer?.let { runCatching { Bc.cn(it) }.getOrNull() }
+                    val who = checks.first { it?.integrity == Check.PASS }!!.signer?.let { Names.cn(it.subject) }
                     ct("core_borrowed_confirmed") + (who?.let { ct("core_borrowed_by", it) } ?: "")
                 }
                 checks.any { it?.integrity == Check.NOT_CHECKED } -> ct("core_borrowed_unknown")
@@ -145,13 +148,12 @@ internal object ApprovalSignatures {
         val text0 = approval?.decodeToString()?.removePrefix("\uFEFF") ?: newApproval(files.first().first, point)
         val declared = Regex("<\\?xml[^>]*encoding=[\"']([^\"']+)[\"']").find(text0.take(200))?.groupValues?.get(1)
         if (declared != null && !declared.equals("UTF-8", true) && !declared.equals("UTF8", true)) throw IllegalArgumentException(ct("core_approval_utf8_only", declared))
-        val doc0 = XmlParsing.parse(text0.toByteArray(Charsets.UTF_8))
+        val doc0 = XmlParsing.parse(text0.encodeToByteArray())
         if (!isApproval(doc0)) throw IllegalArgumentException(ct("core_approval_not_si"))
         val existing = points(doc0)
         val ids = HashSet<String>()
-        fun walkIds(n: org.w3c.dom.Node) {
-            var c = n.firstChild
-            while (c != null) { if (c is Element) { c.getAttribute("Id").takeIf { it.isNotEmpty() }?.let { ids.add(it) }; walkIds(c) }; c = c.nextSibling }
+        fun walkIds(n: DomParent) {
+            for (c in n.elements) { c.getAttribute("Id").takeIf { it.isNotEmpty() }?.let { ids.add(it) }; walkIds(c) }
         }
         walkIds(doc0)
         var n = existing.size
@@ -167,8 +169,7 @@ internal object ApprovalSignatures {
         val pad = lineIndent(text, infoEnd) + "  "
         val chain = signer.certificateChain
         val method = if (signer.keyType == SignerKeyType.RSA) XmlDsig.RSA_SHA256 else XmlDsig.ECDSA_SHA256
-        val b64 = Base64.getEncoder()
-        val signerName = runCatching { Bc.cn(Bc.holder(chain.first())!!) }.getOrNull()?.ifBlank { null } ?: "簽核人員"
+        val signerName = runCatching { Names.cn(Cert.parse(chain.first()).subject) }.getOrNull()?.ifBlank { null } ?: "簽核人員"
         val time = ApprovalPoint.rocTime(point.time)
         // 簽核文稿清單: the .di files are the drafts (the first file when there is none); other case files except the
         // exchange forms are attachments of the first draft. 原始檔序號 is the file's place in 檔案清單, from 1.
@@ -179,7 +180,7 @@ internal object ApprovalSignatures {
         }
         val attachments = entries.filter { e -> drafts.none { it.serial == e.serial } && e.ext !in FORMS }
             .map { Attachment(it.serial, it.name, ApprovalPoint.fileFormat(it.name)) }
-        val fileDigests = files.map { (name, bytes) -> name to b64.encodeToString(DocCrypto.digest("SHA-256", bytes)) }
+        val fileDigests = files.map { (name, bytes) -> name to Base64.encode(DocCrypto.digest("SHA-256", bytes)) }
 
         fun pointXml(infoDigest: String, previousDigest: String, value: String) = buildString {
             val p = pad
@@ -201,7 +202,7 @@ internal object ApprovalSignatures {
             append(p).append("    <SignatureValue>$value</SignatureValue>\n")
             append(p).append("    <KeyInfo>\n")
             append(p).append("      <X509Data>\n")
-            chain.forEach { append(p).append("        <X509Certificate>").append(b64.encodeToString(it)).append("</X509Certificate>\n") }
+            chain.forEach { append(p).append("        <X509Certificate>").append(Base64.encode(it)).append("</X509Certificate>\n") }
             append(p).append("      </X509Data>\n")
             append(p).append("    </KeyInfo>\n")
             append(p).append("  </Signature>\n")
@@ -265,14 +266,14 @@ internal object ApprovalSignatures {
         fun assemble(xml: String) = insertBefore(base, "</線上簽核資訊>") { xml }
 
         // Digests of the point's Object and of the previous point, then the signature over the canonical SignedInfo.
-        val draft = XmlParsing.parse(assemble(pointXml("", "", "")).toByteArray(Charsets.UTF_8))
-        val infoDigest = b64.encodeToString(DocCrypto.digest("SHA-256", XmlC14n.canonicalize(XmlParsing.byId(draft, infoId)!!, XmlC14n.C14N)))
-        val previousDigest = previous?.let { b64.encodeToString(DocCrypto.digest("SHA-256", XmlC14n.canonicalize(XmlParsing.byId(draft, it)!!, XmlC14n.C14N))) } ?: ""
-        val withDigests = XmlParsing.parse(assemble(pointXml(infoDigest, previousDigest, "")).toByteArray(Charsets.UTF_8))
+        val draft = XmlParsing.parse(assemble(pointXml("", "", "")).encodeToByteArray())
+        val infoDigest = Base64.encode(DocCrypto.digest("SHA-256", XmlC14n.canonicalize(XmlParsing.byId(draft, infoId)!!, XmlC14n.C14N)))
+        val previousDigest = previous?.let { Base64.encode(DocCrypto.digest("SHA-256", XmlC14n.canonicalize(XmlParsing.byId(draft, it)!!, XmlC14n.C14N))) } ?: ""
+        val withDigests = XmlParsing.parse(assemble(pointXml(infoDigest, previousDigest, "")).encodeToByteArray())
         val signedInfo = XmlParsing.byId(withDigests, pointId)!!.let { XmlParsing.child(it, null, "Signature")!! }.let { XmlParsing.child(it, null, "SignedInfo")!! }
         val raw = signer.sign(XmlC14n.canonicalize(signedInfo, XmlC14n.C14N))
-        val value = b64.encodeToString(if (signer.keyType == SignerKeyType.EC_P256) XmlDsig.derToRaw(raw) else raw)
-        val out = ((if (bom) "\uFEFF" else "") + assemble(pointXml(infoDigest, previousDigest, value))).toByteArray(Charsets.UTF_8)
+        val value = Base64.encode(if (signer.keyType == SignerKeyType.EC_P256) XmlDsig.derToRaw(raw) else raw)
+        val out = ((if (bom) "\uFEFF" else "") + assemble(pointXml(infoDigest, previousDigest, value))).encodeToByteArray()
 
         // The new point must verify against the files it names before it is returned.
         val doc = XmlParsing.parse(out)

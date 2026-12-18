@@ -27,7 +27,8 @@ import org.bouncycastle.cms.CMSProcessableByteArray
 import org.bouncycastle.cms.CMSSignedData
 import org.bouncycastle.cms.jcajce.JcaSimpleSignerInfoVerifierBuilder
 import org.multipaz.crypto.X509Cert
-import org.w3c.dom.Element
+import diw.wallet.core.document.xml.DomElement
+import diw.wallet.core.pki.Names
 import java.util.Base64
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -225,8 +226,8 @@ class TrustListLoader(
         /** The EU list of trusted lists in [xml], when signed by a certificate with one of [pins]. */
         fun parseLotl(xml: ByteArray, pins: Set<String>): Lotl {
             val signer = XmlDsig.envelopedSigner(xml) ?: throw TrustListException(ct("core_eu_sig_bad"))
-            if (TrustLists.pin(signer.encoded) !in pins) throw TrustListException(ct("core_eu_cert_unlisted"))
-            val root = XmlParsing.parse(xml).documentElement
+            if (TrustLists.pin(signer.der) !in pins) throw TrustListException(ct("core_eu_cert_unlisted"))
+            val root = XmlParsing.parse(xml).documentElement ?: throw TrustListException(ct("core_eu_format"))
             val scheme = XmlParsing.child(root, TSL, "SchemeInformation") ?: throw TrustListException(ct("core_eu_format"))
             val pointers = ArrayList<Pointer>()
             var selfPins = emptyList<String>()
@@ -241,14 +242,14 @@ class TrustListLoader(
                 if (mime != TSL_MIME) continue
                 pointers.add(Pointer(territory, url, certs.map { TrustLists.pin(it) }.toSet()))
             }
-            return Lotl(pointers, selfPins, time(scheme, "ListIssueDateTime"), nextUpdate(scheme), Bc.cn(signer) ?: signer.subject.toString())
+            return Lotl(pointers, selfPins, time(scheme, "ListIssueDateTime"), nextUpdate(scheme), Names.cn(signer.subject) ?: Names.text(signer.subject))
         }
 
         /** The national list in [xml] for [pointer]: signed by one of the pointer's certificates, for its territory. */
         fun parseTl(xml: ByteArray, pointer: Pointer, etag: String? = null, lastModified: String? = null): TrustListPart {
             val signer = XmlDsig.envelopedSigner(xml) ?: throw TrustListException(ct("core_tl_sig_bad"))
-            if (TrustLists.pin(signer.encoded) !in pointer.signerPins) throw TrustListException(ct("core_tl_cert_unlisted"))
-            val root = XmlParsing.parse(xml).documentElement
+            if (TrustLists.pin(signer.der) !in pointer.signerPins) throw TrustListException(ct("core_tl_cert_unlisted"))
+            val root = XmlParsing.parse(xml).documentElement ?: throw TrustListException(ct("core_tl_format"))
             val scheme = XmlParsing.child(root, TSL, "SchemeInformation") ?: throw TrustListException(ct("core_tl_format"))
             val territory = XmlParsing.text(XmlParsing.child(scheme, TSL, "SchemeTerritory"))
             if (territory != null && territory != pointer.territory) throw TrustListException(ct("core_tl_territory", territory))
@@ -261,7 +262,7 @@ class TrustListLoader(
                 signerPins = pointer.signerPins.sorted())
         }
 
-        private fun service(svc: Element, provider: String?, territory: String): List<ListedService>? {
+        private fun service(svc: DomElement, provider: String?, territory: String): List<ListedService>? {
             val info = XmlParsing.child(svc, TSL, "ServiceInformation") ?: return null
             val type = XmlParsing.text(XmlParsing.child(info, TSL, "ServiceTypeIdentifier"))?.removePrefix(SVC_TYPE) ?: return null
             val role = when (type) {
@@ -292,23 +293,23 @@ class TrustListLoader(
             }.distinctBy { it.certificate }
         }
 
-        private fun status(e: Element): Pair<Long, String>? {
+        private fun status(e: DomElement): Pair<Long, String>? {
             val st = XmlParsing.text(XmlParsing.child(e, TSL, "ServiceStatus"))?.removePrefix(SVC_STATUS) ?: return null
             val from = XmlParsing.text(XmlParsing.child(e, TSL, "StatusStartingTime"))?.let { parseTime(it) } ?: return null
             return from to st
         }
 
         /** The English name of a multilingual name element, or its first name. */
-        private fun name(e: Element?): String? {
+        private fun name(e: DomElement?): String? {
             e ?: return null
             val names = XmlParsing.childrenNamed(e, TSL, "Name")
-            val en = names.firstOrNull { it.getAttributeNS("http://www.w3.org/XML/1998/namespace", "lang").startsWith("en", ignoreCase = true) }
+            val en = names.firstOrNull { it.attributeNs("http://www.w3.org/XML/1998/namespace", "lang").orEmpty().startsWith("en", ignoreCase = true) }
             return XmlParsing.text(en ?: names.firstOrNull())?.takeIf { it.isNotEmpty() }
         }
 
-        private fun time(scheme: Element, name: String): Long? = XmlParsing.text(XmlParsing.child(scheme, TSL, name))?.let { parseTime(it) }
+        private fun time(scheme: DomElement, name: String): Long? = XmlParsing.text(XmlParsing.child(scheme, TSL, name))?.let { parseTime(it) }
 
-        private fun nextUpdate(scheme: Element): Long? =
+        private fun nextUpdate(scheme: DomElement): Long? =
             XmlParsing.child(scheme, TSL, "NextUpdate")?.let { XmlParsing.text(XmlParsing.child(it, TSL, "dateTime")) }?.let { parseTime(it) }
 
         private fun parseTime(s: String): Long? = runCatching { Instant.parse(s.trim()).epochSeconds }.getOrNull()

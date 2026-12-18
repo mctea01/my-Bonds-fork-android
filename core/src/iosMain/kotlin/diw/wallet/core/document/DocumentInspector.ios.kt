@@ -8,8 +8,9 @@ import kotlin.time.Instant
 
 /**
  * iOS: PDF signatures (PAdES, PDF PKCS#7, document time stamps), CMS files (.p7s, .p7m) and RFC 3161 tokens are
- * checked by the common code ([SignedFileInspection], [CmsCore]) as on the other platforms. XML, OFD, ASiC, OpenPGP
- * and C2PA signatures are not checked on iOS yet: such a file is still recognised and kept, and its report says
+ * checked by the common code ([SignedFileInspection], [CmsCore]) as on the other platforms, and so are XML signatures
+ * (XMLDSig, XAdES, the signing points of official approval files). OFD, ASiC, OpenPGP and C2PA signatures are not
+ * checked on iOS yet: such a file is still recognised and kept, and its report says
  * plainly that its signatures were not checked on this device.
  */
 actual object DocumentInspector {
@@ -36,6 +37,7 @@ actual object DocumentInspector {
                 DocumentFormat.CMS_SIGNED -> if (CmsSignedData.orNull(bytes) == null) unsupported(bytes, base, format)
                 else SignedFileInspection.cms(bytes, detachedContent, fileName, base, core, now) { sniff(it, null) }
                 DocumentFormat.TIMESTAMP -> SignedFileInspection.timestampFile(bytes, detachedContent, base, core)
+                DocumentFormat.XML -> SignedFileInspection.xml(bytes, fileName, base, core, now, related)
                 DocumentFormat.IMAGE, DocumentFormat.TEXT, DocumentFormat.JSON -> base.copy(format = format)
                 else -> unsupported(bytes, base, format)
             }

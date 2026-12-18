@@ -321,23 +321,8 @@ actual object DocumentInspector {
 
     // ---- XML, containers, OpenCerts ----
 
-    private suspend fun xml(bytes: ByteArray, fileName: String?, base: DocumentReport, checks: CmsChecks, now: Instant, related: Map<String, ByteArray>): DocumentReport {
-        val doc = runCatching { XmlParsing.parse(bytes) }.getOrElse {
-            return base.copy(format = DocumentFormat.XML, problems = listOf(ct("core_xml_malformed") + (it.message ?: "")))
-        }
-        val notes = ArrayList<String>()
-        val official = if (doc.documentElement != null) OfficialDocuments.parse(bytes) else null
-        val title = official?.let { o ->
-            notes.add(ct("core_official_note", o.category?.takeIf { it != o.kind }?.let { c -> ct("core_pair_comma", o.kind, c) } ?: o.kind))
-            if (o.kind == "線上簽核") {
-                notes.add(ct("core_approval_not_xades"))
-            }
-            if (o.kind == "線上簽核") ct("core_approval_title", o.steps.size) else (o.subject ?: o.title).take(80)
-        }
-        val sigs = XmlDsig.verify(bytes, fileName ?: ct("core_xml_signature"), checks, now) +
-            if (ApprovalSignatures.isApproval(doc)) ApprovalSignatures.verify(bytes, checks, now, related) else emptyList()
-        return base.copy(format = DocumentFormat.XML, title = title, signatures = sigs, notes = notes)
-    }
+    private suspend fun xml(bytes: ByteArray, fileName: String?, base: DocumentReport, checks: CmsChecks, now: Instant, related: Map<String, ByteArray>): DocumentReport =
+        SignedFileInspection.xml(bytes, fileName, base, checks.core, now, related)
 
     private suspend fun container(bytes: ByteArray, base: DocumentReport, checks: CmsChecks, now: Instant): DocumentReport {
         val files = Zip.read(bytes)
