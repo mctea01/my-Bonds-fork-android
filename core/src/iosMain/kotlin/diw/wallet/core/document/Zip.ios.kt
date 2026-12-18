@@ -3,11 +3,12 @@ package diw.wallet.core.document
 import diw.wallet.core.i18n.ct
 import diw.wallet.core.ios.IosText
 import diw.wallet.core.ios.Zlib
+import diw.wallet.core.util.NameScoring
 
 /**
  * ZIP reading and writing on iOS with the limits of the JVM version (entries, total size, path traversal). Names are
- * UTF-8 when flagged or valid, the Info-ZIP Unicode path field when present, otherwise Big5 (Windows in Taiwan) or
- * GB 18030 (mainland China), so Chinese names never become "?".
+ * UTF-8 when flagged or valid, the Info-ZIP Unicode path field when present, otherwise the Big5 (Windows in Taiwan) or
+ * GB 18030 (mainland China) reading with fewer unusual characters, so Chinese names never become "?".
  */
 internal object IosZip {
     private const val MAX_ENTRIES = 5000
@@ -20,8 +21,10 @@ internal object IosZip {
     fun name(raw: ByteArray, utf8: Boolean): String {
         if (utf8 || raw.all { it >= 0 }) return raw.decodeToString()
         runCatching { raw.decodeToString(throwOnInvalidSequence = true) }.getOrNull()?.let { return it }
-        return IosText.decode(raw, IosText.big5) ?: IosText.decode(raw, IosText.gb18030)
-            ?: CharArray(raw.size) { (raw[it].toInt() and 0xFF).toChar() }.concatToString()
+        // A wrong decoder can still succeed (GBK bytes of "发票" read as Big5-HKSCS give "楷⑺"), so both readings are
+        // scored as on the JVM (TextEncodings.decode); Big5 wins a tie.
+        val candidates = listOfNotNull(IosText.decode(raw, IosText.big5), IosText.decode(raw, IosText.gb18030))
+        return NameScoring.best(candidates) ?: CharArray(raw.size) { (raw[it].toInt() and 0xFF).toChar() }.concatToString()
     }
 
     fun read(bytes: ByteArray): Map<String, ByteArray> {

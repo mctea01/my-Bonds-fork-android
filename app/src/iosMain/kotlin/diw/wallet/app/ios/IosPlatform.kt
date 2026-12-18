@@ -50,6 +50,9 @@ import platform.CoreGraphics.kCGPDFCropBox
 import platform.CoreFoundation.CFRelease
 import platform.Foundation.CFBridgingRetain
 import platform.Foundation.NSFileManager
+import platform.Foundation.NSThread
+import platform.darwin.dispatch_async
+import platform.darwin.dispatch_get_main_queue
 import platform.Foundation.NSApplicationSupportDirectory
 import platform.Foundation.NSURL
 import platform.Foundation.NSUserDomainMask
@@ -140,14 +143,19 @@ class IosPlatform : PlatformServices {
         return h == "localhost" || '.' !in h || h.endsWith(".local") || h.all { it.isDigit() || it == '.' } || ':' in h
     }
 
+    /** UIKit must be called on the main thread; flows such as offer acceptance call in from background scopes. */
+    private fun onMain(block: () -> Unit) {
+        if (NSThread.isMainThread) block() else dispatch_async(dispatch_get_main_queue()) { block() }
+    }
+
     override fun openBrowser(url: String) {
         val target = NSURL.URLWithString(url) ?: return
-        UIApplication.sharedApplication.openURL(target, emptyMap<Any?, Any>(), null)
+        onMain { UIApplication.sharedApplication.openURL(target, emptyMap<Any?, Any>(), null) }
     }
 
     override fun openExternal(url: String): Boolean {
         val target = NSURL.URLWithString(url) ?: return false
-        UIApplication.sharedApplication.openURL(target, emptyMap<Any?, Any>(), null)
+        onMain { UIApplication.sharedApplication.openURL(target, emptyMap<Any?, Any>(), null) }
         return true
     }
 

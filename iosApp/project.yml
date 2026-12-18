@@ -27,7 +27,9 @@ targets:
         ENABLE_BITCODE: NO
         # The Gradle step below writes the Kotlin framework here (Kotlin embedAndSignAppleFrameworkForXcode).
         FRAMEWORK_SEARCH_PATHS: ["$(inherited)", "$(SRCROOT)/../app/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"]
-        OTHER_LDFLAGS: ["$(inherited)", "-framework", "DiwShared"]
+        # The static Kotlin framework brings no link flags of its own: androidx.sqlite (Multipaz storage) needs the
+        # system SQLite.
+        OTHER_LDFLAGS: ["$(inherited)", "-framework", "DiwShared", "-lsqlite3"]
         # Gradle reads and writes the repository, which the script sandbox would refuse.
         ENABLE_USER_SCRIPT_SANDBOXING: NO
     preBuildScripts:
