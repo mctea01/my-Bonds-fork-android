@@ -2683,6 +2683,9 @@ class WalletModelE2eTest {
         verifier.taiwan.zkTls.engines = { diw.wallet.core.zk.ZkResult.Failed("no engine", false) }
         round(expectLocal = false, expectReceipt = true)
 
+        // History is written asynchronously after each result is shown: wait for the last entries to land.
+        withTimeout(10.seconds) { verifier.history.first { h -> h.count { it.kind == HistoryKind.VERIFIED } >= 3 } }
+        withTimeout(10.seconds) { holder.history.first { h -> h.count { it.kind == HistoryKind.PRESENTED } >= 3 && h.count { it.kind == HistoryKind.ISSUED } >= 3 } }
         val presented = holder.history.value.filter { it.kind == HistoryKind.PRESENTED }
         assertEquals(3, presented.size)
         assertTrue(presented.all { it.failure == null && "zkTLS" in it.note!! })
