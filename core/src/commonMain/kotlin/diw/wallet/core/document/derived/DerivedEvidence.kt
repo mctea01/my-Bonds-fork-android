@@ -90,8 +90,9 @@ object DerivedEvidence {
         if (zk == null || trust == null) return listOf(EvidenceResult(ZkPdfEvidence.TYPE, title, Check.NOT_CHECKED, "此處無法查驗零知識證明"))
         val v = ZkPdfVerifier.verify(evidence, disclosed, jwk, zk.profiles, zk.engine(), trust, now)
         return buildList {
+            // Only proofs whose statement was checked here are offered for a second check elsewhere.
             add(EvidenceResult(ZkPdfEvidence.TYPE, title, v.check, v.summary + (v.profile?.let { "（版型 ${it.id}）" } ?: ""),
-                ZkPdfVerifier.browserProofs(evidence)))
+                if (v.check == Check.NOT_CHECKED) emptyList() else ZkPdfVerifier.browserProofs(evidence)))
             v.fields.forEach { add(EvidenceResult(ZkPdfEvidence.TYPE, "zkPDF 欄位：${it.label}", it.check, it.detail)) }
             if (v.check != Check.FAIL && v.check != Check.NOT_CHECKED) {
                 v.predicates.forEach { add(EvidenceResult(ZkPdfEvidence.TYPE, "zkPDF 條件", Check.PASS, "已證明${it.text}，不揭露實際日期")) }
