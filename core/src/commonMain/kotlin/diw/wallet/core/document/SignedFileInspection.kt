@@ -176,9 +176,12 @@ object SignedFileInspection {
         }
     }
 
-    /** The DER object at the start of a zero-padded /Contents (BER with indefinite lengths is kept whole). */
+    /**
+     * The DER object at the start of a zero-padded /Contents: a SEQUENCE (CMS) or an OCTET STRING (adbe.x509.rsa_sha1).
+     * BER with indefinite lengths is kept whole.
+     */
     fun trimDer(b: ByteArray): ByteArray {
-        if (b.size < 2 || b[0] != 0x30.toByte()) return b
+        if (b.size < 2 || (b[0] != 0x30.toByte() && b[0] != 0x04.toByte())) return b
         val l0 = b[1].toInt() and 0xFF
         if (l0 == 0x80) return b
         val (len, hdr) = when {

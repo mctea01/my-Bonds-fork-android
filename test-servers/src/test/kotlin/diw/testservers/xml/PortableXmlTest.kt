@@ -146,4 +146,16 @@ class PortableXmlTest {
         failures.forEach { println("  $it") }
         if (failures.isNotEmpty()) fail("${failures.size} of ${files.size} files differ from the JDK")
     }
+    @Test
+    fun manyAdjacentEntityReferencesStayLinear() {
+        // 63,000 references to a 512-character entity (about 32 MB of text) are within the limits; joining the text
+        // used to copy everything expanded so far at every reference.
+        val value = "a".repeat(512)
+        val xml = "<?xml version=\"1.0\"?><!DOCTYPE r [<!ENTITY e \"$value\">]><r>" + "&e;".repeat(63_000) + "</r>"
+        val start = System.nanoTime()
+        val doc = XmlParser.parseText(xml)
+        val seconds = (System.nanoTime() - start) / 1e9
+        assertEquals(512L * 63_000, doc.documentElement!!.textContent.length.toLong())
+        assertTrue(seconds < 20, "took $seconds s")
+    }
 }

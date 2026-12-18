@@ -91,8 +91,19 @@ class DomElement(val prefix: String?, val localName: String, val namespaceURI: S
         attributeList.firstOrNull { it.localName == localName && it.namespaceURI == namespaceUri && !it.isNamespaceDeclaration }?.value
 }
 
-class DomText(val value: String, val cdata: Boolean = false) : DomNode() {
+class DomText(value: String, val cdata: Boolean = false) : DomNode() {
+    // The parser appends adjacent text (entity expansions) here, so many references do not copy the text each time.
+    private var builder: StringBuilder? = null
+    private var text: String = value
+
+    val value: String
+        get() = builder?.let { b -> b.toString().also { text = it; builder = null } } ?: text
+
     override val textContent: String get() = value
+
+    internal fun appendText(more: CharSequence) {
+        (builder ?: StringBuilder(text).also { builder = it }).append(more)
+    }
 }
 
 class DomComment(val value: String) : DomNode() {

@@ -699,7 +699,7 @@ object XmlParser {
             fun flush() {
                 if (text.isNotEmpty()) {
                     val last = parent.childList.lastOrNull()
-                    if (last is DomText && !last.cdata) parent.childList[parent.childList.size - 1] = DomText(last.value + text).also { it.parent = parent }
+                    if (last is DomText && !last.cdata) last.appendText(text)
                     else parent.append(DomText(text.toString()))
                     text.clear()
                 }
