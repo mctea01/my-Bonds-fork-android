@@ -289,6 +289,9 @@ class C2paExternalTest {
             "/chunked" to { ex -> send(ex, data, "application/octet-stream", chunked = true) },
             "/gzip" to { ex -> send(ex, gzip(data), "application/octet-stream", encoding = "gzip") },
             "/bomb" to { ex -> send(ex, gzip(ByteArray(10_000_000)), "application/octet-stream", encoding = "gzip") },
+            "/br" to { ex -> send(ex, diw.wallet.core.document.c2pa.BrotliEncoder.encode(data), "application/octet-stream", encoding = "br") },
+            "/brbomb" to { ex -> send(ex, diw.wallet.core.document.c2pa.BrotliEncoder.encode(ByteArray(10_000_000)), "application/octet-stream", encoding = "br") },
+            "/brbad" to { ex -> send(ex, byteArrayOf(0x1b, 0x7f, 0x00, 0x11), "application/octet-stream", encoding = "br") },
             "/redirect" to { ex -> ex.responseHeaders.add("Location", "/plain"); ex.sendResponseHeaders(302, -1); ex.close() },
             "/loop" to { ex -> ex.responseHeaders.add("Location", "/loop"); ex.sendResponseHeaders(302, -1); ex.close() },
             "/downgrade" to { ex -> ex.responseHeaders.add("Location", "http://localhost/plain"); ex.sendResponseHeaders(301, -1); ex.close() },
@@ -297,13 +300,15 @@ class C2paExternalTest {
             val loopback = InetAddress.getLoopbackAddress()
             val fetch = C2paSecureFetch(allow = { it.isLoopbackAddress }, ssl = srv.ssl.socketFactory, resolve = { listOf(loopback) })
             val base = "https://localhost:${srv.port}"
-            for (path in listOf("/plain", "/chunked", "/gzip", "/redirect")) {
+            for (path in listOf("/plain", "/chunked", "/gzip", "/br", "/redirect")) {
                 val got = fetch.fetch("$base$path", data.size.toLong())
                 assertContentEquals(data, got.bytes, path)
                 assertEquals("application/octet-stream", got.contentType, path)
             }
             assertTrue(assertFailsWith<C2paFetchException> { fetch.fetch("$base/plain", 100) }.tooLarge)
             assertTrue(assertFailsWith<C2paFetchException> { fetch.fetch("$base/bomb", 1_000_000) }.tooLarge, "decoded limit")
+            assertTrue(assertFailsWith<C2paFetchException> { fetch.fetch("$base/brbomb", 1_000_000) }.tooLarge, "decoded Brotli limit")
+            assertFalse(assertFailsWith<C2paFetchException> { fetch.fetch("$base/brbad", 1_000_000) }.tooLarge, "invalid Brotli")
             assertFailsWith<C2paFetchException> { fetch.fetch("$base/loop", 1000) }
             assertFailsWith<C2paFetchException> { fetch.fetch("$base/downgrade", 1000) }
             assertFailsWith<C2paFetchException> { fetch.fetch("http://localhost:${srv.port}/plain", 1000) }

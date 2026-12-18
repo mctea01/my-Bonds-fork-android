@@ -39,7 +39,10 @@ libraries and third-party/components.json (see third-party/README.md).
 - Google Tink (com.google.crypto.tink) - Apache License 2.0
 - Guava, failureaccess and listenablefuture; Gson - Apache License 2.0
 - SLF4J API (org.slf4j:slf4j-api) - MIT License
-- Brotli decoder (org.brotli:dec, compressed C2PA manifests) - MIT License
+- Brotli decoder (core/.../util/brotli, compressed C2PA manifests and "br"
+  content coding, all platforms): adapted from the Kotlin decoder of
+  google/brotli (java/org/brotli/dec/kt/Decode.kt, commit 717514a), Copyright
+  Google Inc. - MIT License
 - MaterialKolor material-color-utilities
   (com.materialkolor:material-color-utilities, theme colour schemes from a
   seed colour) - MIT License; a Kotlin port of Google's Material Color
@@ -329,6 +332,9 @@ Linux runtime linked by Zig
   JSON-LD 1.1 API algorithms; its term selection and compaction details were
   adapted from Titanium JSON-LD, Copyright 2020 the original author or
   authors, Apache License 2.0.
+- Brotli decoder (org.brotli:dec) cross-checking the wallet's own decoder,
+  and the google/brotli test streams in test-servers/src/test/resources/brotli
+  - MIT License
 - W3C JSON-LD 1.1 test suite (w3c/json-ld-api, fetched only when running
   JsonLdSuiteTest locally; not in this repository) - W3C test suite license
   (3-clause BSD)
