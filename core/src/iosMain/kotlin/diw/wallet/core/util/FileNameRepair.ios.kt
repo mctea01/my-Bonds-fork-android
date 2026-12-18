@@ -4,9 +4,7 @@ import diw.wallet.core.ios.IosText
 
 /** iOS: percent-decoding as UTF-8, and Latin-1 text read again as Big5 or GB 18030, as the JVM version does. */
 actual object FileNameRepair {
-    private fun oddCharacters(s: String): Int = s.count { c ->
-        !(c.code < 0x80 || c in '\u4E00'..'\u9FFF' || c in '\u3000'..'\u303F' || c in '\uFF00'..'\uFFEF' || c in '\u2010'..'\u2027')
-    }
+    private fun oddCharacters(s: String): Int = NameScoring.oddCharacters(s)
 
     private fun percentDecode(s: String): ByteArray? {
         val out = ArrayList<Byte>()

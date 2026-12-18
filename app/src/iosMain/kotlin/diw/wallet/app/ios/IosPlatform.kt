@@ -8,6 +8,10 @@ import diw.wallet.app.PinOrPlatformUnlock
 import diw.wallet.app.PlatformServices
 import diw.wallet.app.decodeImageBytes
 import diw.wallet.app.softwareBackend
+import diw.wallet.core.document.sign.KtorSignedDataHttp
+import diw.wallet.core.document.sign.SignedDataHttp
+import diw.wallet.core.document.sign.SignedDataRoutes
+import diw.wallet.core.document.sign.SocketCleartextHttp
 import diw.wallet.core.storage.EncryptedStorage
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.darwin.Darwin
@@ -46,6 +50,9 @@ import platform.CoreGraphics.kCGPDFCropBox
 import platform.CoreFoundation.CFRelease
 import platform.Foundation.CFBridgingRetain
 import platform.Foundation.NSFileManager
+import platform.Foundation.NSThread
+import platform.darwin.dispatch_async
+import platform.darwin.dispatch_get_main_queue
 import platform.Foundation.NSApplicationSupportDirectory
 import platform.Foundation.NSURL
 import platform.Foundation.NSUserDomainMask
@@ -121,6 +128,13 @@ class IosPlatform : PlatformServices {
     override fun httpClient(): HttpClient = HttpClient(Darwin) { followRedirects = false }
 
     /**
+     * App Transport Security refuses http in NSURLSession, but time-stamp authorities (the default DigiCert TSA),
+     * OCSP responders, CRL distribution points and AIA links publish over http with signed replies: those URLs go
+     * through a plain socket client, and every other request stays under ATS.
+     */
+    override fun signedDataHttp(http: HttpClient): SignedDataHttp = SignedDataRoutes(KtorSignedDataHttp(http), SocketCleartextHttp())
+
+    /**
      * App Transport Security allows clear text only on the local network (NSAllowsLocalNetworking): IP addresses,
      * names without a dot and .local names.
      */
@@ -129,14 +143,19 @@ class IosPlatform : PlatformServices {
         return h == "localhost" || '.' !in h || h.endsWith(".local") || h.all { it.isDigit() || it == '.' } || ':' in h
     }
 
+    /** UIKit must be called on the main thread; flows such as offer acceptance call in from background scopes. */
+    private fun onMain(block: () -> Unit) {
+        if (NSThread.isMainThread) block() else dispatch_async(dispatch_get_main_queue()) { block() }
+    }
+
     override fun openBrowser(url: String) {
         val target = NSURL.URLWithString(url) ?: return
-        UIApplication.sharedApplication.openURL(target, emptyMap<Any?, Any>(), null)
+        onMain { UIApplication.sharedApplication.openURL(target, emptyMap<Any?, Any>(), null) }
     }
 
     override fun openExternal(url: String): Boolean {
         val target = NSURL.URLWithString(url) ?: return false
-        UIApplication.sharedApplication.openURL(target, emptyMap<Any?, Any>(), null)
+        onMain { UIApplication.sharedApplication.openURL(target, emptyMap<Any?, Any>(), null) }
         return true
     }
 
@@ -144,10 +163,10 @@ class IosPlatform : PlatformServices {
 
     private var savedBrightness: Double? = null
 
-    override fun keepScreenOn(on: Boolean) {
-        val app = UIApplication.sharedApplication
+    /** Runs on the main thread (UIKit), where [savedBrightness] is also read and written. */
+    override fun keepScreenOn(on: Boolean) = onMain {
         val screen = UIScreen.mainScreen
-        app.idleTimerDisabled = on
+        UIApplication.sharedApplication.idleTimerDisabled = on
         if (on) {
             if (savedBrightness == null) savedBrightness = screen.brightness
             screen.brightness = 1.0
