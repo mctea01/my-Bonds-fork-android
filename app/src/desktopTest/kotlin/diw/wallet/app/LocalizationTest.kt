@@ -68,6 +68,8 @@ class LocalizationTest {
         for (dir in dirs) {
             strings(dir.name).forEach { (k, v) ->
                 assertTrue(k in en, "${dir.name}: $k is not in values/strings.xml")
+                // Compose resources fill %1$s but do not unescape %%, so a percent sign is written once.
+                assertTrue("%%" !in v && "%%" !in en.getValue(k), "${dir.name}: $k shows %% literally")
                 if (v.isNotEmpty()) assertEquals(placeholders(en.getValue(k)), placeholders(v), "${dir.name}: placeholders of $k")
             }
         }

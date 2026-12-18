@@ -2018,12 +2018,24 @@ class WalletModelE2eTest {
         }
         val (verifier, _) = newWallet()
         val (holder, _) = newWallet()
+        // With only the Bonds keys the request asks for no zkID 6.0.0 proof (no z), so it can check what it gets.
+        val bondsOnly = object : diw.wallet.core.zk.OpenAcAgeVerifier by engine {
+            override val maxPackageVersion = 1
+        }
+        verifier.taiwan.ageVerifier.engines = { diw.wallet.core.zk.ZkResult.Ok(bondsOnly) }
+        verifier.taiwan.ageVerifier.startNearby(20, BondsCredentialSource.SELF_ISSUED, "年齡確認")
+        val old = assertIs<OfflineUi.AgeVerifierWaiting>(withTimeout(30.seconds) {
+            verifier.taiwan.offline.first { it is OfflineUi.AgeVerifierWaiting || it is OfflineUi.Failed }
+        }).request
+        assertEquals(1, old.maxPackageVersion)
+        assertTrue("\"z\"" !in old.encode())
         verifier.taiwan.ageVerifier.engines = { diw.wallet.core.zk.ZkResult.Ok(engine) }
         verifier.taiwan.ageVerifier.startNearby(20, BondsCredentialSource.SELF_ISSUED, "年齡確認")
         val waiting = assertIs<OfflineUi.AgeVerifierWaiting>(withTimeout(30.seconds) {
-            verifier.taiwan.offline.first { it is OfflineUi.AgeVerifierWaiting || it is OfflineUi.Failed }
+            verifier.taiwan.offline.first { it is OfflineUi.AgeVerifierWaiting && it.request != old || it is OfflineUi.Failed }
         })
         val request = waiting.request
+        assertEquals(2, request.maxPackageVersion)
         assertTrue(request.nearby && request.responseUrl == null)
         assertTrue("\"u\"" !in request.encode() && request.linkServiceId == request.requestId, "Bonds' two-device request")
 

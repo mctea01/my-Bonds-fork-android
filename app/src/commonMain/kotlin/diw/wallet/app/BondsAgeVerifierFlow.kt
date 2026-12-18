@@ -103,7 +103,7 @@ class BondsAgeVerifierFlow(private val model: WalletModel, private val ui: Mutab
             try {
                 val local = engines()
                 val engine = (local as? ZkResult.Ok)?.value
-                val created = createSession(host, minimumAge, source, purpose, relay = engine != null)
+                val created = createSession(host, minimumAge, source, purpose, engine)
                 val request = BondsAgeRequest.parse(created.str("request") ?: throw ProtocolException("server_error", "No request"), insecureHosts())
                 val session = created.str("sessionId") ?: throw ProtocolException("server_error", "No session")
                 val token = created.str("token") ?: throw ProtocolException("server_error", "No token")
@@ -142,7 +142,7 @@ class BondsAgeVerifierFlow(private val model: WalletModel, private val ui: Mutab
                 val engine = localEngine(if (bluetooth) BLUETOOTH else ANIMATED_QR) ?: return@launch
                 // Without Bluetooth the holder's animated QR still works, so a radio problem is a note, not a failure.
                 val note = link?.unavailableReason()?.let { tr(Res.string.agev_ble_use_qr, it) }
-                val request = BondsAgeRequest.create(minimumAge, source, purpose, null, qr = true)
+                val request = BondsAgeRequest.create(minimumAge, source, purpose, null, qr = true, maxPackageVersion = engine.maxPackageVersion)
                 val host = if (bluetooth) BLUETOOTH else ANIMATED_QR
                 val waiting = OfflineUi.AgeVerifierWaiting(request, host, relay = true, note = note, details = LanDetails.age(request))
                 val scanned = Channel<ByteArray>(Channel.CONFLATED)
@@ -257,7 +257,8 @@ class BondsAgeVerifierFlow(private val model: WalletModel, private val ui: Mutab
                 model.platform.keepScreenOn(true)
                 withTimeoutOrNull(BondsAgeRequest.LIFETIME + GRACE) {
                     lan.serve(addresses, "/age/" + PlatformCrypto.randomBytes(16).toBase64Url(), BondsLinkTransport.AGE_MAX_PAYLOAD, onListening = { urls ->
-                        request = BondsAgeRequest.create(minimumAge, source, purpose, urls.first(), otherLanUrls = urls.drop(1))
+                        request = BondsAgeRequest.create(minimumAge, source, purpose, urls.first(), otherLanUrls = urls.drop(1),
+                            maxPackageVersion = engine.maxPackageVersion)
                             .also {
                                 details = LanDetails.age(it, LanDetails.listening(urls, interfaces))
                                 ui.value = OfflineUi.AgeVerifierWaiting(it, host, relay = true, note = null, details = details)
@@ -299,7 +300,9 @@ class BondsAgeVerifierFlow(private val model: WalletModel, private val ui: Mutab
         frames = null
     }
 
-    private suspend fun createSession(host: String, minimumAge: Int, source: BondsCredentialSource, purpose: String, relay: Boolean): JsonObject {
+    /** With a local [engine] the host only relays, and the request asks for no newer proof than [engine] checks (`z`). */
+    private suspend fun createSession(host: String, minimumAge: Int, source: BondsCredentialSource, purpose: String, engine: OpenAcAgeVerifier?): JsonObject {
+        val relay = engine != null
         val response = model.http.post("$host/api/zkp/sessions") {
             contentType(ContentType.Application.Json)
             setBody(buildJsonObject {
@@ -307,6 +310,7 @@ class BondsAgeVerifierFlow(private val model: WalletModel, private val ui: Mutab
                 put("minimumAge", minimumAge)
                 put("purpose", purpose)
                 put("mode", if (relay) "relay" else "server")
+                engine?.let { put("z", it.maxPackageVersion) }
             }.toString())
         }
         val body = response.bodyAsText()

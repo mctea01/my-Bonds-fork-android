@@ -238,11 +238,13 @@ class ZkModel(
         if (ZkBackend.OPENAC_SPARTAN2 !in capable.backends) {
             return ZkResult.Failed(nativeProblem.value ?: capable.reasons[ZkBackend.OPENAC_SPARTAN2] ?: tr(Res.string.zk_no_age_engine), false)
         }
-        if (OpenAcProfile.entries.all { missingVerifierAssets(ZkBackend.OPENAC_SPARTAN2, it.group).isNotEmpty() }) {
-            return ZkResult.Failed(tr(Res.string.zk_age_circuit_needed), false)
-        }
+        val installed = OpenAcProfile.entries.filter { missingVerifierAssets(ZkBackend.OPENAC_SPARTAN2, it.group).isEmpty() }
+        if (installed.isEmpty()) return ZkResult.Failed(tr(Res.string.zk_age_circuit_needed), false)
         val engine = environment?.ageVerifier ?: return ZkErrors.unsupported
         return ZkResult.Ok(object : OpenAcAgeVerifier {
+            // With only the Bonds keys, requests must not ask for proofs this device cannot check.
+            override val maxPackageVersion = installed.maxOf { it.packageVersion }
+
             override suspend fun verify(check: OpenAcAgeCheck): ZkResult<Boolean> = withContext(dispatcher) {
                 proving.withLock { withTimeoutOrNull(VERIFY_TIMEOUT) { engine.verify(check) } ?: ZkResult.Failed(TIMED_OUT, true) }
             }

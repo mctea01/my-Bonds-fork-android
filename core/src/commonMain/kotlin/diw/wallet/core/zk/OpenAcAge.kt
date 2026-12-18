@@ -82,4 +82,7 @@ class OpenAcAgeCheck(
 interface OpenAcAgeVerifier {
     /** True when both proofs verify, are linked, and prove [OpenAcAgeCheck]'s statement; false for any other proof. */
     suspend fun verify(check: OpenAcAgeCheck): ZkResult<Boolean>
+
+    /** The newest package version whose verifying keys this verifier has; a request asks for no newer proof. */
+    val maxPackageVersion: Int get() = OpenAcProfile.DEFAULT.packageVersion
 }

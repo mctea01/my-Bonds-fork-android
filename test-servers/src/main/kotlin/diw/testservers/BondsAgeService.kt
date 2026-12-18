@@ -10,6 +10,7 @@ import diw.wallet.core.trust.DidTrust
 import diw.wallet.core.trust.TrustTier
 import diw.wallet.core.util.str
 import diw.wallet.core.zk.OpenAcAgeVerifier
+import diw.wallet.core.zk.OpenAcProfile
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.request.receiveText
@@ -56,11 +57,14 @@ class BondsAgeService(
 
     val serverVerification: Boolean get() = engine != null
 
-    fun create(source: BondsCredentialSource, minimumAge: Int, purpose: String, relay: Boolean): Session {
+    /** [maxPackageVersion] is the relaying wallet's `z`: the newest proof its own verifier checks. */
+    fun create(source: BondsCredentialSource, minimumAge: Int, purpose: String, relay: Boolean,
+               maxPackageVersion: Int = OpenAcProfile.DEFAULT.packageVersion): Session {
         val now = Clock.System.now()
         sessions.values.removeIf { now > it.deadline }
         val id = ByteArray(16).also(random::nextBytes).toBase64Url()
-        val request = BondsAgeRequest.create(minimumAge, source, purpose, "${baseUrl.trimEnd('/')}/api/zkp/response/$id", now)
+        val request = BondsAgeRequest.create(minimumAge, source, purpose, "${baseUrl.trimEnd('/')}/api/zkp/response/$id", now,
+            maxPackageVersion = maxPackageVersion)
         return Session(id, ByteArray(32).also(random::nextBytes).toBase64Url(), request, relay).also { sessions[id] = it }
     }
 
@@ -134,7 +138,11 @@ fun Route.bondsAgeRoutes(service: BondsAgeService) {
         if (!relay && !service.serverVerification) {
             return@post call.respondError(HttpStatusCode.ServiceUnavailable, "unavailable", "This server has no OpenAC verifier; use relay")
         }
-        val s = service.create(source, age, body.str("purpose").orEmpty(), relay)
+        // A relaying wallet names the newest proof it checks; this server checks every profile it has keys for.
+        val newest = OpenAcProfile.DEFAULT.packageVersion
+        val z = body["z"]?.let { (it as? JsonPrimitive)?.takeIf { p -> !p.isString }?.content?.toIntOrNull() } ?: newest
+        if (z !in 1..newest) return@post call.respondError(HttpStatusCode.BadRequest, "invalid_request", "z is 1 to $newest")
+        val s = service.create(source, age, body.str("purpose").orEmpty(), relay, if (relay) z else newest)
         call.respondJson(buildJsonObject {
             put("sessionId", s.id)
             put("token", s.token)

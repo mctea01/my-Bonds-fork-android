@@ -4818,7 +4818,7 @@
     <string name="zkp_needs_circuits">电路：zkPassport 链上注册表最新的版本（本版已核对到 %1$s，读不到或无法使用时改用此版）。电路不需预先下载：回应请求时依证件与请求内容从 zkPassport 取得所需电路，与链上电路注册表核对后保存供下次使用。</string>
     <string name="zkp_legacy_error">安装失败：%1$s</string>
     <string name="zkp_legacy_installed">旧版电路验证组件已安装。请按「重新要求」再请对方出示一次。</string>
-    <string name="zkp_legacy_installing">正在安装旧版电路验证组件（%1$d%%）</string>
+    <string name="zkp_legacy_installing">正在安装旧版电路验证组件（%1$d%）</string>
     <string name="zkp_legacy_install">安装旧版电路验证组件</string>
     <string name="zkp_needs_legacy_unavailable">这份安装档不含，也无法在 App 内安装；GitHub 发布的完整 APK 已内含</string>
     <string name="zkp_needs_legacy_missing">未安装；收到这些版本的证明时无法在本机验证</string>
@@ -5207,7 +5207,7 @@
     <string name="zkp_face_model_missing">FaceNet-512 尚未安装。</string>
     <string name="zkp_face_model_unavailable">这个 App 安装档没有附 FaceNet-512。要使用请改装 GitHub 的完整 APK 或 Google Play 版。</string>
     <string name="zkp_face_model_install">安装 FaceNet-512</string>
-    <string name="zkp_face_model_installing">正在安装 FaceNet-512（%1$d%%）</string>
+    <string name="zkp_face_model_installing">正在安装 FaceNet-512（%1$d%）</string>
     <string name="zkp_face_model_error">安装失败：%1$s</string>
     <string name="zkp_answer_err_facematch_model">zkPassport 设置选用的 FaceNet-512 模型尚未安装。请在该处安装，或改回内置模型。请求方没有收到任何数据。</string>
     <string name="cert_alg_params">算法参数</string>

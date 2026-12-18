@@ -4616,7 +4616,7 @@
     <string name="zkp_face_model_missing">FaceNet-512 is not installed.</string>
     <string name="zkp_face_model_unavailable">FaceNet-512 is not part of this package of the app. Install the full APK from GitHub or the Google Play version to use it.</string>
     <string name="zkp_face_model_install">Install FaceNet-512</string>
-    <string name="zkp_face_model_installing">Installing FaceNet-512 (%1$d%%)</string>
+    <string name="zkp_face_model_installing">Installing FaceNet-512 (%1$d%)</string>
     <string name="zkp_face_model_error">Installation failed: %1$s</string>
     <string name="zkp_route_relay">your server's relay (%1$s)</string>
     <string name="zkp_route_lan">local network</string>
@@ -4830,7 +4830,7 @@
     <string name="zkp_needs_circuits">Circuits: the latest version on zkPassport's on-chain registry (this release was checked up to %1$s and uses it when the latest cannot be read or used). They are not downloaded in advance: when you answer a request, the circuits for that document and request are fetched from zkPassport, checked against the on-chain circuit registry and kept for later.</string>
     <string name="zkp_legacy_error">Installation failed: %1$s</string>
     <string name="zkp_legacy_installed">The verifier for older circuits is installed. Tap \"Ask again\" to have the other person present once more.</string>
-    <string name="zkp_legacy_installing">Installing the verifier for older circuits (%1$d%%)</string>
+    <string name="zkp_legacy_installing">Installing the verifier for older circuits (%1$d%)</string>
     <string name="zkp_legacy_install">Install the verifier for older circuits</string>
     <string name="zkp_needs_legacy_unavailable">not in this package and cannot be installed from the app; the full APK released on GitHub includes it</string>
     <string name="zkp_needs_legacy_missing">not installed; proofs of those versions cannot be verified on this device</string>

@@ -61,12 +61,22 @@ class BondsAgeServiceTest {
         server.stop(100, 500)
     }
 
-    private suspend fun session(source: String, mode: String): JsonObject = DiwJson.parseToJsonElement(
+    private suspend fun session(source: String, mode: String, z: String = ""): JsonObject = DiwJson.parseToJsonElement(
         servers.httpClient.post("$base/api/zkp/sessions") {
             contentType(ContentType.Application.Json)
-            setBody("""{"credentialSource":"$source","minimumAge":20,"purpose":"test","mode":"$mode"}""")
+            setBody("""{"credentialSource":"$source","minimumAge":20,"purpose":"test","mode":"$mode"$z}""")
         }.bodyAsText(),
     ).jsonObject
+
+    /** A relaying wallet's z bounds the request; the server's own checks take the newest profile. */
+    @Test
+    fun relayRequestsAskForTheProofTheWalletChecks() = runBlocking<Unit> {
+        fun version(s: JsonObject) = BondsAgeRequest.parse(s["request"]!!.jsonPrimitive.content, setOf("localhost:$port")).maxPackageVersion
+        assertEquals(1, version(session("selfIssued", "relay", ",\"z\":1")))
+        assertEquals(2, version(session("selfIssued", "relay")))
+        assertEquals(2, version(session("selfIssued", "server", ",\"z\":1")))
+        assertTrue("error" in session("selfIssued", "relay", ",\"z\":3").keys)
+    }
 
     private suspend fun issuerDid() = DidKeys.didKeyJwkJcs(Crypto.createEcPrivateKey(EcCurve.P256).publicKey)
 
