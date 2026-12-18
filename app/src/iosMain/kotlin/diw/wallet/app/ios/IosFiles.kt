@@ -9,11 +9,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import platform.Foundation.NSData
+import platform.Foundation.NSFileHandle
+import platform.Foundation.closeFile
+import platform.Foundation.fileHandleForReadingFromURL
+import platform.Foundation.readDataOfLength
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSURL
 import platform.Foundation.NSUUID
-import platform.Foundation.dataWithContentsOfURL
 import platform.Foundation.writeToURL
 import platform.UIKit.UIActivityViewController
 import platform.UIKit.UIApplication
@@ -74,12 +77,20 @@ internal object IosFiles {
         return withContext(Dispatchers.Default) { urls.map { read(it) } }
     }
 
-    /** A file the picker copied or another app handed over; security scoped URLs are opened for the read. */
+    /**
+     * A file the picker copied or another app handed over; security scoped URLs are opened for the read. At most one
+     * byte past the limit is read, so an oversized file is refused without being loaded whole.
+     */
     fun read(url: NSURL): PickedFile {
         val scoped = url.startAccessingSecurityScopedResource()
         try {
             val name = url.lastPathComponent ?: "file"
-            val data = NSData.dataWithContentsOfURL(url) ?: throw IllegalStateException(name)
+            val handle = NSFileHandle.fileHandleForReadingFromURL(url, null) ?: throw IllegalStateException(name)
+            val data = try {
+                handle.readDataOfLength((MAX_FILE_BYTES + 1).toULong())
+            } finally {
+                handle.closeFile()
+            }
             if (data.length.toLong() > MAX_FILE_BYTES) throw IllegalStateException(tr(Res.string.dp_file_over_64mb, name))
             return PickedFile(name, data.toByteArray())
         } finally {

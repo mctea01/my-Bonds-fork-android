@@ -163,10 +163,10 @@ class IosPlatform : PlatformServices {
 
     private var savedBrightness: Double? = null
 
-    override fun keepScreenOn(on: Boolean) {
-        val app = UIApplication.sharedApplication
+    /** Runs on the main thread (UIKit), where [savedBrightness] is also read and written. */
+    override fun keepScreenOn(on: Boolean) = onMain {
         val screen = UIScreen.mainScreen
-        app.idleTimerDisabled = on
+        UIApplication.sharedApplication.idleTimerDisabled = on
         if (on) {
             if (savedBrightness == null) savedBrightness = screen.brightness
             screen.brightness = 1.0
