@@ -26,7 +26,14 @@ import kotlin.time.Instant
 class ZkPdfContext(val profiles: (String) -> ZkPdfProfile?, val engine: suspend () -> ZkPdfEngine?)
 
 /** One piece of evidence of a derived credential, as the verifier sees it. */
-data class EvidenceResult(val type: String, val title: String, val check: Check, val detail: String)
+data class EvidenceResult(
+    val type: String,
+    val title: String,
+    val check: Check,
+    val detail: String,
+    /** The zero-knowledge proofs behind this entry, for a verifier that checks them again on its own. */
+    val proofs: List<diw.wallet.core.zk.ZkBrowserProof> = emptyList(),
+)
 
 /**
  * Verifier side of [DerivedCredentials]: checks each evidence entry of a derived credential. The time stamp is
@@ -83,7 +90,8 @@ object DerivedEvidence {
         if (zk == null || trust == null) return listOf(EvidenceResult(ZkPdfEvidence.TYPE, title, Check.NOT_CHECKED, "此處無法查驗零知識證明"))
         val v = ZkPdfVerifier.verify(evidence, disclosed, jwk, zk.profiles, zk.engine(), trust, now)
         return buildList {
-            add(EvidenceResult(ZkPdfEvidence.TYPE, title, v.check, v.summary + (v.profile?.let { "（版型 ${it.id}）" } ?: "")))
+            add(EvidenceResult(ZkPdfEvidence.TYPE, title, v.check, v.summary + (v.profile?.let { "（版型 ${it.id}）" } ?: ""),
+                ZkPdfVerifier.browserProofs(evidence)))
             v.fields.forEach { add(EvidenceResult(ZkPdfEvidence.TYPE, "zkPDF 欄位：${it.label}", it.check, it.detail)) }
             if (v.check != Check.FAIL && v.check != Check.NOT_CHECKED) {
                 v.predicates.forEach { add(EvidenceResult(ZkPdfEvidence.TYPE, "zkPDF 條件", Check.PASS, "已證明${it.text}，不揭露實際日期")) }

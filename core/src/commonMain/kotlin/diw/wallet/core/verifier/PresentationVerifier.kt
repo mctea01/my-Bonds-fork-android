@@ -108,6 +108,8 @@ data class CredentialVerification(
     val zkProof: Boolean = false,
     /** What the status check found; null when the issuer was not anchored and no status was asked. */
     val status: StatusFinding? = null,
+    /** The zero-knowledge proofs behind [evidence] (zkPDF segments), for a verifier that checks them again itself. */
+    val browserProofs: List<diw.wallet.core.zk.ZkBrowserProof> = emptyList(),
 ) {
     val passed: Boolean
         get() = checks.all { it.status == CheckStatus.PASS } && issuerTrust.environment != null &&
@@ -474,7 +476,8 @@ class PresentationVerifier(
         else Check("issuer trust", CheckStatus.FAIL, "DID issuer not anchored")
         // This path does not read status lists: a credential that names one is reported as not checked.
         val status = if (processed["status"] == null) StatusFinding.NO_STATUS else StatusFinding.NOT_CHECKED
-        return CredentialVerification(id, "dc+sd-jwt", vct, claims, checks, trust, evidence, derived = derived, zkProof = zkProof, status = status)
+        return CredentialVerification(id, "dc+sd-jwt", vct, claims, checks, trust, evidence, derived = derived, zkProof = zkProof, status = status,
+            browserProofs = results.flatMap { it.proofs })
     }
 
     /** The JSON-LD credential or presentation in [entry] (a DCQL array of one, or the object itself); null otherwise. */

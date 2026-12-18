@@ -7,6 +7,8 @@ import diw.wallet.core.document.DocumentTrustSource
 import diw.wallet.core.document.DocumentVerdict
 import diw.wallet.core.document.SignatureInfo
 import diw.wallet.core.document.pdf.PdfException
+import diw.wallet.core.zk.ZkBrowserProof
+import diw.wallet.core.zk.ZkPdfAssets
 import diw.wallet.core.zk.ZkPdfEngine
 import diw.wallet.core.zk.ZkResult
 import kotlinx.serialization.json.JsonElement
@@ -185,6 +187,21 @@ object ZkPdfVerifier {
         // A test template (test environment only) was never reviewed against a real document; the summary says so.
         return ZkPdfVerification(check, (if (profile.test) ct("core_zkv_test_template") else "") + summary + pagesNote,
             profile, signature, fields, predicateResults, hidden)
+    }
+
+    /**
+     * Every segment proof of [evidenceJson] with the asset of its verification key, for a verifier that checks the
+     * proofs again elsewhere ([ZkBrowserProof]); empty when the bundle cannot be read. Whether each segment's public
+     * inputs belong to the statement is what [verify] decides (V8), not this list.
+     */
+    fun browserProofs(evidenceJson: JsonObject): List<ZkBrowserProof> {
+        val evidence = try { ZkPdfEvidence.parse(evidenceJson) } catch (_: IllegalArgumentException) { return emptyList() }
+        return evidence.parts.flatMap { part ->
+            part.segments.map { s ->
+                val vkId = runCatching { ZkPdfAssets.vk(evidence.composition, s.kind) }.getOrNull() ?: return emptyList()
+                ZkBrowserProof(ZkBrowserProof.BB6, ct("core_zkv_browser_segment", part.page + 1, s.kind, s.index), vkId, null, s.proof, s.publicInputs)
+            }
+        }
     }
 
     /** Text of a field source (v2 records back to back) with the page fonts, or null when a record cannot be read. */
