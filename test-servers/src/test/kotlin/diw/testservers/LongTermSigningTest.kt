@@ -27,6 +27,15 @@ import diw.wallet.core.trust.TrustRole
 import kotlinx.coroutines.runBlocking
 import kotlinx.io.bytestring.ByteString
 import org.bouncycastle.asn1.ASN1ObjectIdentifier
+import org.bouncycastle.asn1.ASN1Encoding
+import org.bouncycastle.asn1.ASN1Primitive
+import org.bouncycastle.asn1.pkcs.PKCSObjectIdentifiers
+import org.bouncycastle.cert.ocsp.CertificateID
+import org.bouncycastle.cert.ocsp.OCSPReqBuilder
+import org.bouncycastle.cms.jcajce.JcaSimpleSignerInfoVerifierBuilder
+import org.bouncycastle.tsp.TimeStampToken
+import java.security.MessageDigest
+import kotlin.test.assertContentEquals
 import org.bouncycastle.asn1.oiw.OIWObjectIdentifiers
 import org.bouncycastle.asn1.x500.X500Name
 import org.bouncycastle.asn1.x509.AccessDescription
@@ -125,9 +134,11 @@ class LongTermSigningTest {
     }
 
     private val requests = ArrayList<String>()
+    private val ocspRequests = ArrayList<ByteArray>()
 
     private val fetch = HttpFetch { url, body, _ ->
         requests.add(url)
+        if (url == OCSP && body != null) ocspRequests.add(body)
         when {
             url == OCSP && body != null -> {
                 val req = OCSPReq(body)
@@ -325,6 +336,56 @@ class LongTermSigningTest {
         assertEquals(3, r2.signatures.size)
         assertTrue(r2.signatures.all { it.verdict == DocumentVerdict.VALID }, r2.signatures.map { it.problems }.toString())
         assertTrue(runCatching { DocumentSigning.extendPdf(pdf(), fetch, timestamper) }.isFailure, "nothing to extend")
+    }
+
+    /**
+     * The common CMS code against Bouncy Castle: every level is DER as Bouncy Castle re-encodes it, its signer and
+     * time stamps verify with Bouncy Castle, B-LT is a version 5 SignedData, the archive time stamp carries its hash
+     * index, and the OCSP request is byte for byte the one OCSPReqBuilder makes.
+     */
+    @Test
+    fun commonCmsMatchesBouncyCastle() = runBlocking<Unit> {
+        val content = "共用程式碼簽章".toByteArray()
+        val outputs = listOf(
+            DocumentSigning.signCades(content, signer(), true, null),
+            DocumentSigning.signCades(content, signer(), false, timestamper),
+            DocumentSigning.signCades(content, signer(), true, timestamper, fetch),
+            DocumentSigning.signCades(content, signer(), true, timestamper, fetch, archive = true),
+        )
+        val verifier = { cert: X509CertificateHolder -> JcaSimpleSignerInfoVerifierBuilder().setProvider(bc).build(cert) }
+        for ((i, p7s) in outputs.withIndex()) {
+            assertContentEquals(ASN1Primitive.fromByteArray(p7s).getEncoded(ASN1Encoding.DER), p7s, "DER at level $i")
+            val sd = if (i == 1) CMSSignedData(p7s) else CMSSignedData(CMSProcessableByteArray(content), p7s)
+            if (i == 1) assertContentEquals(content, sd.signedContent.content as ByteArray)
+            val si = sd.signerInfos.signers.single()
+            @Suppress("UNCHECKED_CAST")
+            val cert = (sd.certificates.getMatches(null) as Collection<X509CertificateHolder>).single { si.sid.match(it) }
+            assertEquals(signerCert, cert)
+            assertTrue(si.verify(verifier(cert)), "signer at level $i")
+            val tsAttr = si.unsignedAttributes?.get(PKCSObjectIdentifiers.id_aa_signatureTimeStampToken)
+            assertEquals(i > 0, tsAttr != null)
+            tsAttr?.let { a ->
+                val tst = TimeStampToken(org.bouncycastle.asn1.cms.ContentInfo.getInstance(a.attrValues.getObjectAt(0)))
+                tst.validate(verifier(X509CertificateHolder(tsaCert.encoded)))
+                assertContentEquals(MessageDigest.getInstance("SHA-256").digest(si.signature), tst.timeStampInfo.messageImprintDigest)
+            }
+        }
+        val lt = org.bouncycastle.asn1.cms.SignedData.getInstance(org.bouncycastle.asn1.cms.ContentInfo.getInstance(outputs[2]).content)
+        assertEquals(5, lt.version.intValueExact())
+        assertEquals(1, org.bouncycastle.asn1.cms.SignedData.getInstance(org.bouncycastle.asn1.cms.ContentInfo.getInstance(outputs[0]).content).version.intValueExact())
+        val archive = CMSSignedData(CMSProcessableByteArray(content), outputs[3]).signerInfos.signers.single()
+            .unsignedAttributes.get(ASN1ObjectIdentifier("0.4.0.1733.2.4"))
+        val ats = TimeStampToken(org.bouncycastle.asn1.cms.ContentInfo.getInstance(archive.attrValues.getObjectAt(0)))
+        ats.validate(verifier(X509CertificateHolder(tsaCert.encoded)))
+        assertTrue(ats.unsignedAttributes.get(ASN1ObjectIdentifier("0.4.0.19122.1.5")) != null, "hash index in the token")
+        val expected = OCSPReqBuilder().addRequest(
+            CertificateID(JcaDigestCalculatorProviderBuilder().build().get(CertificateID.HASH_SHA1), root, signerCert.serialNumber),
+        ).build().encoded
+        assertTrue(ocspRequests.isNotEmpty() && ocspRequests.all { it.contentEquals(expected) })
+        // A CMS made elsewhere is checked the same way: the right one passes, another certificate or content fails.
+        DocumentSigning.verifyDetached(outputs[0], content, signerCert.encoded)
+        assertTrue(runCatching { DocumentSigning.verifyDetached(outputs[0], content + 0, signerCert.encoded) }.isFailure)
+        assertTrue(runCatching { DocumentSigning.verifyDetached(outputs[0], content, revokedCert.encoded) }.isFailure)
     }
 
     @Test
