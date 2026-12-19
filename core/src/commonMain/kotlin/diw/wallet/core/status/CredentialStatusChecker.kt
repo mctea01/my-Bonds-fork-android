@@ -1,5 +1,6 @@
 package diw.wallet.core.status
 
+import diw.wallet.core.i18n.ct
 import diw.wallet.core.env.TrustEnvironment
 import diw.wallet.core.trust.DidTrust
 import diw.wallet.core.trust.TrustRegistry
@@ -185,7 +186,7 @@ class CredentialStatusChecker(
             return result(RevocationCheckState.UNKNOWN, false, null, e.message, uri = status.uri, mechanism = IDENTIFIER_LIST)
         }
         val state = if (cached.list.contains(status.id)) RevocationCheckState.INVALID else RevocationCheckState.VALID
-        return result(state, true, cached.env, "ISO/IEC 18013-5 Identifier List（${cached.anchorName ?: "signed"}）", uri = status.uri, mechanism = IDENTIFIER_LIST)
+        return result(state, true, cached.env, ct("core_status_identifier_list", cached.anchorName ?: "signed"), uri = status.uri, mechanism = IDENTIFIER_LIST)
     }
 
     private suspend fun fetchIdentifiers(status: RevocationStatus.IdentifierList, issuerChain: List<X509Cert>?): CachedIdentifiers {

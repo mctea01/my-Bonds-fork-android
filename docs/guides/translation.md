@@ -1,6 +1,6 @@
 # 新增與維護介面翻譯
 
-性質：現行。2026-11-26 建立。說明怎麼手動加入一種新語言、怎麼維護簡體中文，之後改用 Weblate 或其他翻譯平台時要怎麼設定，以及 Google Play 商店資訊的翻譯（第 5 節）。字串的程式規則（`stringResource`、`tr`、`ct`）見 [i18n.md](../design/i18n.md)。
+性質：現行。2026-11-26 建立，2026-12-19 加入日文與韓文（第 6 節）。說明怎麼手動加入一種新語言、怎麼維護簡體中文，之後改用 Weblate 或其他翻譯平台時要怎麼設定，以及 Google Play 商店資訊的翻譯（第 5 節）。字串的程式規則（`stringResource`、`tr`、`ct`）見 [i18n.md](../design/i18n.md)。
 
 ## 1. 翻譯檔在哪裡
 
@@ -9,6 +9,7 @@
 | `app/src/commonMain/composeResources/values/strings.xml` | 英文，預設檔，也是所有翻譯的來源（鍵的清單以它為準） |
 | `app/src/commonMain/composeResources/values-zh/strings.xml` | 繁體中文（`zh-TW`），與英文同時維護 |
 | `app/src/commonMain/composeResources/values-zh-rCN/strings.xml` | 簡體中文（`zh-CN`），由繁體中文轉換後校訂，見第 3 節 |
+| `app/src/commonMain/composeResources/values-ja/strings.xml`、`values-ko/strings.xml` | 日文、韓文，機器翻譯，見第 6 節 |
 | `app/src/commonMain/composeResources/values-<語言>/strings.xml` | 其他語言，可以只翻一部分 |
 | `app/src/androidMain/res/values-<語言>/strings.xml` | Android 系統顯示的少數字串（NFC 服務名稱、zkPassport 舊版電路元件名稱），可省略 |
 
@@ -24,28 +25,28 @@
 
 ## 2. 手動加入一種語言
 
-以日文為例（在 repo 根目錄執行，Windows 先 `chcp 65001`）：
+以法文為例（在 repo 根目錄執行，Windows 先 `chcp 65001`）：
 
 1. 建立翻譯檔：
 
    ```
-   python3 tools/i18n/i18n.py new ja 日本語
+   python3 tools/i18n/i18n.py new fr Français
    ```
 
-   會寫出 `values-ja/strings.xml`，只含 `language_tag`（`ja`）與 `language_self`（語言自稱，顯示在語言選單）。地區或文字變體照第 1 節的資料夾寫法，例如 `new pt-rBR "Português (Brasil)"`。
+   會寫出 `values-fr/strings.xml`，只含 `language_tag`（`fr`）與 `language_self`（語言自稱，顯示在語言選單）。地區或文字變體照第 1 節的資料夾寫法，例如 `new pt-rBR "Português (Brasil)"`。
 
 2. 匯出待翻譯清單：
 
    ```
-   python3 tools/i18n/i18n.py missing ja ja.tsv
+   python3 tools/i18n/i18n.py missing fr fr.tsv
    ```
 
-   `ja.tsv` 是 UTF-8 的 Tab 分隔檔，欄位為鍵、英文、繁體中文（參考用）、譯文（空白）。把譯文填在第 4 欄；換行寫成 `\n`。可以用試算表編輯，存檔時選 UTF-8 的 Tab 分隔文字。不需要的列留空即可。
+   `fr.tsv` 是 UTF-8 的 Tab 分隔檔，欄位為鍵、英文、繁體中文（參考用）、譯文（空白）。把譯文填在第 4 欄；換行寫成 `\n`。可以用試算表編輯，存檔時選 UTF-8 的 Tab 分隔文字。不需要的列留空即可。
 
 3. 匯入譯文：
 
    ```
-   python3 tools/i18n/i18n.py import ja ja.tsv
+   python3 tools/i18n/i18n.py import fr fr.tsv
    ```
 
    鍵不存在或佔位符不符時會停下並指出第幾行。可以重複第 2、3 步：`missing` 只列出還沒翻的字串。
@@ -59,13 +60,13 @@
 
    `status` 列出每個翻譯檔的語言、已翻譯數量與錯誤（有錯誤時結束碼為 1）。
 
-5. （可選）Android 系統字串：複製 `app/src/androidMain/res/values/strings.xml` 到 `values-ja/`，刪掉 `app_name` 並翻譯其餘各行。
+5. （可選）Android 系統字串：複製 `app/src/androidMain/res/values/strings.xml` 到 `values-fr/`，刪掉 `app_name` 並翻譯其餘各行。
 
 完成後不必改程式：建置時 `generateAppLanguages` 讀取所有翻譯檔，語言自動出現在「設定 > 外觀與語言」與首次啟動的語言選單，Android 13 以上的系統「App 語言」清單（`locales_config.xml`）也會列出。
 
 ### 法律文件
 
-法律文件本文只有繁體中文原文（`LegalTextsZh`）與英文譯本（`LegalTextsEn`）。新語言以字串 `legal_language` 選擇顯示哪一份：不填時沿用英文檔的 `en`（英文譯本），填 `zh` 時顯示繁體中文原文（簡體中文就是如此，並以 `legal_translation_note` 說明）。要提供該語言自己的法律譯本，需要在程式加入新的本文與網頁版（`docs/legal/`），並讓 `LegalDocumentsTest` 檢查節數一致，屬於開發工作而不是翻譯工作。
+法律文件本文只有繁體中文原文（`LegalTextsZh`）與英文譯本（`LegalTextsEn`）。新語言以字串 `legal_language` 選擇顯示哪一份：不填時沿用英文檔的 `en`（英文譯本），填 `zh` 時顯示繁體中文原文（簡體中文就是如此）。`legal_translation_note` 顯示在法律文件上方，說明顯示的是哪一份、以哪一份為準；日文與韓文填 `en`，說明文字寫「以英文譯本顯示，以中文原文為準」。注意 `legal_language` 的值是程式讀的語言代碼，不是要翻譯的文字。要提供該語言自己的法律譯本，需要在程式加入新的本文與網頁版（`docs/legal/`），並讓 `LegalDocumentsTest` 檢查節數一致，屬於開發工作而不是翻譯工作。
 
 ### 跟隨系統時用哪個語言
 
@@ -112,7 +113,7 @@ zh:zh_Hant,zh-rCN:zh_Hans
 
 ### Weblate 產生的檔案
 
-- `language_tag` 與 `language_self` 標了 `translatable="false"`，Weblate 建立的語言檔可能沒有這兩個字串。沒有時建置改由資料夾名稱推得語言（`values-ja` 是 `ja`），語言選單顯示 Java 提供的語言自稱（`ja` 是「日本語」）；要換顯示名稱，在該檔手動加上 `language_self`。
+- `language_tag` 與 `language_self` 標了 `translatable="false"`，Weblate 建立的語言檔可能沒有這兩個字串。沒有時建置改由資料夾名稱推得語言（`values-fr` 是 `fr`），語言選單顯示 Java 提供的語言自稱（`fr` 是「français」）；要換顯示名稱，在該檔手動加上 `language_self`。
 - Weblate 推送時建議推到分支並開 PR（或用 Weblate 的 GitHub 拉取請求推送方式），讓 CI 的 `LocalizationTest` 檢查鍵與佔位符；不要直接推 `main`。
 - 鍵的新增、改名與刪除仍在程式 PR 完成（英文檔是基礎檔）；Weblate 只改各語言的譯文。PR 合併後 Weblate 會依基礎檔更新待翻譯清單。
 - 若簡體中文也交給 Weblate 維護，可以繼續用 `hans` 補缺：它不覆蓋已有的譯文。
@@ -129,3 +130,11 @@ Crowdin、Transifex、Lokalise、POEditor 等平台也支援 Android XML，來�
 - 簡體中文：`python3 tools/i18n/i18n.py play-hans` 從繁體中文補上缺的檔案，`play-hans 檔名` 重新轉換指定的檔案。
 - 檢查：`python3 -I tools/play-store.py check`，CI 的 `LocalizationTest` 也會檢查。
 - Weblate：另建一個元件，檔案格式選「App store metadata files」，檔案遮罩 `distribution/play/listing/*`，單語基礎語言檔 `distribution/play/listing/zh-TW`（來源語言為繁體中文；也可以改以 `en-US` 為基礎），語言代碼樣式選 BCP 樣式（`zh-TW`）。每個檔案是一個翻譯單位，佔位符要保留。
+
+## 6. 日文與韓文（2026-12-19）
+
+- `values-ja`、`values-ko` 由英文以 AI 機器翻譯，繁體中文原文作為語意參考，尚未經母語者校對；改善譯文直接修改這兩個檔案或接上 Weblate（第 4 節），不需要改程式。
+- 術語依 [i18n.md](../design/i18n.md) 第 3 節的術語表（credential 譯「クレデンシャル」與「자격 증명」，X.509 憑證譯「証明書」與「인증서」等），規格原文、產品與機關名稱照原文。
+- 新增字串時日文與韓文不會自動補上，缺的鍵顯示英文。發佈前以 `python3 tools/i18n/i18n.py missing ja ja.tsv`（韓文同理）匯出缺的字串，翻譯後 `import` 匯入；`status` 會列出每個語言還缺多少。
+- Android 系統字串在 `app/src/androidMain/res/values-ja`、`values-ko`。
+- Google Play 商店資訊（第 5 節）沒有日文與韓文，需要時另外建立 `ja-JP`、`ko-KR`。
