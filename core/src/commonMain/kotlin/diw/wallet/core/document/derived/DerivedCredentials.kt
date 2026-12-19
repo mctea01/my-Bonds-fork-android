@@ -68,12 +68,12 @@ object DerivedCredentials {
     const val SELF_ASSERTED_PREFIX = "holderStated:"
 
     /** Readable labels for the claim names above. */
-    val claimLabels = mapOf(
-        CLAIM_TITLE to "文件標題",
-        CLAIM_FILE_NAME to "檔名",
-        CLAIM_SIGNER to "文件簽署者",
-        CLAIM_SIGNED_AT to "文件簽署時間",
-        CLAIM_SOURCE to "文件來源",
+    val claimLabels: Map<String, String> get() = mapOf(
+        CLAIM_TITLE to ct("core_dc_title"),
+        CLAIM_FILE_NAME to ct("core_dc_file_name"),
+        CLAIM_SIGNER to ct("core_dc_signer"),
+        CLAIM_SIGNED_AT to ct("core_dc_signed_at"),
+        CLAIM_SOURCE to ct("core_dc_source"),
     )
 
     /**

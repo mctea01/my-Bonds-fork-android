@@ -1,5 +1,6 @@
 package diw.wallet.core.document.derived
 
+import diw.wallet.core.i18n.ct
 import diw.wallet.core.document.Check
 import diw.wallet.core.document.DocumentFormat
 import diw.wallet.core.document.DocumentInspector
@@ -80,16 +81,16 @@ object TravelDocumentFields {
 
     /** The claims of the zone, every given name kept. */
     fun claims(mrz: Mrz, currentYear: Int): List<DerivedClaim> = buildList {
-        add(DerivedClaim(DOCUMENT_CODE, mrz.documentCode, "證件種類"))
-        add(DerivedClaim(ISSUING_STATE, mrz.issuingState, "發證國"))
-        mrz.primaryIdentifier.takeIf { it.isNotBlank() }?.let { add(DerivedClaim(SURNAME, it, "姓")) }
-        mrz.secondaryIdentifier.takeIf { it.isNotBlank() }?.let { add(DerivedClaim(GIVEN_NAMES, it, "名")) }
-        add(DerivedClaim(DOCUMENT_NUMBER, mrz.documentNumber, "證件號碼"))
+        add(DerivedClaim(DOCUMENT_CODE, mrz.documentCode, ct("core_mrtd_document_code")))
+        add(DerivedClaim(ISSUING_STATE, mrz.issuingState, ct("core_mrtd_issuing_state")))
+        mrz.primaryIdentifier.takeIf { it.isNotBlank() }?.let { add(DerivedClaim(SURNAME, it, ct("core_mrtd_surname"))) }
+        mrz.secondaryIdentifier.takeIf { it.isNotBlank() }?.let { add(DerivedClaim(GIVEN_NAMES, it, ct("core_mrtd_given_names"))) }
+        add(DerivedClaim(DOCUMENT_NUMBER, mrz.documentNumber, ct("core_mrtd_document_number")))
         // Permit cards of mainland China state no nationality.
-        mrz.nationality.takeIf { it.isNotBlank() }?.let { add(DerivedClaim(NATIONALITY, it, "國籍")) }
-        add(DerivedClaim(BIRTH_DATE, date(mrz.birthDate, false, currentYear), "出生日期"))
-        mrz.sex.takeIf { it.isNotBlank() }?.let { add(DerivedClaim(SEX, it, "性別")) }
-        add(DerivedClaim(EXPIRY_DATE, date(mrz.expiryDate, true, currentYear), "效期截止日"))
+        mrz.nationality.takeIf { it.isNotBlank() }?.let { add(DerivedClaim(NATIONALITY, it, ct("core_mrtd_nationality"))) }
+        add(DerivedClaim(BIRTH_DATE, date(mrz.birthDate, false, currentYear), ct("core_mrtd_birth_date")))
+        mrz.sex.takeIf { it.isNotBlank() }?.let { add(DerivedClaim(SEX, it, ct("core_mrtd_sex"))) }
+        add(DerivedClaim(EXPIRY_DATE, date(mrz.expiryDate, true, currentYear), ct("core_mrtd_expiry")))
     }
 
     /**
@@ -101,10 +102,10 @@ object TravelDocumentFields {
         val mrz = Lds.dg1(dg1) ?: return emptyList()
         val dg2 = dump.file(LdsFile.DG2)
         return claims(mrz, currentYear) + listOfNotNull(
-            dg2?.let { picture(it) }?.let { DerivedClaim(PICTURE, it, "相片") },
-            DerivedClaim(CLAIM_DG1, Base64.encode(dg1), "DG1 原文（供查驗方重做被動驗證）"),
-            dg2?.takeIf { picture(it) != null }?.let { DerivedClaim(CLAIM_DG2, Base64.encode(it), "DG2 原文（供查驗方核對相片）") },
-            dump.file(LdsFile.SOD)?.let { DerivedClaim(CLAIM_SOD, Base64.encode(it), "安全物件 SOD 原文（供查驗方重做被動驗證）") },
+            dg2?.let { picture(it) }?.let { DerivedClaim(PICTURE, it, ct("core_mrtd_photo")) },
+            DerivedClaim(CLAIM_DG1, Base64.encode(dg1), ct("core_mrtd_dg1_for_verifier")),
+            dg2?.takeIf { picture(it) != null }?.let { DerivedClaim(CLAIM_DG2, Base64.encode(it), ct("core_mrtd_dg2_for_verifier")) },
+            dump.file(LdsFile.SOD)?.let { DerivedClaim(CLAIM_SOD, Base64.encode(it), ct("core_mrtd_sod_for_verifier")) },
         )
     }
 
@@ -139,33 +140,33 @@ object TravelDocumentFields {
      * disclosed photo is checked only with DG2 (whose hash the security object then covers): it must be DG2's image.
      */
     suspend fun verify(e: JsonObject, disclosed: Map<String, JsonElement>, trust: DocumentTrustSource?, own: Boolean, now: Instant = Clock.System.now()): List<EvidenceResult> {
-        val title = "電子護照被動驗證"
+        val title = ct("core_mrtd_pa_title")
         val statement = statement(e, own)
         val dg1 = text(disclosed[CLAIM_DG1])?.let { runCatching { Base64.decode(it) }.getOrNull() }
         val sod = text(disclosed[CLAIM_SOD])?.let { runCatching { Base64.decode(it) }.getOrNull() }
         val dg2 = text(disclosed[CLAIM_DG2])?.let { runCatching { Base64.decode(it) }.getOrNull() }
         val photo = text(disclosed[PICTURE])
         if (dg1 == null || sod == null) {
-            return listOf(EvidenceResult(EVIDENCE, title, Check.NOT_CHECKED, statement + if (own) "" else "。未附 DG1 與 SOD，查驗方無法重新驗證。"))
+            return listOf(EvidenceResult(EVIDENCE, title, Check.NOT_CHECKED, statement + if (own) "" else ct("core_mrtd_no_files_presented")))
         }
         if (e.str("dg1Sha256") != hex(PlatformCrypto.sha256(dg1)) || e.str("sodSha256") != hex(PlatformCrypto.sha256(sod)) ||
             (dg2 != null && e.str("dg2Sha256") != hex(PlatformCrypto.sha256(dg2)))) {
-            return listOf(EvidenceResult(EVIDENCE, title, Check.FAIL, "附上的 DG1、DG2 或 SOD 不是產生憑證時檢查的檔案"))
+            return listOf(EvidenceResult(EVIDENCE, title, Check.FAIL, ct("core_mrtd_files_changed")))
         }
-        if (trust == null) return listOf(EvidenceResult(EVIDENCE, title, Check.NOT_CHECKED, "$statement。此處無法重做被動驗證。"))
+        if (trust == null) return listOf(EvidenceResult(EVIDENCE, title, Check.NOT_CHECKED, ct("core_mrtd_pa_not_here", statement)))
         val result = passiveAuthentication(title, dg1, sod, dg2, trust, now)
         if (result.check == Check.FAIL) return listOf(result)
-        val mrz = Lds.dg1(dg1) ?: return listOf(EvidenceResult(EVIDENCE, title, Check.FAIL, "DG1 無法解讀"))
+        val mrz = Lds.dg1(dg1) ?: return listOf(EvidenceResult(EVIDENCE, title, Check.FAIL, ct("core_mrtd_dg1_unreadable")))
         val year = now.toString().take(4).toInt()
         val expected = claims(mrz, year).associate { it.name to it.value }
         val differing = expected.filter { (name, value) -> text(disclosed[name])?.let { it != value } == true }.keys
-        val fields = if (differing.isEmpty()) EvidenceResult(EVIDENCE, "電子護照欄位", Check.PASS, "出示的機讀區欄位與 DG1 相符")
-        else EvidenceResult(EVIDENCE, "電子護照欄位", Check.FAIL, "出示的欄位與 DG1 不符：" + differing.joinToString("、"))
+        val fields = if (differing.isEmpty()) EvidenceResult(EVIDENCE, ct("core_mrtd_fields_title"), Check.PASS, ct("core_mrtd_fields_match"))
+        else EvidenceResult(EVIDENCE, ct("core_mrtd_fields_title"), Check.FAIL, ct("core_mrtd_fields_differ") + differing.joinToString(ct("core_sep_list")))
         val picture = when {
             photo == null -> null
-            dg2 == null -> EvidenceResult(EVIDENCE, "電子護照相片", Check.NOT_CHECKED, "未附 DG2，相片只有出示者錢包的聲明")
-            picture(dg2) == photo -> EvidenceResult(EVIDENCE, "電子護照相片", Check.PASS, "出示的相片就是晶片 DG2 的相片")
-            else -> EvidenceResult(EVIDENCE, "電子護照相片", Check.FAIL, "出示的相片與晶片 DG2 的相片不同")
+            dg2 == null -> EvidenceResult(EVIDENCE, ct("core_mrtd_photo_title"), Check.NOT_CHECKED, ct("core_mrtd_photo_no_dg2"))
+            picture(dg2) == photo -> EvidenceResult(EVIDENCE, ct("core_mrtd_photo_title"), Check.PASS, ct("core_mrtd_photo_match"))
+            else -> EvidenceResult(EVIDENCE, ct("core_mrtd_photo_title"), Check.FAIL, ct("core_mrtd_photo_differs"))
         }
         // The state's signature covers the shown values only when every one of them was compared with the chip files:
         // each person claim must be a text equal to what DG1 says (DG1 may lack some, such as a nationality), and a
@@ -193,37 +194,37 @@ object TravelDocumentFields {
         val signature = report.signatures.firstOrNull()
         return when {
             report.format != DocumentFormat.EMRTD || check == null || signature == null ->
-                EvidenceResult(EVIDENCE, title, Check.FAIL, "DG1 與 SOD 無法解讀")
+                EvidenceResult(EVIDENCE, title, Check.FAIL, ct("core_mrtd_files_unreadable"))
             1 !in check.matched || (dg2 != null && 2 !in check.matched) || signature.integrity != Check.PASS ->
-                EvidenceResult(EVIDENCE, title, Check.FAIL, "SOD 的簽章或資料群組雜湊不符")
+                EvidenceResult(EVIDENCE, title, Check.FAIL, ct("core_mrtd_sod_mismatch"))
             report.verdict == DocumentVerdict.VALID ->
-                EvidenceResult(EVIDENCE, title, Check.PASS, "已重做被動驗證：SOD 由 ${check.signerCountry ?: "發證國"} 的文件簽發者簽署並連到信任的 CSCA" + (signature.trust?.let { "（${it.tier}）" } ?: ""),
+                EvidenceResult(EVIDENCE, title, Check.PASS, ct("core_mrtd_pa_repeated", check.signerCountry ?: ct("core_mrtd_issuing_state")) + (signature.trust?.let { ct("core_parenthesized", it.tier) } ?: ""),
                     authority = true)
             else ->
-                EvidenceResult(EVIDENCE, title, Check.WARN, "已重做被動驗證：SOD 簽章與資料群組雜湊正確，但文件簽發者沒有連到本處信任的 CSCA")
+                EvidenceResult(EVIDENCE, title, Check.WARN, ct("core_mrtd_pa_repeated_untrusted"))
         }
     }
 
     private fun statement(e: JsonObject, own: Boolean): String {
         val verdict = when (e.str("verdict")) {
-            "VALID" -> "被動驗證通過"
-            "PARTIAL" -> "被動驗證部分通過"
-            "INVALID" -> "被動驗證失敗"
-            else -> "沒有被動驗證結果"
+            "VALID" -> ct("core_mrtd_pa_passed")
+            "PARTIAL" -> ct("core_mrtd_pa_partial")
+            "INVALID" -> ct("core_mrtd_pa_failed")
+            else -> ct("core_mrtd_pa_none")
         }
-        val tier = e.str("trustTier")?.let { "，CSCA 信任等級 $it" } ?: ""
+        val tier = e.str("trustTier")?.let { ct("core_mrtd_csca_tier", it) } ?: ""
         val chip = buildList {
-            if (e.str("chipAuthentication") == ChipCheck.PASS.name) add("晶片驗證")
-            if (e.str("activeAuthentication") == ChipCheck.PASS.name) add("主動驗證")
-        }.takeIf { it.isNotEmpty() }?.joinToString("與", prefix = "，", postfix = "通過（防複製）") ?: ""
-        val at = e.str("readAt")?.take(10) ?: "未知日期"
-        return (if (own) "讀取晶片時（$at）" else "出示者的錢包讀取晶片時（$at）") + verdict + tier + chip
+            if (e.str("chipAuthentication") == ChipCheck.PASS.name) add(ct("core_mrtd_chip_auth"))
+            if (e.str("activeAuthentication") == ChipCheck.PASS.name) add(ct("core_mrtd_active_auth"))
+        }.takeIf { it.isNotEmpty() }?.joinToString(ct("core_mrtd_and"), prefix = ct("core_sep_comma"), postfix = ct("core_mrtd_chip_passed")) ?: ""
+        val at = e.str("readAt")?.take(10) ?: ct("core_bundle_date_unknown")
+        return (if (own) ct("core_mrtd_read_own", at) else ct("core_mrtd_read_presenter", at)) + verdict + tier + chip
     }
 
     /** Names of the zone claims, for the cards that list a derived credential's claims. */
-    val labels: Map<String, String> = mapOf(
-        DOCUMENT_CODE to "證件種類", ISSUING_STATE to "發證國", SURNAME to "姓", GIVEN_NAMES to "名",
-        DOCUMENT_NUMBER to "證件號碼", NATIONALITY to "國籍", BIRTH_DATE to "出生日期", SEX to "性別", EXPIRY_DATE to "效期截止日",
-        PICTURE to "相片", CLAIM_DG1 to "DG1 原文", CLAIM_DG2 to "DG2 原文", CLAIM_SOD to "安全物件 SOD 原文",
+    val labels: Map<String, String> get() = mapOf(
+        DOCUMENT_CODE to ct("core_mrtd_document_code"), ISSUING_STATE to ct("core_mrtd_issuing_state"), SURNAME to ct("core_mrtd_surname"), GIVEN_NAMES to ct("core_mrtd_given_names"),
+        DOCUMENT_NUMBER to ct("core_mrtd_document_number"), NATIONALITY to ct("core_mrtd_nationality"), BIRTH_DATE to ct("core_mrtd_birth_date"), SEX to ct("core_mrtd_sex"), EXPIRY_DATE to ct("core_mrtd_expiry"),
+        PICTURE to ct("core_mrtd_photo"), CLAIM_DG1 to ct("core_mrtd_dg1"), CLAIM_DG2 to ct("core_mrtd_dg2"), CLAIM_SOD to ct("core_mrtd_sod"),
     )
 }

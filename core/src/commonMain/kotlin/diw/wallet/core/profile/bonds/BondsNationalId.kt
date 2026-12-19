@@ -1,5 +1,6 @@
 package diw.wallet.core.profile.bonds
 
+import diw.wallet.core.i18n.ct
 import diw.wallet.core.document.derived.DerivedCredentials
 import diw.wallet.core.document.pdf.PdfFile
 import diw.wallet.core.document.pdf.PdfTextExtractor
@@ -101,8 +102,8 @@ object BondsNationalId {
     fun readPdf(bytes: ByteArray, idNumber: String): String {
         var pdf = PdfFile(bytes, idNumber)
         if (pdf.passwordRequired && normalizePassword(idNumber) != idNumber) pdf = PdfFile(bytes, normalizePassword(idNumber))
-        if (pdf.passwordRequired) throw BondsNationalIdException("身分證統一編號不正確，無法開啟這份 PDF")
-        pdf.encryptionProblem?.let { throw BondsNationalIdException("無法開啟這份 PDF：$it") }
+        if (pdf.passwordRequired) throw BondsNationalIdException(ct("core_nid_pdf_wrong_id"))
+        pdf.encryptionProblem?.let { throw BondsNationalIdException(ct("core_nid_pdf_cannot_open", it)) }
         return PdfTextExtractor.extract(pdf)
     }
 
@@ -192,12 +193,12 @@ object BondsNationalId {
      * certificate name must equal the name in [fields], since a verifier compares them.
      */
     suspend fun issue(fields: NationalIdFields, holder: HolderKey, card: DocumentSigner, at: Instant = Clock.System.now()): MoicaSignedCredential {
-        val name = fields.name ?: throw BondsNationalIdException("讀不到姓名，無法製作身分證卡")
-        if (fields.unifiedNo == null) throw BondsNationalIdException("讀不到身分證統一編號，無法製作身分證卡")
-        val did = holder.did ?: throw BondsNationalIdException("持有者金鑰沒有 DID")
+        val name = fields.name ?: throw BondsNationalIdException(ct("core_nid_no_name"))
+        if (fields.unifiedNo == null) throw BondsNationalIdException(ct("core_nid_no_number"))
+        val did = holder.did ?: throw BondsNationalIdException(ct("core_nid_holder_no_did"))
         val cn = PlatformCrypto.certificateSubjectCn(card.certificateChain.first())?.trim()
-            ?: throw BondsNationalIdException("讀不到卡片憑證上的姓名")
-        if (cn != name.trim()) throw BondsNationalIdException("自然人憑證上的姓名（$cn）與身分證資料的姓名（$name）不同，查驗方會拒絕這張卡")
+            ?: throw BondsNationalIdException(ct("core_nid_cert_no_name"))
+        if (cn != name.trim()) throw BondsNationalIdException(ct("core_nid_name_differs", cn, name))
         val disclosures = disclosures(claims(fields, at))
         return signMoica(payload(did, disclosures, at), disclosures, holder, card)
     }
@@ -207,12 +208,12 @@ object BondsNationalId {
      * with the holder key (issuerJWS), and returns the vc+moica card with all [disclosures].
      */
     internal suspend fun signMoica(payload: JsonObject, disclosures: List<String>, holder: HolderKey, card: DocumentSigner): MoicaSignedCredential {
-        if (card.keyType != SignerKeyType.RSA) throw BondsNationalIdException("vc+moica 需要以自然人憑證（RSA 2048）簽署")
-        val holderDid = holder.did ?: throw BondsNationalIdException("持有者金鑰沒有 DID")
+        if (card.keyType != SignerKeyType.RSA) throw BondsNationalIdException(ct("core_nid_moica_rsa"))
+        val holderDid = holder.did ?: throw BondsNationalIdException(ct("core_nid_holder_no_did"))
         val bytes = Jcs.canonicalize(payload).encodeToByteArray()
         val tbs = MoicaSignedCredential.TBS_PREFIX + PlatformCrypto.sha256(bytes).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
         val signature = card.sign(tbs.encodeToByteArray())
-        if (signature.size != MoicaSignedCredential.SIGNATURE_BYTES) throw BondsNationalIdException("自然人憑證簽章長度不是 2048 位元")
+        if (signature.size != MoicaSignedCredential.SIGNATURE_BYTES) throw BondsNationalIdException(ct("core_nid_sig_length"))
         val header = buildJsonObject {
             put("alg", "ES256")
             put("cty", "vc")
