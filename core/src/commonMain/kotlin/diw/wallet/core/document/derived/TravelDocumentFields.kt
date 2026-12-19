@@ -57,10 +57,6 @@ object TravelDocumentFields {
     const val CLAIM_DG2 = "travelDocumentDg2"
     const val CLAIM_SOD = "travelDocumentSod"
 
-    /** Claims a travel document credential carries, all of which DG1, DG2 and the security object vouch for. */
-    private val COVERED = setOf(DOCUMENT_CODE, ISSUING_STATE, SURNAME, GIVEN_NAMES, DOCUMENT_NUMBER, NATIONALITY, BIRTH_DATE, SEX, EXPIRY_DATE,
-        PICTURE, CLAIM_DG1, CLAIM_DG2, CLAIM_SOD)
-
     /** Members the issuing wallet signs in the clear (not values about the person). */
     private val SIGNED = setOf("iss", "iat", "nbf", "exp", "vct", "cnf", "document", "evidence", "status", "_sd", "_sd_alg", "sub")
 
@@ -171,8 +167,13 @@ object TravelDocumentFields {
             picture(dg2) == photo -> EvidenceResult(EVIDENCE, "電子護照相片", Check.PASS, "出示的相片就是晶片 DG2 的相片")
             else -> EvidenceResult(EVIDENCE, "電子護照相片", Check.FAIL, "出示的相片與晶片 DG2 的相片不同")
         }
-        // The state's signature covers the shown values only when every one of them was compared with the chip files.
-        val covered = fields.check == Check.PASS && (picture == null || picture.check == Check.PASS) && disclosed.keys.all { it in COVERED || it in SIGNED }
+        // The state's signature covers the shown values only when every one of them was compared with the chip files:
+        // each person claim must be a text equal to what DG1 says (DG1 may lack some, such as a nationality), and a
+        // photo must be DG2's.
+        val personal = disclosed.keys.filter { it !in SIGNED && !isRaw(it) }
+        val covered = fields.check == Check.PASS && personal.all { name ->
+            if (name == PICTURE) picture?.check == Check.PASS else expected[name]?.let { it == text(disclosed[name]) } == true
+        }
         return listOfNotNull(if (covered) result else result.copy(authority = false), fields, picture)
     }
 
