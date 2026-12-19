@@ -2708,7 +2708,7 @@
     <string name="msg_layout_mismatch">This PDF does not match the document layout \"%1$s\"</string>
     <string name="msg_layout_no_fields">The document layout \"%1$s\" has no provable fields in this PDF</string>
     <string name="msg_left_auth">Left the identity check screen; signing cancelled</string>
-    <string name="msg_level_lower">, lower than the chosen %1$s: revocation data was not available</string>
+    <string name="msg_level_lower">, lower than the chosen %1$s: revocation data was not available)</string>
     <string name="msg_level_open"> (%1$s</string>
     <string name="msg_list_https">Signing lists are accepted only from HTTPS sources</string>
     <string name="msg_list_import_failed">Signing list import failed: </string>
