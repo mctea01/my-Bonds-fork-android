@@ -823,21 +823,21 @@ object IdentityBundle {
             EvidenceResult(
                 EVIDENCE, ct("core_bundle_field_title", labelOf(name)), Check.NOT_CHECKED,
                 ct("core_bundle_field_detail", kind?.label ?: ct("core_bundle_other_kind"), origin.label, tierText(f.str("trustTier") ?: s?.str("trustTier"))) +
-                    if (others.isEmpty()) "" else ct("core_bundle_also_from", others.size, others.joinToString("、")),
+                    if (others.isEmpty()) "" else ct("core_bundle_also_from", others.size, others.joinToString(ct("core_sep_list"))),
             )
         }
         val results = shown.map { s ->
             val kind = runCatching { Kind.valueOf(s.str("kind") ?: "") }.getOrNull()
             val origin = originOf(s)
             val credential = origin == Origin.CREDENTIAL
-            val claims = s.strList("claims").filter { own || disclosed.isEmpty() || it in disclosed }.joinToString("、") { labelOf(it) }
+            val claims = s.strList("claims").filter { own || disclosed.isEmpty() || it in disclosed }.joinToString(ct("core_sep_list")) { labelOf(it) }
             val at = s.str("checkedAt")?.take(10) ?: ct("core_bundle_date_unknown")
             val verdict = verdictText(s.str("verdict"), credential)
             val detail = (if (own) ct("core_bundle_checked_own", at, verdict) else ct("core_bundle_checked_other", at, verdict)) +
                 ct("core_bundle_origin", origin.label) +
                 (s.str("trustTier")?.let { if (credential) ct("core_bundle_issuer_tier", it) else ct("core_bundle_tier", it) } ?: "") +
                 run {
-                    val confirms = s.strList("confirms").filter { own || disclosed.isEmpty() || it in disclosed }.joinToString("、") { labelOf(it) }
+                    val confirms = s.strList("confirms").filter { own || disclosed.isEmpty() || it in disclosed }.joinToString(ct("core_sep_list")) { labelOf(it) }
                     when {
                         claims.isEmpty() && confirms.isEmpty() -> ct("core_bundle_link_only")
                         else -> (if (claims.isNotEmpty()) ct("core_bundle_gives", claims) else "") + (if (confirms.isNotEmpty()) ct("core_bundle_confirms", confirms) else "")
