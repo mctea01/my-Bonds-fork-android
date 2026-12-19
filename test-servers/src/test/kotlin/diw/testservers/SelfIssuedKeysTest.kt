@@ -293,6 +293,35 @@ class SelfIssuedKeysTest {
         }
     }
 
+    /** Bonds "any card" (k=a) between two wallets checks a credential signed with the holder's own key the same way. */
+    @Test
+    fun bondsOfflineAcceptsTheHoldersOwnKey() = runBlocking<Unit> {
+        val key = rsa()
+        val leaf = cert("CN=林測試,C=TW", "CN=Test Citizen Root,C=TW", key, rootKey.private, false)
+        val issued = issue(CertificateJwsSigner(signer(key, leaf)))
+        val anchored = registry(true)
+        val documentTrust = object : DocumentTrustSource {
+            override suspend fun decide(role: TrustRole, chain: List<X509Cert>, at: Instant) = anchored.decide(role, chain, at)
+            override suspend fun fetchIssuerCertificates(url: String): List<ByteArray> = emptyList()
+        }
+        val req = diw.wallet.core.profile.bonds.BondsPresentationRequest.generate("查驗", diw.wallet.core.profile.bonds.BondsCredentialSource.ANY)
+        val jws = diw.wallet.core.profile.bonds.BondsOfflinePresentation.presentSdJwtVc(
+            req, issued.compact, AsymmetricKey.anonymous(issued.credentialKey, Algorithm.ES256), issued.credentialKey.publicKey, setOf("name"),
+        )
+        val r = diw.wallet.core.profile.bonds.BondsOfflineVerifier(resolver, documentTrust = documentTrust).verify(jws, req)
+        assertEquals("林測試", r.claims["name"])
+        assertEquals(TrustTier.T2, r.issuerTrust?.tier)
+        assertTrue(TrustLabel.SELF_ISSUED in r.issuerTrust!!.labels)
+        assertEquals(null, r.issuerChain)
+
+        // Not a self-issued type: a holder's own key cannot issue it.
+        val other = issue(CertificateJwsSigner(signer(key, leaf)), vct = "https://example.test/vct/other")
+        val otherJws = diw.wallet.core.profile.bonds.BondsOfflinePresentation.presentSdJwtVc(
+            req, other.compact, AsymmetricKey.anonymous(other.credentialKey, Algorithm.ES256), other.credentialKey.publicKey, setOf("name"),
+        )
+        assertFailsWith<ProtocolException> { diw.wallet.core.profile.bonds.BondsOfflineVerifier(resolver, documentTrust = documentTrust).verify(otherJws, req) }
+    }
+
     @Test
     fun walletKeyStaysAsBefore() = runBlocking<Unit> {
         val area = SoftwareSecureArea.create(EphemeralStorage())

@@ -58,6 +58,8 @@
 - 不是自簽發類型的憑證不能用 `OpenPGP` 或持有人 x5c 走這條路，一律失敗。
 - Photo ID：發行端憑證鏈沒有以 ISSUER 角色連到信任錨時，錢包自己的 Photo ID 憑證（`TravelDocumentPhotoId.walletCertificate`）為 T3，其他憑證鏈以 DOCUMENT 角色依上表判定；近距離查驗（`ReaderModel`）相同。
 - 網頁紀錄以前會因為 DID 不受信任而在「簽發者信任」失敗，現在與其他自簽發憑證一樣判定（錢包金鑰 T3）。
+- Bonds 雙機出示的「任何證件」（`BondsOfflineVerifier`，k=a）也用 `SelfIssuedSignature.check` 驗持有人金鑰的簽章，結果放在 `BondsVerifiedPresentation.issuerTrust`，接收端顯示這個等級（最高 T2）。
+- 「持有人金鑰」只指 OpenPGP，或 x5c 且 `iss` 為 `urn:diw-wallet:issuer:x509:` 開頭；發行者自己用 x5c 簽的憑證仍走原本的發行者路徑。
 
 ## 5. 服務端
 

@@ -6,6 +6,7 @@ import diw.wallet.core.document.DocumentTrustSource
 import diw.wallet.core.document.derived.DerivedCredentials
 import diw.wallet.core.document.derived.DerivedEvidence
 import diw.wallet.core.document.derived.EvidenceResult
+import diw.wallet.core.document.derived.SelfIssuedSignature
 import diw.wallet.core.document.derived.ZkPdfContext
 import diw.wallet.core.holder.HolderKey
 import diw.wallet.core.jose.Jws
@@ -573,6 +574,11 @@ data class BondsVerifiedPresentation(
     val credentialType: String? = null,
     /** Checked evidence of a credential derived from a document (time stamp, citizen certificate signature). */
     val evidence: List<EvidenceResult> = emptyList(),
+    /**
+     * The issuer's trust when the holder signed a self-issued credential with their own X.509 or OpenPGP key
+     * ([SelfIssuedSignature]): judged here, never above T2. Null for any other issuer.
+     */
+    val issuerTrust: diw.wallet.core.trust.TrustDecision? = null,
 )
 
 /**
@@ -668,10 +674,24 @@ class BondsOfflineVerifier(
         now: Instant,
     ): BondsVerifiedPresentation {
         val sdJwt = runCatching { SdJwt.fromCompactSerialization(compact) }.getOrNull() ?: throw ProtocolException("invalid_credential", "Malformed SD-JWT VC")
-        val chain = sdJwt.x5c?.certificates
         val iss = sdJwt.issuer
         val kid = sdJwt.jwtHeader.str("kid")
-        val issuerKey: EcPublicKey = when {
+        // A self-issued credential the holder signed with their own X.509 or OpenPGP key: that signature is checked
+        // by the same rules as the online verifier (docs/design/self-issued-keys.md), then only the disclosures here.
+        val own = if (SelfIssuedSignature.ownKey(compact)) {
+            val vct = sdJwt.credentialType
+            if (!DerivedCredentials.isDerived(vct) && vct != diw.wallet.core.zktls.WebProofCredentials.VCT_RECORD) {
+                throw ProtocolException("invalid_credential", "Only a self-issued credential may be signed with a holder's own key")
+            }
+            try {
+                SelfIssuedSignature.check(compact.substringBefore('~'), documentTrust, now)
+            } catch (e: ProtocolException) {
+                throw ProtocolException("invalid_credential", "Issuer signature is invalid: ${e.message}", e)
+            }
+        } else null
+        val chain = if (own != null) null else sdJwt.x5c?.certificates
+        val issuerKey: EcPublicKey? = when {
+            own != null -> null
             chain != null -> {
                 X509CertChainCheck.validate(chain)
                 chain.first().ecPublicKey
@@ -701,6 +721,7 @@ class BondsOfflineVerifier(
         return BondsVerifiedPresentation(
             holder, BondsCredentialSource.ANY, claims, iss, created, bound, null,
             issuerChain = chain, revocationStatus = sdJwt.revocationStatus, credentialType = sdJwt.credentialType, evidence = evidence,
+            issuerTrust = own?.trust,
         )
     }
 

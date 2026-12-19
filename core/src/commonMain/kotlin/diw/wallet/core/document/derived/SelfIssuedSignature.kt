@@ -122,11 +122,17 @@ object SelfIssuedSignature {
         }
     }
 
-    /** Whether the issuer-signed JWT of [token] (an SD-JWT, with or without key binding) is signed by the holder's own key. */
+    /**
+     * Whether the issuer-signed JWT of [token] (an SD-JWT, with or without key binding) says it is signed by the
+     * holder's own key: OpenPGP, or x5c with an `iss` of [X509_ISSUER_PREFIX] (an issuer's own x5c names its URL).
+     */
     fun ownKey(token: String): Boolean = runCatching {
         val (header, payload) = parts(token.substringBefore('~'))
-        val kind = kindOf(header, payload)
-        kind == Kind.X509 || kind == Kind.OPENPGP
+        when (kindOf(header, payload)) {
+            Kind.OPENPGP -> true
+            Kind.X509 -> (payload["iss"] as? JsonPrimitive)?.content?.startsWith(X509_ISSUER_PREFIX) == true
+            else -> false
+        }
     }.getOrDefault(false)
 
     /** The checked signature of an issuer-signed JWT: the key that verified it (null for OpenPGP), who signed and how far that is trusted. */
