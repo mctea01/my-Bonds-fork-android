@@ -53,7 +53,8 @@ object MyDataProfile {
      *   real ID number input that takes a decoy's place can be a password input (its eye button shows the value), so
      *   a password input is filled too when its own id, name, placeholder, aria-label or label names the ID number
      *   or birth date (MyData's ID hint "英文字母為大寫" counts); its container's label and its class are not read.
-     *   An input whose words name a password, PIN or code (健保卡密碼, 密碼（預設為出生年月日）) is never filled.
+     *   An input whose words name a password, PIN or code (健保卡密碼, 密碼（預設為出生年月日）, a name such as pwd or
+     *   pincode) is never filled, even where its hint reads like the ID hint.
      * - The site keeps the real value in `data-value` and shows a masked one ("A12345****"); its own keyup handler
      *   builds `data-value` one typed key at a time and ignores a value set by script. The script therefore sends
      *   focus, sets the value and `data-value`, sends input and change, then blur, whose handler masks the shown value
@@ -74,7 +75,7 @@ object MyDataProfile {
                 return null;
               };
               const join = (parts) => parts.filter(Boolean).join(' ').toLowerCase();
-              const secret = /密碼|密码|password|passcode|\bpin\b|驗證碼|验证码|\botp\b/;
+              const secret = /密碼|密码|password|passcode|passwd|pwd|pincode|\bpin\b|驗證碼|验证码|\botp\b/;
               const kind = (input) => {
                 const labels = input.labels ? Array.from(input.labels).map(l => l.innerText) : [];
                 // What the input says about itself: its id, name, placeholder, aria-label and its own labels.

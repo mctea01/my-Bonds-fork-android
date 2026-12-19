@@ -122,4 +122,17 @@ class MyDataAutofillTest {
         ))
         assertEquals(listOf(id, "", birth), values)
     }
+
+    @Test
+    fun leavesAPasswordNamedLikeOneAloneWhateverItsHint() {
+        // "密碼" only in the outer label, the hint the same as the ID input's: the name alone says it is a password.
+        val values = fill(listOf(
+            Input("password", name = "pwd", placeholder = "英文字母為大寫，區分大小寫", container = "密碼"),
+            Input("password", name = "pincode", placeholder = "英文字母為大寫"),
+            Input("text", name = "userPwd", placeholder = "英文字母為大寫"),
+            Input("password", name = "passwd", label = "出生年月日"),
+            Input("password", placeholder = "英文字母為大寫，區分大小寫", container = "身分證字號"),
+        ))
+        assertEquals(listOf("", "", "", "", id), values)
+    }
 }
