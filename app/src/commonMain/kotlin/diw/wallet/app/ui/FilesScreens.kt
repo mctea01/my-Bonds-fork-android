@@ -98,6 +98,7 @@ import diw.wallet.core.document.official.ApprovalPoint
 import diw.wallet.core.document.pdf.PdfSignatureAppearance
 import diw.wallet.core.document.sign.SignatureLevel
 import diw.wallet.app.SignerChoice
+import diw.wallet.app.IssuerChoice
 import diw.wallet.app.ExternalKeyOption
 import diw.wallet.app.MobileMoicaSp
 import diw.wallet.app.legal.LegalStrings
@@ -660,8 +661,15 @@ fun FileDetailScreen(model: WalletModel, screen: Screen.FileDetail) {
             } else {
                 Text(stringResource(Res.string.files_photo_id_text), style = MaterialTheme.typography.bodySmall)
             }
-            OutlinedButton(onClick = { model.files.issuePhotoId(f) }, enabled = busy == null) {
+            var askPhotoIdIssuer by remember(f.id) { mutableStateOf(false) }
+            OutlinedButton(onClick = { askPhotoIdIssuer = true }, enabled = busy == null) {
                 Text(if (photoId != null) stringResource(Res.string.files_photo_id_remake) else stringResource(Res.string.files_photo_id_make))
+            }
+            if (askPhotoIdIssuer) {
+                IssuerDialog(model, stringResource(Res.string.files_photo_id_make), mdoc = true, onDismiss = { askPhotoIdIssuer = false }) { choice ->
+                    askPhotoIdIssuer = false
+                    model.files.issuePhotoId(f, choice)
+                }
             }
         }
         if (report?.format == DocumentFormat.EMRTD) {
@@ -686,9 +694,16 @@ fun FileDetailScreen(model: WalletModel, screen: Screen.FileDetail) {
                             stringResource(Res.string.files_zkpdf_pending_text_2),
                         style = MaterialTheme.typography.bodySmall,
                     )
+                    var askProofIssuer by remember(f.id) { mutableStateOf(false) }
                     WrapRow() {
-                        Button(onClick = { model.files.importZkPdfProof(f) }, enabled = busy == null) { Text(stringResource(Res.string.files_import_proof)) }
+                        Button(onClick = { askProofIssuer = true }, enabled = busy == null) { Text(stringResource(Res.string.files_import_proof)) }
                         TextButton(onClick = { model.files.cancelZkPdfRequest(f) }, enabled = busy == null) { Text(stringResource(Res.string.files_cancel_request)) }
+                    }
+                    if (askProofIssuer) {
+                        IssuerDialog(model, stringResource(Res.string.files_import_proof), onDismiss = { askProofIssuer = false }) { choice ->
+                            askProofIssuer = false
+                            model.files.importZkPdfProof(f, choice)
+                        }
                     }
                 }
             }
@@ -2556,6 +2571,9 @@ fun FileDeriveScreen(model: WalletModel, screen: Screen.FileDerive) {
                 FilterChip(selected = validDays == d, onClick = { validDays = d }, label = { Text(t) })
             }
         }
+        SectionTitle(stringResource(Res.string.derive_step_issuer))
+        var issuer by remember(f.id) { mutableStateOf<IssuerChoice?>(IssuerChoice.Wallet) }
+        IssuerKeyPicker(model) { issuer = it }
         FilesBusyLine(model, busy, error)
         val claims = (suggested + bundleClaims).filter { it.name in chosen } + dayClaims + listOfNotNull(
             if (showNote && noteName.isNotBlank() && noteValue.isNotBlank()) {
@@ -2569,9 +2587,9 @@ fun FileDeriveScreen(model: WalletModel, screen: Screen.FileDerive) {
         Button(
             onClick = {
                 if (zkMatch != null) zkGate = true
-                else model.files.derive(f, claims, timestamp, validDays, bundle = bundle, bundleBase = suggested)
+                else model.files.derive(f, claims, timestamp, validDays, bundle = bundle, bundleBase = suggested, issuer = issuer ?: IssuerChoice.Wallet)
             },
-            enabled = busy == null && (claims.isNotEmpty() || zkMatch != null) && zkProblem == null,
+            enabled = busy == null && (claims.isNotEmpty() || zkMatch != null) && zkProblem == null && issuer != null,
         ) { Text(if (zkMatch != null) stringResource(Res.string.derive_make_zk) else stringResource(Res.string.derive_make)) }
         if (zkGate && zkMatch != null) {
             val chooseOne = stringResource(Res.string.derive_choose_one)
@@ -2591,14 +2609,15 @@ fun FileDeriveScreen(model: WalletModel, screen: Screen.FileDerive) {
                     zkGate = false
                     when (choice) {
                         ZkChoiceKind.ON_DEVICE -> model.files.derive(f, claims, timestamp, validDays,
-                            FilesModel.ZkPdfChoice(zkMatch.profile.id, zkForm.predicates(zkMatch).first, composition, extended), bundle, suggested)
+                            FilesModel.ZkPdfChoice(zkMatch.profile.id, zkForm.predicates(zkMatch).first, composition, extended), bundle, suggested, issuer ?: IssuerChoice.Wallet)
                         // A request proven on a computer is finished later from what it saved, which holds no bundle sources.
                         ZkChoiceKind.DESKTOP -> if (bundle.isNotEmpty()) model.message.value = noDesktop
                             else model.files.exportZkPdfRequest(f, claims, timestamp, validDays,
                                 FilesModel.ZkPdfChoice(zkMatch.profile.id, zkForm.predicates(zkMatch).first, ZkPdfStatement.DESKTOP, extended = true))
                         ZkChoiceKind.SELF_HOSTED -> model.files.derive(f, claims, timestamp, validDays,
-                            FilesModel.ZkPdfChoice(zkMatch.profile.id, zkForm.predicates(zkMatch).first, composition, extended = true, selfHosted = true), bundle, suggested)
-                        ZkChoiceKind.WITHOUT_ZK -> if (claims.isNotEmpty()) model.files.derive(f, claims, timestamp, validDays, bundle = bundle, bundleBase = suggested)
+                            FilesModel.ZkPdfChoice(zkMatch.profile.id, zkForm.predicates(zkMatch).first, composition, extended = true, selfHosted = true), bundle, suggested,
+                            issuer ?: IssuerChoice.Wallet)
+                        ZkChoiceKind.WITHOUT_ZK -> if (claims.isNotEmpty()) model.files.derive(f, claims, timestamp, validDays, bundle = bundle, bundleBase = suggested, issuer = issuer ?: IssuerChoice.Wallet)
                             else model.message.value = chooseOne
                         else -> model.message.value = notOffered
                     }

@@ -524,6 +524,23 @@ sealed class SignerChoice {
     class OpenPgp(val reader: NfcReaderOption, val pin: String) : SignerChoice()
 }
 
+/**
+ * Who signs a credential the wallet issues itself (a document-derived credential, a Photo ID, a web record): the
+ * wallet's own issuer key, or instead the holder's own X.509 certificate ([signer], any key the signing screen offers)
+ * or OpenPGP key (the signature key of an OpenPGP card). See docs/design/self-issued-keys.md.
+ */
+sealed class IssuerChoice {
+    data object Wallet : IssuerChoice()
+    class X509(val signer: SignerChoice) : IssuerChoice()
+    class OpenPgp(val card: SignerChoice.OpenPgp) : IssuerChoice()
+}
+
+/** The signer of a self-issued credential and how the wallet records it: the issuer identifier and the trust of the signing key. */
+class SelfIssuerKey(val signer: diw.wallet.core.verifier.declaration.JwsSigner, val trust: TrustDecision, val anchorName: String) {
+    val issuer: String get() = diw.wallet.core.document.derived.SelfIssuedSignature.issuerOf(signer)
+    val ownKey: Boolean get() = signer !is diw.wallet.core.verifier.declaration.DidJwsSigner
+}
+
 /** An SP account entered for this run; kept in memory only, never stored. */
 data class MobileMoicaSp(val environment: MobileMoicaEnvironment, val serviceId: String, val aesKeyBase64: String, val builtIn: Boolean = false)
 
@@ -2069,14 +2086,7 @@ class FilesModel(private val model: WalletModel) {
         val validation = if (levelled && level.revocation) revocationFetch else null
         val archive = levelled && level.archive
         if (levelled) model.updateSettings { it.copy(padesLevel = level.name) }
-        busy.value = when (choice) {
-            is SignerChoice.Card -> tr(Res.string.step_sign_moica)
-            is SignerChoice.Piv -> tr(Res.string.step_sign_piv)
-            is SignerChoice.OpenPgp -> if (choice.reader.external) tr(Res.string.step_sign_pgp_usb) else tr(Res.string.step_sign_pgp_nfc)
-            is SignerChoice.MobileMoica -> tr(Res.string.step_sign_mobile)
-            is SignerChoice.Csc -> tr(Res.string.step_sign_csc)
-            else -> tr(Res.string.step_signing)
-        }
+        busy.value = signingStep(choice)
         val signerName = DocumentSigning.certificateSummary(signer.certificateChain.first())?.first
         if (case != null) {
             signApprovalPoint(f, case, signer, (point ?: ApprovalPoint()).copy(time = Clock.System.now()), timestamp, signerName)
@@ -2636,6 +2646,103 @@ class FilesModel(private val model: WalletModel) {
         return IcaSigner.of(key.publicKey) { data -> key.signingKey().signEc(data).toCoseEncoded() }
     }
 
+    /** The progress line while [choice] signs (a card asks to be held to the reader again). */
+    private fun signingStep(choice: SignerChoice): String = when (choice) {
+        is SignerChoice.Card -> tr(Res.string.step_sign_moica)
+        is SignerChoice.Piv -> tr(Res.string.step_sign_piv)
+        is SignerChoice.OpenPgp -> if (choice.reader.external) tr(Res.string.step_sign_pgp_usb) else tr(Res.string.step_sign_pgp_nfc)
+        is SignerChoice.MobileMoica -> tr(Res.string.step_sign_mobile)
+        is SignerChoice.Csc -> tr(Res.string.step_sign_csc)
+        else -> tr(Res.string.step_signing)
+    }
+
+    /**
+     * The key that signs a credential the wallet issues itself ([choice]; docs/design/self-issued-keys.md). The
+     * wallet's own issuer key is T3; the holder's own X.509 key is rated as a document signer and the OpenPGP key by
+     * the OpenPGP list, never above T2 since the content stays the holder's statement. A card is read here (its first
+     * tap) and signs on a further tap; [what] names the credential where a signing service shows a reason. A key whose
+     * trust fails (T4) or that cannot sign a JWS is refused, since every verifier would reject the credential.
+     */
+    internal suspend fun selfIssuer(choice: IssuerChoice, what: String): SelfIssuerKey = when (choice) {
+        IssuerChoice.Wallet -> {
+            val name = tr(Res.string.derive_issuer_name)
+            SelfIssuerKey(
+                diw.wallet.core.document.derived.SelfIssuedSignature.wallet(identity(HolderIdentities.DOCUMENT_ISSUER)),
+                TrustDecision(TrustTier.T3, TrustEnvironment.USER, official = false, anchorName = name, labels = setOf(TrustLabel.SELF_ISSUED)),
+                name,
+            )
+        }
+        is IssuerChoice.X509 -> {
+            val (signer, chain, trust) = selfIssuerX509(choice.signer, what)
+            if (signer.keyType != SignerKeyType.RSA && signer.keyType != SignerKeyType.EC_P256) throw SigningException(tr(Res.string.msg_issuer_key_type))
+            SelfIssuerKey(diw.wallet.core.verifier.declaration.CertificateJwsSigner(signer, chain), trust, trust.anchorName ?: signer.source.title)
+        }
+        is IssuerChoice.OpenPgp -> selfIssuerOpenPgp(choice.card)
+    }
+
+    /**
+     * The holder's own X.509 signer for a self-issued credential: the key with its certificate read, the chain to send
+     * (completed with the intermediates the wallet knows) and the signer's trust as a document signer. The returned
+     * signer shows the signing step before each signature.
+     */
+    private suspend fun selfIssuerX509(choice: SignerChoice, what: String): Triple<DocumentSigner, List<ByteArray>, TrustDecision> {
+        val read = signer(choice, what)
+        if (read.certificateChain.isEmpty()) throw SigningException(tr(Res.string.msg_issuer_no_certificate))
+        val leaf = read.certificateChain.first()
+        val certs = read.certificateChain.map { X509Cert(ByteString(it)) }
+        val sent = model.trust.chainToSend(certs).map { it.encoded.toByteArray() }
+        val chain = sent.takeIf { it.firstOrNull()?.contentEquals(leaf) == true } ?: read.certificateChain
+        val name = DocumentSigning.certificateSummary(leaf)?.first ?: read.source.title
+        val decided = model.trust.decide(TrustRole.DOCUMENT, chain.map { X509Cert(ByteString(it)) }, Clock.System.now())
+        val trust = diw.wallet.core.document.derived.SelfIssuedSignature.decision(decided, name)
+        if (trust.tier == TrustTier.T4) throw SigningException(tr(Res.string.msg_issuer_untrusted, name, decided.reasons.joinToString(tr(Res.string.sep_list)).ifEmpty { "-" }))
+        val step = signingStep(choice)
+        val signer = object : DocumentSigner by read {
+            override suspend fun sign(data: ByteArray): ByteArray {
+                busy.value = step
+                return read.sign(data)
+            }
+        }
+        return Triple(signer, chain, trust)
+    }
+
+    /**
+     * The signature key of the holder's OpenPGP card for a self-issued credential: the card is read (first tap) and its
+     * keys join the OpenPGP list as the holder's own when they are not listed yet; the credential names the signing
+     * key's fingerprint and carries the listed certificate, and each signature is an OpenPGP detached signature made
+     * on a further tap.
+     */
+    private suspend fun selfIssuerOpenPgp(choice: SignerChoice.OpenPgp): SelfIssuerKey {
+        val signer = openPgpSigner(choice, x509 = false)
+        val info = signer.info ?: throw SigningException(tr(Res.string.msg_pgp_not_read))
+        val key = signer.signatureKey
+        val body = key.packet ?: throw SigningException(tr(Res.string.core_pgpc_rebuild_sign, key.fingerprintText ?: tr(Res.string.core_none)))
+        val fpr = DocCryptoUtil.hex(OpenPgpPackets.fingerprint(body)).uppercase()
+        val listed = model.openPgp.holder(fpr)
+        if (listed == null || listed.trust == OpenPgpTrust.UNVERIFIED) runCatching { model.openPgp.addCard(info) }
+        val entry = model.openPgp.holder(fpr)
+        val name = entry?.info?.name ?: info.cardholder ?: info.label
+        val tier = when (entry?.trust) {
+            OpenPgpTrust.OWN_CARD, OpenPgpTrust.VERIFIED -> TrustTier.T2
+            OpenPgpTrust.DISTRUSTED -> throw SigningException(tr(Res.string.msg_issuer_pgp_distrusted, name))
+            else -> TrustTier.T3
+        }
+        val trust = diw.wallet.core.document.derived.SelfIssuedSignature.decision(
+            TrustDecision(tier, TrustEnvironment.USER, official = false, anchorName = name + " (" + (entry?.trust ?: OpenPgpTrust.UNVERIFIED).title + ")", labels = setOf(TrustLabel.USER_ANCHOR)),
+            name,
+        )
+        val step = OpenPgpModel.tapMessage(choice.reader, tr(Res.string.step_same_card))
+        val jws = diw.wallet.core.document.derived.OpenPgpJwsSigner(fpr, entry?.certificate?.fromBase64()) { data ->
+            busy.value = step
+            signer.signDetached(data)
+        }
+        return SelfIssuerKey(jws, trust, trust.anchorName ?: name)
+    }
+
+    /** The IssuanceRecord fields that say who signed a self-issued credential. */
+    private fun SelfIssuerKey.recordTrust(): Triple<String, String, List<String>> =
+        Triple(trust.tier.name, (trust.environment ?: TrustEnvironment.USER).id, trust.labels.map { it.name })
+
     private suspend fun identity(profile: String): HolderKey {
         val backend = model.backends.first()
         val userAuth = model.settings.requireUserAuth || !backend.protection.hardware
@@ -2659,6 +2766,8 @@ class FilesModel(private val model: WalletModel) {
         bundle: List<IdentityBundle.Candidate> = emptyList(),
         /** The claims the file itself gives, merged first on the screen, so the evidence credits the same sources. */
         bundleBase: List<DerivedClaim> = emptyList(),
+        /** Who signs the credential: the wallet's issuer key, or the holder's own X.509 or OpenPGP key. */
+        issuer: IssuerChoice = IssuerChoice.Wallet,
     ) = run(tr(Res.string.step_derive)) {
         val data = data(f.id)
         // A zkPDF proof is planned first, so a file the template does not fit fails before anything is created.
@@ -2674,7 +2783,7 @@ class FilesModel(private val model: WalletModel) {
                 Triple(choice, plan, local)
             }
         }
-        issueDerived(f, data, claims, timestamp, validDays, zkPlan?.second, key = null, bundle = bundle, bundleBase = bundleBase) { holderKey ->
+        issueDerived(f, data, claims, timestamp, validDays, zkPlan?.second, key = null, bundle = bundle, bundleBase = bundleBase, issuer = issuer) { holderKey ->
             zkPlan?.let { (choice, plan, engine) -> provePdf(f, data, plan, holderKey, choice, engine) }
         }
     }
@@ -2685,27 +2794,37 @@ class FilesModel(private val model: WalletModel) {
      * namespace, signed by the wallet's document issuer key under a self-signed certificate. A Photo ID made from the
      * same file earlier is replaced.
      */
-    fun issuePhotoId(f: StoredFile) = run(tr(Res.string.step_photo_id)) {
+    fun issuePhotoId(f: StoredFile, issuer: IssuerChoice = IssuerChoice.Wallet) = run(tr(Res.string.step_photo_id)) {
         val dump = MrtdDump.decode(data(f.id)) ?: throw SigningException(tr(Res.string.msg_photo_id_no_dg1))
         val now = Clock.System.now()
         val elements = TravelDocumentPhotoId.elements(dump, now) ?: throw SigningException(tr(Res.string.msg_photo_id_no_dg1))
         val validUntil = TravelDocumentPhotoId.validUntil(dump, now)
         if (validUntil <= now) throw SigningException(tr(Res.string.msg_photo_id_expired))
         val doc = withContext(model.unlockProvider) {
-            val issuer = identity(HolderIdentities.DOCUMENT_ISSUER)
+            // The wallet's issuer key, or the holder's own EC P-256 certificate (mdoc accepts no RSA and no OpenPGP key).
+            val own = when (issuer) {
+                IssuerChoice.Wallet -> null
+                is IssuerChoice.X509 -> selfIssuerX509(issuer.signer, tr(Res.string.photo_id_title)).also { (signer, _, _) ->
+                    if (signer.keyType != SignerKeyType.EC_P256) throw SigningException(tr(Res.string.core_photo_id_p256_only))
+                }
+                is IssuerChoice.OpenPgp -> throw SigningException(tr(Res.string.msg_photo_id_no_openpgp))
+            }
+            val issuerKey = if (own == null) identity(HolderIdentities.DOCUMENT_ISSUER) else null
+            val ownName = own?.third?.anchorName
+            busy.value = tr(Res.string.step_photo_id)
             val keys = model.keyRequest()
             val person = elements[TravelDocumentPhotoId.NAMESPACE].orEmpty()
             val name = listOfNotNull(person["given_name"], person["family_name"]).joinToString(" ") { it.asTstr }
             val record = IssuanceRecord(
-                credentialIssuer = issuer.did!!,
+                credentialIssuer = issuerKey?.did ?: diw.wallet.core.document.derived.SelfIssuedSignature.x509Issuer(own!!.second.first()),
                 configurationId = PHOTO_ID_CONFIGURATION,
                 format = "mso_mdoc",
                 docType = TravelDocumentPhotoId.DOCTYPE,
-                tier = TrustTier.T3.name,
-                environment = TrustEnvironment.USER.id,
+                tier = own?.third?.tier?.name ?: TrustTier.T3.name,
+                environment = (own?.third?.environment ?: TrustEnvironment.USER).id,
                 official = false,
-                anchorName = tr(Res.string.derive_issuer_name),
-                labels = listOf(TrustLabel.SELF_ISSUED.name),
+                anchorName = ownName ?: tr(Res.string.derive_issuer_name),
+                labels = own?.third?.labels?.map { it.name } ?: listOf(TrustLabel.SELF_ISSUED.name),
                 issuedAt = now.epochSeconds,
                 keyStorage = keys.keyStorage,
                 specs = listOf("ISO/IEC 23220-2", "ISO/IEC 18013-5"),
@@ -2723,7 +2842,10 @@ class FilesModel(private val model: WalletModel) {
                     keys.createKeySettings(ByteString(PlatformCrypto.randomBytes(16))),
                 )
                 val deviceKey = credential.secureArea.getKeyInfo(credential.alias).ecPublicKey
-                credential.certify(TravelDocumentPhotoId.issuerSigned(issuer, elements, deviceKey, now, validUntil))
+                credential.certify(
+                    if (own != null) TravelDocumentPhotoId.issuerSigned(own.first, own.second, elements, deviceKey, now, validUntil)
+                    else TravelDocumentPhotoId.issuerSigned(issuerKey!!, elements, deviceKey, now, validUntil),
+                )
                 created.edit { provisioned = true }
             } catch (e: Exception) {
                 model.documentStore.deleteDocument(created.identifier)
@@ -2736,7 +2858,7 @@ class FilesModel(private val model: WalletModel) {
         model.documents.value = model.documentStore.listDocuments()
         model.platform.registerDigitalCredentials(model)
         val labels = elements.values.flatMap { it.keys }.map { TravelDocumentPhotoId.labels[it] ?: it }
-        model.record(HistoryKind.ISSUED, tr(Res.string.derive_issuer_name), null, listOf(doc.displayName ?: f.name), labels)
+        model.record(HistoryKind.ISSUED, doc.issuanceRecord?.anchorName ?: tr(Res.string.derive_issuer_name), null, listOf(doc.displayName ?: f.name), labels)
         model.message.value = tr(Res.string.msg_photo_id_issued)
     }
 
@@ -2768,6 +2890,7 @@ class FilesModel(private val model: WalletModel) {
         key: HeldKey?,
         bundle: List<IdentityBundle.Candidate> = emptyList(),
         bundleBase: List<DerivedClaim> = emptyList(),
+        issuer: IssuerChoice = IssuerChoice.Wallet,
         prove: suspend (EcPublicKey) -> ZkPdfCreated?,
     ) {
         val zkNames = plan?.slots?.map { it.claim }.orEmpty().toSet()
@@ -2825,23 +2948,26 @@ class FilesModel(private val model: WalletModel) {
         }.orEmpty()
         val doc = withContext(model.unlockProvider) {
             busy.value = tr(Res.string.step_derive)
-            val issuer = identity(HolderIdentities.DOCUMENT_ISSUER)
-            val keys = model.keyRequest()
             val title = if (bundleEvidence != null) tr(Res.string.derive_bundle_name)
                 else textClaims.firstOrNull { it.name == DerivedCredentials.CLAIM_TITLE }?.value ?: plan?.profile?.title ?: f.name
+            // The holder's own key is read first (a card's first tap), so a refused key leaves nothing behind.
+            val signer = selfIssuer(issuer, title)
+            busy.value = tr(Res.string.step_derive)
+            val keys = model.keyRequest()
+            val (tier, environment, trustLabels) = signer.recordTrust()
             val record = IssuanceRecord(
-                credentialIssuer = issuer.did!!,
+                credentialIssuer = signer.issuer,
                 configurationId = CONFIGURATION,
                 format = "dc+sd-jwt",
                 vct = vct,
-                tier = TrustTier.T3.name,
-                environment = TrustEnvironment.USER.id,
+                tier = tier,
+                environment = environment,
                 official = false,
-                anchorName = tr(Res.string.derive_issuer_name),
-                labels = listOf(TrustLabel.SELF_ISSUED.name),
+                anchorName = signer.anchorName,
+                labels = trustLabels,
                 issuedAt = now.epochSeconds,
                 keyStorage = keys.keyStorage,
-                specs = listOf("IETF SD-JWT VC"),
+                specs = listOf("IETF SD-JWT VC") + if (issuer is IssuerChoice.OpenPgp) listOf("OpenPGP (RFC 9580)") else emptyList(),
                 claimNames = DerivedCredentials.claimLabels + (if (travel != null) TravelDocumentFields.labels else emptyMap()) +
                     (if (bundleEvidence != null) IdentityBundle.labels else emptyMap()) + textClaims.filter { it.label != null }.associate { it.name to it.label!! } + zkLabels,
                 profile = PROFILE,
@@ -2861,7 +2987,7 @@ class FilesModel(private val model: WalletModel) {
                 val disclosures = DerivedCredentials.jsonDisclosures(
                     textClaims.map { it.name to it.element } + proven?.disclosures().orEmpty(),
                 )
-                val compact = DerivedCredentials.sdJwtVc(issuer, holderKey, document, evidence, disclosures, now, validUntil, vct)
+                val compact = DerivedCredentials.sdJwtVc(signer.signer, holderKey, document, evidence, disclosures, now, validUntil, vct)
                 credential.certify(compact.encodeToByteString())
                 created.edit { provisioned = true }
             } catch (e: Exception) {
@@ -2877,7 +3003,7 @@ class FilesModel(private val model: WalletModel) {
         model.platform.registerDigitalCredentials(model)
         val labels = textClaims.map { DerivedCredentials.labelOf(it) } +
             plan?.let { p -> p.slots.map { s -> (p.profile.field(s.claim)?.label ?: s.claim) + tr(Res.string.derive_zk_suffix) } }.orEmpty()
-        model.record(HistoryKind.ISSUED, tr(Res.string.derive_issuer_name), null, listOf(doc.displayName ?: f.name), labels)
+        model.record(HistoryKind.ISSUED, doc.issuanceRecord?.anchorName ?: tr(Res.string.derive_issuer_name), null, listOf(doc.displayName ?: f.name), labels)
         model.message.value = if (plan != null) tr(Res.string.msg_derived_zk) else tr(Res.string.msg_derived)
         show(Screen.FileDetail(f.id))
     }
@@ -2974,7 +3100,7 @@ class FilesModel(private val model: WalletModel) {
      * request, every segment must verify here against the statement this device builds again from the PDF and the
      * waiting key, and the field openings must match; only then is the credential issued with that key.
      */
-    fun importZkPdfProof(f: StoredFile) = run(tr(Res.string.step_import_desktop)) {
+    fun importZkPdfProof(f: StoredFile, issuer: IssuerChoice = IssuerChoice.Wallet) = run(tr(Res.string.step_import_desktop)) {
         val pending = (file(f.id) ?: f).zkPdfPending ?: throw SigningException(tr(Res.string.msg_no_pending))
         val picked = model.platform.pickFile() ?: return@run
         if (picked.bytes.size > ZkPdfRemote.MAX_BYTES) throw SigningException(tr(Res.string.msg_proof_too_large))
@@ -3013,7 +3139,7 @@ class FilesModel(private val model: WalletModel) {
         }
         val created = proofResult(job)
         issueDerived(f, data, pending.claims.map { DerivedClaim(it.name, it.value, it.label, it.json) }, pending.timestamp, pending.validDays,
-            plan, HeldKey(secureArea, pending.keyAlias)) { key ->
+            plan, HeldKey(secureArea, pending.keyAlias), issuer = issuer) { key ->
             if (!ZkPdfProofs.binding(key.toJwk()).contentEquals(created.evidence.binding)) throw SigningException(tr(Res.string.msg_proof_key_mismatch))
             created
         }

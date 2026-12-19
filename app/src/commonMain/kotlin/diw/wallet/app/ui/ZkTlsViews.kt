@@ -1,5 +1,6 @@
 package diw.wallet.app.ui
 
+import diw.wallet.app.IssuerChoice
 import diw.wallet.app.res.*
 import diw.wallet.app.res.Res
 import org.jetbrains.compose.resources.stringResource
@@ -141,6 +142,7 @@ internal fun ZkTlsConsentView(model: WalletModel, s: OfflineUi.ZkTlsConsent) {
     var confirm by remember(s) { mutableStateOf(false) }
     // A query started from a file keeps its result by default, as that file's evidence.
     var keep by remember(s.session.jws) { mutableStateOf(s.forFile != null) }
+    var issuer by remember(s.session.jws) { mutableStateOf<IssuerChoice?>(IssuerChoice.Wallet) }
     val left = secondsLeft(request)
     val captchaInput = s.profile.prepare.input.takeIf { ZkTlsPrepare.needed(s.profile) }
     val complete = inputsComplete(s.profile, inputs, s.captcha)
@@ -161,6 +163,11 @@ internal fun ZkTlsConsentView(model: WalletModel, s: OfflineUi.ZkTlsConsent) {
                     style = MaterialTheme.typography.bodySmall)
             }
         }
+        // Without the verifier's receipt the result is kept as this wallet's own record, signed by the key chosen here.
+        if (keep) {
+            Text(stringResource(Res.string.zktls_issuer_note), style = MaterialTheme.typography.bodySmall)
+            IssuerKeyPicker(model) { issuer = it }
+        }
         s.error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
         s.routeHint?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
         HolderServerButton(model)
@@ -168,8 +175,8 @@ internal fun ZkTlsConsentView(model: WalletModel, s: OfflineUi.ZkTlsConsent) {
             color = if (left > 60) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
         WrapRow() {
             Button(
-                onClick = { if (s.trust.tier == TrustTier.T4) confirm = true else model.taiwan.zkTls.prove(s, inputs.toMap(), keep) },
-                enabled = left > 0 && complete,
+                onClick = { if (s.trust.tier == TrustTier.T4) confirm = true else model.taiwan.zkTls.prove(s, inputs.toMap(), keep, issuer ?: IssuerChoice.Wallet) },
+                enabled = left > 0 && complete && (!keep || issuer != null),
             ) { Text(stringResource(Res.string.zktls_query_prove)) }
             OutlinedButton(onClick = { model.taiwan.zkTls.leave(s.forFile) }) { Text(stringResource(Res.string.action_cancel)) }
         }
@@ -179,7 +186,7 @@ internal fun ZkTlsConsentView(model: WalletModel, s: OfflineUi.ZkTlsConsent) {
             title = stringResource(Res.string.zktls_untrusted_title),
             lines = listOf(stringResource(Res.string.zktls_untrusted_text), stringResource(Res.string.zktls_untrusted_sees)),
             confirm = stringResource(Res.string.flow_present_anyway_short),
-            onConfirm = { confirm = false; model.taiwan.zkTls.prove(s, inputs.toMap(), keep) },
+            onConfirm = { confirm = false; model.taiwan.zkTls.prove(s, inputs.toMap(), keep, issuer ?: IssuerChoice.Wallet) },
             onDismiss = { confirm = false },
         )
     }
@@ -430,13 +437,15 @@ internal fun ZkTlsSelfView(model: WalletModel, s: OfflineUi.ZkTlsSelf) {
         PageCard(s.profile, s.profile.fields.map { it.name }, false)
         Text(stringResource(Res.string.zktls_self_text), style = MaterialTheme.typography.bodySmall)
         QueryInputs(model, s.profile, inputs, s.captcha, s.preparing, s.fileId) { model.taiwan.zkTls.refreshSelfCaptcha(s) }
+        var issuer by remember(s.profile.id) { mutableStateOf<IssuerChoice?>(IssuerChoice.Wallet) }
+        IssuerKeyPicker(model) { issuer = it }
         s.error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
         if (s.working) {
             LinearProgressIndicator(Modifier.fillMaxWidth())
             Text(stringResource(Res.string.zktls_querying, s.profile.host), style = MaterialTheme.typography.bodySmall)
         }
         WrapRow() {
-            Button(onClick = { model.taiwan.zkTls.queryDirect(s, inputs.toMap()) }, enabled = !s.working && inputsComplete(s.profile, inputs, s.captcha)) {
+            Button(onClick = { model.taiwan.zkTls.queryDirect(s, inputs.toMap(), issuer ?: IssuerChoice.Wallet) }, enabled = !s.working && inputsComplete(s.profile, inputs, s.captcha) && issuer != null) {
                 Text(stringResource(Res.string.zktls_query_save))
             }
             OutlinedButton(onClick = { model.taiwan.zkTls.leave(s.fileId) }) { Text(stringResource(Res.string.action_cancel)) }

@@ -54,6 +54,7 @@
 | [design/settings.md](design/settings.md) | 現行 | 設定項目與規則：十個分組、各項預設與相依、外觀（主題顏色、Material You、對比）與語言、測試相關開關、返回規則 |
 | [design/x509-constraints.md](design/x509-constraints.md) | 現行 | X.509 完整解析、終端憑證依用途的金鑰用途、路徑限制（basicConstraints、nameConstraints、憑證政策、critical 擴充）、演算法強度與信任結果 |
 | [design/openpgp.md](design/openpgp.md) | 規格 | OpenPGP 與 OpenPGP 卡：APDU、簽署與解密、公開金鑰清單與信任等級 |
+| [design/self-issued-keys.md](design/self-issued-keys.md) | 規格 | 自簽發憑證（衍生憑證、彙整身分憑證、網頁紀錄、Photo ID）改用持有人自己的 X.509 或 OpenPGP 金鑰簽署：格式、信任等級與查驗 |
 | [design/i18n.md](design/i18n.md) | 規格 | 多語系：字串資源機制、語言切換、core 訊息代碼化、術語表 |
 | [design/review-followups.md](design/review-followups.md) | 紀錄 | 2026-10-29 全專案 Review 的查證結果與各項的處理 |
 | [design/p4-work-packages.md](design/p4-work-packages.md) | 紀錄 | P4 工作包拆分、介面、驗收條件與各工作包的完成紀錄（P4 已完成） |

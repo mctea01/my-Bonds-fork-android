@@ -5,6 +5,8 @@ import diw.wallet.core.did.DidResolver
 import diw.wallet.core.document.DocumentTrustSource
 import diw.wallet.core.document.derived.DerivedCredentials
 import diw.wallet.core.document.derived.DerivedEvidence
+import diw.wallet.core.document.derived.SelfIssuedSignature
+import diw.wallet.core.zktls.WebProofCredentials
 import diw.wallet.core.document.derived.TravelDocumentPhotoId
 import diw.wallet.core.document.derived.ZkPdfContext
 import diw.wallet.core.env.TrustEnvironment
@@ -29,6 +31,7 @@ import kotlinx.serialization.json.JsonElement
 import org.multipaz.sdjwt.SdJwtKb
 import diw.wallet.core.document.Check as DocumentCheck
 import diw.wallet.core.jose.Jws
+import diw.wallet.core.jose.PlatformCrypto
 import diw.wallet.core.trust.TrustDecision
 import diw.wallet.core.trust.TrustRegistry
 import diw.wallet.core.trust.TrustRole
@@ -71,6 +74,7 @@ import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
+import org.multipaz.crypto.X509Cert
 
 /** State the Verifier keeps between issuing a request and receiving the response. */
 data class VerifierSession(
@@ -377,7 +381,14 @@ class PresentationVerifier(
         // carries are what a verifier weighs, as with a document-derived credential.
         val photoId = vp is MdocVerifiedPresentation && vp.docType == TravelDocumentPhotoId.DOCTYPE
         val trust = if (photoId && anchored.environment == null) {
-            TrustDecision(TrustTier.T3, TrustEnvironment.USER, official = false, anchorName = ct("core_pv_holder_wallet"), labels = setOf(TrustLabel.SELF_ISSUED))
+            val certs = chain?.certificates.orEmpty()
+            if (certs.isEmpty() || TravelDocumentPhotoId.walletCertificate(certs)) {
+                TrustDecision(TrustTier.T3, TrustEnvironment.USER, official = false, anchorName = ct("core_pv_holder_wallet"), labels = setOf(TrustLabel.SELF_ISSUED))
+            } else {
+                // Signed with the holder's own certificate: rated as a document signer, never above T2.
+                val name = PlatformCrypto.certificateSubjectCn(certs.first().encoded.toByteArray()) ?: ct("core_sis_x509_signer")
+                SelfIssuedSignature.decision(trustRegistry.decide(TrustRole.DOCUMENT, certs, now), name)
+            }
         } else anchored
         val evidence = if (photoId) {
             val disclosed = (vp as MdocVerifiedPresentation).issuerSignedClaims.groupBy { it.namespaceName }
@@ -398,7 +409,11 @@ class PresentationVerifier(
         DocumentCheck.NOT_CHECKED -> CheckStatus.UNKNOWN
     }
 
-    /** The SD-JWT VC (with KB-JWT) in [entry] when its issuer is a DID and it carries no x5c; null otherwise. */
+    /**
+     * The SD-JWT VC (with KB-JWT) in [entry] that is verified here rather than by Multipaz: its issuer is a DID and it
+     * carries no x5c, or it is a credential a holder wallet issued itself and signed with the holder's own X.509 or
+     * OpenPGP key ([SelfIssuedSignature]); null otherwise.
+     */
     private fun didIssuedSdJwt(entry: JsonElement?): String? {
         if (didResolver == null) return null
         val token = ((entry as? JsonArray)?.singleOrNull() ?: entry)?.let { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content }
@@ -408,9 +423,25 @@ class PresentationVerifier(
             val jwt = token.substringBefore('~').split('.')
             val header = DiwJson.parseToJsonElement(jwt[0].fromBase64Url().decodeToString()) as JsonObject
             val payload = DiwJson.parseToJsonElement(jwt[1].fromBase64Url().decodeToString()) as JsonObject
-            token.takeIf { "x5c" !in header && payload.str("iss")?.startsWith("did:") == true }
+            val ownKey = selfIssuedVct(payload.str("vct")) && SelfIssuedSignature.ownKey(token)
+            token.takeIf { ownKey || header.str("alg") == SelfIssuedSignature.ALG_OPENPGP || ("x5c" !in header && payload.str("iss")?.startsWith("did:") == true) }
         }.getOrNull()
     }
+
+    /**
+     * Trust for a holder's own signing key: an X.509 chain as a document signer by this verifier's registry, an
+     * OpenPGP key by the OpenPGP list of [documentTrust] when there is one (else only the certificate the credential
+     * carries, as unverified).
+     */
+    private val selfIssuerTrust = object : DocumentTrustSource {
+        override suspend fun decide(role: TrustRole, chain: List<X509Cert>, at: Instant): TrustDecision = trustRegistry.decide(role, chain, at)
+        override suspend fun fetchIssuerCertificates(url: String): List<ByteArray> = documentTrust?.fetchIssuerCertificates(url).orEmpty()
+        override suspend fun knownCertificates(): List<ByteArray> = documentTrust?.knownCertificates().orEmpty()
+        override suspend fun openPgpKeys(): List<diw.wallet.core.document.pgp.OpenPgpTrustedKey> = documentTrust?.openPgpKeys().orEmpty()
+    }
+
+    /** A credential type a holder wallet issues to itself: document-derived, passport-derived, an identity bundle, a web record. */
+    private fun selfIssuedVct(vct: String?): Boolean = DerivedCredentials.isDerived(vct) || vct == WebProofCredentials.VCT_RECORD
 
     /**
      * An SD-JWT VC issued by a DID: the issuer signature with the DID's key, the KB-JWT (signature with the cnf key,
@@ -435,7 +466,17 @@ class PresentationVerifier(
         }
         val sdJwt = kb.sdJwt
         val iss = sdJwt.issuer ?: return failed("no issuer")
-        val issuerKey = try {
+        val vct = sdJwt.credentialType ?: ""
+        // Signed with the holder's own X.509 or OpenPGP key: that signature is checked here, then only the key binding.
+        val own = if (SelfIssuedSignature.ownKey(token)) {
+            if (!selfIssuedVct(vct)) return failed("only a self-issued credential may be signed with a holder's own key")
+            try {
+                SelfIssuedSignature.check(token.substringBefore('~'), selfIssuerTrust, now)
+            } catch (e: Exception) {
+                return failed("issuer signature invalid: ${e.message}")
+            }
+        } else null
+        val issuerKey = if (own != null) null else try {
             (didResolver!!.resolveKey(iss, sdJwt.jwtHeader.str("kid")).key as? VerificationKey.Ec)?.key
         } catch (_: Exception) {
             null
@@ -450,8 +491,7 @@ class PresentationVerifier(
         } catch (e: Exception) {
             return failed("issuer signature or key binding invalid: ${e.message}")
         }
-        checks += Check("signature and holder binding", CheckStatus.PASS, "issuer $iss; KB-JWT nonce, aud and iat")
-        val vct = sdJwt.credentialType ?: ""
+        checks += Check("signature and holder binding", CheckStatus.PASS, (own?.detail ?: "issuer $iss") + "; KB-JWT nonce, aud and iat")
         val vctValues = (query.obj("meta")?.get("vct_values") as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content }
         checks += if (vctValues == null || vct in vctValues) Check("vct", CheckStatus.PASS, vct)
         else Check("vct", CheckStatus.FAIL, "$vct not requested")
@@ -468,10 +508,13 @@ class PresentationVerifier(
         val technical = setOf("iss", "iat", "nbf", "exp", "vct", "cnf", "status", "_sd_alg", "sub")
         val claims = processed.filterKeys { k -> k !in technical && !(derived && (k == "evidence" || DerivedCredentials.isTechnicalClaim(k))) }
             .mapValues { (_, v) -> (v as? JsonPrimitive)?.takeIf { it.isString }?.content ?: v.toString() }
-        // A document-derived credential is the holder wallet's own statement (T3); its evidence is what a verifier weighs.
-        val trust = if (derived) {
-            TrustDecision(TrustTier.T3, TrustEnvironment.USER, official = false, anchorName = ct("core_pv_holder_wallet"), labels = setOf(TrustLabel.SELF_ISSUED))
-        } else TrustDecision.unknown("issuer identified by a DID that this verifier does not trust")
+        // A credential a holder wallet issued itself is the holder's own statement: T3 under the wallet's key, or as
+        // far as a trust root confirms the holder's own signing key (never above T2); its evidence is what a verifier weighs.
+        val trust = when {
+            own != null -> own.trust
+            selfIssuedVct(vct) -> TrustDecision(TrustTier.T3, TrustEnvironment.USER, official = false, anchorName = ct("core_pv_holder_wallet"), labels = setOf(TrustLabel.SELF_ISSUED))
+            else -> TrustDecision.unknown("issuer identified by a DID that this verifier does not trust")
+        }
         checks += if (trust.environment != null) Check("issuer trust", CheckStatus.PASS, trust.anchorName ?: iss)
         else Check("issuer trust", CheckStatus.FAIL, "DID issuer not anchored")
         // This path does not read status lists: a credential that names one is reported as not checked.

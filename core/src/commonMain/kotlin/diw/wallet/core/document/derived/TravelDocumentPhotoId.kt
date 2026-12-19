@@ -8,6 +8,10 @@ import diw.wallet.core.document.mrtd.MrtdCrypto
 import diw.wallet.core.document.mrtd.MrtdDump
 import diw.wallet.core.document.mrtd.Mrz
 import diw.wallet.core.holder.HolderKey
+import diw.wallet.core.document.sign.DocumentSigner
+import diw.wallet.core.document.sign.SignerKeyType
+import diw.wallet.core.document.sign.SigningException
+import diw.wallet.core.i18n.ct
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -21,12 +25,15 @@ import org.multipaz.cbor.Simple
 import org.multipaz.cbor.Tagged
 import org.multipaz.cbor.Tstr
 import org.multipaz.cbor.Uint
+import org.multipaz.cbor.buildCborArray
 import org.multipaz.cbor.buildCborMap
 import org.multipaz.cbor.toDataItem
 import org.multipaz.cbor.toDataItemFullDate
 import org.multipaz.cose.Cose
 import org.multipaz.cose.CoseLabel
 import org.multipaz.cose.CoseNumberLabel
+import org.multipaz.cose.CoseSign1
+import org.multipaz.crypto.EcSignature
 import org.multipaz.crypto.Algorithm
 import org.multipaz.crypto.EcPublicKey
 import org.multipaz.crypto.X500Name
@@ -121,7 +128,7 @@ object TravelDocumentPhotoId {
 
     /** A self-signed document signer certificate for [issuer], valid over the credential's validity. */
     suspend fun certificate(issuer: HolderKey, validFrom: Instant, validUntil: Instant): X509Cert {
-        val name = X500Name.fromName("C=TW,O=DIW MY WALLET,CN=DIW MY WALLET Photo ID (self-issued)")
+        val name = X500Name.fromName(WALLET_SUBJECT)
         return X509Cert.Builder(
             publicKey = issuer.publicKey,
             signingKey = issuer.signingKey(),
@@ -154,6 +161,48 @@ object TravelDocumentPhotoId {
         validUntil: Instant,
     ): ByteString {
         val signedAt = Instant.fromEpochSeconds(now.epochSeconds)
+        val (ns, tagged) = mso(elements, deviceKey, signedAt, validUntil)
+        val cert = certificate(issuer, signedAt, validUntil)
+        val prot = mapOf<CoseLabel, DataItem>(CoseNumberLabel(Cose.COSE_LABEL_ALG) to Algorithm.ES256.coseAlgorithmIdentifier!!.toDataItem())
+        val unprot = mapOf<CoseLabel, DataItem>(CoseNumberLabel(Cose.COSE_LABEL_X5CHAIN) to X509CertChain(listOf(cert)).toDataItem())
+        val issuerAuth = Cbor.encode(Cose.coseSign1Sign(issuer.signingKey("ES256"), tagged, true, prot, unprot).toDataItem())
+        return issuerSignedBytes(ns, issuerAuth)
+    }
+
+    /**
+     * [issuerSigned] signed by the holder's own X.509 key instead of the wallet's: [signer] must hold an EC P-256 key
+     * (ISO/IEC 18013-5 allows ECDSA and EdDSA only), and [chain] (leaf first, as completed for sending) goes in
+     * x5chain. A verifier rates the Photo ID by that chain as a document signer, never above T2.
+     */
+    suspend fun issuerSigned(
+        signer: DocumentSigner,
+        chain: List<ByteArray>,
+        elements: Map<String, Map<String, DataItem>>,
+        deviceKey: EcPublicKey,
+        now: Instant,
+        validUntil: Instant,
+    ): ByteString {
+        if (signer.keyType != SignerKeyType.EC_P256) throw SigningException(ct("core_photo_id_p256_only"))
+        if (chain.isEmpty() || !chain.first().contentEquals(signer.certificateChain.first())) throw SigningException(ct("core_photo_id_chain"))
+        val signedAt = Instant.fromEpochSeconds(now.epochSeconds)
+        val (ns, tagged) = mso(elements, deviceKey, signedAt, validUntil)
+        val prot = mapOf<CoseLabel, DataItem>(CoseNumberLabel(Cose.COSE_LABEL_ALG) to Algorithm.ES256.coseAlgorithmIdentifier!!.toDataItem())
+        val protBytes = Cbor.encode(buildCborMap { prot.forEach { (label, value) -> put(label.toDataItem(), value) } })
+        val toBeSigned = Cbor.encode(buildCborArray {
+            add("Signature1")
+            add(Bstr(protBytes))
+            add(Bstr(ByteArray(0)))
+            add(Bstr(tagged))
+        })
+        val signature = EcSignature.fromDerEncoded(256, signer.sign(toBeSigned)).toCoseEncoded()
+        val unprot = mapOf<CoseLabel, DataItem>(
+            CoseNumberLabel(Cose.COSE_LABEL_X5CHAIN) to X509CertChain(chain.map { X509Cert(ByteString(it)) }).toDataItem(),
+        )
+        val issuerAuth = Cbor.encode(CoseSign1(prot, unprot, signature, tagged).toDataItem())
+        return issuerSignedBytes(ns, issuerAuth)
+    }
+
+    private suspend fun mso(elements: Map<String, Map<String, DataItem>>, deviceKey: EcPublicKey, signedAt: Instant, validUntil: Instant): Pair<IssuerNamespaces, ByteArray> {
         val ns = namespaces(elements)
         val mso = MobileSecurityObject(
             version = "1.0",
@@ -166,16 +215,19 @@ object TravelDocumentPhotoId {
             valueDigests = ns.getValueDigests(Algorithm.SHA256),
             deviceKey = deviceKey,
         )
-        val cert = certificate(issuer, signedAt, validUntil)
-        val tagged = Cbor.encode(Tagged(Tagged.ENCODED_CBOR, Bstr(Cbor.encode(mso.toDataItem()))))
-        val prot = mapOf<CoseLabel, DataItem>(CoseNumberLabel(Cose.COSE_LABEL_ALG) to Algorithm.ES256.coseAlgorithmIdentifier!!.toDataItem())
-        val unprot = mapOf<CoseLabel, DataItem>(CoseNumberLabel(Cose.COSE_LABEL_X5CHAIN) to X509CertChain(listOf(cert)).toDataItem())
-        val issuerAuth = Cbor.encode(Cose.coseSign1Sign(issuer.signingKey("ES256"), tagged, true, prot, unprot).toDataItem())
-        return ByteString(Cbor.encode(buildCborMap {
-            put("nameSpaces", ns.toDataItem())
-            put("issuerAuth", RawCbor(issuerAuth))
-        }))
+        return ns to Cbor.encode(Tagged(Tagged.ENCODED_CBOR, Bstr(Cbor.encode(mso.toDataItem()))))
     }
+
+    private fun issuerSignedBytes(ns: IssuerNamespaces, issuerAuth: ByteArray): ByteString = ByteString(Cbor.encode(buildCborMap {
+        put("nameSpaces", ns.toDataItem())
+        put("issuerAuth", RawCbor(issuerAuth))
+    }))
+
+    /** Whether [chain] (the x5chain of a Photo ID) is the wallet's own self-signed Photo ID certificate rather than the holder's own. */
+    fun walletCertificate(chain: List<X509Cert>): Boolean =
+        chain.size == 1 && chain.first().subject == X500Name.fromName(WALLET_SUBJECT) && chain.first().issuer == X500Name.fromName(WALLET_SUBJECT)
+
+    private const val WALLET_SUBJECT = "C=TW,O=DIW MY WALLET,CN=DIW MY WALLET Photo ID (self-issued)"
 
     const val EVIDENCE = "TravelDocumentPhotoIdPassiveAuthentication"
 

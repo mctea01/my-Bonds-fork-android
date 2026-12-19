@@ -2,6 +2,7 @@ package diw.wallet.app
 
 import diw.wallet.app.res.*
 import diw.wallet.app.res.Res
+import diw.wallet.core.document.derived.SelfIssuedSignature
 import diw.wallet.core.env.TrustEnvironment
 import diw.wallet.core.holder.HolderIdentities
 import diw.wallet.core.holder.HolderKey
@@ -70,6 +71,7 @@ class ZkTlsKeep(private val model: WalletModel) {
         proved: ZkTlsProved,
         verifierName: String,
         verifierTrust: TrustDecision?,
+        issuer: IssuerChoice = IssuerChoice.Wallet,
     ): Kept = unlocked {
         val outcome = proved.outcome
         val title = outcome.profile.title
@@ -80,7 +82,7 @@ class ZkTlsKeep(private val model: WalletModel) {
                 .getOrNull()
         }
         if (proved.receipt == null) note = tr(Res.string.zkk_no_receipt)
-        if (receipt == null) return@unlocked writeRecord(p, outcome, proved.time, proved.certChainDer, proved.cipherSuite, note)
+        if (receipt == null) return@unlocked writeRecord(p, outcome, proved.time, proved.certChainDer, proved.cipherSuite, note, issuer)
         val tier = when (verifierTrust?.tier) {
             TrustTier.T1, TrustTier.T2 -> TrustTier.T2
             else -> TrustTier.T3
@@ -103,31 +105,46 @@ class ZkTlsKeep(private val model: WalletModel) {
      * Certifies [p] with this wallet's own statement of what it read ([outcome], from a connection at [time] to a site
      * presenting [chain]): a web-record, a device record and not a zero-knowledge proof.
      */
-    suspend fun record(p: Pending, outcome: ZkTlsOutcome, time: Long, chain: List<ByteArray>, cipherSuite: String?, note: String? = null): Kept =
-        unlocked { writeRecord(p, outcome, time, chain, cipherSuite, note) }
+    suspend fun record(
+        p: Pending, outcome: ZkTlsOutcome, time: Long, chain: List<ByteArray>, cipherSuite: String?, note: String? = null,
+        issuer: IssuerChoice = IssuerChoice.Wallet,
+    ): Kept = unlocked { writeRecord(p, outcome, time, chain, cipherSuite, note, issuer) }
 
-    private suspend fun writeRecord(p: Pending, outcome: ZkTlsOutcome, time: Long, chain: List<ByteArray>, cipherSuite: String?, note: String?): Kept {
+    /**
+     * The web-record, signed by the wallet's issuer key (with its key attestation) or, when [issuer] says so, by the
+     * holder's own X.509 or OpenPGP key (docs/design/self-issued-keys.md); the trust recorded is that key's.
+     */
+    private suspend fun writeRecord(
+        p: Pending, outcome: ZkTlsOutcome, time: Long, chain: List<ByteArray>, cipherSuite: String?, note: String?, issuer: IssuerChoice,
+    ): Kept {
         val title = outcome.profile.title
         val now = Clock.System.now()
-        val issuer = issuerKey()
-        val compact = WebProofCredentials.issue(
-            WebProofCredentials.VCT_RECORD, issuer.did!!, issuer.signingKey("ES256"), p.jwk,
+        val wallet = if (issuer == IssuerChoice.Wallet) issuerKey() else null
+        val signer = if (wallet != null) {
+            SelfIssuerKey(SelfIssuedSignature.wallet(wallet),
+                TrustDecision(TrustTier.T3, TrustEnvironment.USER, official = false, anchorName = tr(Res.string.zkk_self_anchor), labels = setOf(TrustLabel.SELF_ISSUED)),
+                tr(Res.string.zkk_self_anchor))
+        } else model.files.selfIssuer(issuer, title)
+        val compact = WebProofCredentials.issueRecord(
+            signer.signer, p.jwk,
             WebProofCredentials.source(outcome.profile, time, chain, cipherSuite),
             WebProofCredentials.METHOD_DEVICE, WebProofCredentials.claims(outcome),
-            attestation = issuer.keyInfo.attestation.certChain?.certificates?.map { it.encoded.toByteArray() },
+            attestation = wallet?.keyInfo?.attestation?.certChain?.certificates?.map { it.encoded.toByteArray() },
             now = now,
         )
+        val notAttested = wallet != null && wallet.keyInfo.attestation.certChain == null
         val record = IssuanceRecord(
-            credentialIssuer = issuer.did!!, configurationId = CONFIGURATION, format = "dc+sd-jwt",
-            vct = WebProofCredentials.VCT_RECORD, tier = TrustTier.T3.name, environment = TrustEnvironment.USER.id,
-            official = false, anchorName = tr(Res.string.zkk_self_anchor),
-            labels = listOf(TrustLabel.SELF_ISSUED.name) + if (issuer.keyInfo.attestation.certChain == null) listOf(TrustLabel.KEY_NOT_ATTESTED.name) else emptyList(),
+            credentialIssuer = signer.issuer, configurationId = CONFIGURATION, format = "dc+sd-jwt",
+            vct = WebProofCredentials.VCT_RECORD, tier = signer.trust.tier.name, environment = (signer.trust.environment ?: TrustEnvironment.USER).id,
+            official = false, anchorName = signer.anchorName,
+            labels = signer.trust.labels.map { it.name } + if (notAttested) listOf(TrustLabel.KEY_NOT_ATTESTED.name) else emptyList(),
             issuedAt = now.epochSeconds, keyStorage = p.keyStorage,
-            specs = listOf("IETF SD-JWT VC"), claimNames = WebProofCredentials.claimLabels(outcome.profile),
+            specs = listOf("IETF SD-JWT VC") + if (issuer is IssuerChoice.OpenPgp) listOf("OpenPGP (RFC 9580)") else emptyList(),
+            claimNames = WebProofCredentials.claimLabels(outcome.profile),
             profile = PROFILE, displayDescription = tr(Res.string.zkk_device_desc, outcome.profile.host),
         )
         certify(p, compact, record, title)
-        model.record(HistoryKind.ISSUED, tr(Res.string.zkk_self_anchor), null, listOf(title), WebProofCredentials.claims(outcome).map { it.label ?: it.name })
+        model.record(HistoryKind.ISSUED, signer.anchorName, null, listOf(title), WebProofCredentials.claims(outcome).map { it.label ?: it.name })
         return Kept(p.document.identifier, false, note)
     }
 

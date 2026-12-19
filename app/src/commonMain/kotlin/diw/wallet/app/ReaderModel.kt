@@ -20,6 +20,8 @@ import diw.wallet.core.trust.TrustTier
 import diw.wallet.core.env.TrustEnvironment
 import diw.wallet.core.document.derived.EvidenceResult
 import diw.wallet.core.document.derived.TravelDocumentPhotoId
+import diw.wallet.core.document.derived.SelfIssuedSignature
+import diw.wallet.core.jose.PlatformCrypto
 import diw.wallet.core.trust.TrustRole
 import diw.wallet.core.x509.displaySubject
 import kotlinx.coroutines.CancellationException
@@ -483,7 +485,13 @@ class ReaderModel(private val model: WalletModel) {
         // A Photo ID a holder wallet made from a passport is that wallet's statement (T3); its chip files are checked here.
         val photoId = doc.docType == TravelDocumentPhotoId.DOCTYPE
         val trust = if (photoId && anchored.environment == null) {
-            TrustDecision(TrustTier.T3, TrustEnvironment.USER, official = false, anchorName = tr(Res.string.reader_holder_wallet), labels = setOf(TrustLabel.SELF_ISSUED))
+            if (TravelDocumentPhotoId.walletCertificate(chain)) {
+                TrustDecision(TrustTier.T3, TrustEnvironment.USER, official = false, anchorName = tr(Res.string.reader_holder_wallet), labels = setOf(TrustLabel.SELF_ISSUED))
+            } else {
+                // Signed with the holder's own certificate: rated as a document signer, never above T2.
+                val name = chain.firstOrNull()?.let { PlatformCrypto.certificateSubjectCn(it.encoded.toByteArray()) } ?: tr(Res.string.core_sis_x509_signer)
+                SelfIssuedSignature.decision(model.trust.decide(TrustRole.DOCUMENT, chain), name)
+            }
         } else anchored
         val evidence = if (photoId) {
             val disclosed = doc.issuerNamespaces.data.mapValues { (_, items) -> items.mapValues { it.value.dataElementValue } }
