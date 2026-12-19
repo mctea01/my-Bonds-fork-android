@@ -184,11 +184,12 @@ class Oid4vpHolder(
     /**
      * Requests the Multipaz engine cannot answer: formats it does not know, and credentials this wallet derived from
      * documents and passport chips. Those are SD-JWT VCs signed by the wallet's document issuer DID without x5c, whose
-     * claims Multipaz cannot read, so a query naming any of their claims would never match there.
+     * claims Multipaz cannot read, so a query naming any of their claims would never match there. A request with
+     * transaction_data stays on the standard path, the only one that binds transactions.
      */
     private fun needsOwnDcql(request: ValidatedAuthorizationRequest): Boolean =
         request.dcqlQuery.arr("credentials").orEmpty().filterIsInstance<JsonObject>().any { q ->
-            q.str("format") !in MULTIPAZ_FORMATS ||
+            q.str("format") !in MULTIPAZ_FORMATS || request.transactionData.isEmpty() &&
                 q.obj("meta")?.arr("vct_values").orEmpty().any { DerivedCredentials.isDerived((it as? JsonPrimitive)?.content) }
         }
 
