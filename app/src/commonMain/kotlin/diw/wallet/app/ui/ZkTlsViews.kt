@@ -199,6 +199,8 @@ internal fun ZkTlsProvingView(model: WalletModel, s: OfflineUi.ZkTlsProving) {
     val left = secondsLeft(s.consent.session.request)
     ScreenColumn(spacing = 12.dp) {
         PageCard(s.consent.profile, s.consent.session.request.fields, s.consent.inline)
+        // A CSC service chosen to sign the kept record asks for its PIN, OTP or browser sign-in while the result is kept.
+        CscPromptPanel(model)
         Text(
             when {
                 job?.step != null -> job.step!!
@@ -443,6 +445,7 @@ internal fun ZkTlsSelfView(model: WalletModel, s: OfflineUi.ZkTlsSelf) {
         if (s.working) {
             LinearProgressIndicator(Modifier.fillMaxWidth())
             Text(stringResource(Res.string.zktls_querying, s.profile.host), style = MaterialTheme.typography.bodySmall)
+            CscPromptPanel(model)
         }
         WrapRow() {
             Button(onClick = { model.taiwan.zkTls.queryDirect(s, inputs.toMap(), issuer ?: IssuerChoice.Wallet) }, enabled = !s.working && inputsComplete(s.profile, inputs, s.captcha) && issuer != null) {

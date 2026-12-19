@@ -566,6 +566,8 @@ fun FileDetailScreen(model: WalletModel, screen: Screen.FileDetail) {
             report?.format?.let { formatTitle(it) } ?: f.mediaType, sizeText(f.size), f.source ?: f.origin.title).joinToString("・"),
             style = MaterialTheme.typography.bodySmall)
         FilesBusyLine(model, busy, error)
+        // A CSC service chosen as the issuer key asks for its PIN, OTP or browser sign-in here.
+        CscPromptPanel(model)
         if (report != null) ReportVerdict(report)
         WrapRow() {
             Button(onClick = { model.screen.value = Screen.FileSign(f.id) }) { Text(stringResource(Res.string.files_sign)) }
@@ -2575,6 +2577,8 @@ fun FileDeriveScreen(model: WalletModel, screen: Screen.FileDerive) {
         var issuer by remember(f.id) { mutableStateOf<IssuerChoice?>(IssuerChoice.Wallet) }
         IssuerKeyPicker(model) { issuer = it }
         FilesBusyLine(model, busy, error)
+        // A CSC service chosen as the issuer key asks for its PIN, OTP or browser sign-in here.
+        CscPromptPanel(model)
         val claims = (suggested + bundleClaims).filter { it.name in chosen } + dayClaims + listOfNotNull(
             if (showNote && noteName.isNotBlank() && noteValue.isNotBlank()) {
                 DerivedClaim(DerivedCredentials.SELF_ASSERTED_PREFIX + noteName.trim(), noteValue.trim(), stringResource(Res.string.derive_self_asserted) + noteName.trim())

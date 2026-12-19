@@ -278,7 +278,10 @@ class StatusMonitor(private val model: WalletModel) {
         for (doc in model.documents.value) {
             val record = doc.issuanceRecord ?: continue
             // A switched-off integration's trust source is not consulted, so its cards keep their last result.
-            if (!affected(record) || !model.legal.allows(doc)) continue
+            // A credential signed with the holder's own X.509 key records a readable signer, not the anchor's name, so
+            // it is judged again on every change of trust sources (selfIssuedTrust works from its own chain).
+            val ownX509 = record.credentialIssuer.startsWith(SelfIssuedSignature.X509_ISSUER_PREFIX)
+            if (!(affected(record) || ownX509) || !model.legal.allows(doc)) continue
             val trust = runCatching { currentIssuerTrust(doc) }.getOrNull() ?: continue
             if (accept(trust) && applyTrust(doc, trust, why)) changed = true
         }
