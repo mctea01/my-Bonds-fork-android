@@ -33,7 +33,7 @@ class FileZkAssetStore(
         require(catalog.size == assets.size) { "Duplicate asset identifier" }
         assets.forEach { asset ->
             require(Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,95}").matches(asset.id)) { "Invalid asset identifier" }
-            require(!asset.id.endsWith(".gz.part") && !asset.id.endsWith(".installing")) { "Reserved asset identifier" }
+            require(listOf(".gz.part", ".installing", ".sha256").none { asset.id.endsWith(it) }) { "Reserved asset identifier" }
             require(asset.gzipBytes > 0 && asset.installedBytes > 0) { "Invalid asset size" }
             require(listOf(asset.gzipSha256, asset.installedSha256).all { Regex("[a-f0-9]{64}").matches(it) }) {
                 "Invalid asset hash"
@@ -66,6 +66,8 @@ class FileZkAssetStore(
     private fun installed(asset: ZkAsset) = File(directory, asset.id)
     private fun partial(asset: ZkAsset) = File(directory, asset.id + ".gz.part")
     private fun staging(asset: ZkAsset) = File(directory, asset.id + ".installing")
+    /** The installed pin, written after each install, so a file from an earlier pin reads as OUTDATED, not CORRUPT. */
+    private fun pin(asset: ZkAsset) = File(directory, asset.id + ".sha256")
 
     private fun matches(file: File, size: Long, hash: String): Boolean {
         if (!file.isFile || file.length() != size) return false
@@ -89,11 +91,23 @@ class FileZkAssetStore(
     }
 
     private fun state(asset: ZkAsset): ZkAssetStatus = when {
-        installed(asset).exists() -> if (matches(installed(asset), asset.installedBytes, asset.installedSha256))
-            ZkAssetStatus.READY else ZkAssetStatus.CORRUPT
+        installed(asset).exists() -> when {
+            matches(installed(asset), asset.installedBytes, asset.installedSha256) -> ZkAssetStatus.READY
+            stale(asset) -> ZkAssetStatus.OUTDATED
+            else -> ZkAssetStatus.CORRUPT
+        }
         partial(asset).exists() -> if (partial(asset).length() in 1..asset.gzipBytes)
             ZkAssetStatus.PARTIAL else ZkAssetStatus.CORRUPT
         else -> ZkAssetStatus.MISSING
+    }
+
+    /**
+     * Installed under another pin: the recorded pin differs, or (installed before pins were recorded) the length is not
+     * this pin's, as when the app moved to a new circuit release under the same name.
+     */
+    private fun stale(asset: ZkAsset): Boolean {
+        val recorded = runCatching { pin(asset).readText().trim() }.getOrNull()
+        return if (recorded != null) recorded != asset.installedSha256 else installed(asset).length() != asset.installedBytes
     }
 
     override fun path(id: String): String? {
@@ -111,7 +125,7 @@ class FileZkAssetStore(
     }
 
     private fun erase(asset: ZkAsset) {
-        listOf(installed(asset), partial(asset), staging(asset)).forEach { Files.deleteIfExists(it.toPath()) }
+        listOf(installed(asset), partial(asset), staging(asset), pin(asset)).forEach { Files.deleteIfExists(it.toPath()) }
     }
 
     override suspend fun download(id: String, onProgress: (Long, Long) -> Unit): ZkResult<Unit> =
@@ -121,6 +135,7 @@ class FileZkAssetStore(
                 try {
                     if (state(asset) == ZkAssetStatus.READY) return@withLock ZkResult.Ok(Unit)
                     Files.deleteIfExists(installed(asset).toPath())
+                    Files.deleteIfExists(pin(asset).toPath())
                     Files.deleteIfExists(staging(asset).toPath())
                     if (partial(asset).length() > asset.gzipBytes) Files.deleteIfExists(partial(asset).toPath())
                     var downloaded = partial(asset).length() == asset.gzipBytes
@@ -158,6 +173,7 @@ class FileZkAssetStore(
                     // Same-filesystem atomic replacement prevents partially installed keys from being used.
                     Files.move(staging(asset).toPath(), installed(asset).toPath(), StandardCopyOption.ATOMIC_MOVE,
                         StandardCopyOption.REPLACE_EXISTING)
+                    pin(asset).writeText(asset.installedSha256)
                     Files.deleteIfExists(partial(asset).toPath())
                     ZkResult.Ok(Unit)
                 } catch (e: CancellationException) {

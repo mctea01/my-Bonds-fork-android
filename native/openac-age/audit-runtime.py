@@ -38,9 +38,11 @@ def main():
             license_id = package.get("license") or ""
             license_evidence = None
             if not license_id and package["name"] == "spartan2":
-                revision = json.loads((ROOT / "VERSIONS.json").read_text())["spartan2"]
+                revisions = [json.loads((folder / "VERSIONS.json").read_text())["spartan2"]
+                             for folder in (ROOT, ROOT.parent / "openac-age-v1")]
                 license_path = package.get("license_file")
-                if revision not in (package.get("source") or "") or not license_path:
+                source = package.get("source") or ""
+                if not any(revision in source for revision in revisions) or not license_path:
                     raise SystemExit("Unpinned Spartan2 license source")
                 evidence = (Path(package["manifest_path"]).parent / license_path).read_bytes()
                 evidence = evidence.replace(b"\r\n", b"\n")

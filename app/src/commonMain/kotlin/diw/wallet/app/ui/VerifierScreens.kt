@@ -313,7 +313,7 @@ private fun CredentialResult(c: OnlineCredential) {
     Text(StatusTexts.summary(c.status) + stringResource(Res.string.sentence_end) + StatusTexts.explain(c.status.finding),
         style = MaterialTheme.typography.bodyMedium, color = statusColor)
     SectionTitle(stringResource(Res.string.reader_disclosed))
-    v.claims.forEach { (k, value) -> LabelValue(k, value) }
+    v.claims.forEach { (k, value) -> DisclosedClaimView(k, k.substringAfterLast('.'), value) }
     if (v.claims.isEmpty()) Text(stringResource(Res.string.reader_nothing_disclosed), style = MaterialTheme.typography.bodySmall)
     (v.checks.filter { it.name != CredentialVerification.STATUS_CHECK } + v.evidence).forEach { k ->
         Text(k.name + (if (k.detail.isNotEmpty()) stringResource(Res.string.sep_comma) + k.detail else ""), style = MaterialTheme.typography.bodySmall,

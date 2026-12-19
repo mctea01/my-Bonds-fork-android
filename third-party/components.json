@@ -227,10 +227,10 @@
       "description": { "en": "Downloaded from zkpassport.id when a zkPassport request is answered or checked, and kept in the app's cache.", "zh": "回應或查驗 zkPassport 請求時由 zkpassport.id 下載，保存在 App 的快取。" }
     },
     {
-      "id": "openac-age-assets", "kind": "downloaded", "name": "openac-age-v1 and openac-age-graph-v1 proof assets",
-      "license": "GPL-3.0-or-later AND MIT", "url": "https://github.com/privacy-ethereum/zkID/tree/b395e09c225ff45b003f0087c28e2e208e22f944/wallet-unit-poc/circom",
+      "id": "openac-age-assets", "kind": "downloaded", "name": "openac-age-v2, openac-age-v1 and openac-age-graph-v1 proof assets",
+      "license": "GPL-3.0-or-later AND MIT", "url": "https://github.com/privacy-ethereum/zkID/tree/df6b190aaa23d204017aba84a433fc1f8986802b/wallet-unit-poc/circom",
       "when": { "feature": ["openac"] },
-      "description": { "en": "R1CS, proving and verifying keys and witness graphs of the age proof, compiled from zkID circuits (MIT) and circomlib 2.0.5 templates (GPL-3.0-or-later). Distributed separately under GPL-3.0, not linked into the native library. Corresponding source: zkID at the link above, https://github.com/iden3/circomlib/tree/v2.0.5 and @zk-email/circuits 6.3.4; rebuild with native/openac-age/build-graphs.sh.", "zh": "年齡證明的 R1CS、證明與驗證金鑰及見證圖，由 zkID 電路（MIT）與 circomlib 2.0.5 範本（GPL-3.0-or-later）編譯。另以 GPL-3.0 散布，不連結進原生程式庫。對應原始碼：上方連結的 zkID、https://github.com/iden3/circomlib/tree/v2.0.5 與 @zk-email/circuits 6.3.4；以 native/openac-age/build-graphs.sh 重建。" }
+      "description": { "en": "R1CS, proving and verifying keys and witness graphs of the age proof (default zkID 6.0.0; optional Bonds-compatible zkID 5.0.0 at revision b395e09c), compiled from zkID circuits (MIT) and circomlib 2.0.5 templates (GPL-3.0-or-later). Distributed separately under GPL-3.0, not linked into the native library. Corresponding source: zkID at the link above, https://github.com/iden3/circomlib/tree/v2.0.5 and @zk-email/circuits 6.3.4; rebuild with native/openac-age/build-assets.sh.", "zh": "年齡證明的 R1CS、證明與驗證金鑰及見證圖（預設 zkID 6.0.0；可選的 Bonds 相容版本為 zkID 5.0.0，revision b395e09c），由 zkID 電路（MIT）與 circomlib 2.0.5 範本（GPL-3.0-or-later）編譯。另以 GPL-3.0 散布，不連結進原生程式庫。對應原始碼：上方連結的 zkID、https://github.com/iden3/circomlib/tree/v2.0.5 與 @zk-email/circuits 6.3.4；以 native/openac-age/build-assets.sh 重建。" }
     },
     {
       "id": "aztec-ignition-crs", "kind": "data", "name": "Aztec Ignition BN254 CRS (prefix)",

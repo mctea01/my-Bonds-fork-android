@@ -78,6 +78,7 @@ private val ZkAssetStatus.title: String
         ZkAssetStatus.MISSING -> stringResource(Res.string.zk_asset_missing)
         ZkAssetStatus.PARTIAL -> stringResource(Res.string.zk_asset_partial)
         ZkAssetStatus.READY -> stringResource(Res.string.zk_asset_ready)
+        ZkAssetStatus.OUTDATED -> stringResource(Res.string.zk_asset_outdated)
         ZkAssetStatus.CORRUPT -> stringResource(Res.string.zk_asset_corrupt)
     }
 
@@ -107,8 +108,14 @@ fun ZkSettingsHub(model: WalletModel) {
     ActionRow(WalletIcons.Phone, stringResource(ZkPart.DEVICE.title), tier + stringResource(Res.string.zk_part_device_text)) {
         model.screen.value = Screen.ZkSettings(ZkPart.DEVICE)
     }
-    val ready = zk.catalog.count { statuses[it.id] == ZkAssetStatus.READY }
-    ActionRow(WalletIcons.Document, stringResource(ZkPart.ASSETS.title), stringResource(Res.string.zk_part_assets_text, ready, zk.catalog.size)) {
+    val required = zk.catalog.filterNot { it.optional }
+    val ready = required.count { statuses[it.id] == ZkAssetStatus.READY }
+    val updates = zk.catalog.count { statuses[it.id] == ZkAssetStatus.OUTDATED }
+    ActionRow(
+        WalletIcons.Document, stringResource(ZkPart.ASSETS.title),
+        stringResource(Res.string.zk_part_assets_text, ready, required.size) +
+            if (updates > 0) stringResource(Res.string.zk_part_assets_updates, updates) else "",
+    ) {
         model.screen.value = Screen.ZkSettings(ZkPart.ASSETS)
     }
     ActionRow(WalletIcons.Person, stringResource(ZkPart.PASSPORT.title), stringResource(Res.string.zk_part_passport_text)) {
@@ -208,18 +215,34 @@ private fun ZkAssetsPage(model: WalletModel) {
     LaunchedEffect(Unit) { zk.refresh() }
     SectionTitle(stringResource(Res.string.zk_circuits))
     if (zk.catalog.isEmpty()) Text(stringResource(Res.string.zk_no_manifest), style = MaterialTheme.typography.bodySmall)
-    zk.catalog.groupBy { it.backend }.forEach { (backend, assets) ->
+    // One block per release set (asset group): its version, whether it is downloaded and current, and its files.
+    zk.catalog.groupBy { it.group.ifEmpty { it.backend.name } }.forEach { (group, assets) ->
+        val first = assets.first()
         val installed = assets.filter { statuses[it.id] == ZkAssetStatus.READY }
+        val outdated = assets.filter { statuses[it.id] == ZkAssetStatus.OUTDATED }
         val missing = assets - installed.toSet()
         val active = assets.mapNotNull { downloads[it.id]?.takeIf { d -> d.error == null } }
         val busy = active.isNotEmpty()
-        Text(backend.title, style = MaterialTheme.typography.titleSmall)
+        val checked = assets.all { statuses[it.id] != null }
+        Text(first.backend.title + if (first.optional) stringResource(Res.string.zk_group_optional) else "", style = MaterialTheme.typography.titleSmall)
+        if (first.version.isNotEmpty()) {
+            Text(stringResource(Res.string.zk_group_version, first.version, group), style = MaterialTheme.typography.bodySmall)
+        }
+        if (first.optional) Text(stringResource(Res.string.zk_group_optional_bonds), style = MaterialTheme.typography.bodySmall)
         Text(
-            stringResource(Res.string.zk_installed, installed.size, assets.size, sizeText(installed.sumOf { it.installedBytes })) +
-                if (missing.isNotEmpty()) stringResource(Res.string.zk_to_download, sizeText(missing.sumOf { it.gzipBytes })) else "",
+            when {
+                !checked -> if (refreshing) stringResource(Res.string.zk_checking) else stringResource(Res.string.zk_unchecked)
+                missing.isEmpty() -> stringResource(Res.string.zk_group_current)
+                outdated.isNotEmpty() -> stringResource(Res.string.zk_group_update, outdated.size, sizeText(missing.sumOf { it.gzipBytes }))
+                installed.isEmpty() && assets.none { statuses[it.id] == ZkAssetStatus.CORRUPT } ->
+                    stringResource(Res.string.zk_group_not_downloaded, sizeText(missing.sumOf { it.gzipBytes }), sizeText(assets.sumOf { it.installedBytes }))
+                else -> stringResource(Res.string.zk_installed, installed.size, assets.size, sizeText(installed.sumOf { it.installedBytes })) +
+                    stringResource(Res.string.zk_to_download, sizeText(missing.sumOf { it.gzipBytes }))
+            },
             style = MaterialTheme.typography.bodySmall,
+            color = if (checked && outdated.isNotEmpty()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        // The whole backend's progress stays visible while the file list is collapsed.
+        // The whole group's progress stays visible while the file list is collapsed.
         if (busy) {
             val total = active.sumOf { it.total }
             LinearProgressIndicator(
@@ -230,10 +253,13 @@ private fun ZkAssetsPage(model: WalletModel) {
         assets.mapNotNull { downloads[it.id]?.error }.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
         WrapRow() {
             if (busy) OutlinedButton(onClick = { zk.cancelDownload() }) { Text(stringResource(Res.string.zk_stop_download)) }
-            else if (missing.isNotEmpty()) OutlinedButton(onClick = { confirmDownload = missing }) { Text(stringResource(Res.string.action_download)) }
-            if (installed.isNotEmpty() && !busy) OutlinedButton(onClick = { confirmDelete = installed }) { Text(stringResource(Res.string.action_delete)) }
+            else if (missing.isNotEmpty()) OutlinedButton(onClick = { confirmDownload = missing }) {
+                Text(if (outdated.isNotEmpty()) stringResource(Res.string.zk_update_files) else stringResource(Res.string.action_download))
+            }
+            val removable = assets.filter { statuses[it.id] == ZkAssetStatus.READY || statuses[it.id] == ZkAssetStatus.OUTDATED }
+            if (removable.isNotEmpty() && !busy) OutlinedButton(onClick = { confirmDelete = removable }) { Text(stringResource(Res.string.action_delete)) }
         }
-        CollapsibleSection(stringResource(Res.string.zk_asset_list), assets.size, key = "zk-assets-${backend.name}") {
+        CollapsibleSection(stringResource(Res.string.zk_asset_list), assets.size, key = "zk-assets-$group") {
             assets.forEach { asset ->
                 val download = downloads[asset.id]
                 Column(Modifier.fillMaxWidth().padding(start = 8.dp)) {

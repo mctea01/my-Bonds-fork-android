@@ -8,7 +8,171 @@ use crate::{ZkCancelToken, ZkError};
 use std::sync::Arc;
 
 #[cfg(feature = "openac")]
-use openac_age as backend;
+mod backend {
+    //! Both profiles take the same calls over the same directory layout. The linked Show
+    //! verifying key's length names the profile; the chosen profile then checks every asset's
+    //! length and hash, so a wrong file is refused, never run against the other profile.
+    use openac_age_v1 as v1;
+    use std::{path::Path, sync::Arc};
+
+    pub use openac_age::{AgePrepareInput, ProofResult, PublicSignals, ZkProofError};
+
+    fn bonds_profile(documents_path: &str) -> bool {
+        std::fs::metadata(Path::new(documents_path).join("keys/show_verifying.key"))
+            .is_ok_and(|meta| meta.len() == v1::SHOW_VERIFYING_KEY_BYTES)
+    }
+
+    fn from_v1(error: v1::ZkProofError) -> ZkProofError {
+        match error {
+            v1::ZkProofError::InvalidInput { message } => ZkProofError::InvalidInput { message },
+            v1::ZkProofError::IoError { message } => ZkProofError::IoError { message },
+            v1::ZkProofError::Proof => ZkProofError::Proof,
+            v1::ZkProofError::Worker => ZkProofError::Worker,
+            v1::ZkProofError::Cancelled => ZkProofError::Cancelled,
+        }
+    }
+
+    fn result(value: v1::ProofResult) -> ProofResult {
+        ProofResult {
+            prep_ms: value.prep_ms,
+            prove_ms: value.prove_ms,
+            total_ms: value.total_ms,
+            proof_size_bytes: value.proof_size_bytes,
+            comm_w_shared: value.comm_w_shared,
+        }
+    }
+
+    /// Each profile keeps its own cancellation slot, so the token is installed in both.
+    pub fn with_cancellation<T>(
+        check: Arc<dyn Fn() -> bool + Send + Sync>,
+        work: impl FnOnce() -> Result<T, ZkProofError>,
+    ) -> Result<T, ZkProofError> {
+        openac_age::with_cancellation(Arc::clone(&check), || {
+            let mut outcome = None;
+            v1::with_cancellation(check, || {
+                outcome = Some(work());
+                Ok(())
+            })
+            .map_err(from_v1)?;
+            outcome.unwrap_or(Err(ZkProofError::Worker))
+        })
+    }
+
+    pub fn create_age_prepare_input(
+        documents_path: String,
+        sd_jwt: String,
+        issuer_key_x: String,
+        issuer_key_y: String,
+    ) -> Result<AgePrepareInput, ZkProofError> {
+        if bonds_profile(&documents_path) {
+            v1::create_age_prepare_input(documents_path, sd_jwt, issuer_key_x, issuer_key_y)
+                .map(|input| AgePrepareInput {
+                    claim_name: input.claim_name,
+                    claim_format: input.claim_format,
+                })
+                .map_err(from_v1)
+        } else {
+            openac_age::create_age_prepare_input(documents_path, sd_jwt, issuer_key_x, issuer_key_y)
+        }
+    }
+
+    pub fn create_age_show_input(
+        documents_path: String,
+        nonce: String,
+        device_signature: String,
+        claim_name: String,
+        claim_format: u8,
+        cutoff: u64,
+    ) -> Result<(), ZkProofError> {
+        if bonds_profile(&documents_path) {
+            v1::create_age_show_input(
+                documents_path,
+                nonce,
+                device_signature,
+                claim_name,
+                claim_format,
+                cutoff,
+            )
+            .map_err(from_v1)
+        } else {
+            openac_age::create_age_show_input(
+                documents_path,
+                nonce,
+                device_signature,
+                claim_name,
+                claim_format,
+                cutoff,
+            )
+        }
+    }
+
+    macro_rules! proof_step {
+        ($($name:ident),*) => {$(
+            pub fn $name(documents_path: String) -> Result<ProofResult, ZkProofError> {
+                if bonds_profile(&documents_path) {
+                    v1::$name(documents_path).map(result).map_err(from_v1)
+                } else {
+                    openac_age::$name(documents_path)
+                }
+            }
+        )*};
+    }
+    proof_step!(prove_jwt, prove_show, reblind_jwt, reblind_show);
+
+    pub fn generate_shared_blinds(documents_path: String) -> Result<String, ZkProofError> {
+        if bonds_profile(&documents_path) {
+            v1::generate_shared_blinds(documents_path).map_err(from_v1)
+        } else {
+            openac_age::generate_shared_blinds(documents_path)
+        }
+    }
+
+    pub fn verify_age_presentation(
+        documents_path: String,
+        nonce: String,
+        claim_name: String,
+        claim_format: u8,
+        cutoff: u64,
+        expected_issuer_key_x: String,
+        expected_issuer_key_y: String,
+    ) -> Result<bool, ZkProofError> {
+        if bonds_profile(&documents_path) {
+            v1::verify_age_presentation(
+                documents_path,
+                nonce,
+                claim_name,
+                claim_format,
+                cutoff,
+                expected_issuer_key_x,
+                expected_issuer_key_y,
+            )
+            .map_err(from_v1)
+        } else {
+            openac_age::verify_age_presentation(
+                documents_path,
+                nonce,
+                claim_name,
+                claim_format,
+                cutoff,
+                expected_issuer_key_x,
+                expected_issuer_key_y,
+            )
+        }
+    }
+
+    pub fn read_public_signals(documents_path: String) -> Result<PublicSignals, ZkProofError> {
+        if bonds_profile(&documents_path) {
+            v1::read_public_signals(documents_path)
+                .map(|signals| PublicSignals {
+                    prepare: signals.prepare,
+                    show: signals.show,
+                })
+                .map_err(from_v1)
+        } else {
+            openac_age::read_public_signals(documents_path)
+        }
+    }
+}
 
 #[cfg(not(feature = "openac"))]
 #[allow(dead_code)]

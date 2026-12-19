@@ -64,6 +64,7 @@ import diw.wallet.app.QrScanStep
 import diw.wallet.app.Screen
 import diw.wallet.app.WalletModel
 import diw.wallet.core.credential.ClaimPictures
+import diw.wallet.core.credential.ClaimTable
 import diw.wallet.core.credential.ClaimReader
 import diw.wallet.core.oid4vci.issuanceRecord
 import diw.wallet.core.trust.TrustDecision
@@ -367,9 +368,14 @@ fun ClaimValueView(model: WalletModel, label: String, value: String, modifier: M
     }
 }
 
-/** A labelled claim; an encoded image shows as the picture. */
+/** A labelled claim; an encoded image shows as the picture and a list of records ([name] is the claim's name) as a table. */
 @Composable
-fun ClaimRow(model: WalletModel, label: String, value: String) {
+fun ClaimRow(model: WalletModel, label: String, value: String, name: String = label) {
+    val table = remember(name, value) { claimTableOf(name, value) }
+    if (table != null) {
+        ClaimTableView(label, table)
+        return
+    }
     Row(Modifier.fillMaxWidth()) {
         Text(label, Modifier.weight(0.4f), style = MaterialTheme.typography.bodyMedium)
         Box(Modifier.weight(0.6f)) { ClaimValueView(model, label, value, small = false) }
@@ -404,6 +410,9 @@ fun storedTrust(doc: Document): TrustDecision? = doc.issuanceRecord?.let { r ->
     )
 }
 
+/** A claim of the document screen: its label, its text, a picture claim's image and a record list's table. */
+private data class ShownClaim(val label: String, val value: String, val picture: ImageBitmap?, val table: ClaimTable?)
+
 /** One document: its card, trust, status, data and details, and how to present it. [scan] opens the camera. */
 @Composable
 fun DocumentScreen(model: WalletModel, screen: Screen.DocumentDetail, scan: ScanActions? = null) {
@@ -413,7 +422,7 @@ fun DocumentScreen(model: WalletModel, screen: Screen.DocumentDetail, scan: Scan
     val doc = docs.firstOrNull { it.identifier == id } ?: return
     val record = doc.issuanceRecord
     val settings by model.settingsFlow.collectAsState()
-    var claims by remember { mutableStateOf<List<Triple<String, String, ImageBitmap?>>>(emptyList()) }
+    var claims by remember { mutableStateOf<List<ShownClaim>>(emptyList()) }
     var details by remember { mutableStateOf<List<DetailSection>>(emptyList()) }
     var evidence by remember { mutableStateOf<List<EvidenceResult>>(emptyList()) }
     var source by remember { mutableStateOf<String?>(null) }
@@ -434,7 +443,7 @@ fun DocumentScreen(model: WalletModel, screen: Screen.DocumentDetail, scan: Scan
             ?.filterNot { web && it.path.firstOrNull() in WebProofCredentials.SOURCE_CLAIMS }
             ?.map {
                 val value = if (web && it.path == listOf(WebProofCredentials.CLAIM_STATUS)) WebProofCredentials.plainStatus(it.value) else it.value
-                Triple(model.claimLabel(it.path, it.label, record), value, it.picture?.let { b -> model.platform.decodeImage(b) })
+                ShownClaim(model.claimLabel(it.path, it.label, record), value, it.picture?.let { b -> model.platform.decodeImage(b) }, it.table)
             }.orEmpty()
         if (web && first is SdJwtVcCredential) runCatching {
             val compact = first.issuerProvidedData.decodeToString()
@@ -462,8 +471,10 @@ fun DocumentScreen(model: WalletModel, screen: Screen.DocumentDetail, scan: Scan
         storedTrust(doc)?.let { TrustCard(stringResource(Res.string.credential_issuer), doc.typeDisplayName ?: record?.credentialIssuer ?: "", it) }
         if (record?.pendingTransactionId == null) StatusPanel(model, doc)
         if (claims.isNotEmpty()) SectionTitle(stringResource(Res.string.credential_claims))
-        claims.forEach { (k, v, picture) ->
-            if (picture != null) {
+        claims.forEach { (k, v, picture, table) ->
+            if (table != null) {
+                ClaimTableView(k, table)
+            } else if (picture != null) {
                 Text(k, style = MaterialTheme.typography.bodySmall)
                 Image(picture, contentDescription = k, contentScale = ContentScale.Fit,
                     modifier = Modifier.widthIn(max = 240.dp).aspectRatio(picture.width.toFloat() / picture.height.coerceAtLeast(1)).clip(RoundedCornerShape(8.dp)))

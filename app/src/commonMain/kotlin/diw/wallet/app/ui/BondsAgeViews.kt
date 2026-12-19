@@ -1,5 +1,6 @@
 package diw.wallet.app.ui
 
+import diw.wallet.core.zk.OpenAcProfile
 import diw.wallet.app.res.*
 import diw.wallet.app.res.Res
 import org.jetbrains.compose.resources.stringResource
@@ -105,6 +106,9 @@ internal fun BondsAgeChooseView(model: WalletModel, s: OfflineUi.AgeChoose) {
         )
         Text(if (left > 0) stringResource(Res.string.age_time_left, clock(left)) else stringResource(Res.string.age_expired), style = MaterialTheme.typography.bodySmall,
             color = if (left > 60) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+        if (s.request.profile == OpenAcProfile.BONDS_V1) {
+            Text(stringResource(Res.string.age_bonds_profile), style = MaterialTheme.typography.bodySmall)
+        }
         Text(stringResource(Res.string.age_choose_card), style = MaterialTheme.typography.titleSmall)
         s.cards.forEachIndexed { i, c ->
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -134,6 +138,7 @@ internal fun BondsAgeChooseView(model: WalletModel, s: OfflineUi.AgeChoose) {
         2 -> { val useDesktop = stringResource(Res.string.age_use_desktop); ZkProofGate(
             zk = model.zk,
             kind = ZkProofKind.AGE,
+            assets = model.zk.ageAssets(s.request.profile),
             onDecision = { choice, extended ->
                 stage = 0
                 if (choice == ZkChoiceKind.ON_DEVICE) model.taiwan.age.prove(s.request, card, extended)
@@ -266,6 +271,13 @@ internal fun BondsAgeVerifierWaitingView(
     }
 }
 
+/** The proof format as people read it: zkID v6, or Bonds' zkID v5 (v1). */
+@Composable
+internal fun profileName(profile: OpenAcProfile): String = when (profile) {
+    OpenAcProfile.V2 -> stringResource(Res.string.age_profile_v2)
+    OpenAcProfile.BONDS_V1 -> stringResource(Res.string.age_profile_v1)
+}
+
 @Composable
 internal fun BondsAgeVerifierResultView(model: WalletModel, s: OfflineUi.AgeVerifierResult) {
     val v = s.verification
@@ -284,11 +296,17 @@ internal fun BondsAgeVerifierResultView(model: WalletModel, s: OfflineUi.AgeVeri
             )
             else -> VerdictCard(Verdict.FAIL, stringResource(Res.string.age_not_finished), listOfNotNull(s.error))
         }
+        // Bonds wallets answer with zkID v5 proofs: accepted, with word that this wallet is moving to v6.
+        if (v?.profile == OpenAcProfile.BONDS_V1) {
+            Text(stringResource(Res.string.age_v1_received), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.tertiary)
+        }
         if (v != null && v.proofValid) {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(stringResource(Res.string.age_evidence), style = MaterialTheme.typography.titleSmall)
                     BondsAgeVerifierFlow.summary(v).forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+                    Text(stringResource(Res.string.age_proof_profile, profileName(v.profile)), style = MaterialTheme.typography.bodySmall)
                     Text(stringResource(Res.string.age_card_issuer, BondsAgeVerifierFlow.shortDid(v.issuerDid)), style = MaterialTheme.typography.bodySmall)
                 }
             }

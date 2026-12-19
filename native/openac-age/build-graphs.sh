@@ -2,7 +2,8 @@
 # GPL compiler tools run here only; graph assets are never embedded in the app.
 set -euo pipefail
 cd "$(dirname "$0")"
-python3 -I prepare.py
+# --graph-sources skips the circom R1CS check (the ZK assets workflow); the graph hashes are checked below.
+python3 -I prepare.py "$@"
 export CARGO_TARGET_DIR="$PWD/build/graph-tools"
 # Keep graph-tool memory bounded; output graph hashes are checked independently.
 export CARGO_PROFILE_RELEASE_LTO=thin
@@ -15,4 +16,4 @@ for name in show jwt_2k; do
     (cd build/graphs && "$runtime" "$root/.cache/zkid/wallet-unit-poc/circom/circuits/main/$name.circom" \
         "$name.graph" -l "$root/.cache/zkid/wallet-unit-poc/circom/node_modules" -p secq256r1)
 done
-python3 -I package_graphs.py
+python3 -I package_assets.py --graphs

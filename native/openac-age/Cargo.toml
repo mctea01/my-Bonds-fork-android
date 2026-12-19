@@ -7,7 +7,7 @@ license.workspace = true
 [dependencies]
 circom-witnesscalc = { path = "vendor/circom-witnesscalc", default-features = false }
 ecdsa-spartan2 = { path = "vendor/ecdsa-spartan2", default-features = false }
-spartan2 = { git = "https://github.com/0xVikasRushi/Spartan2.git", rev = "d687dbb639eccbdd21e62fecec97c5826bc4dbbf", default-features = false }
+spartan2 = { git = "https://github.com/0xVikasRushi/Spartan2.git", rev = "0578977f51cf0989dc90ec4fec5a951e5cec7fe8", default-features = false }
 base64 = "0.23"
 chrono = "0.4"
 ff = "0.13"
@@ -19,5 +19,8 @@ rayon = "1.10"
 serde_json = "1.0"
 sha2.workspace = true
 thiserror.workspace = true
-
 tempfile = "3.8"
+
+[features]
+# Enabled only by ../openac-age-v1, which compiles this source with the zkID v5.0.0 pins.
+v1 = []
