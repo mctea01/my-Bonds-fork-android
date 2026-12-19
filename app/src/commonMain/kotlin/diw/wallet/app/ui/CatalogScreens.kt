@@ -99,6 +99,10 @@ fun AddDocumentScreen(model: WalletModel) {
             ActionRow(WalletIcons.Document, stringResource(Res.string.catalog_national_id_saved), f.name) { model.screen.value = Screen.NationalIdCreate(f.id) }
         }
         ActionRow(
+            WalletIcons.Person, stringResource(Res.string.bundle_name),
+            stringResource(Res.string.bundle_catalog_text),
+        ) { model.screen.value = Screen.IdentityBundle }
+        ActionRow(
             WalletIcons.Card, stringResource(Res.string.catalog_derived),
             stringResource(Res.string.catalog_derived_text),
         ) { model.showTab(HomeTab.FILES) }

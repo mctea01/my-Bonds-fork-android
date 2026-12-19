@@ -342,6 +342,8 @@ sealed class Screen {
     data class FileDetail(val fileId: String) : Screen()
     data class FileSign(val fileId: String) : Screen()
     data class FileDerive(val fileId: String) : Screen()
+    /** Making an identity bundle from the holder's personal information and the sources that name them. */
+    data object IdentityBundle : Screen()
     /** The certificate laid out by its issuer's renderer, or offline by the wallet ([offline]). */
     data class OpenCertRender(val fileId: String, val offline: Boolean = false) : Screen()
     /** Making a Bonds national ID card from the MyData national ID PDF [fileId]. */
@@ -860,7 +862,7 @@ class WalletModel(val platform: PlatformServices) {
         // A vault action started on this screen (a signing waiting for a card or an approval, a chip being read)
         // stops; one started elsewhere goes on. The derivation screen keeps its proof, which has its own Cancel.
         if (s is Screen.FileDetail || s is Screen.FileSign || s is Screen.NationalIdCreate || s is Screen.NationalId ||
-            s is Screen.PassportRead || s is Screen.OpenCertRender || s is Screen.OfficialBundle
+            s is Screen.PassportRead || s is Screen.OpenCertRender || s is Screen.OfficialBundle || s == Screen.IdentityBundle
         ) files.left(s)
         when (s) {
             Screen.Home -> {
@@ -921,6 +923,7 @@ class WalletModel(val platform: PlatformServices) {
             is Screen.FileDetail -> showTab(HomeTab.FILES)
             is Screen.FileSign -> screen.value = Screen.FileDetail(s.fileId)
             is Screen.FileDerive -> screen.value = Screen.FileDetail(s.fileId)
+            Screen.IdentityBundle -> screen.previousOrNull()?.let { screen.value = it } ?: showTab(HomeTab.DOCUMENTS)
             is Screen.OpenCertRender -> screen.value = Screen.FileDetail(s.fileId)
             is Screen.NationalIdCreate -> screen.value = Screen.FileDetail(s.fileId)
             is Screen.NationalId -> if (s.from is Screen.FileDetail) screen.value = s.from else showTab(HomeTab.DOCUMENTS)
