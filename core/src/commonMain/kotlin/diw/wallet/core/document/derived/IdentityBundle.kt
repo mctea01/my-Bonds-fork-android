@@ -507,19 +507,37 @@ object IdentityBundle {
 
     private fun plainKey(path: List<String>) = path.lastOrNull().orEmpty().lowercase().filter { it.isLetterOrDigit() }
 
+    /**
+     * Whether [path] names a claim about the holder itself: a top-level SD-JWT VC claim, an mdoc element (namespace
+     * and element), or a direct member of a W3C credentialSubject; an array index after it (nationalities.0) still
+     * counts. Claims nested in other objects (parent.name, an address's name) and W3C envelope members such as vc.name
+     * (the credential's own title) are not.
+     */
+    fun holderPath(path: List<String>): Boolean {
+        val p = path.dropLastWhile { it.isNotEmpty() && it.all(Char::isDigit) }
+        return when {
+            p.size == 1 -> true
+            p.size == 2 && '.' in p[0] -> true
+            p.size in 2..3 && p[p.size - 2] == "credentialSubject" && (p.size == 2 || p[0] == "vc") -> true
+            else -> false
+        }
+    }
+
     private val credentialNames = setOf("name", "fullname", "holdername", "姓名")
     private val credentialBirth = setOf("birthdate", "dateofbirth", "dob", "birthday")
     private val credentialIds = setOf("unifiedno", "nationalidnumber", "idnumber", "idno", "personalidnumber", "identitynumber", "身分證統一編號", "統一編號")
     private val credentialPersonal = setOf("personaladministrativenumber", "personalnumber")
 
     /**
-     * A credential the wallet holds as a source: [claims] are its claims, [verdict] VALID or INVALID (revoked,
-     * suspended or expired), [tier] the issuer's trust tier as the wallet judges it. The claims are read by their
+     * A credential the wallet holds as a source: [all] are its claims, of which only those about the holder
+     * ([holderPath]) are read, [verdict] VALID, PARTIAL (status not confirmed) or INVALID (revoked, suspended or expired), [tier] the issuer's trust tier as the wallet judges it. The claims are read by their
      * common names (SD-JWT VC and PID given_name, family_name, birth_date, document_number, personal_administrative_number,
      * the Bonds national ID card's name, unifiedNo, birthdate, addressOfHousehold, mDL family_name_national_character and
      * so on), then by their labels as any document's. Null when nothing identifies a person.
      */
-    fun fromCredential(id: String, title: String, sha256: String, claims: List<CredentialClaim>, verdict: String, tier: String?, checkedAt: Long): Source? {
+    fun fromCredential(id: String, title: String, sha256: String, all: List<CredentialClaim>, verdict: String, tier: String?, checkedAt: Long): Source? {
+        // Only claims about the holder: a parent's or a spouse's name nested in the credential never stands for theirs.
+        val claims = all.filter { holderPath(it.path) }
         val byKey = claims.associateBy { plainKey(it.path) }
         fun v(vararg keys: String) = keys.firstNotNullOfOrNull { k -> byKey[k]?.value?.trim()?.takeIf { it.isNotEmpty() } }
         val out = ArrayList<DerivedClaim>()

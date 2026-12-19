@@ -3322,12 +3322,7 @@ class FilesModel(private val model: WalletModel) {
          * and element), or a direct member of a W3C credentialSubject. Claims nested in other objects (a parent, an
          * address) and W3C envelope members such as vc.name (the credential's own title) are not.
          */
-        private fun holderClaim(path: List<String>): Boolean = when {
-            path.size == 1 -> true
-            path.size == 2 && '.' in path[0] -> true
-            path.size in 2..3 && path[path.size - 2] == "credentialSubject" && (path.size == 2 || path[0] == "vc") -> true
-            else -> false
-        }
+        private fun holderClaim(path: List<String>): Boolean = IdentityBundle.holderPath(path)
 
         /**
          * The holder's name from (path, label, value) claims about the holder ([holderClaim]): a whole-name claim, else

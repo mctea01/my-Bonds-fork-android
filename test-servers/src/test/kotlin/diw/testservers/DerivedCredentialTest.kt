@@ -567,6 +567,23 @@ class DerivedCredentialTest {
             IdentityBundle.CredentialClaim(listOf("birth_date"), "1995-06-20"),
         ), "VALID", "T2", 0))
         assertEquals("王小明", chinese.claims.first { it.name == IdentityBundle.NAME }.value)
+        // A name nested in another object (a parent's) or a W3C credential's own title is not the holder's.
+        val nested = assertNotNull(IdentityBundle.fromCredential("cred:w3c", "W3C", "ee", listOf(
+            IdentityBundle.CredentialClaim(listOf("vc", "name"), "國民身分證"),
+            IdentityBundle.CredentialClaim(listOf("vc", "credentialSubject", "name"), "林美華"),
+            IdentityBundle.CredentialClaim(listOf("vc", "credentialSubject", "birthDate"), "1990-01-02"),
+            IdentityBundle.CredentialClaim(listOf("vc", "credentialSubject", "parent", "name"), "林大同", "姓名"),
+            IdentityBundle.CredentialClaim(listOf("vc", "credentialSubject", "parent", "idNumber"), "A100000001", "身分證統一編號"),
+            IdentityBundle.CredentialClaim(listOf("vc", "credentialSubject", "idNumber"), "A223456781", "身分證統一編號"),
+        ), "VALID", "T2", 0))
+        assertEquals(listOf("林美華"), nested.claims.filter { it.name == IdentityBundle.NAME }.map { it.value })
+        assertEquals(listOf("A223456781"), nested.claims.filter { it.name == IdentityBundle.NATIONAL_ID_NUMBER }.map { it.value })
+        assertTrue("A100000001" !in nested.numbers)
+        val parentOnly = IdentityBundle.fromCredential("cred:p", "W3C", "ff", listOf(
+            IdentityBundle.CredentialClaim(listOf("parent", "name"), "林大同"), IdentityBundle.CredentialClaim(listOf("parent", "birth_date"), "1960-01-01"),
+        ), "VALID", "T2", 0)
+        assertEquals(null, parentOnly, "nested claims alone identify no holder")
+        assertTrue(IdentityBundle.holderPath(listOf("nationalities", "0")))
         // A revoked or expired credential counts at T4.
         val revoked = assertNotNull(IdentityBundle.fromCredential("cred:old", "PID", "cc", listOf(
             IdentityBundle.CredentialClaim(listOf("given_name"), "Erika"), IdentityBundle.CredentialClaim(listOf("family_name"), "Mustermann"),
