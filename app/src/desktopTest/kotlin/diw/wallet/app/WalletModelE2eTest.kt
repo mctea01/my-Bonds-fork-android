@@ -1558,7 +1558,8 @@ class WalletModelE2eTest {
         m.server.confirm(withTimeout(30.seconds) { m.server.state.first { it.pending != null } }.pending!!)
         withTimeout(30.seconds) { m.settingsFlow.first { it.serverRootSha256 == sha(served) } }
         withTimeout(30.seconds) { while (trusted().any { it.certificate != served } || trusted().size < 2) delay(50) }
-        assertFalse(m.server.state.value.changed)
+        // The state is reset after the settings are written, so the flag clears a moment after the new root lands.
+        withTimeout(30.seconds) { m.server.state.first { !it.changed } }
 
         // A new verifier DID with the same root is also only a warning until confirmed; the old DID is then dropped.
         val oldDid = verifierDid
@@ -2696,6 +2697,9 @@ class WalletModelE2eTest {
         verifier.taiwan.zkTls.engines = { diw.wallet.core.zk.ZkResult.Failed("no engine", false) }
         round(expectLocal = false, expectReceipt = true)
 
+        // History is written asynchronously after each result is shown: wait for the last entries to land.
+        withTimeout(10.seconds) { verifier.history.first { h -> h.count { it.kind == HistoryKind.VERIFIED } >= 3 } }
+        withTimeout(10.seconds) { holder.history.first { h -> h.count { it.kind == HistoryKind.PRESENTED } >= 3 && h.count { it.kind == HistoryKind.ISSUED } >= 3 } }
         val presented = holder.history.value.filter { it.kind == HistoryKind.PRESENTED }
         assertEquals(3, presented.size)
         assertTrue(presented.all { it.failure == null && "zkTLS" in it.note!! })

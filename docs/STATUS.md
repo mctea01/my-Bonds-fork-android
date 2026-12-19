@@ -68,6 +68,7 @@ P4 之後合併的工作：
 | OpenID Federation 1.0（查驗方與發證端） | 可用 | |
 | 狀態清單（Token Status List、Bitstring、StatusList2021、RevocationList2020、IdentifierList） | 可用 | |
 | 查驗分頁：離線挑戰、感應查驗、年齡、網站查驗、zkPassport | 可用 | |
+| 查驗端 core（`PresentationVerifier`）：mdoc、SD-JWT VC、W3C VC（JWT 與 Data Integrity、bbs-2023）、衍生憑證；數位憑證 API 請求（`DcApiRequests`：OpenID4VP 簽章與未簽章、ISO 18013-7 附錄 C）與回應 | 可用 | 服務端網頁查驗端（`verifier`）用它查驗全部證件；W3C JWT 憑證不讀狀態清單（有狀態清單時標示未檢查）；附錄 C 與數位憑證 API 的實機出示待驗收 |
 | 查驗分頁：線上查驗（OpenID4VP，服務端轉送與區網直連）、近距離 QR + 藍牙查驗、以誰的身分查驗（錢包憑證、X.509、OpenPGP 卡） | 可用 | 服務端轉送需要服務端開啟 `oid4vp` 功能（`relay` 不含它），沒開時查驗頁標示原因並改用區網直連；X.509 身分簽署的 x5c 由錢包補齊中間憑證（使用者與內建中繼憑證、AIA），不含根憑證；X.509 金鑰只用於線上查驗；NFC 資料傳輸時持有端無法核對近距離聲明，標示「未核對」 |
 
 ### 3.2 相容 Profile
