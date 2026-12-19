@@ -387,15 +387,23 @@ object MyDataParsers {
      * The labelled layout: each person's block starts at its own 姓名 field (exactly that label, so 姓名羅馬拼音
      * and 父姓名 do not start one), or at the 稱謂 line right above it, and runs to the next block. Running headers
      * and footers are dropped first, and a line repeating the household part (the header printed again on each page)
-     * is left out of the blocks.
+     * is left out of the blocks. Where a person's ID number comes before their 姓名 (the 個人戶籍資料 pages list
+     * 統號 first, then 姓名 in the next column), each block starts at its own ID number field instead (exactly that
+     * label, so 父親統號 and 配偶統號 do not start one); otherwise every block would hold the next person's number.
      */
     fun householdLayout(source: String): HouseholdLayout {
         val lines = MyDataText.withoutPageFurniture(source).lines()
+        fun has(labels: List<String>, line: String) = labels.any { MyDataText.labelled(it, MyDataText.halfWidth(line)) != null }
+        val firstPerson = lines.indexOfFirst { has(NAME_LABELS, it) || has(ID_LABELS, it) || has(BLOCK_LEADS, it) }
+        val idFirst = firstPerson >= 0 && has(ID_LABELS, lines[firstPerson]) && !has(NAME_LABELS, lines[firstPerson])
         val starts = ArrayList<Int>()
         lines.forEachIndexed { i, line ->
-            if (NAME_LABELS.none { MyDataText.labelled(it, MyDataText.halfWidth(line)) != null }) return@forEachIndexed
-            val lead = i > 0 && BLOCK_LEADS.any { MyDataText.labelled(it, MyDataText.halfWidth(lines[i - 1])) != null } &&
-                NAME_LABELS.none { MyDataText.labelled(it, MyDataText.halfWidth(lines[i - 1])) != null }
+            if (idFirst) {
+                if (has(ID_LABELS, line)) starts += i
+                return@forEachIndexed
+            }
+            if (!has(NAME_LABELS, line)) return@forEachIndexed
+            val lead = i > 0 && has(BLOCK_LEADS, lines[i - 1]) && !has(NAME_LABELS, lines[i - 1])
             val start = if (lead) i - 1 else i
             if (starts.lastOrNull() != start) starts += start
         }

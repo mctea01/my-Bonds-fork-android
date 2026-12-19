@@ -342,6 +342,8 @@ sealed class Screen {
     data class FileDetail(val fileId: String) : Screen()
     data class FileSign(val fileId: String) : Screen()
     data class FileDerive(val fileId: String) : Screen()
+    /** Making an identity bundle from the holder's personal information and the sources that name them. */
+    data object IdentityBundle : Screen()
     /** The certificate laid out by its issuer's renderer, or offline by the wallet ([offline]). */
     data class OpenCertRender(val fileId: String, val offline: Boolean = false) : Screen()
     /** Making a Bonds national ID card from the MyData national ID PDF [fileId]. */
@@ -921,6 +923,7 @@ class WalletModel(val platform: PlatformServices) {
             is Screen.FileDetail -> showTab(HomeTab.FILES)
             is Screen.FileSign -> screen.value = Screen.FileDetail(s.fileId)
             is Screen.FileDerive -> screen.value = Screen.FileDetail(s.fileId)
+            Screen.IdentityBundle -> screen.previousOrNull()?.let { screen.value = it } ?: showTab(HomeTab.DOCUMENTS)
             is Screen.OpenCertRender -> screen.value = Screen.FileDetail(s.fileId)
             is Screen.NationalIdCreate -> screen.value = Screen.FileDetail(s.fileId)
             is Screen.NationalId -> if (s.from is Screen.FileDetail) screen.value = s.from else showTab(HomeTab.DOCUMENTS)
