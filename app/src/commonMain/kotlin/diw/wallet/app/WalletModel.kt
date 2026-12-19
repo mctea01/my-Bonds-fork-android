@@ -862,7 +862,7 @@ class WalletModel(val platform: PlatformServices) {
         // A vault action started on this screen (a signing waiting for a card or an approval, a chip being read)
         // stops; one started elsewhere goes on. The derivation screen keeps its proof, which has its own Cancel.
         if (s is Screen.FileDetail || s is Screen.FileSign || s is Screen.NationalIdCreate || s is Screen.NationalId ||
-            s is Screen.PassportRead || s is Screen.OpenCertRender || s is Screen.OfficialBundle
+            s is Screen.PassportRead || s is Screen.OpenCertRender || s is Screen.OfficialBundle || s == Screen.IdentityBundle
         ) files.left(s)
         when (s) {
             Screen.Home -> {
