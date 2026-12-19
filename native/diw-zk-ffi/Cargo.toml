@@ -16,7 +16,8 @@ zkpdf = ["dep:zkpdf-prover", "zkpdf-prover/bb", "dep:zkpassport-verify", "dep:zk
 # The project OPRF (zkPassport 5.5): light, no Barretenberg; zkPassport proving turns it on.
 oprf = ["dep:taceo-oprf-core", "dep:taceo-poseidon2", "dep:ark-babyjubjub", "dep:ark-ec", "dep:ark-ff", "dep:num-bigint", "dep:rand", "dep:serde_json"]
 tlsn = ["dep:zktls"]
-openac = ["dep:openac-age"]
+# Both OpenAC age profiles: zkID v6 (openac-age-v2) and the Bonds-compatible zkID v5 (openac-age-v1).
+openac = ["dep:openac-age", "dep:openac-age-v1"]
 
 [dependencies]
 uniffi.workspace = true
@@ -25,6 +26,7 @@ thiserror.workspace = true
 zkpdf-prover = { path = "../zkpdf-prover", optional = true }
 zktls = { path = "../zktls", optional = true }
 openac-age = { path = "../openac-age", optional = true }
+openac-age-v1 = { path = "../openac-age-v1", optional = true }
 zkpassport-verify = { path = "../zkpassport-verify", optional = true }
 # zkPassport's own input generation and session driver (MIT), vendored from a reviewed revision.
 zkpassport-ffi = { path = "../vendor/zkpassport/zkpassport-ffi", optional = true }

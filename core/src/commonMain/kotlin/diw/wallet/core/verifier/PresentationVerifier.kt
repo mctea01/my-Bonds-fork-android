@@ -33,6 +33,7 @@ import diw.wallet.core.trust.TrustDecision
 import diw.wallet.core.trust.TrustRegistry
 import diw.wallet.core.trust.TrustRole
 import diw.wallet.core.util.DiwJson
+import diw.wallet.core.oid4vci.X509CertChainCheck
 import diw.wallet.core.util.long
 import diw.wallet.core.util.str
 import org.multipaz.util.fromBase64Url
@@ -61,6 +62,7 @@ import org.multipaz.mdoc.zkp.ZkSystemRepository
 import org.multipaz.revocation.RevocationCheckState
 import org.multipaz.revocation.RevocationChecker
 import org.multipaz.verification.JsonVerifiedPresentation
+import org.multipaz.verification.MdocApiDcResponse
 import org.multipaz.verification.MdocVerifiedPresentation
 import org.multipaz.verification.QueryData
 import org.multipaz.verification.VerificationUtil
@@ -106,6 +108,8 @@ data class CredentialVerification(
     val zkProof: Boolean = false,
     /** What the status check found; null when the issuer was not anchored and no status was asked. */
     val status: StatusFinding? = null,
+    /** The zero-knowledge proofs behind [evidence] (zkPDF segments), for a verifier that checks them again itself. */
+    val browserProofs: List<diw.wallet.core.zk.ZkBrowserProof> = emptyList(),
 ) {
     val passed: Boolean
         get() = checks.all { it.status == CheckStatus.PASS } && issuerTrust.environment != null &&
@@ -281,19 +285,27 @@ class PresentationVerifier(
         // Multipaz parses the mdoc and SD-JWT VC queries; Data Integrity queries (ldp_vc) are matched here.
         val queries = (session.dcqlQuery["credentials"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
         val ldpIds = queries.filter { it.str("format") in LDP_FORMATS }.mapNotNull { it.str("id") }.toSet()
-        val multipazDcql = if (ldpIds.isEmpty()) session.dcqlQuery
-            else JsonObject(session.dcqlQuery - "credential_sets" + ("credentials" to JsonArray(queries.filter { it.str("id") !in ldpIds })))
-        val queryData = (if (ldpIds.size == queries.size) emptyList() else QueryData.fromDcql(multipazDcql)).associateBy { it.id!! }
-        val requestedIds = queryData.keys + ldpIds
+        val jwtIds = queries.filter { it.str("format") in JWT_VC_FORMATS }.mapNotNull { it.str("id") }.toSet()
+        val ownIds = ldpIds + jwtIds
+        val multipazDcql = if (ownIds.isEmpty()) session.dcqlQuery
+            else JsonObject(session.dcqlQuery - "credential_sets" + ("credentials" to JsonArray(queries.filter { it.str("id") !in ownIds })))
+        val queryData = (if (ownIds.size == queries.size) emptyList() else QueryData.fromDcql(multipazDcql)).associateBy { it.id!! }
+        val requestedIds = queryData.keys + ownIds
         val unknown = vpToken.keys - requestedIds
         if (unknown.isNotEmpty()) sessionChecks += Check("vp_token ids", CheckStatus.FAIL, "unrequested ids $unknown")
 
         val now = Clock.System.now()
         // SD-JWT VCs whose issuer is a DID (no x5c) are verified here; the rest go through Multipaz.
-        val didIssued = vpToken.keys.filter { id -> didIssuedSdJwt(vpToken[id]) != null }.toSet()
+        val didIssued = vpToken.keys.filter { id -> id !in ownIds && didIssuedSdJwt(vpToken[id]) != null }.toSet()
         // Data Integrity credentials and presentations (ldp_vc, ldp_vp) are verified here as well.
         val ldp = vpToken.keys.filter { id -> id in ldpIds && ldpEntry(vpToken[id]) != null }.toSet()
-        val standard = JsonObject(vpToken.filterKeys { it !in didIssued && it !in ldp })
+        // So are JWT-secured W3C credentials and their presentations (jwt_vc_json, jwt_vp).
+        val jwtVc = vpToken.keys.filter { id -> id in jwtIds && jwtVcEntries(vpToken[id]).isNotEmpty() }.toSet()
+        jwtVc.forEach { id ->
+            val multiple = queries.firstOrNull { it.str("id") == id }?.bool("multiple") == true
+            if (!multiple && jwtVcEntries(vpToken[id]).size > 1) sessionChecks += Check("vp_token ids", CheckStatus.FAIL, "$id holds several presentations but multiple is not set")
+        }
+        val standard = JsonObject(vpToken.filterKeys { it !in didIssued && it !in ldp && it !in jwtVc })
         val presentations: List<VerifiedPresentation> = if (standard.isEmpty()) emptyList() else try {
             VerificationUtil.verifyOpenID4VPResponse(
                 now = now,
@@ -317,15 +329,19 @@ class PresentationVerifier(
                 val query = (session.dcqlQuery["credentials"] as? JsonArray)?.filterIsInstance<JsonObject>()?.firstOrNull { it.str("id") == id }
                     ?: return@mapNotNull null
                 verifyLdp(id, ldpEntry(vpToken[id])!!, query, session.nonce, expectedAud, now)
+            } +
+            jwtVc.flatMap { id ->
+                val query = queries.firstOrNull { it.str("id") == id } ?: return@flatMap emptyList()
+                // A query with multiple=true may be answered by several presentations; each is verified.
+                jwtVcEntries(vpToken[id]).map { verifyJwtVc(id, it, query, session.nonce, expectedAud, now) }
             }
-        val missing = requestedIds.filter { id -> results.none { it.queryId == id } }
-        if (missing.isNotEmpty()) sessionChecks += Check("requested credentials", CheckStatus.WARN, "not returned: $missing")
+        requestedCredentials(session.dcqlQuery, results.map { it.queryId }.toSet())?.let { sessionChecks += it }
         return PresentationVerification(results, sessionChecks = sessionChecks)
     }
 
-    private suspend fun evaluate(vp: VerifiedPresentation, vpToken: JsonObject, expectedAud: String, now: Instant): CredentialVerification {
+    private suspend fun evaluate(vp: VerifiedPresentation, vpToken: JsonObject, expectedAud: String, now: Instant, queryId: String? = null): CredentialVerification {
         val checks = mutableListOf(Check("signature and holder binding", CheckStatus.PASS, "Multipaz VerificationUtil"))
-        val id = vp.vpTokenIdentifier ?: "?"
+        val id = queryId ?: vp.vpTokenIdentifier ?: "?"
         val chain = vp.documentSignerCertChain
         val (format, typeName, claims) = when (vp) {
             is JsonVerifiedPresentation -> {
@@ -460,7 +476,8 @@ class PresentationVerifier(
         else Check("issuer trust", CheckStatus.FAIL, "DID issuer not anchored")
         // This path does not read status lists: a credential that names one is reported as not checked.
         val status = if (processed["status"] == null) StatusFinding.NO_STATUS else StatusFinding.NOT_CHECKED
-        return CredentialVerification(id, "dc+sd-jwt", vct, claims, checks, trust, evidence, derived = derived, zkProof = zkProof, status = status)
+        return CredentialVerification(id, "dc+sd-jwt", vct, claims, checks, trust, evidence, derived = derived, zkProof = zkProof, status = status,
+            browserProofs = results.flatMap { it.proofs })
     }
 
     /** The JSON-LD credential or presentation in [entry] (a DCQL array of one, or the object itself); null otherwise. */
@@ -548,19 +565,287 @@ class PresentationVerifier(
         val trust = didTrust.decide(issuer, TrustRole.ISSUER) ?: TrustDecision.unknown("issuer identified by a DID that this verifier does not trust")
         checks += if (trust.environment != null) Check("issuer trust", CheckStatus.PASS, trust.anchorName ?: issuer)
         else Check("issuer trust", CheckStatus.FAIL, "DID issuer not anchored")
-        val skip = setOf("@context", "type", "proof", "issuer", "id", "validFrom", "validUntil", "issuanceDate", "expirationDate", "credentialStatus", "credentialSchema")
+        val claims = w3cClaims(vc)
+        bbs?.pseudonym?.let { claims["pseudonym"] = it.toBase64Url() }
+        val status = if (vc["credentialStatus"] == null) StatusFinding.NO_STATUS else StatusFinding.NOT_CHECKED
+        return CredentialVerification(id, format, W3cVc.displayType(types) ?: types.lastOrNull() ?: "unknown", claims, checks, trust, status = status)
+    }
+
+    /** Claims of a W3C credential as dotted paths, without the members every credential carries. */
+    private fun w3cClaims(vc: JsonObject): LinkedHashMap<String, String> {
+        val skip = setOf("@context", "type", "proof", "issuer", "id", "validFrom", "validUntil", "issuanceDate", "expirationDate", "credentialStatus", "credentialSchema", "_sd", "_sd_alg")
         val claims = linkedMapOf<String, String>()
         fun flatten(prefix: String, e: JsonElement) {
             when (e) {
-                is JsonObject -> e.forEach { (k, v) -> if (!(prefix.isEmpty() && k in skip)) flatten(if (prefix.isEmpty()) k else "$prefix.$k", v) }
+                is JsonObject -> e.forEach { (k, v) -> if (!(prefix.isEmpty() && k in skip) && k != "_sd") flatten(if (prefix.isEmpty()) k else "$prefix.$k", v) }
                 is JsonPrimitive -> claims[prefix] = if (e.isString) e.content else e.toString()
                 else -> claims[prefix] = e.toString()
             }
         }
         flatten("", vc)
-        bbs?.pseudonym?.let { claims["pseudonym"] = it.toBase64Url() }
+        return claims
+    }
+
+    /** The JWT presentations (or bare credentials) of one vp_token entry; empty when it holds anything else. */
+    private fun jwtVcEntries(entry: JsonElement?): List<String> {
+        val items = (entry as? JsonArray)?.toList() ?: listOfNotNull(entry)
+        val tokens = items.map { e -> (e as? JsonPrimitive)?.takeIf { it.isString && it.content.count { c -> c == '.' } >= 2 }?.content?.trim() }
+        return if (tokens.isNotEmpty() && tokens.all { it != null }) tokens.filterNotNull() else emptyList()
+    }
+
+    /** A JWT-secured W3C credential after its issuer signature was checked. */
+    private class IssuedJwtVc(val vc: JsonObject, val payload: JsonObject, val issuer: String, val trust: TrustDecision)
+
+    /**
+     * Checks the issuer signature of a W3C credential secured as a JWT (VCDM 1.1 vc claim or VCDM 2.0 vc+jwt) or as
+     * an SD-JWT wrapping a W3C credential (TWDIW): the key comes from x5c (the trust registry decides) or from the
+     * issuer DID (the DID trust decides). JWT VC issuer metadata is not fetched here.
+     */
+    private suspend fun issuedJwtVc(raw: String): IssuedJwtVc {
+        val parts = if ('~' in raw) SdJwtDisclosures.parse(raw) else null
+        val jws = Jws.parse(parts?.issuerJwt ?: raw)
+        val payload = jws.payload
+        val iss = payload.str("iss") ?: (payload.obj("vc") ?: payload).idOf("issuer")
+            ?: throw IllegalArgumentException("credential has no issuer")
+        val chain = jws.x5c?.certificates
+        val (key, trust) = when {
+            chain != null -> {
+                X509CertChainCheck.validate(chain)
+                VerificationKey.fromCertificate(chain.first()) to trustRegistry.decide(TrustRole.ISSUER, chain)
+            }
+            iss.startsWith("did:") -> {
+                val k = jwtDidResolver().resolveKey(iss, jws.kid?.takeIf { it.startsWith("did:") || it.startsWith("#") }).key
+                k to (didTrust.decide(iss, TrustRole.ISSUER) ?: TrustDecision.unknown("issuer identified by a DID that this verifier does not trust"))
+            }
+            else -> throw IllegalArgumentException("no x5c and the issuer is not a DID")
+        }
+        jws.verify(key)
+        val resolved = if (parts != null) SdJwtDisclosures.resolve(payload, parts.disclosures) else payload
+        val vc = resolved.obj("vc") ?: resolved
+        vc.idOf("issuer")?.let { if (payload.str("iss") != null && it != iss) throw IllegalArgumentException("iss does not match the credential issuer") }
+        return IssuedJwtVc(vc, resolved, iss, trust)
+    }
+
+    /** The DID resolver of a JWT credential's DID branches; x5c-secured credentials need none. */
+    private fun jwtDidResolver(): DidResolver = didResolver ?: throw IllegalArgumentException("DID resolution is not available to this verifier")
+
+    /** True when the DID [did] names [holderKey]: the same string as [holder], or a did:key or did:jwk of the same key. */
+    private suspend fun sameHolder(did: String?, holder: String, holderKey: VerificationKey): Boolean {
+        if (did == null) return false
+        if (did == holder) return true
+        if (!did.startsWith("did:key:") && !did.startsWith("did:jwk:")) return false
+        return runCatching { jwtDidResolver().resolveKey(did, null).key }.getOrNull() == holderKey
+    }
+
+    /**
+     * A JWT-secured W3C credential (jwt_vc_json): a presentation (jwt_vp) signed by its holder with this verifier as
+     * aud, the request nonce and a fresh iat, carrying one credential whose subject or cnf is that holder; or a bare
+     * credential when the query does not require holder binding. Then the issuer signature and trust, the type,
+     * requested claims and validity window.
+     */
+    private suspend fun verifyJwtVc(
+        id: String,
+        token: String,
+        query: JsonObject,
+        nonce: String,
+        expectedAud: String,
+        now: Instant,
+    ): CredentialVerification {
+        val checks = mutableListOf<Check>()
+        val format = query.str("format") ?: "jwt_vc_json"
+        fun failed(reason: String) = CredentialVerification(id, format, "unknown", emptyMap(), checks + Check("signature and holder binding", CheckStatus.FAIL, reason),
+            TrustDecision.unknown(reason))
+        val requireBinding = query.bool("require_cryptographic_holder_binding") ?: true
+        val outer = if ('~' in token) null else runCatching { Jws.parse(token) }.getOrNull()
+        val vpClaims = outer?.payload?.obj("vp")
+        var holder: String? = null
+        var holderKey: VerificationKey? = null
+        val vcRaw: String = if (outer != null && vpClaims != null) {
+            val p = outer.payload
+            val kid = outer.kid
+            // The holder is a DID only when its own key signed: a jwk header must be a key of that DID, never just
+            // sit beside a claimed iss. Without a DID, only a cnf of the same key binds the credential.
+            val did = p.str("iss")?.takeIf { it.startsWith("did:") } ?: kid?.substringBefore('#')?.takeIf { it.startsWith("did:") }
+                ?: vpClaims.idOf("holder")?.takeIf { it.startsWith("did:") }
+            if (did == null && p.str("iss") != null && vpClaims.idOf("holder") != null && p.str("iss") != vpClaims.idOf("holder")) {
+                return failed("vp.holder is not the presentation issuer")
+            }
+            holderKey = try {
+                val headerKey = outer.jwk?.let { VerificationKey.fromJwk(it) }
+                val didKey = did?.let { jwtDidResolver().resolveKey(it, kid).key }
+                if (didKey != null && headerKey != null && didKey != headerKey) return failed("presentation jwk is not a key of $did")
+                didKey ?: headerKey
+            } catch (e: Exception) {
+                return failed("holder key cannot be resolved: ${e.message}")
+            } ?: return failed("presentation names no holder key")
+            try {
+                outer.verify(holderKey)
+            } catch (_: Exception) {
+                return failed("presentation signature invalid")
+            }
+            holder = did
+            vpClaims.idOf("holder")?.let { h -> if (did != null && !sameHolder(h, did, holderKey)) return failed("vp.holder is not the signer") }
+            val aud = when (val a = p["aud"]) {
+                is JsonPrimitive -> listOfNotNull(a.contentOrNull)
+                is JsonArray -> a.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+                else -> emptyList()
+            }
+            if (expectedAud !in aud) return failed("presentation aud is not this verifier")
+            if (p.str("nonce") != nonce) return failed("presentation nonce does not match the request")
+            p.long("exp")?.let { if (Instant.fromEpochSeconds(it) < now - 2.minutes) return failed("presentation expired") }
+            p.long("nbf")?.let { if (Instant.fromEpochSeconds(it) > now + 2.minutes) return failed("presentation not yet valid") }
+            p.long("iat")?.let { if (kotlin.math.abs(now.epochSeconds - it) > maxKbAge.inWholeSeconds) return failed("presentation iat outside $maxKbAge") }
+            val list = when (val v = vpClaims["verifiableCredential"]) {
+                is JsonArray -> v.toList()
+                null -> emptyList()
+                else -> listOf(v)
+            }
+            (list.singleOrNull() as? JsonPrimitive)?.takeIf { it.isString }?.content
+                ?: return failed("presentation must carry exactly one JWT credential")
+        } else token
+        val issued = try {
+            issuedJwtVc(vcRaw)
+        } catch (e: Exception) {
+            return failed("issuer signature invalid: ${e.message}")
+        }
+        val vc = issued.vc
+        // An explicit cnf key wins (as W3cInspector reads it); the subject DID binds only when there is none.
+        val cnf = issued.payload.obj("cnf")?.obj("jwk")
+        val bound = holderKey != null && if (cnf != null) {
+            runCatching { VerificationKey.fromJwk(cnf) }.getOrNull() == holderKey
+        } else {
+            holder != null && sameHolder(W3cVc.subject(vc, issued.payload), holder, holderKey)
+        }
+        when {
+            bound -> checks += Check("signature and holder binding", CheckStatus.PASS, "issuer ${issued.issuer}; presentation by $holder, nonce and aud")
+            requireBinding -> return failed(if (holderKey != null) "credential subject is not the presentation holder" else "credential is not presented by its holder")
+            else -> checks += Check("signature and holder binding", CheckStatus.PASS, "issuer ${issued.issuer}; holder binding not requested")
+        }
+        val types = W3cVc.types(vc)
+        val typeValues = (query.obj("meta")?.get("type_values") as? JsonArray)?.mapNotNull { set -> (set as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull } }
+        checks += if (typeValues.isNullOrEmpty() || typeValues.any { set -> set.all { want -> types.any { it == want || want.endsWith("#$it") || want.endsWith("/$it") } } })
+            Check("type", CheckStatus.PASS, types.joinToString())
+        else Check("type", CheckStatus.FAIL, "${types.joinToString()} not requested")
+        checks += requestedClaims(query, vc)
+        val (validFrom, validUntil) = W3cVc.validity(vc, issued.payload)
+        validFrom?.let { checks += if (it <= now + 2.minutes) Check("validFrom", CheckStatus.PASS) else Check("validFrom", CheckStatus.FAIL, "not yet valid") }
+        validUntil?.let { checks += if (it >= now) Check("validUntil", CheckStatus.PASS) else Check("validUntil", CheckStatus.FAIL, "expired") }
+        val trust = issued.trust
+        checks += if (trust.environment != null) Check("issuer trust", CheckStatus.PASS, trust.anchorName ?: issued.issuer)
+        else Check("issuer trust", CheckStatus.FAIL, "issuer not anchored")
+        // This path does not read status lists: a credential that names one is reported as not checked.
         val status = if (vc["credentialStatus"] == null) StatusFinding.NO_STATUS else StatusFinding.NOT_CHECKED
-        return CredentialVerification(id, format, W3cVc.displayType(types) ?: types.lastOrNull() ?: "unknown", claims, checks, trust, status = status)
+        return CredentialVerification(id, format, W3cVc.displayType(types) ?: types.lastOrNull() ?: "unknown", w3cClaims(vc), checks, trust, status = status)
+    }
+
+    /**
+     * Verifies a Digital Credentials API response of the `org-iso-mdoc` protocol (ISO/IEC 18013-7 Annex C): [data] is
+     * the response's data member, decrypted (HPKE) with the session's encryption key; the nonce is the session nonce
+     * (base64url) and the SessionTranscript binds [origin]. Each document is matched to the DCQL query of its docType.
+     */
+    suspend fun verifyIsoMdocDcApi(data: JsonObject, session: VerifierSession, origin: String): PresentationVerification {
+        val key = session.encryptionKey ?: return PresentationVerification(emptyList(), "invalid_response", "no response encryption key")
+        val decrypted = try {
+            VerificationUtil.decryptDcResponse(
+                response = JsonObject(mapOf("protocol" to JsonPrimitive(DcApiRequests.ISO_MDOC), "data" to data)),
+                nonce = kotlinx.io.bytestring.ByteString(session.nonce.fromBase64Url()),
+                origin = origin,
+                responseEncryptionKey = AsymmetricKey.anonymous(key, key.curve.defaultKeyAgreementAlgorithm),
+            ) as? MdocApiDcResponse
+        } catch (_: Exception) {
+            null
+        } ?: return PresentationVerification(emptyList(), "invalid_response", "response decryption failed")
+        val now = Clock.System.now()
+        val presentations = try {
+            VerificationUtil.verifyMdocDeviceResponse(
+                now = now,
+                deviceResponse = decrypted.deviceResponse,
+                sessionTranscript = decrypted.sessionTranscript,
+                eReaderKey = null,
+                documentTypeRepository = documentTypeRepository,
+                zkSystemRepository = zkSystemRepository,
+                request = null,
+            )
+        } catch (e: Exception) {
+            return PresentationVerification(emptyList(), "invalid_presentation", "signature/binding verification failed: ${e.message}")
+        }
+        val queries = (session.dcqlQuery["credentials"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
+        // Annex C carries no query ids; documents are assigned to queries of their docType (annexCAssignment).
+        val docs = presentations.map { vp ->
+            val mdoc = vp as? MdocVerifiedPresentation
+            mdoc?.docType to mdoc?.let { mdocDisclosed(it) }
+        }
+        val sets = (session.dcqlQuery["credential_sets"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
+        val assigned = annexCAssignment(docs.map { it.first }, queries, sets) { d, q ->
+            docs[d].second?.let { requestedClaims(q, it).status == CheckStatus.PASS } == true
+        }
+        val results = presentations.mapIndexed { i, vp ->
+            val (docType, disclosed) = docs[i]
+            val query = assigned[i]
+            val result = evaluate(vp, JsonObject(emptyMap()), session.clientId, now, query?.str("id") ?: docType ?: "?")
+            val claimsCheck = when {
+                query == null -> Check("requested claims", CheckStatus.FAIL, "document type $docType was not requested")
+                disclosed != null -> requestedClaims(query, disclosed)
+                else -> Check("requested claims", CheckStatus.FAIL, "not an mdoc presentation")
+            }
+            result.copy(checks = result.checks + claimsCheck)
+        }
+        val sessionChecks = mutableListOf<Check>()
+        requestedCredentials(session.dcqlQuery, results.map { it.queryId }.toSet())?.let { sessionChecks += it }
+        return PresentationVerification(results, sessionChecks = sessionChecks)
+    }
+
+    /**
+     * Verifies one Digital Credentials API response, `{"protocol": ..., "data": ...}` as the browser returned it, for
+     * a request built by [DcApiRequests.build]: OpenID4VP 1.0 (signed or unsigned) or ISO/IEC 18013-7 Annex C.
+     */
+    suspend fun verifyDcApiResponse(response: JsonObject, session: VerifierSession, origin: String): PresentationVerification {
+        val data = response["data"] as? JsonObject ?: return PresentationVerification(emptyList(), "invalid_response", "missing data")
+        return when (response.str("protocol")) {
+            DcApiRequests.ISO_MDOC -> verifyIsoMdocDcApi(data, session, origin)
+            DcApiRequests.OPENID4VP_SIGNED, DcApiRequests.OPENID4VP_UNSIGNED -> verifyDcApi(data, session, origin)
+            else -> PresentationVerification(emptyList(), "invalid_response", "unsupported protocol ${response.str("protocol")}")
+        }
+    }
+
+    /**
+     * Whether the credentials [returned] meet [dcql]: every query when it has no `credential_sets`, otherwise one
+     * option of each required set (`required` defaults to true). Null when met, a WARN naming what is missing otherwise.
+     */
+    private fun requestedCredentials(dcql: JsonObject, returned: Set<String>): Check? {
+        val ids = (dcql["credentials"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>().mapNotNull { it.str("id") }
+        val sets = (dcql["credential_sets"] as? JsonArray)?.filterIsInstance<JsonObject>()
+        if (sets.isNullOrEmpty()) {
+            val missing = ids.filter { it !in returned }
+            return if (missing.isEmpty()) null else Check("requested credentials", CheckStatus.WARN, "not returned: $missing")
+        }
+        val unmet = sets.filter { set ->
+            (set["required"] as? JsonPrimitive)?.booleanOrNull != false &&
+                (set["options"] as? JsonArray).orEmpty().none { option ->
+                    val members = (option as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+                    members.isNotEmpty() && returned.containsAll(members)
+                }
+        }
+        return if (unmet.isEmpty()) null
+        else Check("requested credentials", CheckStatus.WARN, "no option returned for: " + unmet.joinToString("; ") { set ->
+            (set["options"] as? JsonArray).orEmpty().joinToString(" or ") { o -> (o as? JsonArray).orEmpty().joinToString("+") { (it as? JsonPrimitive)?.contentOrNull ?: "?" } }
+        })
+    }
+
+    /** The disclosed elements of [vp] as `{namespace: {element: value}}`, for DCQL claim paths and values. */
+    private fun mdocDisclosed(vp: MdocVerifiedPresentation): JsonObject {
+        val byNamespace = linkedMapOf<String, MutableMap<String, JsonElement>>()
+        vp.issuerSignedClaims.forEach { c ->
+            val v = c.value
+            val json: JsonElement = when {
+                v == Simple.TRUE -> JsonPrimitive(true)
+                v == Simple.FALSE -> JsonPrimitive(false)
+                v is org.multipaz.cbor.CborInt -> JsonPrimitive(v.asNumber)
+                else -> JsonPrimitive(plainValue(v))
+            }
+            byNamespace.getOrPut(c.namespaceName) { linkedMapOf() }[c.dataElementName] = json
+        }
+        return JsonObject(byNamespace.mapValues { JsonObject(it.value) })
     }
 
     private fun JsonObject.idOf(key: String): String? = when (val v = this[key]) {
@@ -657,8 +942,99 @@ class PresentationVerifier(
     }
 
     companion object {
+        /**
+         * Which query each Annex C document answers ([docTypes] in response order; null for none). Documents go to
+         * mso_mdoc queries of their docType whose claims and values they [satisfy], each query with its own document, by
+         * augmenting paths from the query side, so the order of the documents does not matter and a query once filled
+         * stays filled. Queries are filled by priority: one whole option of every required credential set (`required`
+         * defaults to true), searched together so that an earlier set's choice gives way when a later set needs its
+         * documents; then an option of each optional set; then every other query. An option that cannot be filled
+         * completely is undone, leaving its documents to the next option. A document left over joins a
+         * multiple=true query it satisfies, else an unfilled query of its docType, else any of its docType, whose
+         * claims check then reports what is missing.
+         */
+        fun annexCAssignment(
+            docTypes: List<String?>,
+            queries: List<JsonObject>,
+            credentialSets: List<JsonObject> = emptyList(),
+            satisfies: (Int, JsonObject) -> Boolean,
+        ): List<JsonObject?> {
+            fun ofType(docType: String?) = queries.filter { q -> q.str("format") == "mso_mdoc" && q.obj("meta")?.str("doctype_value") == docType }
+            val fits = docTypes.mapIndexed { d, t -> ofType(t).filter { q -> q.str("id") != null && satisfies(d, q) } }
+            val candidates = HashMap<String, MutableList<Int>>()
+            fits.forEachIndexed { d, qs -> qs.forEach { q -> candidates.getOrPut(q.str("id")!!) { mutableListOf() } += d } }
+            val queryOf = HashMap<Int, String>()
+            val docOf = HashMap<String, Int>()
+            fun augment(id: String, seen: MutableSet<Int>): Boolean {
+                for (d in candidates[id].orEmpty()) {
+                    if (!seen.add(d)) continue
+                    val other = queryOf[d]
+                    if (other == null || augment(other, seen)) {
+                        queryOf[d] = id
+                        docOf[id] = d
+                        return true
+                    }
+                }
+                return false
+            }
+            fun fill(id: String) = id in docOf || augment(id, mutableSetOf())
+            fun snapshot() = HashMap(queryOf) to HashMap(docOf)
+            fun restore(saved: Pair<Map<Int, String>, Map<String, Int>>) {
+                queryOf.clear(); queryOf.putAll(saved.first)
+                docOf.clear(); docOf.putAll(saved.second)
+            }
+            /** Fills every query of [option] or none of them. */
+            fun fillAll(option: List<String>): Boolean {
+                val saved = snapshot()
+                if (option.isNotEmpty() && option.all { fill(it) }) return true
+                restore(saved)
+                return false
+            }
+            val options = credentialSets.map { set ->
+                ((set["required"] as? JsonPrimitive)?.booleanOrNull != false) to (set["options"] as? JsonArray).orEmpty().map { o ->
+                    (o as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+                }
+            }
+            // Required sets together: an option chosen for one set is revisited when a later set cannot be met with it.
+            val required = options.filter { it.first }.map { it.second }
+            var tries = 0
+            fun search(i: Int): Boolean {
+                if (i == required.size) return true
+                for (option in required[i]) {
+                    if (++tries > MAX_SET_SEARCH) return false
+                    val saved = snapshot()
+                    if (option.isNotEmpty() && option.all { fill(it) } && search(i + 1)) return true
+                    restore(saved)
+                }
+                return false
+            }
+            // No combination meets them all (or too many to try): each set then takes its first option that fits.
+            if (!search(0)) required.forEach { opts -> opts.firstOrNull { fillAll(it) } }
+            options.filter { !it.first }.forEach { (_, opts) -> opts.firstOrNull { fillAll(it) } }
+            queries.mapNotNull { it.str("id") }.forEach { fill(it) }
+            val assigned = arrayOfNulls<JsonObject>(docTypes.size)
+            docOf.forEach { (id, d) -> assigned[d] = fits[d].first { it.str("id") == id } }
+            val filled = docOf.keys.toMutableSet()
+            docTypes.indices.filter { assigned[it] == null }.forEach { d ->
+                val all = ofType(docTypes[d])
+                val query = fits[d].firstOrNull { it.bool("multiple") == true }
+                    ?: all.firstOrNull { it.str("id") !in filled }
+                    ?: all.firstOrNull { it.bool("multiple") == true }
+                    ?: all.firstOrNull()
+                assigned[d] = query
+                query?.str("id")?.let { filled += it }
+            }
+            return assigned.toList()
+        }
+
+        /** Options tried across the required credential sets before falling back to each set's first fitting option. */
+        private const val MAX_SET_SEARCH = 4096
+
         /** DCQL formats of Data Integrity credentials and presentations. */
         val LDP_FORMATS = setOf("ldp_vc", "ldp_vp", "ldp", "di_vc", "di_vp")
+
+        /** DCQL formats of JWT-secured W3C credentials (VCDM 1.1 and 2.0) and their presentations. */
+        val JWT_VC_FORMATS = setOf("jwt_vc_json", "jwt_vc_json-ld", "jwt_vc", "jwt_vp", "jwt_vp_json")
 
         /** SessionTranscript for OpenID4VP redirect-based flows (OpenID4VPHandover, B.2.6.1). */
         suspend fun sessionTranscript(clientId: String, nonce: String, encKey: EcPrivateKey?, responseUri: String?): DataItem {

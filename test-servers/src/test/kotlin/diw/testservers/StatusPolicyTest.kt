@@ -105,6 +105,11 @@ class StatusPolicyTest {
         assertEquals(RiskLevel.HIGH, ClaimSensitivity.of(listOf("org.iso.18013.5.1", "portrait")))
         assertEquals(RiskLevel.HIGH, ClaimSensitivity.of("idNumber"))
         assertEquals(RiskLevel.HIGH, ClaimSensitivity.of("身分證字號"))
+        // Derived document credentials name each query document's number on its own; all stay document numbers.
+        for (name in listOf("travelPermitNumber", "residencePermitNumber", "hkMacaoTravelPermitNumber", "hkMacaoResidencePermitNumber",
+            "permanentResidenceIdNumber", "residentIdNumber", "entryExitRecords", "travelDocumentDg2", "picture")) {
+            assertEquals(RiskLevel.HIGH, ClaimSensitivity.of(name), name)
+        }
         assertEquals(RiskLevel.HIGH, ClaimSensitivity.of(listOf("address", "street_address")))
         assertEquals(RiskLevel.MEDIUM, ClaimSensitivity.of("family_name"))
         assertEquals(RiskLevel.MEDIUM, ClaimSensitivity.of("姓名"))

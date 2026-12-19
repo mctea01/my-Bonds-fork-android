@@ -23,7 +23,7 @@ verifier accepts them when a request lists them (`"facematch": {"diw": [...]}`).
 library embeds it, and the prover and the verifier take no circuit whose key
 hashes elsewhere. The self-declared circuit is embedded (`artifacts/`); the key
 attestation circuits are downloaded on demand from the `zkpassport-facematch-v1`
-release, which the `zkPassport FaceMatch assets` workflow builds from these
+release, which the `ZK assets` workflow (target `facematch`) builds from these
 sources and publishes.
 
 ## Layout

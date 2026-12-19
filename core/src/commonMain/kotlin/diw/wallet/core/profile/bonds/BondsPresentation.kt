@@ -741,7 +741,10 @@ class BondsOfflineVerifier(
         /** Registered and structural SD-JWT VC claims, shown elsewhere or not at all. */
         val SD_JWT_VC_TECHNICAL = setOf("iss", "sub", "iat", "nbf", "exp", "jti", "cnf", "vct", "vct#integrity", "status", "_sd", "_sd_alg")
 
-        /** Nested objects as dotted names ("address.locality"); arrays and other values as text. */
+        /**
+         * Nested objects as dotted names ("address.locality"); arrays and other values as text. An array of objects
+         * (record rows such as `entryExitRecords`) stays JSON so the screen can show it as a table.
+         */
         fun flatten(o: JsonObject, prefix: String = ""): Map<String, String> = buildMap {
             for ((k, v) in o) {
                 if (k.startsWith("_")) continue
@@ -749,7 +752,7 @@ class BondsOfflineVerifier(
                 when (v) {
                     is JsonObject -> putAll(flatten(v, "$name."))
                     is JsonPrimitive -> put(name, v.content)
-                    else -> put(name, text(v))
+                    is JsonArray -> put(name, if (v.any { it is JsonObject }) v.toString() else text(v))
                 }
             }
         }

@@ -86,6 +86,23 @@ object ZkPdfAssets {
     private val TIERED = listOf("pdf_inflate_seg0_v1", "pdf_inflate_seg_v1", "pdf_lex_seg_v1")
     val CRS = listOf("bn254_g1.dat", "bn254_g2.dat")
 
+    /** The verification key asset of a segment [kind] (native/zkpdf-prover assets.rs `package`) in [composition]. */
+    fun vk(composition: String, kind: String): String {
+        require(composition in ZkPdfStatement.COMPOSITIONS)
+        val circuit = when (kind) {
+            "sha_content" -> "pdf_sha_content_v1"
+            "sha_opaque" -> "pdf_sha_opaque_v1"
+            "inflate0" -> "pdf_inflate_seg0_v1"
+            "inflate" -> "pdf_inflate_seg_v1"
+            "lex" -> "pdf_lex_seg_v1"
+            "claim" -> "pdf_claim_v1"
+            "pred" -> "pdf_pred_v1"
+            else -> throw IllegalArgumentException("Unknown zkPDF segment kind")
+        }
+        val suffix = if (composition == ZkPdfStatement.DESKTOP && circuit in TIERED) "_desktop" else ""
+        return "$circuit$suffix.vk"
+    }
+
     fun required(composition: String, prover: Boolean): List<String> {
         require(composition in ZkPdfStatement.COMPOSITIONS)
         val suffix = if (composition == ZkPdfStatement.DESKTOP) "_desktop" else ""

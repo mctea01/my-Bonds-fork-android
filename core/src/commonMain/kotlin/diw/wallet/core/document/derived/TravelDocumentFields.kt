@@ -25,10 +25,11 @@ import kotlin.time.Instant
 
 /**
  * A credential derived from an electronic passport or other ICAO 9303 travel document read from its chip
- * (docs/design/zkpassport.md 5.4): the claims come from DG1 alone, and the evidence is the passive authentication
- * the wallet did. The holder may add DG1 and the security object themselves, so a verifier that does not trust the
- * wallet's statement repeats passive authentication to the issuing state's CSCA (less private: DG1 holds the whole
- * zone). Shares the SD-JWT VC structure of [DerivedCredentials] under its own vct.
+ * (docs/design/zkpassport.md 5.4): the claims come from DG1, the photo ([PICTURE]) from DG2, and the evidence is the
+ * passive authentication the wallet did. The holder may add DG1, DG2 and the security object themselves, so a
+ * verifier that does not trust the wallet's statement repeats passive authentication to the issuing state's CSCA
+ * (less private: DG1 holds the whole zone) and checks the photo against DG2. Shares the SD-JWT VC structure of
+ * [DerivedCredentials] under its own vct.
  */
 object TravelDocumentFields {
     const val VCT = "urn:diw-wallet:vct:travel-document-derived:1"
@@ -44,12 +45,26 @@ object TravelDocumentFields {
     const val SEX = "sex"
     const val EXPIRY_DATE = "expiryDate"
 
-    /** DG1 and the security object as the chip returned them, base64. */
+    /**
+     * The face image of DG2 as a data: URL with its own media type (image/jpeg, or image/jp2 when the chip stores
+     * JPEG 2000), the bytes unchanged so that they can be checked against DG2. The name is the OpenID Connect
+     * standard claim that the EUDI PID in SD-JWT VC also uses for the portrait.
+     */
+    const val PICTURE = "picture"
+
+    /** DG1, DG2 and the security object as the chip returned them, base64. */
     const val CLAIM_DG1 = "travelDocumentDg1"
+    const val CLAIM_DG2 = "travelDocumentDg2"
     const val CLAIM_SOD = "travelDocumentSod"
 
     /** Claims that carry chip files rather than values for people. */
-    fun isRaw(name: String): Boolean = name == CLAIM_DG1 || name == CLAIM_SOD
+    fun isRaw(name: String): Boolean = name == CLAIM_DG1 || name == CLAIM_DG2 || name == CLAIM_SOD
+
+    /** Claims whose value is an image. */
+    fun isPicture(name: String): Boolean = name == PICTURE
+
+    /** The face of [dg2] (its first image) as the value of [PICTURE]; null when DG2 holds no image. */
+    fun picture(dg2: ByteArray): String? = runCatching { Lds.dg2(dg2).firstOrNull() }.getOrNull()?.let { "data:${it.mediaType};base64," + Base64.encode(it.data) }
 
     /** "YYMMDD" as YYYY-MM-DD, the century chosen so a birth date is in the past and an expiry date near now. */
     fun date(yymmdd: String, expiry: Boolean, currentYear: Int): String {
@@ -74,12 +89,18 @@ object TravelDocumentFields {
         add(DerivedClaim(EXPIRY_DATE, date(mrz.expiryDate, true, currentYear), "效期截止日"))
     }
 
-    /** The zone claims of [dump], then DG1 and the security object for verifiers that repeat the check; empty without DG1. */
+    /**
+     * The zone claims of [dump], the photo of DG2, then DG1, DG2 and the security object for verifiers that repeat the
+     * check; empty without DG1.
+     */
     fun claims(dump: MrtdDump, currentYear: Int): List<DerivedClaim> {
         val dg1 = dump.file(LdsFile.DG1) ?: return emptyList()
         val mrz = Lds.dg1(dg1) ?: return emptyList()
+        val dg2 = dump.file(LdsFile.DG2)
         return claims(mrz, currentYear) + listOfNotNull(
+            dg2?.let { picture(it) }?.let { DerivedClaim(PICTURE, it, "相片") },
             DerivedClaim(CLAIM_DG1, Base64.encode(dg1), "DG1 原文（供查驗方重做被動驗證）"),
+            dg2?.takeIf { picture(it) != null }?.let { DerivedClaim(CLAIM_DG2, Base64.encode(it), "DG2 原文（供查驗方核對相片）") },
             dump.file(LdsFile.SOD)?.let { DerivedClaim(CLAIM_SOD, Base64.encode(it), "安全物件 SOD 原文（供查驗方重做被動驗證）") },
         )
     }
@@ -102,6 +123,7 @@ object TravelDocumentFields {
             put("activeAuthentication", t.activeAuthentication.name)
             put("readAt", Instant.fromEpochSeconds(t.readAt).toString())
             dump.file(LdsFile.DG1)?.let { put("dg1Sha256", hex(PlatformCrypto.sha256(it))) }
+            dump.file(LdsFile.DG2)?.let { put("dg2Sha256", hex(PlatformCrypto.sha256(it))) }
             dump.file(LdsFile.SOD)?.let { put("sodSha256", hex(PlatformCrypto.sha256(it))) }
         }
     }
@@ -110,21 +132,25 @@ object TravelDocumentFields {
 
     /**
      * Verifier side of [evidence]. Without DG1 and the security object the wallet's statement is all there is; with
-     * them, passive authentication is repeated here and every disclosed zone claim must equal what DG1 says.
+     * them, passive authentication is repeated here and every disclosed zone claim must equal what DG1 says. A
+     * disclosed photo is checked only with DG2 (whose hash the security object then covers): it must be DG2's image.
      */
     suspend fun verify(e: JsonObject, disclosed: Map<String, JsonElement>, trust: DocumentTrustSource?, own: Boolean, now: Instant = Clock.System.now()): List<EvidenceResult> {
         val title = "電子護照被動驗證"
         val statement = statement(e, own)
         val dg1 = text(disclosed[CLAIM_DG1])?.let { runCatching { Base64.decode(it) }.getOrNull() }
         val sod = text(disclosed[CLAIM_SOD])?.let { runCatching { Base64.decode(it) }.getOrNull() }
+        val dg2 = text(disclosed[CLAIM_DG2])?.let { runCatching { Base64.decode(it) }.getOrNull() }
+        val photo = text(disclosed[PICTURE])
         if (dg1 == null || sod == null) {
             return listOf(EvidenceResult(EVIDENCE, title, Check.NOT_CHECKED, statement + if (own) "" else "。未附 DG1 與 SOD，查驗方無法重新驗證。"))
         }
-        if (e.str("dg1Sha256") != hex(PlatformCrypto.sha256(dg1)) || e.str("sodSha256") != hex(PlatformCrypto.sha256(sod))) {
-            return listOf(EvidenceResult(EVIDENCE, title, Check.FAIL, "附上的 DG1 或 SOD 不是產生憑證時檢查的檔案"))
+        if (e.str("dg1Sha256") != hex(PlatformCrypto.sha256(dg1)) || e.str("sodSha256") != hex(PlatformCrypto.sha256(sod)) ||
+            (dg2 != null && e.str("dg2Sha256") != hex(PlatformCrypto.sha256(dg2)))) {
+            return listOf(EvidenceResult(EVIDENCE, title, Check.FAIL, "附上的 DG1、DG2 或 SOD 不是產生憑證時檢查的檔案"))
         }
         if (trust == null) return listOf(EvidenceResult(EVIDENCE, title, Check.NOT_CHECKED, "$statement。此處無法重做被動驗證。"))
-        val result = passiveAuthentication(title, dg1, sod, null, trust, now)
+        val result = passiveAuthentication(title, dg1, sod, dg2, trust, now)
         if (result.check == Check.FAIL) return listOf(result)
         val mrz = Lds.dg1(dg1) ?: return listOf(EvidenceResult(EVIDENCE, title, Check.FAIL, "DG1 無法解讀"))
         val year = now.toString().take(4).toInt()
@@ -132,7 +158,13 @@ object TravelDocumentFields {
         val differing = expected.filter { (name, value) -> text(disclosed[name])?.let { it != value } == true }.keys
         val fields = if (differing.isEmpty()) EvidenceResult(EVIDENCE, "電子護照欄位", Check.PASS, "出示的機讀區欄位與 DG1 相符")
         else EvidenceResult(EVIDENCE, "電子護照欄位", Check.FAIL, "出示的欄位與 DG1 不符：" + differing.joinToString("、"))
-        return listOf(result, fields)
+        val picture = when {
+            photo == null -> null
+            dg2 == null -> EvidenceResult(EVIDENCE, "電子護照相片", Check.NOT_CHECKED, "未附 DG2，相片只有出示者錢包的聲明")
+            picture(dg2) == photo -> EvidenceResult(EVIDENCE, "電子護照相片", Check.PASS, "出示的相片就是晶片 DG2 的相片")
+            else -> EvidenceResult(EVIDENCE, "電子護照相片", Check.FAIL, "出示的相片與晶片 DG2 的相片不同")
+        }
+        return listOfNotNull(result, fields, picture)
     }
 
     /**
@@ -181,6 +213,6 @@ object TravelDocumentFields {
     val labels: Map<String, String> = mapOf(
         DOCUMENT_CODE to "證件種類", ISSUING_STATE to "發證國", SURNAME to "姓", GIVEN_NAMES to "名",
         DOCUMENT_NUMBER to "證件號碼", NATIONALITY to "國籍", BIRTH_DATE to "出生日期", SEX to "性別", EXPIRY_DATE to "效期截止日",
-        CLAIM_DG1 to "DG1 原文", CLAIM_SOD to "安全物件 SOD 原文",
+        PICTURE to "相片", CLAIM_DG1 to "DG1 原文", CLAIM_DG2 to "DG2 原文", CLAIM_SOD to "安全物件 SOD 原文",
     )
 }

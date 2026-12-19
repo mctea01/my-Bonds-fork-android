@@ -31,11 +31,18 @@ import org.multipaz.util.fromBase64Url
 
 /**
  * One claim for display: claim path, the credential type's name for it (or the path) and the rendered value;
- * [picture] holds the image bytes of a portrait or other picture claim (JPEG, PNG, GIF, WebP).
+ * [picture] holds the image bytes of a portrait or other picture claim (JPEG, PNG, GIF, WebP); [table] the rows of a
+ * claim that lists many records (an entry and exit record), with [value] as their text.
  */
-data class DisplayClaim(val label: String, val value: String, val path: List<String> = label.split('.'), val picture: ByteArray? = null) {
+data class DisplayClaim(
+    val label: String,
+    val value: String,
+    val path: List<String> = label.split('.'),
+    val picture: ByteArray? = null,
+    val table: ClaimTable? = null,
+) {
     override fun equals(other: Any?) = other is DisplayClaim && other.label == label && other.value == value && other.path == path &&
-        other.picture.contentEquals(picture)
+        other.picture.contentEquals(picture) && other.table == table
 
     override fun hashCode() = (label.hashCode() * 31 + value.hashCode()) * 31 + path.hashCode()
 }
@@ -86,7 +93,8 @@ object ClaimReader {
                 is JsonClaim -> (c.value as? JsonPrimitive)?.takeIf { it.isString }?.let { ClaimPictures.fromText(it.content) }
                 else -> null
             }
-            DisplayClaim(c.displayName, picture?.let { ClaimPictures.describe(it) } ?: valueOf(c), pathOf(c), picture)
+            val table = if (picture == null && c is JsonClaim) ClaimTables.of(pathOf(c).lastOrNull().orEmpty(), c.value) else null
+            DisplayClaim(c.displayName, picture?.let { ClaimPictures.describe(it) } ?: table?.text() ?: valueOf(c), pathOf(c), picture, table)
         }
             .filterNot { it.path.size == 1 && it.path[0] in technical }
         if (credential !is SdJwtVcCredential) return emptyList()
@@ -253,8 +261,9 @@ object ClaimReader {
 
     private fun display(label: String, v: JsonElement): DisplayClaim {
         val picture = (v as? JsonPrimitive)?.takeIf { it.isString }?.let { ClaimPictures.fromText(it.content) }
-        val text = picture?.let { ClaimPictures.describe(it) } ?: sexCode(label.substringAfterLast('.'), v) ?: render(v)
-        return DisplayClaim(label, text, label.split('.'), picture)
+        val table = if (picture == null) ClaimTables.of(label.substringAfterLast('.'), v) else null
+        val text = picture?.let { ClaimPictures.describe(it) } ?: table?.text() ?: sexCode(label.substringAfterLast('.'), v) ?: render(v)
+        return DisplayClaim(label, text, label.split('.'), picture, table)
     }
 
     private fun render(v: JsonElement): String = when (v) {

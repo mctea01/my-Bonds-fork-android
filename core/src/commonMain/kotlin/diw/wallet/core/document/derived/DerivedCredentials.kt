@@ -32,10 +32,15 @@ import kotlin.time.Instant
 data class DerivedDocument(val sha256Hex: String, val mediaType: String, val size: Long)
 
 /**
- * One selectively disclosable claim, as text. [label] is the readable name of a claim read from the document's
- * content (the wallet's own claims are named in claimLabels).
+ * One selectively disclosable claim. [value] is its text; [json], when set, is the structured value the credential
+ * carries instead (the rows of an entry and exit record as an array of objects), with [value] as its readable form.
+ * [label] is the readable name of a claim read from the document's content (the wallet's own claims are named in
+ * claimLabels).
  */
-data class DerivedClaim(val name: String, val value: String, val label: String? = null)
+data class DerivedClaim(val name: String, val value: String, val label: String? = null, val json: JsonElement? = null) {
+    /** What the credential carries for this claim. */
+    val element: JsonElement get() = json ?: JsonPrimitive(value)
+}
 
 /**
  * A credential the wallet derives from a stored document: an IETF SD-JWT VC issued by the wallet's own document
@@ -138,7 +143,7 @@ object DerivedCredentials {
         report.signatures.firstOrNull { it.verdict == DocumentVerdict.VALID } ?: report.signatures.firstOrNull()
 
     /** Encoded disclosures with fresh 128 bit salts, in the order given. Names must be unique. */
-    fun disclosures(claims: List<DerivedClaim>): List<String> = jsonDisclosures(claims.map { it.name to JsonPrimitive(it.value) })
+    fun disclosures(claims: List<DerivedClaim>): List<String> = jsonDisclosures(claims.map { it.name to it.element })
 
     /** [disclosures] for claims of any JSON value (a zkPDF bundle and its openings are objects). Names must be unique. */
     fun jsonDisclosures(claims: List<Pair<String, JsonElement>>): List<String> {
@@ -155,8 +160,8 @@ object DerivedCredentials {
     /** Claims shown as evidence rather than data: proof data and the chip files of a travel document. */
     fun isTechnicalClaim(name: String): Boolean = isProofClaim(name) || TravelDocumentFields.isRaw(name)
 
-    /** A credential this wallet derives from a document: from any file, or from a travel document chip. */
-    fun isDerived(vct: String?): Boolean = vct == VCT || vct == TravelDocumentFields.VCT
+    /** A credential this wallet derives from a document: from any file, a travel document chip, or a bundle of both. */
+    fun isDerived(vct: String?): Boolean = vct == VCT || vct == TravelDocumentFields.VCT || vct == IdentityBundle.VCT
 
     /**
      * [names] to disclose, plus the zkPDF opening of each disclosed field when the zkPDF bundle is among them, so a

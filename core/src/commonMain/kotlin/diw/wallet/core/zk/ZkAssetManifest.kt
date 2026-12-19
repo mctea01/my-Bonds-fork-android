@@ -2,5 +2,5 @@ package diw.wallet.core.zk
 
 /** SHA-256 of the bundled zk/assets.json, checked before any asset is used. */
 object ZkAssetManifest {
-    const val SHA256 = "f85d8074da25b815b167dd11b51f4b424bca120f673053231c51e396cf89b45b"
+    const val SHA256 = "42f234e0de112d14f7a54eb4028de14f4e9891da35a7afab84fd3288d9eb1eb5"
 }
