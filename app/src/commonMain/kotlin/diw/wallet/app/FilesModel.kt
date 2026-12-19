@@ -1028,11 +1028,16 @@ class FilesModel(private val model: WalletModel) {
         return listOfNotNull(content, card)
     }
 
+    /** Status findings that do not confirm a credential is valid, even where a use of low risk accepts them. */
+    private val unconfirmedStatus = setOf(StatusFinding.NOT_CHECKED, StatusFinding.UNKNOWN, StatusFinding.VALID_UNVERIFIED, StatusFinding.VALID_TLS_ONLY)
+
     /**
      * The credentials the wallet holds as identity bundle sources: every issued credential except those the wallet
      * made itself (derived credentials and identity bundles), with its issuer's trust as judged now and its status:
      * revoked, suspended or expired counts as INVALID (so T4) by the status itself, whatever the use risk would allow,
-     * and a status that only needs attention (not checked, unreadable, stale) counts as PARTIAL (at most T3).
+     * and a status that is not confirmed counts as PARTIAL (at most T3) even where the use risk accepts it: not checked,
+     * unreadable, a list whose signature is unverified or rests on TLS only, a stale pass or a test pass. Only a fresh
+     * pass by a trusted list, or a credential whose issuer gives no status, counts as VALID.
      */
     private suspend fun credentialSources(): List<IdentityBundle.Source> {
         val now = Clock.System.now()
@@ -1047,7 +1052,7 @@ class FilesModel(private val model: WalletModel) {
             val verdict = when {
                 credential.validUntil < now || status.verdict == StatusVerdict.REJECT -> "INVALID"
                 status.finding == StatusFinding.REVOKED || status.finding == StatusFinding.SUSPENDED -> "INVALID"
-                status.verdict == StatusVerdict.CAUTION -> "PARTIAL"
+                status.finding in unconfirmedStatus || status.verdict == StatusVerdict.CAUTION -> "PARTIAL"
                 else -> "VALID"
             }
             val sha = PlatformCrypto.sha256(credential.issuerProvidedData.toByteArray()).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
