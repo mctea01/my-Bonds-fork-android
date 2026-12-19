@@ -173,13 +173,14 @@ internal class FacePipeline(model: ByteArray, val config: FaceNetModelConfig) : 
         unit(out[0])
     }
 
-    override fun close() = synchronized(lock) {
-        if (closed) return
-        closed = true
-        runCatching { detector.close() }
-        runCatching { antiSpoof.close() }
-        runCatching { embedder.close() }
-        Unit
+    override fun close() {
+        synchronized(lock) {
+            if (closed) return
+            closed = true
+            runCatching { detector.close() }
+            runCatching { antiSpoof.close() }
+            runCatching { embedder.close() }
+        }
     }
 
     companion object {
