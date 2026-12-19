@@ -1006,6 +1006,8 @@ class TaiwanModel(private val model: WalletModel) {
 
     /** The card issuer's trust: its certificate chain, its DID, or for metadata keys an unanchored https issuer. */
     private suspend fun issuerTrust(result: BondsVerifiedPresentation): TrustDecision? {
+        // Signed with the holder's own X.509 or OpenPGP key: judged when the card was checked, at most T2.
+        result.issuerTrust?.let { return it }
         result.issuerChain?.let { return model.trust.decide(TrustRole.ISSUER, it) }
         val iss = result.issuer ?: return null
         if (iss.startsWith("did:")) return runCatching { model.didTrust.decideOrDefault(iss, TrustRole.ISSUER, "Issuer $iss is in no trust list") }.getOrNull()

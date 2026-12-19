@@ -288,7 +288,7 @@ object DocumentFields {
             }
             return ContentFields(unique(household + count), notice)
         }
-        val own = fromText(holder.lines.joinToString("\n"))
+        val own = personClaims(holder.lines)
         val position = layout.blocks.indexOf(holder) + 1
         val note = if (layout.blocks.size > 1) "這份戶籍資料有 ${layout.blocks.size} 位住戶，以下是第 $position 位（依身分證卡或設定的身分證統一編號比對出的你）的欄位。" else null
         return ContentFields(unique(own + household + count), note)
@@ -302,7 +302,45 @@ object DocumentFields {
         if (MyDataParsers.recognize(text) != HolderDerivedTypes.HOUSEHOLD) return null
         val layout = MyDataParsers.householdLayout(text)
         val holder = MyDataParsers.holderOf(layout.blocks, holders) { it.member } ?: return emptyList()
-        return fromText(holder.lines.joinToString("\n"))
+        return personClaims(holder.lines)
+    }
+
+    /** The claims of one person's block of a household record: its labelled fields, then what its notes add. */
+    private fun personClaims(lines: List<String>): List<DerivedClaim> {
+        val fields = fromText(lines.joinToString("\n"))
+        return unique(fields + householdNotes(lines).filter { n -> fields.none { it.label == n.label } })
+    }
+
+    /** Claim name of the names a person had before, read from the notes of a household record. */
+    const val FORMER_NAME = "formerName"
+
+    /** Words before 姓名 that make a note about a relative's name, not the person's. */
+    private const val RELATIVES = "父母夫妻偶子女兄弟姊妹姐祖養养繼继長"
+
+    /**
+     * What a person's notes (個人記事) on a household record say about that person: the names they had before
+     * ("原姓名卓某某特殊原因民國103年5月30日第一次改名"; a note on a relative's name such as "原登記母姓名…因母改名"
+     * is not theirs) and the place of birth ("出生地臺灣省屏東縣"). Notes wrap across lines and use full-width
+     * digits, so the lines are joined (for names) and folded to half width first.
+     */
+    fun householdNotes(lines: List<String>): List<DerivedClaim> {
+        val folded = lines.map { MyDataText.halfWidth(it).trim() }
+        val start = folded.indexOfFirst { "記事" in it }
+        if (start < 0) return emptyList()
+        val noteLines = folded.drop(start)
+        val notes = noteLines.joinToString("")
+        val former = Regex("原姓名[：:]?\\s*([\\u4e00-\\u9fff]{2,6}?)(?=特殊原因|因|於|于|民國|\\d|，|。|,|改名|更名|變更)").findAll(notes)
+            .filter { m -> notes.getOrNull(m.range.first - 1)?.let { it !in RELATIVES } ?: true }
+            .filter { m -> Regex("改名|更名|改姓|變更姓名").containsMatchIn(notes.substring(m.range.last + 1, minOf(notes.length, m.range.last + 60))) }
+            .map { it.groupValues[1] }.distinct().toList()
+        val birthplace = noteLines.firstNotNullOfOrNull { l ->
+            Regex("出生地[：:]?\\s*([^\\s。；;,，:：]{2,20})").find(l)?.groupValues?.get(1)
+                ?.substringBefore("姓名")?.takeIf { it.length >= 2 }
+        }
+        return listOfNotNull(
+            former.takeIf { it.isNotEmpty() }?.let { DerivedClaim(FORMER_NAME, it.joinToString("、"), "原姓名") },
+            birthplace?.let { DerivedClaim("出生地", it, "出生地") },
+        )
     }
 
     private const val DATE = "(\\d{4}\\s*年\\s*\\d{1,2}\\s*月\\s*\\d{1,2}\\s*日|民國\\s*\\d{2,3}\\s*年\\s*\\d{1,2}\\s*月\\s*\\d{1,2}\\s*日)"

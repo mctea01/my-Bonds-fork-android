@@ -36,6 +36,7 @@ import diw.wallet.core.document.c2pa.CawgVerifiedIdentity
 import diw.wallet.core.document.c2pa.IcaSigner
 import diw.wallet.core.credential.ClaimReader
 import diw.wallet.core.oid4vci.issuanceRecord
+import diw.wallet.core.status.StatusFinding
 import diw.wallet.core.status.StatusVerdict
 import diw.wallet.core.document.c2pa.SignerPayloadOrder
 import diw.wallet.core.document.DocCrypto
@@ -146,6 +147,7 @@ import diw.wallet.core.trust.TrustRole
 import diw.wallet.core.trust.TrustLabel
 import diw.wallet.core.trust.TrustTier
 import diw.wallet.core.util.DiwJson
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
@@ -522,6 +524,23 @@ sealed class SignerChoice {
      * only. Signs OpenPGP signatures, and the X.509 formats with an RSA or P-256 key.
      */
     class OpenPgp(val reader: NfcReaderOption, val pin: String) : SignerChoice()
+}
+
+/**
+ * Who signs a credential the wallet issues itself (a document-derived credential, a Photo ID, a web record): the
+ * wallet's own issuer key, or instead the holder's own X.509 certificate ([signer], any key the signing screen offers)
+ * or OpenPGP key (the signature key of an OpenPGP card). See docs/design/self-issued-keys.md.
+ */
+sealed class IssuerChoice {
+    data object Wallet : IssuerChoice()
+    class X509(val signer: SignerChoice) : IssuerChoice()
+    class OpenPgp(val card: SignerChoice.OpenPgp) : IssuerChoice()
+}
+
+/** The signer of a self-issued credential and how the wallet records it: the issuer identifier and the trust of the signing key. */
+class SelfIssuerKey(val signer: diw.wallet.core.verifier.declaration.JwsSigner, val trust: TrustDecision, val anchorName: String) {
+    val issuer: String get() = diw.wallet.core.document.derived.SelfIssuedSignature.issuerOf(signer)
+    val ownKey: Boolean get() = signer !is diw.wallet.core.verifier.declaration.DidJwsSigner
 }
 
 /** An SP account entered for this run; kept in memory only, never stored. */
@@ -1010,57 +1029,90 @@ class FilesModel(private val model: WalletModel) {
 
     /**
      * What the stored file [f] says about its holder as identity bundle sources, read locally: a chip, the Bonds
-     * national ID card made from it (checked with its citizen certificate) and its content ([text] when the caller
-     * already has it, otherwise the text the wallet can read without asking for a password). A file may give two.
+     * national ID card made from it (checked with its citizen certificate) and its content (the text the wallet can
+     * read without asking for a password). A file may give two.
      */
-    private suspend fun identitySources(f: StoredFile, year: Int, primary: Boolean, text: String? = null): List<IdentityBundle.Source> {
+    private suspend fun identitySources(f: StoredFile, year: Int): List<IdentityBundle.Source> {
         val title = f.report?.title ?: f.name
         val card = f.nationalId?.let { runCatching { MoicaSignedCredential.parse(it) }.getOrNull() }?.let { c ->
             val checked = runCatching { c.verify(model.didResolver()) }.getOrNull()
             IdentityBundle.fromNationalIdCard(f.id + "#id", title, f.sha256, c, checked, Clock.System.now().epochSeconds)
         }
         val content = when (f.report?.format) {
-            DocumentFormat.EMRTD -> MrtdDump.decode(data(f.id))?.let { IdentityBundle.fromChip(f.id, title, f.sha256, it, f.report, primary, year) }
-            in LINKABLE, DocumentFormat.OFD -> (text ?: runCatching { documentText(f) }.getOrNull())?.let { IdentityBundle.fromText(f.id, title, f.sha256, it, f.report, holderHints()) }
+            DocumentFormat.EMRTD -> MrtdDump.decode(data(f.id))?.let { IdentityBundle.fromChip(f.id, title, f.sha256, it, f.report, year) }
+            in LINKABLE, DocumentFormat.OFD -> runCatching { documentText(f) }.getOrNull()?.let { IdentityBundle.fromText(f.id, title, f.sha256, it, f.report, holderHints()) }
             else -> null
         }
         return listOfNotNull(content, card)
     }
 
+    /** Status findings that do not confirm a credential is valid, even where a use of low risk accepts them. */
+    private val unconfirmedStatus = setOf(StatusFinding.NOT_CHECKED, StatusFinding.UNKNOWN, StatusFinding.VALID_UNVERIFIED, StatusFinding.VALID_TLS_ONLY)
+
     /**
-     * The base of an identity bundle made from [f]: its chip, else what its content or national ID card says (only
-     * to link; its own claims are already the credential's). Null when [f] names nobody.
+     * The credentials the wallet holds as identity bundle sources: every issued credential except those the wallet
+     * made itself (derived credentials and identity bundles), with its issuer's trust as judged now and its status:
+     * revoked, suspended, expired or not yet valid (beyond the five minutes of clock skew WalletCredentials allows) counts as INVALID (so T4),
+     * by the status itself whatever the use risk would allow,
+     * and a status that is not confirmed counts as PARTIAL (at most T3) even where the use risk accepts it: not checked,
+     * unreadable, a list whose signature is unverified or rests on TLS only, a stale pass or a test pass. Only a fresh
+     * pass by a trusted list, or a credential whose issuer gives no status, counts as VALID.
      */
-    private suspend fun bundlePrimary(f: StoredFile, year: Int, text: String? = null): IdentityBundle.Source? {
-        val sources = identitySources(f, year, primary = true, text = text)
-        val base = sources.firstOrNull { it.kind == IdentityBundle.Kind.TRAVEL_DOCUMENT } ?: sources.firstOrNull() ?: return null
-        if (base.kind == IdentityBundle.Kind.TRAVEL_DOCUMENT) return base
-        // Numbers and names of every reading of the file link; the birth date is the first one stated.
-        return base.copy(
-            id = f.id, claims = emptyList(),
-            numbers = sources.flatMap { it.numbers }.toSet(), names = sources.flatMap { it.names }.toSet(), permits = sources.flatMap { it.permits }.toSet(),
-            birthDate = sources.firstNotNullOfOrNull { it.birthDate },
-        )
+    private suspend fun credentialSources(): List<IdentityBundle.Source> {
+        val now = Clock.System.now()
+        return model.documents.value.mapNotNull { doc ->
+            val record = doc.issuanceRecord ?: return@mapNotNull null
+            if (record.pendingTransactionId != null || DerivedCredentials.isDerived(record.vct)) return@mapNotNull null
+            val credential = runCatching { doc.getCertifiedCredentials().firstOrNull() }.getOrNull() ?: return@mapNotNull null
+            val claims = runCatching { ClaimReader.read(credential, model.documentTypes) }.getOrNull().orEmpty()
+                .filter { it.picture == null && it.table == null }
+                .map { IdentityBundle.CredentialClaim(it.path, it.value, model.claimLabel(it.path, it.label, record)) }
+            val status = model.status.decision(doc, now)
+            val verdict = when {
+                credential.validUntil < now || credential.validFrom > now + 5.minutes || status.verdict == StatusVerdict.REJECT -> "INVALID"
+                status.finding == StatusFinding.REVOKED || status.finding == StatusFinding.SUSPENDED -> "INVALID"
+                status.finding in unconfirmedStatus || status.verdict == StatusVerdict.CAUTION -> "PARTIAL"
+                else -> "VALID"
+            }
+            val sha = PlatformCrypto.sha256(credential.issuerProvidedData.toByteArray()).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
+            IdentityBundle.fromCredential("cred:" + doc.identifier, doc.displayName ?: doc.typeDisplayName ?: record.credentialIssuer, sha,
+                claims, verdict, record.trustTier.name, now.epochSeconds)
+        }
     }
 
     /**
-     * Every stored document other than [f] that can be a source of an identity bundle based on [primary]. The files
-     * that can link (every one confirmed, so all that might be offered) are checked again against the trust settings
-     * of now, as a stored file is whenever it is opened, so a source is never offered or recommended by an old report.
+     * Every source an identity bundle based on [person] can take: the held credentials and the stored files (signed
+     * or not). The files that can link to [person] (every one confirmed, so all that might be offered) are checked
+     * again against the trust settings of now, as a stored file is whenever it is opened, so a source is never offered
+     * or recommended by an old report.
      */
-    private suspend fun bundleSources(f: StoredFile, year: Int, primary: IdentityBundle.Source): List<IdentityBundle.Source> {
-        val stored = files.value.filter { it.id != f.id }
-        val sources = stored.flatMap { identitySources(it, year, primary = false) }
-        val reach = IdentityBundle.link(primary, sources, sources.map { it.id }.toSet())
-        val involved = reach.flatMap { c -> c.path + c.source }.map { it.id.substringBefore('#') }.toSet()
-        if (involved.isEmpty()) return sources
-        val fresh = stored.filter { it.id in involved }.flatMap { identitySources(refreshed(it), year, primary = false) }
-        return sources.filter { it.id.substringBefore('#') !in involved } + fresh
+    suspend fun bundleSources(person: IdentityBundle.Source): List<IdentityBundle.Source> = withContext(Dispatchers.Default) {
+        val year = Clock.System.now().toString().take(4).toInt()
+        val stored = files.value.filter { it.report != null || it.nationalId != null }
+        val fileSources = stored.flatMap { f -> runCatching { identitySources(f, year) }.getOrDefault(emptyList()) }
+        val held = credentialSources()
+        val all = held + fileSources
+        val reach = IdentityBundle.link(person, all, all.map { it.id }.toSet())
+        val involved = reach.flatMap { c -> c.path + c.source }.map { it.id.substringBefore('#') }.filter { !it.startsWith("cred:") }.toSet()
+        val fresh = stored.filter { it.id in involved }.flatMap { f -> runCatching { identitySources(refreshed(f), year) }.getOrDefault(emptyList()) }
+        held + fileSources.filter { it.id.substringBefore('#') !in involved } + fresh
     }
 
-    /** The base [f] and the other documents an identity bundle made from it can take; null when [f] names nobody. */
-    private suspend fun bundleOf(f: StoredFile, year: Int, text: String? = null): BundleSources? =
-        bundlePrimary(f, year, text)?.let { BundleSources(it, bundleSources(f, year, it)) }
+    /** The holder's personal information as the wallet knows it: from the national ID cards and the settings. */
+    fun bundlePerson(): BundlePerson {
+        val cards = nationalIdCards().mapNotNull { (_, c) -> runCatching { TaiwanModel.nationalIdClaims(c).toMap() }.getOrNull() }
+        val card = cards.firstOrNull()
+        val birth = card?.get("birthdate")?.let { diw.wallet.core.profile.bonds.RocDate.parse(it)?.gregorian?.toString() } ?: model.settings.myDataBirthDate
+        val number = card?.get("unifiedNo") ?: savedMyDataId()
+        return BundlePerson(card?.get("name").orEmpty(), birth.orEmpty(), number.orEmpty())
+    }
+
+    /** The personal information an identity bundle is based on, as the holder states it on the screen. */
+    data class BundlePerson(val name: String, val birthDate: String, val numbers: String) {
+        /** The base of the bundle; several numbers may be written, separated by commas or spaces. */
+        fun source(): IdentityBundle.Source =
+            IdentityBundle.person(listOf(name), birthDate.takeIf { it.isNotBlank() }, numbers.split(',', '，', ' ', '、', ';').filter { it.isNotBlank() })
+    }
 
     /** The first page of a PDF (opened with the session password) or the image of [f], for card art; null otherwise. */
     suspend fun firstPage(f: StoredFile): ImageBitmap? = withContext(Dispatchers.Default) {
@@ -1085,21 +1137,7 @@ class FilesModel(private val model: WalletModel) {
         val entryExit: MovementRecord? = null,
         /** zkPDF templates that fit the PDF, each with at least one field it can prove. */
         val zkPdf: List<ZkPdfMatch> = emptyList(),
-        /** For a travel document chip: the chip and the other stored documents that may join an identity bundle. */
-        val bundle: BundleSources? = null,
     )
-
-    /**
-     * The sources of an identity bundle made from a chip: [primary] (the chip itself, with what its zone claims do
-     * not carry) and every other stored document that reads as a source; [IdentityBundle.link] picks those that name
-     * the same person.
-     */
-    class BundleSources(val primary: IdentityBundle.Source, val others: List<IdentityBundle.Source>) {
-        /** The chip's own further data as a candidate, then the linked documents. */
-        fun candidates(confirmed: Set<String>): List<IdentityBundle.Candidate> =
-            listOfNotNull(IdentityBundle.Candidate(primary, IdentityBundle.LinkStatus.LINKED, null).takeIf { primary.claims.isNotEmpty() }) +
-                IdentityBundle.link(primary, others, confirmed)
-    }
 
     /** A zkPDF template that fits a PDF: the values it can prove (read from its proven pages) and the fields it cannot, with why. */
     class ZkPdfMatch(val profile: ZkPdfProfile, val fields: List<DerivedClaim>, val unavailable: List<Pair<String, String>>)
@@ -1156,15 +1194,11 @@ class FilesModel(private val model: WalletModel) {
         if (report.format == DocumentFormat.EMRTD) {
             // A travel document's claims are its zone, never the file name or a typed value.
             val dump = MrtdDump.decode(bytes) ?: return@withContext DeriveFields(emptyList(), false)
-            val year = Clock.System.now().toString().take(4).toInt()
-            val bundle = bundleOf(f, year)
-            return@withContext DeriveFields(TravelDocumentFields.claims(dump, year), false, bundle = bundle)
+            return@withContext DeriveFields(TravelDocumentFields.claims(dump, Clock.System.now().toString().take(4).toInt()), false)
         }
         val suggested = DerivedCredentials.suggested(report, f.name, f.source, text, xml, holderHints(), structured)
         val zk = if (report.format == DocumentFormat.PDF) zkPdfMatches(bytes) else emptyList()
-        val year = Clock.System.now().toString().take(4).toInt()
-        val bundle = bundleOf(f, year, text ?: xml)
-        DeriveFields(suggested.claims, locked, suggested.notice, text?.let { MovementRecord.parse(it) }, zk, bundle)
+        DeriveFields(suggested.claims, locked, suggested.notice, text?.let { MovementRecord.parse(it) }, zk)
     }
 
     private suspend fun makePreview(f: StoredFile, password: String?): FilePreview {
@@ -2069,14 +2103,7 @@ class FilesModel(private val model: WalletModel) {
         val validation = if (levelled && level.revocation) revocationFetch else null
         val archive = levelled && level.archive
         if (levelled) model.updateSettings { it.copy(padesLevel = level.name) }
-        busy.value = when (choice) {
-            is SignerChoice.Card -> tr(Res.string.step_sign_moica)
-            is SignerChoice.Piv -> tr(Res.string.step_sign_piv)
-            is SignerChoice.OpenPgp -> if (choice.reader.external) tr(Res.string.step_sign_pgp_usb) else tr(Res.string.step_sign_pgp_nfc)
-            is SignerChoice.MobileMoica -> tr(Res.string.step_sign_mobile)
-            is SignerChoice.Csc -> tr(Res.string.step_sign_csc)
-            else -> tr(Res.string.step_signing)
-        }
+        busy.value = signingStep(choice)
         val signerName = DocumentSigning.certificateSummary(signer.certificateChain.first())?.first
         if (case != null) {
             signApprovalPoint(f, case, signer, (point ?: ApprovalPoint()).copy(time = Clock.System.now()), timestamp, signerName)
@@ -2391,9 +2418,16 @@ class FilesModel(private val model: WalletModel) {
         }.forEach { runCatching { refreshed(it) } }
     }
 
-    /** Checks the OpenPGP files again after the key list or the user's trust changed. */
+    /**
+     * Checks the OpenPGP files again after the key list or the user's trust changed, and judges again the credentials
+     * the holder signed with their own OpenPGP key, since their tier comes from the same list.
+     */
     suspend fun reinspectOpenPgp() {
         files.value.filter { it.report?.format == DocumentFormat.OPENPGP }.forEach { runCatching { refreshed(it) } }
+        model.status.reevaluateIssuers(
+            tr(Res.string.pin_reason_openpgp_list),
+            affected = { it.credentialIssuer.startsWith(diw.wallet.core.document.derived.SelfIssuedSignature.OPENPGP_ISSUER_PREFIX) },
+        )
     }
 
     /** Decrypts the OpenPGP message [f] with the card on [reader] and stores the content (and the signatures inside). */
@@ -2636,6 +2670,133 @@ class FilesModel(private val model: WalletModel) {
         return IcaSigner.of(key.publicKey) { data -> key.signingKey().signEc(data).toCoseEncoded() }
     }
 
+    /** The progress line while [choice] signs (a card asks to be held to the reader again). */
+    private fun signingStep(choice: SignerChoice): String = when (choice) {
+        is SignerChoice.Card -> tr(Res.string.step_sign_moica)
+        is SignerChoice.Piv -> tr(Res.string.step_sign_piv)
+        is SignerChoice.OpenPgp -> if (choice.reader.external) tr(Res.string.step_sign_pgp_usb) else tr(Res.string.step_sign_pgp_nfc)
+        is SignerChoice.MobileMoica -> tr(Res.string.step_sign_mobile)
+        is SignerChoice.Csc -> tr(Res.string.step_sign_csc)
+        else -> tr(Res.string.step_signing)
+    }
+
+    /**
+     * The key that signs a credential the wallet issues itself ([choice]; docs/design/self-issued-keys.md). The
+     * wallet's own issuer key is T3; the holder's own X.509 key is rated as a document signer and the OpenPGP key by
+     * the OpenPGP list, never above T2 since the content stays the holder's statement. A card is read here (its first
+     * tap) and signs on a further tap; [what] names the credential where a signing service shows a reason. A key whose
+     * trust fails (T4) or that cannot sign a JWS is refused, since every verifier would reject the credential.
+     */
+    internal suspend fun selfIssuer(choice: IssuerChoice, what: String): SelfIssuerKey = when (choice) {
+        IssuerChoice.Wallet -> {
+            val name = tr(Res.string.derive_issuer_name)
+            SelfIssuerKey(
+                diw.wallet.core.document.derived.SelfIssuedSignature.wallet(identity(HolderIdentities.DOCUMENT_ISSUER)),
+                TrustDecision(TrustTier.T3, TrustEnvironment.USER, official = false, anchorName = name, labels = setOf(TrustLabel.SELF_ISSUED)),
+                name,
+            )
+        }
+        is IssuerChoice.X509 -> {
+            val (signer, chain, trust) = selfIssuerX509(choice.signer, what)
+            if (signer.keyType != SignerKeyType.RSA && signer.keyType != SignerKeyType.EC_P256) throw SigningException(tr(Res.string.msg_issuer_key_type))
+            SelfIssuerKey(diw.wallet.core.verifier.declaration.CertificateJwsSigner(signer, chain), trust, trust.anchorName ?: signer.source.title)
+        }
+        is IssuerChoice.OpenPgp -> selfIssuerOpenPgp(choice.card)
+    }
+
+    /**
+     * The holder's own X.509 signer for a self-issued credential: the key with its certificate read, the chain to send
+     * (completed with the intermediates the wallet knows) and the signer's trust as a document signer. The returned
+     * signer shows the signing step before each signature.
+     */
+    private suspend fun selfIssuerX509(choice: SignerChoice, what: String): Triple<DocumentSigner, List<ByteArray>, TrustDecision> {
+        val read = signer(choice, what)
+        if (read.certificateChain.isEmpty()) throw SigningException(tr(Res.string.msg_issuer_no_certificate))
+        val leaf = read.certificateChain.first()
+        val certs = read.certificateChain.map { X509Cert(ByteString(it)) }
+        val sent = model.trust.chainToSend(certs).map { it.encoded.toByteArray() }
+        val chain = sent.takeIf { it.firstOrNull()?.contentEquals(leaf) == true } ?: read.certificateChain
+        val name = DocumentSigning.certificateSummary(leaf)?.first ?: read.source.title
+        val decided = model.trust.decide(TrustRole.DOCUMENT, chain.map { X509Cert(ByteString(it)) }, Clock.System.now())
+        val trust = diw.wallet.core.document.derived.SelfIssuedSignature.decision(decided, name)
+        if (trust.tier == TrustTier.T4) throw SigningException(tr(Res.string.msg_issuer_untrusted, name, decided.reasons.joinToString(tr(Res.string.sep_list)).ifEmpty { "-" }))
+        val step = signingStep(choice)
+        val signer = object : DocumentSigner by read {
+            override suspend fun sign(data: ByteArray): ByteArray {
+                busy.value = step
+                return read.sign(data)
+            }
+        }
+        return Triple(signer, chain, trust)
+    }
+
+    /**
+     * The signature key of the holder's OpenPGP card for a self-issued credential: the card is read (first tap) and its
+     * keys join the OpenPGP list as the holder's own when they are not listed yet; the credential names the signing
+     * key's fingerprint and carries the listed certificate, and each signature is an OpenPGP detached signature made
+     * on a further tap.
+     */
+    private suspend fun selfIssuerOpenPgp(choice: SignerChoice.OpenPgp): SelfIssuerKey {
+        val signer = openPgpSigner(choice, x509 = false)
+        val info = signer.info ?: throw SigningException(tr(Res.string.msg_pgp_not_read))
+        val key = signer.signatureKey
+        val body = key.packet ?: throw SigningException(tr(Res.string.core_pgpc_rebuild_sign, key.fingerprintText ?: tr(Res.string.core_none)))
+        val fpr = DocCryptoUtil.hex(OpenPgpPackets.fingerprint(body)).uppercase()
+        val listed = model.openPgp.holder(fpr)
+        if (listed == null || listed.trust == OpenPgpTrust.UNVERIFIED) runCatching { model.openPgp.addCard(info) }
+        val entry = model.openPgp.holder(fpr)
+        val name = entry?.info?.name ?: info.cardholder ?: info.label
+        val tier = when (entry?.trust) {
+            OpenPgpTrust.OWN_CARD, OpenPgpTrust.VERIFIED -> TrustTier.T2
+            OpenPgpTrust.DISTRUSTED -> throw SigningException(tr(Res.string.msg_issuer_pgp_distrusted, name))
+            else -> TrustTier.T3
+        }
+        val trust = diw.wallet.core.document.derived.SelfIssuedSignature.decision(
+            TrustDecision(tier, TrustEnvironment.USER, official = false, anchorName = name + " (" + (entry?.trust ?: OpenPgpTrust.UNVERIFIED).title + ")", labels = setOf(TrustLabel.USER_ANCHOR)),
+            name,
+        )
+        val step = OpenPgpModel.tapMessage(choice.reader, tr(Res.string.step_same_card))
+        val jws = diw.wallet.core.document.derived.OpenPgpJwsSigner(fpr, entry?.certificate?.fromBase64()) { data ->
+            busy.value = step
+            signer.signDetached(data)
+        }
+        return SelfIssuerKey(jws, trust, trust.anchorName ?: name)
+    }
+
+    /**
+     * The trust of a credential just signed with the holder's own key, by the same check a verifier runs
+     * ([diw.wallet.core.document.derived.SelfIssuedSignature.check] with this wallet's sources): an OpenPGP key that is
+     * revoked or expired, or a certificate the sources reject, is refused here instead of being saved with the tier read
+     * before signing. The wallet key keeps its fixed T3.
+     */
+    internal suspend fun confirmSelfIssued(signer: SelfIssuerKey, compact: String): SelfIssuerKey {
+        if (!signer.ownKey) return signer
+        val checked = try {
+            diw.wallet.core.document.derived.SelfIssuedSignature.check(compact.substringBefore('~'), trustSource)
+        } catch (e: diw.wallet.core.util.ProtocolException) {
+            throw SigningException(tr(Res.string.msg_issuer_untrusted, signer.anchorName, e.message ?: "-"))
+        }
+        if (checked.trust.tier == TrustTier.T4) throw SigningException(
+            tr(Res.string.msg_issuer_untrusted, checked.signer, checked.trust.reasons.joinToString(tr(Res.string.sep_list)).ifEmpty { "-" }),
+        )
+        return SelfIssuerKey(signer.signer, checked.trust, checked.trust.anchorName ?: signer.anchorName)
+    }
+
+    /**
+     * Runs [block], which signs with the holder's own key from outside this tab's actions (a web record kept from the
+     * zkTLS screens): the signing steps show on this tab's busy line and the CSC prompt, so the line is cleared when the
+     * block ends, unless one of this tab's own actions is running.
+     */
+    internal suspend fun <T> signingOutside(block: suspend () -> T): T = try {
+        block()
+    } finally {
+        if (running == null) busy.value = null
+    }
+
+    /** The IssuanceRecord fields that say who signed a self-issued credential. */
+    private fun SelfIssuerKey.recordTrust(): Triple<String, String, List<String>> =
+        Triple(trust.tier.name, (trust.environment ?: TrustEnvironment.USER).id, trust.labels.map { it.name })
+
     private suspend fun identity(profile: String): HolderKey {
         val backend = model.backends.first()
         val userAuth = model.settings.requireUserAuth || !backend.protection.hardware
@@ -2655,10 +2816,8 @@ class FilesModel(private val model: WalletModel) {
         timestamp: Boolean,
         validDays: Int?,
         zk: ZkPdfChoice? = null,
-        /** The sources the holder added (an identity bundle when any of their claims is kept). */
-        bundle: List<IdentityBundle.Candidate> = emptyList(),
-        /** The claims the file itself gives, merged first on the screen, so the evidence credits the same sources. */
-        bundleBase: List<DerivedClaim> = emptyList(),
+        /** Who signs the credential: the wallet's issuer key, or the holder's own X.509 or OpenPGP key. */
+        issuer: IssuerChoice = IssuerChoice.Wallet,
     ) = run(tr(Res.string.step_derive)) {
         val data = data(f.id)
         // A zkPDF proof is planned first, so a file the template does not fit fails before anything is created.
@@ -2674,7 +2833,7 @@ class FilesModel(private val model: WalletModel) {
                 Triple(choice, plan, local)
             }
         }
-        issueDerived(f, data, claims, timestamp, validDays, zkPlan?.second, key = null, bundle = bundle, bundleBase = bundleBase) { holderKey ->
+        issueDerived(f, data, claims, timestamp, validDays, zkPlan?.second, key = null, issuer = issuer) { holderKey ->
             zkPlan?.let { (choice, plan, engine) -> provePdf(f, data, plan, holderKey, choice, engine) }
         }
     }
@@ -2685,27 +2844,37 @@ class FilesModel(private val model: WalletModel) {
      * namespace, signed by the wallet's document issuer key under a self-signed certificate. A Photo ID made from the
      * same file earlier is replaced.
      */
-    fun issuePhotoId(f: StoredFile) = run(tr(Res.string.step_photo_id)) {
+    fun issuePhotoId(f: StoredFile, issuer: IssuerChoice = IssuerChoice.Wallet) = run(tr(Res.string.step_photo_id)) {
         val dump = MrtdDump.decode(data(f.id)) ?: throw SigningException(tr(Res.string.msg_photo_id_no_dg1))
         val now = Clock.System.now()
         val elements = TravelDocumentPhotoId.elements(dump, now) ?: throw SigningException(tr(Res.string.msg_photo_id_no_dg1))
         val validUntil = TravelDocumentPhotoId.validUntil(dump, now)
         if (validUntil <= now) throw SigningException(tr(Res.string.msg_photo_id_expired))
         val doc = withContext(model.unlockProvider) {
-            val issuer = identity(HolderIdentities.DOCUMENT_ISSUER)
+            // The wallet's issuer key, or the holder's own EC P-256 certificate (mdoc accepts no RSA and no OpenPGP key).
+            val own = when (issuer) {
+                IssuerChoice.Wallet -> null
+                is IssuerChoice.X509 -> selfIssuerX509(issuer.signer, tr(Res.string.photo_id_title)).also { (signer, _, _) ->
+                    if (signer.keyType != SignerKeyType.EC_P256) throw SigningException(tr(Res.string.core_photo_id_p256_only))
+                }
+                is IssuerChoice.OpenPgp -> throw SigningException(tr(Res.string.msg_photo_id_no_openpgp))
+            }
+            val issuerKey = if (own == null) identity(HolderIdentities.DOCUMENT_ISSUER) else null
+            val ownName = own?.third?.anchorName
+            busy.value = tr(Res.string.step_photo_id)
             val keys = model.keyRequest()
             val person = elements[TravelDocumentPhotoId.NAMESPACE].orEmpty()
             val name = listOfNotNull(person["given_name"], person["family_name"]).joinToString(" ") { it.asTstr }
             val record = IssuanceRecord(
-                credentialIssuer = issuer.did!!,
+                credentialIssuer = issuerKey?.did ?: diw.wallet.core.document.derived.SelfIssuedSignature.x509Issuer(own!!.second.first()),
                 configurationId = PHOTO_ID_CONFIGURATION,
                 format = "mso_mdoc",
                 docType = TravelDocumentPhotoId.DOCTYPE,
-                tier = TrustTier.T3.name,
-                environment = TrustEnvironment.USER.id,
+                tier = own?.third?.tier?.name ?: TrustTier.T3.name,
+                environment = (own?.third?.environment ?: TrustEnvironment.USER).id,
                 official = false,
-                anchorName = tr(Res.string.derive_issuer_name),
-                labels = listOf(TrustLabel.SELF_ISSUED.name),
+                anchorName = ownName ?: tr(Res.string.derive_issuer_name),
+                labels = own?.third?.labels?.map { it.name } ?: listOf(TrustLabel.SELF_ISSUED.name),
                 issuedAt = now.epochSeconds,
                 keyStorage = keys.keyStorage,
                 specs = listOf("ISO/IEC 23220-2", "ISO/IEC 18013-5"),
@@ -2723,7 +2892,10 @@ class FilesModel(private val model: WalletModel) {
                     keys.createKeySettings(ByteString(PlatformCrypto.randomBytes(16))),
                 )
                 val deviceKey = credential.secureArea.getKeyInfo(credential.alias).ecPublicKey
-                credential.certify(TravelDocumentPhotoId.issuerSigned(issuer, elements, deviceKey, now, validUntil))
+                credential.certify(
+                    if (own != null) TravelDocumentPhotoId.issuerSigned(own.first, own.second, elements, deviceKey, now, validUntil)
+                    else TravelDocumentPhotoId.issuerSigned(issuerKey!!, elements, deviceKey, now, validUntil),
+                )
                 created.edit { provisioned = true }
             } catch (e: Exception) {
                 model.documentStore.deleteDocument(created.identifier)
@@ -2736,7 +2908,7 @@ class FilesModel(private val model: WalletModel) {
         model.documents.value = model.documentStore.listDocuments()
         model.platform.registerDigitalCredentials(model)
         val labels = elements.values.flatMap { it.keys }.map { TravelDocumentPhotoId.labels[it] ?: it }
-        model.record(HistoryKind.ISSUED, tr(Res.string.derive_issuer_name), null, listOf(doc.displayName ?: f.name), labels)
+        model.record(HistoryKind.ISSUED, doc.issuanceRecord?.anchorName ?: tr(Res.string.derive_issuer_name), null, listOf(doc.displayName ?: f.name), labels)
         model.message.value = tr(Res.string.msg_photo_id_issued)
     }
 
@@ -2766,8 +2938,7 @@ class FilesModel(private val model: WalletModel) {
         validDays: Int?,
         plan: ZkPdfPlan?,
         key: HeldKey?,
-        bundle: List<IdentityBundle.Candidate> = emptyList(),
-        bundleBase: List<DerivedClaim> = emptyList(),
+        issuer: IssuerChoice = IssuerChoice.Wallet,
         prove: suspend (EcPublicKey) -> ZkPdfCreated?,
     ) {
         val zkNames = plan?.slots?.map { it.claim }.orEmpty().toSet()
@@ -2780,40 +2951,10 @@ class FilesModel(private val model: WalletModel) {
         val validUntil = validDays?.let { now + it.days }
         val document = DerivedDocument(f.sha256, f.mediaType, f.size)
         val travel = if (report.format == DocumentFormat.EMRTD) MrtdDump.decode(data) else null
-        // Merged as on the screen, with the file's own claims first, so a claim keeps the source that gave it.
-        val bundleEvidence = if (bundle.isNotEmpty()) {
-            // The base's own trust: the chip's passive authentication or the document's signatures as checked now.
-            val year = now.toString().take(4).toInt()
-            bundleOf(f, year)?.let { sources ->
-                // The sources and the documents their links go through are checked again now; one that no longer
-                // links as it did on the screen stops the credential, so its evidence never rests on an old report.
-                val chosen = bundle.associateBy { it.source.id }
-                val confirmed = chosen.keys + bundle.flatMap { c -> c.path.map { it.id } }
-                val fresh = sources.candidates(confirmed).filter { it.source.id in chosen }
-                // The kept claims must still come from the same sources with the same values as on the screen.
-                val names = textClaims.map { it.name }.toSet()
-                val shown = IdentityBundle.merge(bundleBase, bundle)
-                val merged = IdentityBundle.merge(bundleBase, fresh)
-                val values = merged.claims.associate { it.name to it.value }
-                val moved = names.any { shown.sourceOf[it]?.id != merged.sourceOf[it]?.id } ||
-                    textClaims.any { it.name in merged.sourceOf && values[it.name] != it.value }
-                if (fresh.size != chosen.size || fresh.any { !it.usable } || moved) {
-                    throw SigningException(tr(Res.string.derive_bundle_changed))
-                }
-                val p = sources.primary
-                val tier = IdentityBundle.effectiveTier(report.verdict.name, report.signatures.firstNotNullOfOrNull { it.trust?.tier })
-                IdentityBundle.evidence(p.copy(verdict = report.verdict.name, trustTier = tier), merged, names, now)
-            }
-        } else null
-        val vct = when {
-            bundleEvidence != null -> IdentityBundle.VCT
-            travel != null -> TravelDocumentFields.VCT
-            else -> DerivedCredentials.VCT
-        }
+        val vct = if (travel != null) TravelDocumentFields.VCT else DerivedCredentials.VCT
         val evidence = buildList {
             if (travel != null) TravelDocumentFields.evidence(report, travel)?.let { add(it) }
             else add(DerivedCredentials.signatureEvidence(report))
-            bundleEvidence?.let { add(it) }
             val stamp = f.timestamps.lastOrNull { it.trusted }?.let { it.token.fromBase64() }
                 ?: if (timestamp) { busy.value = tr(Res.string.step_get_timestamp); timestamper().timestamp(data) } else null
             stamp?.let { add(DerivedCredentials.timestampEvidence(it, DocumentInspector.verifyTimestamp(it, data, trustSource))) }
@@ -2825,25 +2966,26 @@ class FilesModel(private val model: WalletModel) {
         }.orEmpty()
         val doc = withContext(model.unlockProvider) {
             busy.value = tr(Res.string.step_derive)
-            val issuer = identity(HolderIdentities.DOCUMENT_ISSUER)
+            val title = textClaims.firstOrNull { it.name == DerivedCredentials.CLAIM_TITLE }?.value ?: plan?.profile?.title ?: f.name
+            // The holder's own key is read first (a card's first tap), so a refused key leaves nothing behind.
+            val signer = selfIssuer(issuer, title)
+            busy.value = tr(Res.string.step_derive)
             val keys = model.keyRequest()
-            val title = if (bundleEvidence != null) tr(Res.string.derive_bundle_name)
-                else textClaims.firstOrNull { it.name == DerivedCredentials.CLAIM_TITLE }?.value ?: plan?.profile?.title ?: f.name
+            val (tier, environment, trustLabels) = signer.recordTrust()
             val record = IssuanceRecord(
-                credentialIssuer = issuer.did!!,
+                credentialIssuer = signer.issuer,
                 configurationId = CONFIGURATION,
                 format = "dc+sd-jwt",
                 vct = vct,
-                tier = TrustTier.T3.name,
-                environment = TrustEnvironment.USER.id,
+                tier = tier,
+                environment = environment,
                 official = false,
-                anchorName = tr(Res.string.derive_issuer_name),
-                labels = listOf(TrustLabel.SELF_ISSUED.name),
+                anchorName = signer.anchorName,
+                labels = trustLabels,
                 issuedAt = now.epochSeconds,
                 keyStorage = keys.keyStorage,
-                specs = listOf("IETF SD-JWT VC"),
-                claimNames = DerivedCredentials.claimLabels + (if (travel != null) TravelDocumentFields.labels else emptyMap()) +
-                    (if (bundleEvidence != null) IdentityBundle.labels else emptyMap()) + textClaims.filter { it.label != null }.associate { it.name to it.label!! } + zkLabels,
+                specs = listOf("IETF SD-JWT VC") + if (issuer is IssuerChoice.OpenPgp) listOf("OpenPGP (RFC 9580)") else emptyList(),
+                claimNames = DerivedCredentials.claimLabels + (if (travel != null) TravelDocumentFields.labels else emptyMap()) + textClaims.filter { it.label != null }.associate { it.name to it.label!! } + zkLabels,
                 profile = PROFILE,
             )
             val created = model.documentStore.createDocument(displayName = title, typeDisplayName = tr(Res.string.files_derived), appData = record.encode())
@@ -2861,9 +3003,13 @@ class FilesModel(private val model: WalletModel) {
                 val disclosures = DerivedCredentials.jsonDisclosures(
                     textClaims.map { it.name to it.element } + proven?.disclosures().orEmpty(),
                 )
-                val compact = DerivedCredentials.sdJwtVc(issuer, holderKey, document, evidence, disclosures, now, validUntil, vct)
+                val compact = DerivedCredentials.sdJwtVc(signer.signer, holderKey, document, evidence, disclosures, now, validUntil, vct)
+                val confirmed = confirmSelfIssued(signer, compact)
                 credential.certify(compact.encodeToByteString())
-                created.edit { provisioned = true }
+                created.edit {
+                    if (confirmed !== signer) appData = record.withTrust(confirmed.trust).copy(environment = (confirmed.trust.environment ?: TrustEnvironment.USER).id).encode()
+                    provisioned = true
+                }
             } catch (e: Exception) {
                 model.documentStore.deleteDocument(created.identifier)
                 throw e
@@ -2877,9 +3023,92 @@ class FilesModel(private val model: WalletModel) {
         model.platform.registerDigitalCredentials(model)
         val labels = textClaims.map { DerivedCredentials.labelOf(it) } +
             plan?.let { p -> p.slots.map { s -> (p.profile.field(s.claim)?.label ?: s.claim) + tr(Res.string.derive_zk_suffix) } }.orEmpty()
-        model.record(HistoryKind.ISSUED, tr(Res.string.derive_issuer_name), null, listOf(doc.displayName ?: f.name), labels)
+        model.record(HistoryKind.ISSUED, doc.issuanceRecord?.anchorName ?: tr(Res.string.derive_issuer_name), null, listOf(doc.displayName ?: f.name), labels)
         model.message.value = if (plan != null) tr(Res.string.msg_derived_zk) else tr(Res.string.msg_derived)
         show(Screen.FileDetail(f.id))
+    }
+
+    // ---------------------------------------------------------------- identity bundle
+
+    /**
+     * Issues an identity bundle ([IdentityBundle.VCT]): a credential of its own, not derived from a file, issued by
+     * the wallet's document issuer key or the holder's own X.509 or OpenPGP key ([issuer]) and bound to a new
+     * credential key. It is based on the holder's personal
+     * information [person] and carries the claims [names] of the sources the holder chose ([chosen]); the evidence
+     * labels each claim with its source's trust. The sources are read and checked again first: if one no longer
+     * links, or a claim would come from another source or with another value than on the screen, nothing is issued.
+     */
+    fun issueIdentityBundle(
+        person: BundlePerson,
+        chosen: List<IdentityBundle.Candidate>,
+        names: Set<String>,
+        validDays: Int?,
+        issuer: IssuerChoice = IssuerChoice.Wallet,
+    ) = run(tr(Res.string.step_bundle)) {
+        if (names.isEmpty()) throw SigningException(tr(Res.string.derive_choose_one))
+        val base = person.source()
+        val shown = IdentityBundle.merge(emptyList(), chosen)
+        val ids = chosen.map { it.source.id }.toSet()
+        val confirmed = ids + chosen.flatMap { c -> c.path.map { it.id } }
+        val fresh = IdentityBundle.link(base, bundleSources(base), confirmed).filter { it.source.id in ids }
+        val merged = IdentityBundle.merge(emptyList(), fresh)
+        val before = shown.claims.associate { it.name to it.value }
+        val after = merged.claims.associate { it.name to it.value }
+        val moved = names.any { shown.sourceOf[it]?.id != merged.sourceOf[it]?.id || before[it] != after[it] }
+        if (fresh.size != ids.size || fresh.any { !it.usable } || moved) throw SigningException(tr(Res.string.bundle_changed))
+        val now = Clock.System.now()
+        val evidence = IdentityBundle.evidence(base, merged, names, now) ?: throw SigningException(tr(Res.string.derive_choose_one))
+        val claims = merged.claims.filter { it.name in names }
+        val validUntil = validDays?.let { now + it.days }
+        val title = tr(Res.string.bundle_name)
+        val doc = withContext(model.unlockProvider) {
+            busy.value = tr(Res.string.step_bundle)
+            // The holder's own key is read first (a card's first tap), so a refused key leaves nothing behind.
+            val signer = selfIssuer(issuer, title)
+            busy.value = tr(Res.string.step_bundle)
+            val keys = model.keyRequest()
+            val (tier, environment, trustLabels) = signer.recordTrust()
+            val record = IssuanceRecord(
+                credentialIssuer = signer.issuer,
+                configurationId = BUNDLE_CONFIGURATION,
+                format = "dc+sd-jwt",
+                vct = IdentityBundle.VCT,
+                tier = tier,
+                environment = environment,
+                official = false,
+                anchorName = signer.anchorName,
+                labels = trustLabels,
+                issuedAt = now.epochSeconds,
+                keyStorage = keys.keyStorage,
+                specs = listOf("IETF SD-JWT VC") + if (issuer is IssuerChoice.OpenPgp) listOf("OpenPGP (RFC 9580)") else emptyList(),
+                claimNames = IdentityBundle.labels + claims.filter { it.label != null }.associate { it.name to it.label!! },
+                profile = PROFILE,
+            )
+            val created = model.documentStore.createDocument(displayName = title, typeDisplayName = title, appData = record.encode())
+            try {
+                val credential = KeyBoundSdJwtVcCredential.create(
+                    created, null, CredentialDomains.SD_JWT, keys.secureArea, IdentityBundle.VCT,
+                    keys.createKeySettings(ByteString(PlatformCrypto.randomBytes(16))),
+                )
+                val holderKey = credential.secureArea.getKeyInfo(credential.alias).ecPublicKey
+                val compact = DerivedCredentials.sdJwtVc(signer.signer, holderKey, null, listOf(evidence), DerivedCredentials.disclosures(claims), now, validUntil, IdentityBundle.VCT)
+                val confirmed = confirmSelfIssued(signer, compact)
+                credential.certify(compact.encodeToByteString())
+                created.edit {
+                    if (confirmed !== signer) appData = record.withTrust(confirmed.trust).copy(environment = (confirmed.trust.environment ?: TrustEnvironment.USER).id).encode()
+                    provisioned = true
+                }
+            } catch (e: Exception) {
+                model.documentStore.deleteDocument(created.identifier)
+                throw e
+            }
+            created
+        }
+        model.documents.value = model.documentStore.listDocuments()
+        model.platform.registerDigitalCredentials(model)
+        model.record(HistoryKind.ISSUED, doc.issuanceRecord?.anchorName ?: tr(Res.string.derive_issuer_name), null, listOf(title), claims.map { it.label ?: IdentityBundle.labelOf(it.name) })
+        model.message.value = tr(Res.string.msg_bundle_issued)
+        show(Screen.DocumentDetail(doc.identifier))
     }
 
     /**
@@ -2974,7 +3203,7 @@ class FilesModel(private val model: WalletModel) {
      * request, every segment must verify here against the statement this device builds again from the PDF and the
      * waiting key, and the field openings must match; only then is the credential issued with that key.
      */
-    fun importZkPdfProof(f: StoredFile) = run(tr(Res.string.step_import_desktop)) {
+    fun importZkPdfProof(f: StoredFile, issuer: IssuerChoice = IssuerChoice.Wallet) = run(tr(Res.string.step_import_desktop)) {
         val pending = (file(f.id) ?: f).zkPdfPending ?: throw SigningException(tr(Res.string.msg_no_pending))
         val picked = model.platform.pickFile() ?: return@run
         if (picked.bytes.size > ZkPdfRemote.MAX_BYTES) throw SigningException(tr(Res.string.msg_proof_too_large))
@@ -3013,7 +3242,7 @@ class FilesModel(private val model: WalletModel) {
         }
         val created = proofResult(job)
         issueDerived(f, data, pending.claims.map { DerivedClaim(it.name, it.value, it.label, it.json) }, pending.timestamp, pending.validDays,
-            plan, HeldKey(secureArea, pending.keyAlias)) { key ->
+            plan, HeldKey(secureArea, pending.keyAlias), issuer = issuer) { key ->
             if (!ZkPdfProofs.binding(key.toJwk()).contentEquals(created.evidence.binding)) throw SigningException(tr(Res.string.msg_proof_key_mismatch))
             created
         }
@@ -3237,6 +3466,7 @@ class FilesModel(private val model: WalletModel) {
         const val PROFILE = "document"
         const val CONFIGURATION = "document-derived"
         const val PHOTO_ID_CONFIGURATION = "travel-document-photo-id"
+        const val BUNDLE_CONFIGURATION = "identity-bundle"
         /** The formats whose text can name a passport. */
         val LINKABLE = setOf(DocumentFormat.PDF, DocumentFormat.TEXT, DocumentFormat.XML)
         const val MAX_FILE_BYTES = 64 * 1024 * 1024
@@ -3275,12 +3505,7 @@ class FilesModel(private val model: WalletModel) {
          * and element), or a direct member of a W3C credentialSubject. Claims nested in other objects (a parent, an
          * address) and W3C envelope members such as vc.name (the credential's own title) are not.
          */
-        private fun holderClaim(path: List<String>): Boolean = when {
-            path.size == 1 -> true
-            path.size == 2 && '.' in path[0] -> true
-            path.size in 2..3 && path[path.size - 2] == "credentialSubject" && (path.size == 2 || path[0] == "vc") -> true
-            else -> false
-        }
+        private fun holderClaim(path: List<String>): Boolean = IdentityBundle.holderPath(path)
 
         /**
          * The holder's name from (path, label, value) claims about the holder ([holderClaim]): a whole-name claim, else

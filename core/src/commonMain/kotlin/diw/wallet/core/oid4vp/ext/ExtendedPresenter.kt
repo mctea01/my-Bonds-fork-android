@@ -13,6 +13,7 @@ import diw.wallet.core.oid4vp.compat.VpInput
 import diw.wallet.core.oid4vp.pe.DescriptorMatch
 import diw.wallet.core.oid4vp.pe.PresentationDefinition
 import diw.wallet.core.oid4vp.pe.PresentationExchange
+import diw.wallet.core.document.derived.DerivedCredentials
 import diw.wallet.core.util.DiwJson
 import diw.wallet.core.util.ProtocolException
 import diw.wallet.core.util.arr
@@ -416,8 +417,19 @@ class ExtendedPresenter(
     private fun embedded(c: ChosenCredential): String {
         val parts = c.credential.sdJwt ?: return c.credential.raw.trim()
         val payload = c.credential.sdPayload!!
-        val keep = if (c.memberPaths.any { it.isEmpty() }) parts.disclosures else SdJwtDisclosures.select(payload, parts.disclosures, c.memberPaths)
+        val keep = if (c.memberPaths.any { it.isEmpty() }) parts.disclosures else SdJwtDisclosures.select(payload, parts.disclosures, zkPdfPaths(c, parts))
         return parts.withDisclosures(keep)
+    }
+
+    /**
+     * The chosen member paths, and for a document-derived credential the zkPDF opening of every chosen field when the
+     * zkPDF bundle is chosen too (as [diw.wallet.core.oid4vp.ResponseBuilder.zkPdfPaths] does on the standard path).
+     */
+    private fun zkPdfPaths(c: ChosenCredential, parts: diw.wallet.core.w3c.SdJwtParts): List<List<String>> {
+        if (c.credential.vct != DerivedCredentials.VCT) return c.memberPaths
+        val names = c.memberPaths.mapNotNull { it.singleOrNull() }.toSet()
+        val held = parts.disclosures.mapNotNull { it.name }.toSet()
+        return c.memberPaths + (DerivedCredentials.withOpenings(names) - names).filter { it in held }.map { listOf(it) }
     }
 
     private suspend fun sdJwtPresentation(c: ChosenCredential, holder: HolderKey?, audience: String, nonce: String): String {
