@@ -89,9 +89,17 @@ class ZkPdfPlan(
     val privateData: List<ByteArray>,
     /** One part per proven page, in [ZkPdfLayout.pages] order. */
     val parts: List<ZkPdfPartPlan>,
-    /** Fields of the template that cannot be proven in this file, with the reason shown to the person. */
+    /**
+     * Fields of the template that cannot be proven in this file, with the reason shown to the person. With claim
+     * sets, only the missing fields of [claimSet]: a field of another variant is not missing.
+     */
     val unavailable: Map<String, String>,
+    /** The claim set of the template this file matches (or comes closest to); null without claim sets. */
+    val claimSet: List<String>? = null,
 ) {
+    /** True when the file proves a whole claim set (always true for a template without claim sets). */
+    val complete: Boolean get() = claimSet == null || claimSet.all { c -> slots.any { it.claim == c } }
+
     /** Every proven field, part by part; salts and openings follow this order. */
     val slots: List<ZkPdfSlotPlan> get() = parts.flatMap { it.slots }
     /** Anchors of the first proven page. */
@@ -286,13 +294,16 @@ object ZkPdfPlanner {
                 require(parts.any { part -> part.slots.any { it.claim == p.claim } }) { "Predicate field unavailable" }
                 require(profile.field(p.claim)?.normalize == ZkPdfNormalize.DATE)
             }
+            // With claim sets, the fields of the other variants of the layout are optional, not missing.
+            val claimSet = profile.claimSetFor(withPredicates.flatMap { p -> p.slots.map { it.claim } }.toSet())
+            val missing = if (claimSet == null) unavailable else LinkedHashMap(unavailable.filterKeys { it in claimSet })
             if (withPredicates.isEmpty()) {
-                return@zkPdfInput ZkPdfPlan(profile, ZkPdfLayout(range, emptyList(), emptyList(), pageCount), emptyList(), emptyList(), unavailable)
+                return@zkPdfInput ZkPdfPlan(profile, ZkPdfLayout(range, emptyList(), emptyList(), pageCount), emptyList(), emptyList(), missing, claimSet)
             }
             val layout = layout(pdf, profile, password, provenPages = withPredicates.map { it.page })
             sharedStreamsAreShown(signed, withPredicates.map { it.page }, layout)
             val private = layout.windows.map { pdf.copyOfRange(it.fileOffset, it.fileOffset + it.length) }
-            ZkPdfPlan(profile, layout, private, withPredicates, unavailable)
+            ZkPdfPlan(profile, layout, private, withPredicates, missing, claimSet)
         }
 
     /**

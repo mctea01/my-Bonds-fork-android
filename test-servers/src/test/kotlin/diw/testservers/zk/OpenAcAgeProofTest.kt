@@ -12,6 +12,7 @@ import diw.wallet.core.trust.TrustTier
 import diw.wallet.core.util.Jcs
 import diw.wallet.core.w3c.SdJwtDisclosures
 import diw.wallet.core.zk.OpenAcAgeInput
+import diw.wallet.core.zk.OpenAcProfile
 import diw.wallet.core.zk.ZkResult
 import diw.wallet.core.zk.native.JvmZkEnvironment
 import diw.wallet.core.zk.native.OpenAcAgeNativeProver
@@ -58,11 +59,19 @@ class OpenAcAgeProofTest {
         return HolderKey(area, area.createKey(null, SoftwareCreateKeySettings.Builder().build()), shared = true)
     }
 
-    @OptIn(ExperimentalEncodingApi::class)
+    /** Each profile whose files are in DIW_OPENAC_DATA/zk-assets: v2 (zkID 6.0.0) and the Bonds-compatible v1. */
     @Test
     fun twdiwShapedCardProvesAgeAndTheProofVerifiesElsewhere() = runBlocking<Unit> {
         val data = System.getenv("DIW_OPENAC_DATA")?.let(::File)?.takeIf { File(it, "zk-assets").isDirectory }
         assumeTrue(data != null, "OpenAC assets not provided")
+        val profiles = OpenAcProfile.entries.filter { File(data, "zk-assets/" + it.assetId("show_verifying.key")).isFile }
+        assumeTrue(profiles.isNotEmpty(), "No OpenAC profile installed")
+        profiles.forEach { check(data!!, it) }
+    }
+
+    @OptIn(ExperimentalEncodingApi::class)
+    private suspend fun check(data: File, profile: OpenAcProfile) {
+        File(data, "zk-cache").deleteRecursively()
         val issuer = key()
         val holder = key()
         val issuerDid = DidKeys.didKeyJwkJcs(issuer.publicKey)
@@ -90,17 +99,18 @@ class OpenAcAgeProofTest {
         val now = Clock.System.now()
         val nonce = ByteArray(32) { (it * 7).toByte() }.toBase64Url()
         val request = BondsAgeRequest.parse(
-            """{"a":18,"b":"6F9619FF-8B86-D011-B42D-00C04FC964FF","c":"$nonce","d":"2008-10-23","p":"test","s":"g","t":${now.epochSeconds},"u":"https://verifier.mashbean.net/r","v":1}""",
+            """{"a":18,"b":"6F9619FF-8B86-D011-B42D-00C04FC964FF","c":"$nonce","d":"2008-10-23","p":"test","s":"g","t":${now.epochSeconds},"u":"https://verifier.mashbean.net/r","v":1,"z":${profile.packageVersion}}""",
         )
+        assertEquals(profile, request.profile)
         val work = Files.createTempDirectory("openac-env").toFile()
-        val env = JvmZkEnvironment(data!!, HttpClient()) { ZkPlatformInfo("linux-x86_64", 16384, 12000, 50000, true) }
+        val env = JvmZkEnvironment(data, HttpClient()) { ZkPlatformInfo("linux-x86_64", 16384, 12000, 50000, true) }
         try {
             assertIs<ZkResult.Ok<*>>(env.loadNative())
             val prover = assertIs<OpenAcAgeNativeProver>(env.ageProver)
             val steps = mutableListOf<String>()
             val result = prover.prove(
                 OpenAcAgeInput(material.sdJwt, material.issuerKeyX, material.issuerKeyY, request.nonce,
-                    BondsAgeCredential.deviceSignature(request.nonce, holder), cacheKey = "g:card") { request.cutoffValue(it) },
+                    BondsAgeCredential.deviceSignature(request.nonce, holder), cacheKey = "g:card", profile = profile) { request.cutoffValue(it) },
             ) { steps += it }
             val proof = assertIs<ZkResult.Ok<diw.wallet.core.zk.OpenAcAgeProof>>(result, "$result after $steps").value
             assertEquals("birthdate", proof.claimName)
@@ -112,15 +122,16 @@ class OpenAcAgeProofTest {
             val again = ByteArray(32) { 1 }.toBase64Url()
             val second = assertIs<ZkResult.Ok<diw.wallet.core.zk.OpenAcAgeProof>>(prover.prove(
                 OpenAcAgeInput(material.sdJwt, material.issuerKeyX, material.issuerKeyY, again,
-                    BondsAgeCredential.deviceSignature(again, holder), cacheKey = "g:card") { request.cutoffValue(it) },
+                    BondsAgeCredential.deviceSignature(again, holder), cacheKey = "g:card", profile = profile) { request.cutoffValue(it) },
             ) {}).value
-            println("OpenAC first: prepare ${proof.prepareMs} ms, show ${proof.showMs} ms; cached: prepare ${second.prepareMs} ms, show ${second.showMs} ms")
+            println("OpenAC ${profile.group} first: prepare ${proof.prepareMs} ms, show ${proof.showMs} ms; cached: prepare ${second.prepareMs} ms, show ${second.showMs} ms")
             assertTrue(second.prepareMs < proof.prepareMs, "cached Prepare: ${second.prepareMs} ms against ${proof.prepareMs} ms")
             assertFalse(second.prepareProof.contentEquals(proof.prepareProof), "each presentation is reblinded")
             prover.clearCache()
             assertFalse(File(data, "zk-cache").exists())
+            assertEquals(profile, proof.profile)
             val pkg = BondsAgePackage(request, proof.claimName, proof.claimFormat, material.issuerDid, proof.prepareProof, proof.showProof,
-                proof.prepareMs, proof.showMs, now)
+                proof.prepareMs, proof.showMs, now, proof.profile)
             assertTrue(pkg.encode().contains(Base64.Default.encode(proof.showProof)))
 
             // The wallet's own verifier, as the Verify tab and the test server's Bonds endpoint use it.
@@ -128,16 +139,24 @@ class OpenAcAgeProofTest {
             val verifier = assertIs<OpenAcAgeNativeVerifier>(env.ageVerifier)
             val checked = BondsAgeVerifier.verify(BondsAgePackage.parse(pkg.encode(), request), verifier, resolver, DidTrust.NONE, TrustTier.T3)
             assertTrue(checked.proofValid && checked.accepted, checked.toString())
+            assertEquals(profile, checked.profile)
+            // The other profile's keys never accept this proof.
+            OpenAcProfile.entries.filter { it != profile && File(data, "zk-assets/" + it.assetId("show_verifying.key")).isFile }.forEach { other ->
+                val mislabeled = BondsAgePackage(request, proof.claimName, proof.claimFormat, material.issuerDid, proof.prepareProof, proof.showProof, 1, 1, now, other)
+                assertFalse(BondsAgeVerifier.verify(mislabeled, verifier, resolver, DidTrust.NONE, TrustTier.T3).proofValid, "checked as ${other.group}")
+            }
             assertEquals(TrustTier.T3, checked.issuerTrust?.tier)
             assertFalse(BondsAgeVerifier.verify(pkg, verifier, resolver, DidTrust.NONE).accepted, "an unanchored government issuer is not accepted by default")
             val replay = request.copy(nonce = ByteArray(32) { 3 }.toBase64Url())
-            val replayed = BondsAgePackage(replay, proof.claimName, proof.claimFormat, material.issuerDid, proof.prepareProof, proof.showProof, 1, 1, now)
+            val replayed = BondsAgePackage(replay, proof.claimName, proof.claimFormat, material.issuerDid, proof.prepareProof, proof.showProof, 1, 1, now, profile)
             assertFalse(BondsAgeVerifier.verify(replayed, verifier, resolver, DidTrust.NONE, TrustTier.T3).proofValid, "a proof for another nonce")
             assertTrue(File(data, "zk-verify").listFiles().orEmpty().isEmpty(), "the verify scratch tree is removed")
 
             // A verifier with only the verifying keys and the posted proofs.
             val keys = File(work, "circom/keys").apply { mkdirs() }
-            listOf("prepare_verifying.key", "show_verifying.key").forEach { Files.createSymbolicLink(File(keys, it).toPath(), File(data, "zk-assets/$it").toPath()) }
+            listOf("prepare_verifying.key", "show_verifying.key").forEach {
+                Files.createSymbolicLink(File(keys, it).toPath(), File(data, "zk-assets/" + profile.assetId(it)).toPath())
+            }
             File(keys, "prepare_proof.bin").writeBytes(proof.prepareProof)
             File(keys, "show_proof.bin").writeBytes(proof.showProof)
             val docs = File(work, "circom").path

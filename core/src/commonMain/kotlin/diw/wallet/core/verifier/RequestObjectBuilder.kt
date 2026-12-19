@@ -63,6 +63,15 @@ object RequestObjectBuilder {
                     putJsonArray("sd-jwt_alg_values") { add("ES256") }
                     putJsonArray("kb-jwt_alg_values") { add("ES256") }
                 }
+                // W3C formats only when the query asks for them, so mdoc and SD-JWT VC requests stay as they were.
+                val formats = (spec.dcqlQuery["credentials"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.get("format")?.let { f -> (f as? kotlinx.serialization.json.JsonPrimitive)?.content } }.toSet()
+                for (f in formats.filter { it in PresentationVerifier.JWT_VC_FORMATS }) putJsonObject(f) {
+                    putJsonArray("alg_values") { add("ES256"); add("ES384"); add("EdDSA"); add("RS256") }
+                }
+                for (f in formats.filter { it in PresentationVerifier.LDP_FORMATS }) putJsonObject(f) {
+                    putJsonArray("proof_type_values") { add("DataIntegrityProof"); add("Ed25519Signature2020"); add("JsonWebSignature2020") }
+                    putJsonArray("cryptosuite_values") { add("ecdsa-rdfc-2019"); add("ecdsa-jcs-2019"); add("eddsa-rdfc-2022"); add("eddsa-jcs-2022"); add("bbs-2023") }
+                }
             }
             encJwk?.let { jwk ->
                 putJsonObject("jwks") {

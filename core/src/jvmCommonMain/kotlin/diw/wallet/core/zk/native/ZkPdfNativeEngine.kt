@@ -43,14 +43,25 @@ import kotlinx.coroutines.withContext
  * every circuit, verification key and CRS file against its own pinned SHA-256, so only presence and size are checked
  * here. One proof or check at a time: a proof holds about 2 GB at its peak.
  */
-class ZkPdfNativeEngine(private val store: FileZkAssetStore) : ZkPdfEngine {
+class ZkPdfNativeEngine(
+    private val store: FileZkAssetStore,
+    /**
+     * Verify with the verification keys alone: without the CRS files the native verifier installs only the two
+     * ceremony constants verification needs. Barretenberg keeps the first CRS it is given, so a process that
+     * verified this way proves only after it starts again; a server that never proves zkPDF sets this.
+     */
+    private val verifyWithoutCrs: Boolean = false,
+) : ZkPdfEngine {
     private val lock = Mutex()
 
+    private fun assets(composition: String, prover: Boolean): List<String> =
+        ZkPdfAssets.required(composition, prover).let { ids -> if (verifyWithoutCrs && !prover) ids - ZkPdfAssets.CRS.toSet() else ids }
+
     override fun ready(composition: String, prover: Boolean): Boolean =
-        ZkPdfAssets.required(composition, prover).all { store.installedFile(it) != null }
+        assets(composition, prover).all { store.installedFile(it) != null }
 
     private fun directory(composition: String, prover: Boolean): String? {
-        val files = ZkPdfAssets.required(composition, prover).map { store.installedFile(it) ?: return null }
+        val files = assets(composition, prover).map { store.installedFile(it) ?: return null }
         return files.first().parentFile.absolutePath
     }
 
