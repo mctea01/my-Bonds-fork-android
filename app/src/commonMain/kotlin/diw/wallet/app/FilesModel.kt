@@ -2746,6 +2746,25 @@ class FilesModel(private val model: WalletModel) {
         return SelfIssuerKey(jws, trust, trust.anchorName ?: name)
     }
 
+    /**
+     * The trust of a credential just signed with the holder's own key, by the same check a verifier runs
+     * ([diw.wallet.core.document.derived.SelfIssuedSignature.check] with this wallet's sources): an OpenPGP key that is
+     * revoked or expired, or a certificate the sources reject, is refused here instead of being saved with the tier read
+     * before signing. The wallet key keeps its fixed T3.
+     */
+    internal suspend fun confirmSelfIssued(signer: SelfIssuerKey, compact: String): SelfIssuerKey {
+        if (!signer.ownKey) return signer
+        val checked = try {
+            diw.wallet.core.document.derived.SelfIssuedSignature.check(compact.substringBefore('~'), trustSource)
+        } catch (e: diw.wallet.core.util.ProtocolException) {
+            throw SigningException(tr(Res.string.msg_issuer_untrusted, signer.anchorName, e.message ?: "-"))
+        }
+        if (checked.trust.tier == TrustTier.T4) throw SigningException(
+            tr(Res.string.msg_issuer_untrusted, checked.signer, checked.trust.reasons.joinToString(tr(Res.string.sep_list)).ifEmpty { "-" }),
+        )
+        return SelfIssuerKey(signer.signer, checked.trust, checked.trust.anchorName ?: signer.anchorName)
+    }
+
     /** The IssuanceRecord fields that say who signed a self-issued credential. */
     private fun SelfIssuerKey.recordTrust(): Triple<String, String, List<String>> =
         Triple(trust.tier.name, (trust.environment ?: TrustEnvironment.USER).id, trust.labels.map { it.name })
@@ -2995,8 +3014,12 @@ class FilesModel(private val model: WalletModel) {
                     textClaims.map { it.name to it.element } + proven?.disclosures().orEmpty(),
                 )
                 val compact = DerivedCredentials.sdJwtVc(signer.signer, holderKey, document, evidence, disclosures, now, validUntil, vct)
+                val confirmed = confirmSelfIssued(signer, compact)
                 credential.certify(compact.encodeToByteString())
-                created.edit { provisioned = true }
+                created.edit {
+                    if (confirmed !== signer) appData = record.withTrust(confirmed.trust).copy(environment = (confirmed.trust.environment ?: TrustEnvironment.USER).id).encode()
+                    provisioned = true
+                }
             } catch (e: Exception) {
                 model.documentStore.deleteDocument(created.identifier)
                 throw e

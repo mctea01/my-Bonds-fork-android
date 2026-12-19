@@ -48,7 +48,7 @@
 | X.509 | 憑證鏈以 `TrustRole.DOCUMENT`（文件簽署者：GPKI、AATL、EUTL、系統與使用者匯入的根憑證）判定：連到信任根為 T2（T1 也降為 T2），沒有連到為 T3，用途或演算法違規為 T4 |
 | OpenPGP | 以查驗端的 OpenPGP 清單判定（`DocumentInspector` 的 OpenPGP 檢查）：自己的卡或已核對為 T2，未核對或清單沒有、只靠憑證附的公開金鑰為 T3，不信任或撤銷為 T4 |
 
-簽發時錢包以同樣的規則記錄在 `IssuanceRecord`（`tier`、`labels`、`anchorName`、`credentialIssuer` 為上表的 `iss`）；T4 的金鑰拒絕簽發，因為每個查驗端都會拒絕。信任來源改變時 `StatusMonitor` 以同一規則重新判定這類憑證：以自己 X.509 簽的在任何信任來源變動時重判，以自己 OpenPGP 簽的在 OpenPGP 清單或信任變動時重判（`FilesModel.reinspectOpenPgp`），簽章已不通過（例如金鑰改為不信任）時降為 T4；錢包金鑰簽的仍維持 T3。
+簽發時錢包以同樣的規則記錄在 `IssuanceRecord`（`tier`、`labels`、`anchorName`、`credentialIssuer` 為上表的 `iss`）；T4 的金鑰拒絕簽發，因為每個查驗端都會拒絕。簽好之後錢包先以查驗端同一個 `SelfIssuedSignature.check` 檢查一次再保存，記錄的等級取自這個檢查，所以 OpenPGP 金鑰已撤銷或過期時不會存成 T2。信任來源改變時 `StatusMonitor` 以同一規則重新判定這類憑證：以自己 X.509 簽的在任何信任來源變動時重判，以自己 OpenPGP 簽的在 OpenPGP 清單或信任變動時重判（`FilesModel.reinspectOpenPgp`），簽章已不通過（例如金鑰改為不信任）時降為 T4；錢包金鑰簽的仍維持 T3。
 
 ## 4. 查驗
 

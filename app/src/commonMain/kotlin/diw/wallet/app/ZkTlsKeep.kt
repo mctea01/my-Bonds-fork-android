@@ -120,18 +120,19 @@ class ZkTlsKeep(private val model: WalletModel) {
         val title = outcome.profile.title
         val now = Clock.System.now()
         val wallet = if (issuer == IssuerChoice.Wallet) issuerKey() else null
-        val signer = if (wallet != null) {
+        val chosen = if (wallet != null) {
             SelfIssuerKey(SelfIssuedSignature.wallet(wallet),
                 TrustDecision(TrustTier.T3, TrustEnvironment.USER, official = false, anchorName = tr(Res.string.zkk_self_anchor), labels = setOf(TrustLabel.SELF_ISSUED)),
                 tr(Res.string.zkk_self_anchor))
         } else model.files.selfIssuer(issuer, title)
         val compact = WebProofCredentials.issueRecord(
-            signer.signer, p.jwk,
+            chosen.signer, p.jwk,
             WebProofCredentials.source(outcome.profile, time, chain, cipherSuite),
             WebProofCredentials.METHOD_DEVICE, WebProofCredentials.claims(outcome),
             attestation = wallet?.keyInfo?.attestation?.certChain?.certificates?.map { it.encoded.toByteArray() },
             now = now,
         )
+        val signer = model.files.confirmSelfIssued(chosen, compact)
         val notAttested = wallet != null && wallet.keyInfo.attestation.certChain == null
         val record = IssuanceRecord(
             credentialIssuer = signer.issuer, configurationId = CONFIGURATION, format = "dc+sd-jwt",
