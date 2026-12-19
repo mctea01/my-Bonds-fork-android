@@ -43,7 +43,7 @@
 | `document/sign` | 簽署（`DocumentSigning`：PAdES、CAdES、ASiC-E、XAdES 都可選 B-B 到 B-LTA，PDF 認證簽章與延長保存 `extendPdf`，公文線上簽核點、OFD 數位簽章 `signOfd`、OFD 電子印章（`signOfd` 帶 `OfdSealOptions`，`ofdSealInfo` 讀 .esl）、自簽憑證與自簽 SM2 PKCS#12 `sm2Pkcs12`）、`DocumentSigner`、TSA（`TsaServices`、`TsaClient`）、長期驗證資料（`ValidationCollector`、`ValidationData`） |
 | `document/card` | 自然人憑證卡（`GpkiCard`，第一代與第二代含 SCP03）、`GpkiTapSigner`（NFC 兩次感應）、PIV（`PivCard`）、OpenPGP 卡 3.4（`OpenPgpCard`：讀卡、KDF-DO、PSO:CDS、PSO:DECIPHER、持卡人憑證 7F21）、`CardChannel` |
 | `document/pgp` | OpenPGP：純 Kotlin 的 v4 封包、指紋比對、簽章封包與 armor（`OpenPgpPackets`），卡片簽署者（`OpenPgpTapSigner`：.asc 與 X.509 格式）、卡片解密（`OpenPgpCards.sessionKey`），bcpg 實作的解析、加密、解密與查驗（`OpenPgp`、`OpenPgpInspection`），信任等級（`OpenPgpTrust`）；設計在 `docs/design/openpgp.md` |
-| `document/derived` | 文件衍生憑證（`DerivedCredentials`：SD-JWT VC 與 vc+moica）、由文件內容解析欄位（`DocumentFields`）、結構化文件（`ParsedCertificate`：在學證明、通行證關聯、中國大陸電子發票 `ChinaInvoice`）、證據查驗（`DerivedEvidence`）、電子護照衍生憑證（`TravelDocumentFields`）、ISO 23220 Photo ID mdoc（`TravelDocumentPhotoId`）、護照號碼的文件關聯（`TravelDocumentLinks`）、彙整身分憑證（`IdentityBundle`：任何文件為基礎與來源，有簽章背書者優先） |
+| `document/derived` | 文件衍生憑證（`DerivedCredentials`：SD-JWT VC 與 vc+moica）、由文件內容解析欄位（`DocumentFields`）、結構化文件（`ParsedCertificate`：在學證明、通行證關聯、中國大陸電子發票 `ChinaInvoice`）、證據查驗（`DerivedEvidence`）、電子護照衍生憑證（`TravelDocumentFields`）、ISO 23220 Photo ID mdoc（`TravelDocumentPhotoId`）、護照號碼的文件關聯（`TravelDocumentLinks`）、彙整身分憑證（`IdentityBundle`：獨立的憑證類型，以個人資訊為基礎，來源為已有憑證、已簽署與未簽署檔案，每個欄位標註來源信任等級；畫面 `IdentityBundleScreen`） |
 | `document/mrtd` | 電子護照（ICAO 9303）：機讀區（`Mrz`）、BAC 與 PACE（`MrtdAccess`）、安全通訊（`SecureChannel`）、CA 與 AA、LDS 解析（`Lds`）、讀取流程（`MrtdReader`，結果為 `MrtdDump` 的 `.emrtd.json`）；被動驗證在 `document/MrtdInspection`（信任角色 `TRAVEL_DOCUMENT`），設計在 `docs/design/zkpassport.md` |
 | `document/opencerts` | OpenCerts（OpenAttestation v2／v3）完整性、欄位整理（`OpenAttestationDocument`）、以太坊與 DNS 線上查驗（`OpenAttestationOnline`）、發證機構顯示程式宿主頁（`OpenCertRenderer`） |
 | `document/official` | 電子公文 XML 的解讀（`OfficialDocuments`）、關連檔案（`OfficialBundles`）、交換檔（`ExchangeFiles`：信封檔 .en、加密交換表單 .esw、交換確認訊息） |
@@ -162,7 +162,7 @@
 - 非判定的標記（已衍生憑證、身分證卡、公文容器）用 `InfoPill`，不用判定色。
 - 停用列（寫明原因）：公文交換收發（需要機關的公文電子交換帳號與憑證）、沒有 SP 帳號時的行動自然人憑證。
 - 操作的失敗、取消、返回與狀態更新：
-  - `FilesModel` 的操作都經 `run`：進行中可由忙碌列的「取消」（`FilesBusyLine`、`FilesModel.cancel`）停止，`WalletModel.back()` 離開文件詳情、簽署、身分證卡、晶片讀取、OpenCerts 與公文容器畫面時以 `files.left(screen)` 停止在該畫面開始的操作並清掉錯誤（衍生畫面的零知識證明另有取消，不在此列）。操作結束時的換頁一律用 `show(...)`：以呼叫它的操作（放在協程 context 的 `Operation`）判斷，使用者已離開開始的畫面或已取消時不換頁。卡片或服務已簽好之後的儲存、紀錄在 `NonCancellable` 內完成，`store` 的內容與紀錄一起寫入。
+  - `FilesModel` 的操作都經 `run`：進行中可由忙碌列的「取消」（`FilesBusyLine`、`FilesModel.cancel`）停止，`WalletModel.back()` 離開文件詳情、簽署、身分證卡、晶片讀取、OpenCerts、公文容器與彙整身分憑證畫面時以 `files.left(screen)` 停止在該畫面開始的操作並清掉錯誤（衍生畫面的零知識證明另有取消，不在此列）。操作結束時的換頁一律用 `show(...)`：以呼叫它的操作（放在協程 context 的 `Operation`）判斷，使用者已離開開始的畫面或已取消時不換頁。卡片或服務已簽好之後的儲存、紀錄在 `NonCancellable` 內完成，`store` 的內容與紀錄一起寫入。
   - 使用者關閉的步驟（Multipaz 的 `PromptDismissedException`、`UserCancelledException`）以 `WalletModel.cancelledByUser` 判斷，顯示為取消而不是錯誤；`describe` 不會顯示例外類別名稱。新增等待使用者的步驟（PIN、OTP、授權）被關閉時丟 `UserCancelledException`。
   - 在 `launch` 裡 `catch (e: Exception)` 前要先 `catch (e: CancellationException) { throw e }`，否則取消會被當成失敗顯示。
   - 憑證領取以 `issuanceRun` 區分流程：返回或開始新的領取後，舊流程的結果不再改畫面（`showIssuance`），已送出的憑證照樣保存並以訊息告知；Verified ID 同理。TWDIW 離線畫面的取件、條碼與 Bonds 卡片準備經 `offlineStep`，`closeOffline` 會停止它們。
