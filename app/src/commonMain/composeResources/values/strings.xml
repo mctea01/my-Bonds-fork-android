@@ -5700,4 +5700,5 @@
     <string name="msg_issuer_untrusted">%1$s cannot sign credentials: its certificate fails the checks (%2$s)</string>
     <string name="msg_photo_id_no_openpgp">A Photo ID cannot be signed with an OpenPGP key; choose an X.509 certificate with an EC P-256 key</string>
     <string name="zktls_issuer_note">When the verifier gives no receipt, the wallet keeps its own record of the result; choose who signs that record.</string>
+    <string name="pin_reason_openpgp_list">Change the OpenPGP key list</string>
 </resources>

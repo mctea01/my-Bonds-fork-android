@@ -20,10 +20,12 @@ import diw.wallet.core.status.StatusVerdict
 import diw.wallet.core.trust.TrustDecision
 import diw.wallet.core.trust.TrustRole
 import diw.wallet.core.trust.TrustLabel
+import diw.wallet.core.trust.TrustTier
 import diw.wallet.core.jose.PlatformCrypto
 import diw.wallet.core.document.derived.SelfIssuedSignature
 import diw.wallet.core.document.derived.TravelDocumentPhotoId
 import diw.wallet.core.util.DiwJson
+import diw.wallet.core.util.ProtocolException
 import diw.wallet.core.w3c.W3cVc
 import diw.wallet.core.w3c.W3cVcCredential
 import kotlinx.coroutines.Job
@@ -314,7 +316,14 @@ class StatusMonitor(private val model: WalletModel) {
             is SdJwtVcCredential -> {
                 val token = cred.issuerProvidedData.decodeToString()
                 if (!SelfIssuedSignature.ownKey(token)) null
-                else SelfIssuedSignature.check(token.substringBefore('~'), model.files.trustSource, Instant.fromEpochSeconds(doc.issuanceRecord!!.issuedAt)).trust
+                else try {
+                    SelfIssuedSignature.check(token.substringBefore('~'), model.files.trustSource, Instant.fromEpochSeconds(doc.issuanceRecord!!.issuedAt)).trust
+                } catch (e: ProtocolException) {
+                    // The signer no longer passes (a distrusted OpenPGP key, a certificate the sources now reject):
+                    // the credential drops to T4 instead of keeping the tier it had when issued.
+                    TrustDecision(TrustTier.T4, null, official = false, anchorName = doc.issuanceRecord?.anchorName,
+                        labels = setOf(TrustLabel.SELF_ISSUED), reasons = listOfNotNull(e.message))
+                }
             }
             is MdocCredential -> {
                 val chain = cred.issuerAuth.unprotectedHeaders[CoseNumberLabel(Cose.COSE_LABEL_X5CHAIN)]?.asX509CertChain?.certificates.orEmpty()

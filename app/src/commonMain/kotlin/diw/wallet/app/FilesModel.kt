@@ -2401,9 +2401,16 @@ class FilesModel(private val model: WalletModel) {
         }.forEach { runCatching { refreshed(it) } }
     }
 
-    /** Checks the OpenPGP files again after the key list or the user's trust changed. */
+    /**
+     * Checks the OpenPGP files again after the key list or the user's trust changed, and judges again the credentials
+     * the holder signed with their own OpenPGP key, since their tier comes from the same list.
+     */
     suspend fun reinspectOpenPgp() {
         files.value.filter { it.report?.format == DocumentFormat.OPENPGP }.forEach { runCatching { refreshed(it) } }
+        model.status.reevaluateIssuers(
+            tr(Res.string.pin_reason_openpgp_list),
+            affected = { it.credentialIssuer.startsWith(diw.wallet.core.document.derived.SelfIssuedSignature.OPENPGP_ISSUER_PREFIX) },
+        )
     }
 
     /** Decrypts the OpenPGP message [f] with the card on [reader] and stores the content (and the signatures inside). */

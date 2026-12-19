@@ -5700,4 +5700,5 @@
     <string name="msg_issuer_untrusted">%1$s 不能用来签发凭证：证书没有通过检查（%2$s）</string>
     <string name="msg_photo_id_no_openpgp">Photo ID 不能以 OpenPGP 密钥签署，请选 EC P-256 密钥的 X.509 证书</string>
     <string name="zktls_issuer_note">查验方没有给收据时，钱包会自行记录结果；可选择由谁签署这份记录。</string>
+    <string name="pin_reason_openpgp_list">变更 OpenPGP 密钥清单</string>
 </resources>
