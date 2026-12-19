@@ -4994,7 +4994,7 @@
     <string name="core_vd_registration_other">The registration certificate is for another party (%1$s)</string>
     <string name="core_vd_unreadable">Part of the declaration cannot be read (%1$s)</string>
     <string name="core_assurance_trusted_issuer">Trusted issuer</string>
-    <string name="core_assurance_document_derived">Derived from a signed document (zkPDF)</string>
+    <string name="core_assurance_document_derived">Derived from an authority-signed document (zkPDF or passport chip)</string>
     <string name="core_assurance_holder_derived">Derived by the holder</string>
     <string name="core_assurance_other_issuer">Issuer not anchored</string>
     <string name="core_assurance_sandbox">Test environment</string>

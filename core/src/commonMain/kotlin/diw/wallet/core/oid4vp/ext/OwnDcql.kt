@@ -80,7 +80,9 @@ object OwnDcql {
                 if (!ok) return null
             }
         }
-        val claims = q.claims ?: return DcqlMatch(q, c, emptyList(), listOf(emptyList()))
+        // Without claims an IETF SD-JWT VC query asks for no selectively disclosable claim (OpenID4VP 1.0 section
+        // 6.4.1): only what the credential always presents goes out. Other kinds are presented whole, as before.
+        val claims = q.claims ?: return DcqlMatch(q, c, emptyList(), if (c.family == CredentialFamily.SD_JWT_VC) emptyList() else listOf(emptyList()))
         val found = claims.associateWith { claim -> resolve(c, claim) }
         val chosen: List<DcqlClaim> = if (q.claimSets.isNullOrEmpty()) {
             if (found.values.any { it == null }) return null

@@ -216,7 +216,11 @@ object TravelDocumentPhotoId {
         }
         val binding = EvidenceResult(EVIDENCE, "Photo ID 持有者綁定", Check.NOT_CHECKED,
             "被動驗證證明資料出自發證國，但裝置金鑰由出示者的錢包綁定（自簽），不證明晶片由這位持有者讀取")
-        return listOf(result, fields, binding)
+        // The state's signature covers the shown values only when they all sit in the person namespace and each one
+        // equals, in type and value, what the chip files give (an age_over_ answer included, true or false).
+        val covered = fields.check == Check.PASS && disclosed.keys.all { it == NAMESPACE || it == DATAGROUPS_NAMESPACE } &&
+            shown.all { (name, value) -> expected[name] == value }
+        return listOf(if (covered) result else result.copy(authority = false), fields, binding)
     }
 
     /** Names of the data elements, for the cards that list the credential's claims. */

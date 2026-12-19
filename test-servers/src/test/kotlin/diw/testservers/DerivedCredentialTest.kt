@@ -194,6 +194,34 @@ class DerivedCredentialTest {
         assertEquals(Check.NOT_CHECKED, byType.getValue(DerivedCredentials.EVIDENCE_SIGNATURE).check)
     }
 
+    /**
+     * A DCQL query may leave claims out (only what the format always presents is asked for) and may still use the
+     * older vc+sd-jwt name; the core verifier answers such a query with a verdict instead of failing to parse it.
+     */
+    @Test
+    fun aQueryWithoutClaimsIsVerified() = runBlocking<Unit> {
+        val issued = issue()
+        val clientId = "x509_san_dns:verifier.example"
+        for (format in listOf("dc+sd-jwt", "vc+sd-jwt")) {
+            val dcql = kotlinx.serialization.json.Json.parseToJsonElement(
+                """{"credentials":[{"id":"doc","format":"$format","meta":{"vct_values":["${DerivedCredentials.VCT}"]}}]}""",
+            ) as kotlinx.serialization.json.JsonObject
+            val session = diw.wallet.core.verifier.VerifierSession("nonce-0123456789abcdef", clientId, "direct_post", dcql)
+            val token = org.multipaz.sdjwt.SdJwt.fromCompactSerialization(issued.compact).filter(emptyList()).present(
+                signingKey = AsymmetricKey.anonymous(issued.credentialKey, Algorithm.ES256),
+                nonce = session.nonce, audience = clientId, creationTime = kotlin.time.Clock.System.now(),
+            ).compactSerialization
+            val form = mapOf("vp_token" to kotlinx.serialization.json.buildJsonObject { put("doc", kotlinx.serialization.json.JsonArray(listOf(kotlinx.serialization.json.JsonPrimitive(token)))) }.toString())
+            val verifier = diw.wallet.core.verifier.PresentationVerifier(registry, org.multipaz.documenttype.DocumentTypeRepository(), null, didResolver = resolver, documentTrust = trust)
+            val result = verifier.verifyDirectPost(form, session)
+            assertEquals(null, result.error, result.toString())
+            val c = result.credentials.single()
+            assertTrue(c.passedExceptStatus, c.toString())
+            assertEquals(DerivedCredentials.VCT, c.typeName)
+            assertTrue(DerivedCredentials.CLAIM_TITLE !in c.claims, "nothing selectively disclosable was asked for")
+        }
+    }
+
     @Test
     fun identityBundleVerifiesOverBonds() = runBlocking<Unit> {
         // An identity bundle stands for no file: no document object, every claim with its source's trust in the evidence.
