@@ -22,6 +22,7 @@ import diw.wallet.core.trust.DidTrust
 import diw.wallet.core.env.EnvironmentPolicy
 import diw.wallet.core.jose.Jws
 import diw.wallet.core.trust.TrustRegistry
+import diw.wallet.core.document.derived.DerivedCredentials
 import diw.wallet.core.util.DiwJson
 import diw.wallet.core.util.ProtocolException
 import diw.wallet.core.util.arr
@@ -180,8 +181,16 @@ class Oid4vpHolder(
         return prepareStandard(request)
     }
 
+    /**
+     * Requests the Multipaz engine cannot answer: formats it does not know, and credentials this wallet derived from
+     * documents and passport chips. Those are SD-JWT VCs signed by the wallet's document issuer DID without x5c, whose
+     * claims Multipaz cannot read, so a query naming any of their claims would never match there.
+     */
     private fun needsOwnDcql(request: ValidatedAuthorizationRequest): Boolean =
-        request.dcqlQuery.arr("credentials").orEmpty().any { (it as? JsonObject)?.str("format") !in MULTIPAZ_FORMATS }
+        request.dcqlQuery.arr("credentials").orEmpty().filterIsInstance<JsonObject>().any { q ->
+            q.str("format") !in MULTIPAZ_FORMATS ||
+                q.obj("meta")?.arr("vct_values").orEmpty().any { DerivedCredentials.isDerived((it as? JsonPrimitive)?.content) }
+        }
 
     private suspend fun prepareStandard(request: ValidatedAuthorizationRequest): PreparedPresentation {
         val dcql = builder.dcqlQuery(request)

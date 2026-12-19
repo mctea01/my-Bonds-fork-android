@@ -4994,7 +4994,7 @@
     <string name="core_vd_registration_other">註冊憑證屬於其他對象（%1$s）</string>
     <string name="core_vd_unreadable">聲明有部分無法讀取（%1$s）</string>
     <string name="core_assurance_trusted_issuer">受信任的發行端</string>
-    <string name="core_assurance_document_derived">由機關簽章文件衍生（zkPDF）</string>
+    <string name="core_assurance_document_derived">由機關簽章文件衍生（zkPDF 或護照晶片）</string>
     <string name="core_assurance_holder_derived">持有人衍生</string>
     <string name="core_assurance_other_issuer">發行端未連到信任根</string>
     <string name="core_assurance_sandbox">測試環境</string>

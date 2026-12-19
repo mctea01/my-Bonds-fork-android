@@ -57,6 +57,13 @@ object TravelDocumentFields {
     const val CLAIM_DG2 = "travelDocumentDg2"
     const val CLAIM_SOD = "travelDocumentSod"
 
+    /** Claims a travel document credential carries, all of which DG1, DG2 and the security object vouch for. */
+    private val COVERED = setOf(DOCUMENT_CODE, ISSUING_STATE, SURNAME, GIVEN_NAMES, DOCUMENT_NUMBER, NATIONALITY, BIRTH_DATE, SEX, EXPIRY_DATE,
+        PICTURE, CLAIM_DG1, CLAIM_DG2, CLAIM_SOD)
+
+    /** Members the issuing wallet signs in the clear (not values about the person). */
+    private val SIGNED = setOf("iss", "iat", "nbf", "exp", "vct", "cnf", "document", "evidence", "status", "_sd", "_sd_alg", "sub")
+
     /** Claims that carry chip files rather than values for people. */
     fun isRaw(name: String): Boolean = name == CLAIM_DG1 || name == CLAIM_DG2 || name == CLAIM_SOD
 
@@ -164,7 +171,9 @@ object TravelDocumentFields {
             picture(dg2) == photo -> EvidenceResult(EVIDENCE, "電子護照相片", Check.PASS, "出示的相片就是晶片 DG2 的相片")
             else -> EvidenceResult(EVIDENCE, "電子護照相片", Check.FAIL, "出示的相片與晶片 DG2 的相片不同")
         }
-        return listOfNotNull(result, fields, picture)
+        // The state's signature covers the shown values only when every one of them was compared with the chip files.
+        val covered = fields.check == Check.PASS && (picture == null || picture.check == Check.PASS) && disclosed.keys.all { it in COVERED || it in SIGNED }
+        return listOfNotNull(if (covered) result else result.copy(authority = false), fields, picture)
     }
 
     /**
@@ -187,7 +196,8 @@ object TravelDocumentFields {
             1 !in check.matched || (dg2 != null && 2 !in check.matched) || signature.integrity != Check.PASS ->
                 EvidenceResult(EVIDENCE, title, Check.FAIL, "SOD 的簽章或資料群組雜湊不符")
             report.verdict == DocumentVerdict.VALID ->
-                EvidenceResult(EVIDENCE, title, Check.PASS, "已重做被動驗證：SOD 由 ${check.signerCountry ?: "發證國"} 的文件簽發者簽署並連到信任的 CSCA" + (signature.trust?.let { "（${it.tier}）" } ?: ""))
+                EvidenceResult(EVIDENCE, title, Check.PASS, "已重做被動驗證：SOD 由 ${check.signerCountry ?: "發證國"} 的文件簽發者簽署並連到信任的 CSCA" + (signature.trust?.let { "（${it.tier}）" } ?: ""),
+                    authority = true)
             else ->
                 EvidenceResult(EVIDENCE, title, Check.WARN, "已重做被動驗證：SOD 簽章與資料群組雜湊正確，但文件簽發者沒有連到本處信任的 CSCA")
         }

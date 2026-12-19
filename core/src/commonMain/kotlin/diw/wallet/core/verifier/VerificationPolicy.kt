@@ -12,7 +12,10 @@ import diw.wallet.core.trust.highlyTrusted
 enum class AssuranceLevel(val key: String) {
     /** Issued by an issuer anchored in a trust list or root (T1, T2). */
     TRUSTED_ISSUER("core_assurance_trusted_issuer"),
-    /** Derived by the holder's wallet from a signed document, with a zkPDF proof of the authority's signature. */
+    /**
+     * Derived by the holder's wallet from a signed document, with the authority's signature checked by the verifier:
+     * a zkPDF proof, or passive authentication of a travel document's chip files redone to a trusted CSCA.
+     */
     DOCUMENT_DERIVED("core_assurance_document_derived"),
     /** Derived or self-signed by the holder's wallet; the evidence can be re-checked but no authority signs it. */
     HOLDER_DERIVED("core_assurance_holder_derived"),
@@ -37,7 +40,7 @@ data class VerificationPolicy(
             val t = c.issuerTrust
             return when {
                 t.environment == TrustEnvironment.TEST -> AssuranceLevel.SANDBOX
-                c.derived && c.zkProof && c.format == "dc+sd-jwt" -> AssuranceLevel.DOCUMENT_DERIVED
+                c.derived && (c.zkProof && c.format == "dc+sd-jwt" || c.authorityVerified) -> AssuranceLevel.DOCUMENT_DERIVED
                 c.derived || TrustLabel.SELF_ISSUED in t.labels -> AssuranceLevel.HOLDER_DERIVED
                 t.environment == null -> null
                 t.tier.highlyTrusted -> AssuranceLevel.TRUSTED_ISSUER
