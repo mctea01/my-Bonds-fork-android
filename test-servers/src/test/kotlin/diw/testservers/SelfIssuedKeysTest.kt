@@ -195,6 +195,12 @@ class SelfIssuedKeysTest {
             val plain = verifier(registry(false)).verifyDirectPost(present(issued), session())
             assertTrue(plain.passed, plain.toString())
             assertEquals(TrustTier.T3, plain.credentials.single().issuerTrust.tier)
+
+            // A verifier without DID resolution still checks the holder's own key.
+            val noDid = PresentationVerifier(registry(true), org.multipaz.documenttype.DocumentTypeRepository(), null)
+                .verifyDirectPost(present(issued), session())
+            assertTrue(noDid.passed, noDid.toString())
+            assertEquals(TrustTier.T2, noDid.credentials.single().issuerTrust.tier)
         }
     }
 

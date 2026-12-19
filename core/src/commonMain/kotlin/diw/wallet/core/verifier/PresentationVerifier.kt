@@ -415,7 +415,6 @@ class PresentationVerifier(
      * OpenPGP key ([SelfIssuedSignature]); null otherwise.
      */
     private fun didIssuedSdJwt(entry: JsonElement?): String? {
-        if (didResolver == null) return null
         val token = ((entry as? JsonArray)?.singleOrNull() ?: entry)?.let { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content }
             ?: return null
         if ('~' !in token) return null
@@ -424,7 +423,11 @@ class PresentationVerifier(
             val header = DiwJson.parseToJsonElement(jwt[0].fromBase64Url().decodeToString()) as JsonObject
             val payload = DiwJson.parseToJsonElement(jwt[1].fromBase64Url().decodeToString()) as JsonObject
             val ownKey = selfIssuedVct(payload.str("vct")) && SelfIssuedSignature.ownKey(token)
-            token.takeIf { ownKey || header.str("alg") == SelfIssuedSignature.ALG_OPENPGP || ("x5c" !in header && payload.str("iss")?.startsWith("did:") == true) }
+            // The holder's own X.509 or OpenPGP key needs no DID resolution; a DID issuer needs this verifier's resolver.
+            token.takeIf {
+                ownKey || header.str("alg") == SelfIssuedSignature.ALG_OPENPGP ||
+                    (didResolver != null && "x5c" !in header && payload.str("iss")?.startsWith("did:") == true)
+            }
         }.getOrNull()
     }
 
@@ -477,7 +480,7 @@ class PresentationVerifier(
             }
         } else null
         val issuerKey = if (own != null) null else try {
-            (didResolver!!.resolveKey(iss, sdJwt.jwtHeader.str("kid")).key as? VerificationKey.Ec)?.key
+            (didResolver?.resolveKey(iss, sdJwt.jwtHeader.str("kid"))?.key as? VerificationKey.Ec)?.key
         } catch (_: Exception) {
             null
         } ?: return failed("issuer DID key cannot be resolved")
