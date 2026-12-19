@@ -147,6 +147,7 @@ import diw.wallet.core.trust.TrustRole
 import diw.wallet.core.trust.TrustLabel
 import diw.wallet.core.trust.TrustTier
 import diw.wallet.core.util.DiwJson
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
@@ -1034,7 +1035,8 @@ class FilesModel(private val model: WalletModel) {
     /**
      * The credentials the wallet holds as identity bundle sources: every issued credential except those the wallet
      * made itself (derived credentials and identity bundles), with its issuer's trust as judged now and its status:
-     * revoked, suspended or expired counts as INVALID (so T4) by the status itself, whatever the use risk would allow,
+     * revoked, suspended, expired or not yet valid (beyond the five minutes of clock skew WalletCredentials allows) counts as INVALID (so T4),
+     * by the status itself whatever the use risk would allow,
      * and a status that is not confirmed counts as PARTIAL (at most T3) even where the use risk accepts it: not checked,
      * unreadable, a list whose signature is unverified or rests on TLS only, a stale pass or a test pass. Only a fresh
      * pass by a trusted list, or a credential whose issuer gives no status, counts as VALID.
@@ -1050,7 +1052,7 @@ class FilesModel(private val model: WalletModel) {
                 .map { IdentityBundle.CredentialClaim(it.path, it.value, model.claimLabel(it.path, it.label, record)) }
             val status = model.status.decision(doc, now)
             val verdict = when {
-                credential.validUntil < now || status.verdict == StatusVerdict.REJECT -> "INVALID"
+                credential.validUntil < now || credential.validFrom > now + 5.minutes || status.verdict == StatusVerdict.REJECT -> "INVALID"
                 status.finding == StatusFinding.REVOKED || status.finding == StatusFinding.SUSPENDED -> "INVALID"
                 status.finding in unconfirmedStatus || status.verdict == StatusVerdict.CAUTION -> "PARTIAL"
                 else -> "VALID"
