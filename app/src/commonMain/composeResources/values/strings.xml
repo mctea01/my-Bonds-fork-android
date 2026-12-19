@@ -5691,6 +5691,7 @@
     <string name="core_bundle_nationality">Nationality</string>
     <string name="core_bundle_verdict_credential_valid">the credential is valid</string>
     <string name="core_bundle_verdict_credential_invalid">the credential is revoked, suspended or expired</string>
+    <string name="core_bundle_verdict_credential_partial">the credential status could not be confirmed</string>
     <string name="core_bundle_no_tier">no trusted signature</string>
     <string name="core_bundle_field_title">Source of %1$s</string>
     <string name="core_bundle_field_detail">From %1$s (%2$s), trust tier: %3$s</string>

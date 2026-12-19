@@ -132,6 +132,7 @@ object CoreStrings {
         "core_bundle_travel_permit_number" to "台灣居民來往大陸通行證號碼",
         "core_bundle_untrusted" to "至少一份來源沒有受信任的簽章",
         "core_bundle_verdict_credential_invalid" to "憑證已撤銷、停用或過期",
+        "core_bundle_verdict_credential_partial" to "憑證狀態未能確認",
         "core_bundle_verdict_credential_valid" to "憑證有效",
         "core_bundle_verdict_invalid" to "簽章無效",
         "core_bundle_verdict_none" to "沒有檢查結果",

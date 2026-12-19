@@ -5691,6 +5691,7 @@
     <string name="core_bundle_nationality">国籍</string>
     <string name="core_bundle_verdict_credential_valid">凭证有效</string>
     <string name="core_bundle_verdict_credential_invalid">凭证已撤销、停用或过期</string>
+    <string name="core_bundle_verdict_credential_partial">凭证状态未能确认</string>
     <string name="core_bundle_no_tier">没有受信任的签章</string>
     <string name="core_bundle_field_title">字段来源：%1$s</string>
     <string name="core_bundle_field_detail">来自%1$s（%2$s），信任等级：%3$s</string>

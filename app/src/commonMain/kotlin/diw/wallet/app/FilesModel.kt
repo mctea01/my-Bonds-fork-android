@@ -36,6 +36,7 @@ import diw.wallet.core.document.c2pa.CawgVerifiedIdentity
 import diw.wallet.core.document.c2pa.IcaSigner
 import diw.wallet.core.credential.ClaimReader
 import diw.wallet.core.oid4vci.issuanceRecord
+import diw.wallet.core.status.StatusFinding
 import diw.wallet.core.status.StatusVerdict
 import diw.wallet.core.document.c2pa.SignerPayloadOrder
 import diw.wallet.core.document.DocCrypto
@@ -1029,8 +1030,9 @@ class FilesModel(private val model: WalletModel) {
 
     /**
      * The credentials the wallet holds as identity bundle sources: every issued credential except those the wallet
-     * made itself (derived credentials and identity bundles), with its issuer's trust as judged now and its status
-     * (revoked, suspended or expired counts as INVALID, so T4).
+     * made itself (derived credentials and identity bundles), with its issuer's trust as judged now and its status:
+     * revoked, suspended or expired counts as INVALID (so T4) by the status itself, whatever the use risk would allow,
+     * and a status that only needs attention (not checked, unreadable, stale) counts as PARTIAL (at most T3).
      */
     private suspend fun credentialSources(): List<IdentityBundle.Source> {
         val now = Clock.System.now()
@@ -1041,9 +1043,13 @@ class FilesModel(private val model: WalletModel) {
             val claims = runCatching { ClaimReader.read(credential, model.documentTypes) }.getOrNull().orEmpty()
                 .filter { it.picture == null && it.table == null }
                 .map { IdentityBundle.CredentialClaim(it.path, it.value, model.claimLabel(it.path, it.label, record)) }
-            val expired = credential.validUntil < now
-            val rejected = model.status.decision(doc, now).verdict == StatusVerdict.REJECT
-            val verdict = if (expired || rejected) "INVALID" else "VALID"
+            val status = model.status.decision(doc, now)
+            val verdict = when {
+                credential.validUntil < now || status.verdict == StatusVerdict.REJECT -> "INVALID"
+                status.finding == StatusFinding.REVOKED || status.finding == StatusFinding.SUSPENDED -> "INVALID"
+                status.verdict == StatusVerdict.CAUTION -> "PARTIAL"
+                else -> "VALID"
+            }
             val sha = PlatformCrypto.sha256(credential.issuerProvidedData.toByteArray()).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
             IdentityBundle.fromCredential("cred:" + doc.identifier, doc.displayName ?: doc.typeDisplayName ?: record.credentialIssuer, sha,
                 claims, verdict, record.trustTier.name, now.epochSeconds)

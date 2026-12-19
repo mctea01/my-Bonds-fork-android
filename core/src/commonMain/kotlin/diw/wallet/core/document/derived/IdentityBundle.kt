@@ -763,7 +763,7 @@ object IdentityBundle {
 
     private fun verdictText(v: String?, credential: Boolean) = when (v) {
         "VALID" -> if (credential) ct("core_bundle_verdict_credential_valid") else ct("core_bundle_verdict_valid")
-        "PARTIAL" -> ct("core_bundle_verdict_partial")
+        "PARTIAL" -> if (credential) ct("core_bundle_verdict_credential_partial") else ct("core_bundle_verdict_partial")
         "INVALID" -> if (credential) ct("core_bundle_verdict_credential_invalid") else ct("core_bundle_verdict_invalid")
         "UNSIGNED" -> ct("core_bundle_verdict_unsigned")
         else -> ct("core_bundle_verdict_none")
