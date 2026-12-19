@@ -98,6 +98,7 @@ import diw.wallet.core.document.official.ApprovalPoint
 import diw.wallet.core.document.pdf.PdfSignatureAppearance
 import diw.wallet.core.document.sign.SignatureLevel
 import diw.wallet.app.SignerChoice
+import diw.wallet.app.IssuerChoice
 import diw.wallet.app.ExternalKeyOption
 import diw.wallet.app.MobileMoicaSp
 import diw.wallet.app.legal.LegalStrings
@@ -564,6 +565,8 @@ fun FileDetailScreen(model: WalletModel, screen: Screen.FileDetail) {
             report?.format?.let { formatTitle(it) } ?: f.mediaType, sizeText(f.size), f.source ?: f.origin.title).joinToString("・"),
             style = MaterialTheme.typography.bodySmall)
         FilesBusyLine(model, busy, error)
+        // A CSC service chosen as the issuer key asks for its PIN, OTP or browser sign-in here.
+        CscPromptPanel(model)
         if (report != null) ReportVerdict(report)
         WrapRow() {
             Button(onClick = { model.screen.value = Screen.FileSign(f.id) }) { Text(stringResource(Res.string.files_sign)) }
@@ -659,8 +662,15 @@ fun FileDetailScreen(model: WalletModel, screen: Screen.FileDetail) {
             } else {
                 Text(stringResource(Res.string.files_photo_id_text), style = MaterialTheme.typography.bodySmall)
             }
-            OutlinedButton(onClick = { model.files.issuePhotoId(f) }, enabled = busy == null) {
+            var askPhotoIdIssuer by remember(f.id) { mutableStateOf(false) }
+            OutlinedButton(onClick = { askPhotoIdIssuer = true }, enabled = busy == null) {
                 Text(if (photoId != null) stringResource(Res.string.files_photo_id_remake) else stringResource(Res.string.files_photo_id_make))
+            }
+            if (askPhotoIdIssuer) {
+                IssuerDialog(model, stringResource(Res.string.files_photo_id_make), mdoc = true, onDismiss = { askPhotoIdIssuer = false }) { choice ->
+                    askPhotoIdIssuer = false
+                    model.files.issuePhotoId(f, choice)
+                }
             }
         }
         if (report?.format == DocumentFormat.EMRTD) {
@@ -685,9 +695,16 @@ fun FileDetailScreen(model: WalletModel, screen: Screen.FileDetail) {
                             stringResource(Res.string.files_zkpdf_pending_text_2),
                         style = MaterialTheme.typography.bodySmall,
                     )
+                    var askProofIssuer by remember(f.id) { mutableStateOf(false) }
                     WrapRow() {
-                        Button(onClick = { model.files.importZkPdfProof(f) }, enabled = busy == null) { Text(stringResource(Res.string.files_import_proof)) }
+                        Button(onClick = { askProofIssuer = true }, enabled = busy == null) { Text(stringResource(Res.string.files_import_proof)) }
                         TextButton(onClick = { model.files.cancelZkPdfRequest(f) }, enabled = busy == null) { Text(stringResource(Res.string.files_cancel_request)) }
+                    }
+                    if (askProofIssuer) {
+                        IssuerDialog(model, stringResource(Res.string.files_import_proof), onDismiss = { askProofIssuer = false }) { choice ->
+                            askProofIssuer = false
+                            model.files.importZkPdfProof(f, choice)
+                        }
                     }
                 }
             }
@@ -2539,7 +2556,12 @@ fun FileDeriveScreen(model: WalletModel, screen: Screen.FileDerive) {
                 FilterChip(selected = validDays == d, onClick = { validDays = d }, label = { Text(t) })
             }
         }
+        SectionTitle(stringResource(Res.string.derive_step_issuer))
+        var issuer by remember(f.id) { mutableStateOf<IssuerChoice?>(IssuerChoice.Wallet) }
+        IssuerKeyPicker(model) { issuer = it }
         FilesBusyLine(model, busy, error)
+        // A CSC service chosen as the issuer key asks for its PIN, OTP or browser sign-in here.
+        CscPromptPanel(model)
         val claims = suggested.filter { it.name in chosen } + dayClaims + listOfNotNull(
             if (showNote && noteName.isNotBlank() && noteValue.isNotBlank()) {
                 DerivedClaim(DerivedCredentials.SELF_ASSERTED_PREFIX + noteName.trim(), noteValue.trim(), stringResource(Res.string.derive_self_asserted) + noteName.trim())
@@ -2550,9 +2572,9 @@ fun FileDeriveScreen(model: WalletModel, screen: Screen.FileDerive) {
         Button(
             onClick = {
                 if (zkMatch != null) zkGate = true
-                else model.files.derive(f, claims, timestamp, validDays)
+                else model.files.derive(f, claims, timestamp, validDays, issuer = issuer ?: IssuerChoice.Wallet)
             },
-            enabled = busy == null && (claims.isNotEmpty() || zkMatch != null) && zkProblem == null,
+            enabled = busy == null && (claims.isNotEmpty() || zkMatch != null) && zkProblem == null && issuer != null,
         ) { Text(if (zkMatch != null) stringResource(Res.string.derive_make_zk) else stringResource(Res.string.derive_make)) }
         if (zkGate && zkMatch != null) {
             val chooseOne = stringResource(Res.string.derive_choose_one)
@@ -2571,12 +2593,13 @@ fun FileDeriveScreen(model: WalletModel, screen: Screen.FileDerive) {
                     zkGate = false
                     when (choice) {
                         ZkChoiceKind.ON_DEVICE -> model.files.derive(f, claims, timestamp, validDays,
-                            FilesModel.ZkPdfChoice(zkMatch.profile.id, zkForm.predicates(zkMatch).first, composition, extended))
+                            FilesModel.ZkPdfChoice(zkMatch.profile.id, zkForm.predicates(zkMatch).first, composition, extended), issuer ?: IssuerChoice.Wallet)
                         ZkChoiceKind.DESKTOP -> model.files.exportZkPdfRequest(f, claims, timestamp, validDays,
                                 FilesModel.ZkPdfChoice(zkMatch.profile.id, zkForm.predicates(zkMatch).first, ZkPdfStatement.DESKTOP, extended = true))
                         ZkChoiceKind.SELF_HOSTED -> model.files.derive(f, claims, timestamp, validDays,
-                            FilesModel.ZkPdfChoice(zkMatch.profile.id, zkForm.predicates(zkMatch).first, composition, extended = true, selfHosted = true))
-                        ZkChoiceKind.WITHOUT_ZK -> if (claims.isNotEmpty()) model.files.derive(f, claims, timestamp, validDays)
+                            FilesModel.ZkPdfChoice(zkMatch.profile.id, zkForm.predicates(zkMatch).first, composition, extended = true, selfHosted = true),
+                            issuer ?: IssuerChoice.Wallet)
+                        ZkChoiceKind.WITHOUT_ZK -> if (claims.isNotEmpty()) model.files.derive(f, claims, timestamp, validDays, issuer = issuer ?: IssuerChoice.Wallet)
                             else model.message.value = chooseOne
                         else -> model.message.value = notOffered
                     }

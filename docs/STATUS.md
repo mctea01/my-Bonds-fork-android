@@ -1,6 +1,6 @@
 # 專案現況
 
-最後更新：2026-12-19（查驗端 core 不再因沒有 claims 的 SD-JWT 查詢拋例外，護照衍生憑證重做被動驗證通過時列為機關簽章文件衍生，並能查驗 Bonds MyData 問答；持有端改以自有 DCQL 回應衍生憑證的查詢；彙整身分憑證獨立成以個人資訊為基礎的憑證，各欄位標示來源與信任等級）。變更細節看 git 紀錄與各列備註。
+最後更新：2026-12-19（查驗端 core 不再因沒有 claims 的 SD-JWT 查詢拋例外，護照衍生憑證重做被動驗證通過時列為機關簽章文件衍生，並能查驗 Bonds MyData 問答；持有端改以自有 DCQL 回應衍生憑證的查詢；彙整身分憑證獨立成以個人資訊為基礎的憑證，各欄位標示來源與信任等級；自簽發憑證可改用持有人自己的 X.509 或 OpenPGP 金鑰簽署，查驗端最高評為 T2）。變更細節看 git 紀錄與各列備註。
 
 這一頁是專案狀態的唯一來源：各階段、各功能目前做到哪裡、還缺什麼、哪些等實機驗證。其他文件不再各自寫「目前狀態」，需要時連到這裡。
 
@@ -32,6 +32,7 @@ P4 之後合併的工作：
 |---|---|---|
 | 全專案 Review 後續（OpenID Federation、PIV、CSC 補全、C2PA、可見簽章、付款交易、交換檔、直接分享） | 完成，剩餘項目見第 4 節 | [review-followups.md](design/review-followups.md) |
 | OpenPGP 與 OpenPGP 卡 | 完成 | [openpgp.md](design/openpgp.md) |
+| 自簽發憑證改用持有人自己的 X.509 或 OpenPGP 金鑰簽署（衍生憑證、彙整身分憑證、網頁紀錄、Photo ID） | 進行中（PR 審查中）；自動測試通過，實機（自然人憑證卡、YubiKey OpenPGP）尚未驗證；服務端更新 core submodule 後即可查驗 | [self-issued-keys.md](design/self-issued-keys.md) |
 | TWDIW 新版應用簽章（1.0.14 格式） | 實作完成；數發部系統更新後未公開實作細節，模擬的內容不被系統接受，數發部提供的憑證及驗證目前不支持 | [twdiw-application-signature.md](acceptance/twdiw-application-signature.md) |
 | 法律聲明、首次啟動同意、專門聲明（PR #80）；首次啟動改為一頁勾選（2026-11-27，Play 測試回饋「要同意的內容太多」） | 完成；用戶協議與隱私權政策為唯一的必要勾選項，各專門聲明為預設不勾選的可選項，文件名稱點開看全文，各項附重點摘要與營運者官方說明連結；行動自然人憑證只在有可用 SP（內建、手動或服務端）時才詢問；未勾選的服務之後可在設定開啟 | [legal/README.md](legal/README.md) |
 | i18n：英文與繁體中文（PR #89）；簡體中文與新增語言的方法（PR #173） | 完成；簡體中文由繁體中文轉換（OpenCC），法律文件顯示繁體原文 | [i18n.md](design/i18n.md)、[translation.md](guides/translation.md) |

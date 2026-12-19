@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import diw.wallet.app.FilesModel
+import diw.wallet.app.IssuerChoice
 import diw.wallet.app.WalletModel
 import diw.wallet.app.res.*
 import diw.wallet.app.res.Res
@@ -156,11 +157,16 @@ fun IdentityBundleScreen(model: WalletModel) {
                 FilterChip(selected = validDays == d, onClick = { validDays = d }, label = { Text(t) })
             }
         }
+        SectionTitle(stringResource(Res.string.bundle_step_issuer))
+        var issuer by remember { mutableStateOf<IssuerChoice?>(IssuerChoice.Wallet) }
+        IssuerKeyPicker(model) { issuer = it }
         FilesBusyLine(model, busy, error)
+        // A CSC service chosen as the issuer key asks for its PIN, OTP or browser sign-in here.
+        CscPromptPanel(model)
         val names = merged.claims.map { it.name }.filter { it in chosen }.toSet()
         Button(
-            onClick = { model.files.issueIdentityBundle(person, used, names, validDays) },
-            enabled = busy == null && names.isNotEmpty() && stated == person,
+            onClick = { model.files.issueIdentityBundle(person, used, names, validDays, issuer ?: IssuerChoice.Wallet) },
+            enabled = busy == null && names.isNotEmpty() && stated == person && issuer != null,
         ) { Text(stringResource(Res.string.bundle_make)) }
     }
 }

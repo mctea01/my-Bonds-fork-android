@@ -210,7 +210,7 @@ class ZkTlsFlow(private val model: WalletModel, private val ui: MutableStateFlow
      * is also kept in the documents list (ZkTlsKeep): the verifier's receipt when it gives one, else this wallet's
      * own record.
      */
-    fun prove(consent: OfflineUi.ZkTlsConsent, inputs: Map<String, String>, keep: Boolean = false) {
+    fun prove(consent: OfflineUi.ZkTlsConsent, inputs: Map<String, String>, keep: Boolean = false, issuer: IssuerChoice = IssuerChoice.Wallet) {
         val request = consent.session.request
         if (!request.isFresh(Clock.System.now())) {
             ui.value = OfflineUi.ZkTlsHolderResult(consent, null, null, EXPIRED, retry = false)
@@ -260,7 +260,7 @@ class ZkTlsFlow(private val model: WalletModel, private val ui: MutableStateFlow
                                 if (p != null && proved.outcome.passed) {
                                     pending = null
                                     shown = try {
-                                        val kept = keeper.keep(p, consent.session, proved, consent.verifier, consent.trust)
+                                        val kept = keeper.keep(p, consent.session, proved, consent.verifier, consent.trust, issuer)
                                         consent.forFile?.let { model.files.attachWebProof(it, kept.documentId) }
                                         shown.copy(kept = kept)
                                     } catch (e: CancellationException) {
@@ -445,7 +445,7 @@ class ZkTlsFlow(private val model: WalletModel, private val ui: MutableStateFlow
      * rules. A found record is kept as this wallet's statement (a web-record, not a zero-knowledge proof) and linked
      * to the file. The inputs live only in the request bytes.
      */
-    fun queryDirect(state: OfflineUi.ZkTlsSelf, inputs: Map<String, String>) {
+    fun queryDirect(state: OfflineUi.ZkTlsSelf, inputs: Map<String, String>, issuer: IssuerChoice = IssuerChoice.Wallet) {
         if (ZkTlsPrepare.needed(state.profile) && state.captcha == null) {
             ui.value = state.copy(error = tr(Res.string.zktls_captcha_first))
             return
@@ -468,7 +468,7 @@ class ZkTlsFlow(private val model: WalletModel, private val ui: MutableStateFlow
                     OfflineUi.ZkTlsSelfResult(state, outcome, trust, fetched, null, null)
                 } else {
                     val p = keeper.prepare().also { pending = it }
-                    val kept = keeper.record(p, outcome, fetched.time, fetched.certChainDer, fetched.cipherSuite)
+                    val kept = keeper.record(p, outcome, fetched.time, fetched.certChainDer, fetched.cipherSuite, issuer = issuer)
                     pending = null
                     state.fileId?.let { model.files.attachWebProof(it, kept.documentId) }
                     OfflineUi.ZkTlsSelfResult(state, outcome, trust, fetched, kept, null)

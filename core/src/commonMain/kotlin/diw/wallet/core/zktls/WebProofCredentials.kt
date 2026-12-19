@@ -3,6 +3,8 @@ package diw.wallet.core.zktls
 import diw.wallet.core.did.DidKeys
 import diw.wallet.core.did.DidResolver
 import diw.wallet.core.document.derived.DerivedClaim
+import diw.wallet.core.document.derived.SelfIssuedSignature
+import diw.wallet.core.verifier.declaration.JwsSigner
 import diw.wallet.core.document.derived.DerivedCredentials
 import diw.wallet.core.jose.Jws
 import diw.wallet.core.jose.PlatformCrypto
@@ -140,6 +142,47 @@ object WebProofCredentials {
         attestation: List<ByteArray>? = null,
         now: Instant = Clock.System.now(),
     ): String {
+        val (payload, disclosures) = payload(vct, iss, holderJwk, source, method, claims, session, attestation, now)
+        val header = buildJsonObject {
+            put("alg", "ES256")
+            put("typ", "dc+sd-jwt")
+            if (chain != null) putJsonArray("x5c") { chain.forEach { add(it.encoded.toByteArray().toBase64()) } }
+            else put("kid", DidKeys.verificationMethod(iss))
+        }
+        val input = header.toString().encodeToByteArray().toBase64Url() + "." + payload.toString().encodeToByteArray().toBase64Url()
+        val jwt = input + "." + key.sign(input.encodeToByteArray()).toCoseEncoded().toBase64Url()
+        return (listOf(jwt) + disclosures).joinToString("~") + "~"
+    }
+
+    /**
+     * A web-record signed by [signer]: the wallet's own issuer key, or the holder's own X.509 or OpenPGP key
+     * ([SelfIssuedSignature]); `iss` names the signer.
+     */
+    suspend fun issueRecord(
+        signer: JwsSigner,
+        holderJwk: JsonObject,
+        source: Source,
+        method: String,
+        claims: List<DerivedClaim>,
+        attestation: List<ByteArray>? = null,
+        now: Instant = Clock.System.now(),
+    ): String {
+        val (payload, disclosures) = payload(VCT_RECORD, SelfIssuedSignature.issuerOf(signer), holderJwk, source, method, claims, null, attestation, now)
+        val jwt = SelfIssuedSignature.sign(signer, "dc+sd-jwt", payload)
+        return (listOf(jwt) + disclosures).joinToString("~") + "~"
+    }
+
+    private fun payload(
+        vct: String,
+        iss: String,
+        holderJwk: JsonObject,
+        source: Source,
+        method: String,
+        claims: List<DerivedClaim>,
+        session: ZkTlsSessionRequest?,
+        attestation: List<ByteArray>?,
+        now: Instant,
+    ): Pair<JsonObject, List<String>> {
         if (claims.isEmpty()) throw ProtocolException("invalid_request", "Nothing to keep")
         if (claims.any { it.name in RESERVED }) throw ProtocolException("invalid_profile", "A field name is reserved")
         val disclosures = DerivedCredentials.disclosures(claims)
@@ -163,15 +206,7 @@ object WebProofCredentials {
             putJsonArray("_sd") { disclosures.map { SdJwtDisclosures.digest(it) }.sorted().forEach { add(JsonPrimitive(it)) } }
             put("_sd_alg", "sha-256")
         }
-        val header = buildJsonObject {
-            put("alg", "ES256")
-            put("typ", "dc+sd-jwt")
-            if (chain != null) putJsonArray("x5c") { chain.forEach { add(it.encoded.toByteArray().toBase64()) } }
-            else put("kid", DidKeys.verificationMethod(iss))
-        }
-        val input = header.toString().encodeToByteArray().toBase64Url() + "." + payload.toString().encodeToByteArray().toBase64Url()
-        val jwt = input + "." + key.sign(input.encodeToByteArray()).toCoseEncoded().toBase64Url()
-        return (listOf(jwt) + disclosures).joinToString("~") + "~"
+        return payload to disclosures
     }
 
     /**

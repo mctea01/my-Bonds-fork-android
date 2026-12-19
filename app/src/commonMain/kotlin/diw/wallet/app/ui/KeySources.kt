@@ -91,6 +91,7 @@ import diw.wallet.core.document.official.ApprovalPoint
 import diw.wallet.core.document.pdf.PdfSignatureAppearance
 import diw.wallet.core.document.sign.SignatureLevel
 import diw.wallet.app.SignerChoice
+import diw.wallet.app.IssuerChoice
 import diw.wallet.app.ExternalKeyOption
 import diw.wallet.app.MobileMoicaSp
 import diw.wallet.app.legal.LegalStrings
@@ -274,8 +275,65 @@ private fun PivKeyPicker(model: WalletModel, onChange: (SignerChoice?) -> Unit) 
         style = MaterialTheme.typography.bodySmall)
 }
 
+/** Whose key signs a credential the wallet issues itself: the wallet's own, or the holder's own X.509 or OpenPGP key. */
+internal enum class IssuerKind(val title: org.jetbrains.compose.resources.StringResource) {
+    WALLET(Res.string.issuer_kind_wallet), X509(Res.string.issuer_kind_x509), OPENPGP(Res.string.issuer_kind_openpgp),
+}
+
+/**
+ * Picks who signs a credential the wallet issues itself (docs/design/self-issued-keys.md): the wallet's issuer key
+ * (the default), the holder's own X.509 certificate from any key the signing screen offers, or the holder's own
+ * OpenPGP key on an OpenPGP card. [mdoc] limits the choice to keys an mdoc accepts (X.509 with EC P-256).
+ */
 @Composable
-internal fun SignerPicker(model: WalletModel, onChange: (SignerChoice?) -> Unit) {
+internal fun IssuerKeyPicker(model: WalletModel, mdoc: Boolean = false, onChange: (IssuerChoice?) -> Unit) {
+    var kind by remember { mutableStateOf(IssuerKind.WALLET) }
+    val kinds = if (mdoc) listOf(IssuerKind.WALLET, IssuerKind.X509) else IssuerKind.entries
+    LaunchedEffect(Unit) { onChange(IssuerChoice.Wallet) }
+    Text(stringResource(Res.string.issuer_title), style = MaterialTheme.typography.titleSmall)
+    WrapRow() {
+        kinds.forEach { k ->
+            FilterChip(selected = k == kind, onClick = {
+                kind = k
+                onChange(if (k == IssuerKind.WALLET) IssuerChoice.Wallet else null)
+            }, label = { Text(stringResource(k.title)) })
+        }
+    }
+    when (kind) {
+        IssuerKind.WALLET -> Text(stringResource(Res.string.issuer_wallet_text), style = MaterialTheme.typography.bodySmall)
+        IssuerKind.X509 -> {
+            Text(stringResource(if (mdoc) Res.string.issuer_x509_mdoc_text else Res.string.issuer_x509_text), style = MaterialTheme.typography.bodySmall)
+            SignerPicker(model, kinds = SignerKind.entries - SignerKind.WALLET) { c -> onChange(c?.let { IssuerChoice.X509(it) }) }
+        }
+        IssuerKind.OPENPGP -> {
+            Text(stringResource(Res.string.issuer_openpgp_text), style = MaterialTheme.typography.bodySmall)
+            OpenPgpKeyPicker(model, x509 = false) { c -> onChange((c as? SignerChoice.OpenPgp)?.let { IssuerChoice.OpenPgp(it) }) }
+        }
+    }
+}
+
+/**
+ * Asks who signs a credential an action issues ([title]), then runs [onConfirm] with the choice: for the actions that
+ * issue at one press (a Photo ID, a derived credential finished with a desktop proof).
+ */
+@Composable
+internal fun IssuerDialog(model: WalletModel, title: String, mdoc: Boolean = false, onDismiss: () -> Unit, onConfirm: (IssuerChoice) -> Unit) {
+    var choice by remember { mutableStateOf<IssuerChoice?>(IssuerChoice.Wallet) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                IssuerKeyPicker(model, mdoc) { choice = it }
+            }
+        },
+        confirmButton = { Button(onClick = { choice?.let(onConfirm) }, enabled = choice != null) { Text(stringResource(Res.string.issuer_issue)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
+    )
+}
+
+@Composable
+internal fun SignerPicker(model: WalletModel, kinds: List<SignerKind> = SignerKind.entries, onChange: (SignerChoice?) -> Unit) {
     var kind by remember { mutableStateOf(SignerKind.HARDWARE) }
     var hardware by remember { mutableStateOf(HardwareKind.SMART_CARD) }
     var p12 by remember { mutableStateOf<PickedFile?>(null) }
@@ -291,7 +349,7 @@ internal fun SignerPicker(model: WalletModel, onChange: (SignerChoice?) -> Unit)
         }
     )
     WrapRow() {
-        SignerKind.entries.forEach { k -> FilterChip(selected = k == kind, onClick = { kind = k; other = null; update() }, label = { Text(stringResource(k.title)) }) }
+        kinds.forEach { k -> FilterChip(selected = k == kind, onClick = { kind = k; other = null; update() }, label = { Text(stringResource(k.title)) }) }
     }
     when (kind) {
         SignerKind.HARDWARE -> {
