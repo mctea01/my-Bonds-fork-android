@@ -1,0 +1,210 @@
+package diw.wallet.core.crypto
+
+import dev.whyoleg.cryptography.CryptographyProvider
+import dev.whyoleg.cryptography.providers.jdk.JDK
+import org.bouncycastle.asn1.ASN1ObjectIdentifier
+import org.bouncycastle.asn1.DERNull
+import org.bouncycastle.asn1.x509.AlgorithmIdentifier
+import org.bouncycastle.asn1.x509.DigestInfo
+import org.bouncycastle.asn1.x9.ECNamedCurveTable
+import org.bouncycastle.asn1.x9.X9ECParameters
+import org.bouncycastle.crypto.Digest
+import org.bouncycastle.crypto.digests.KeccakDigest
+import org.bouncycastle.crypto.digests.MD5Digest
+import org.bouncycastle.crypto.digests.SHA1Digest
+import org.bouncycastle.crypto.digests.SHA224Digest
+import org.bouncycastle.crypto.digests.SHA256Digest
+import org.bouncycastle.crypto.digests.SHA384Digest
+import org.bouncycastle.crypto.digests.SHA3Digest
+import org.bouncycastle.crypto.digests.SHA512Digest
+import org.bouncycastle.crypto.digests.SM3Digest
+import org.bouncycastle.crypto.ec.CustomNamedCurves
+import org.bouncycastle.crypto.engines.RSAEngine
+import org.bouncycastle.crypto.params.ECDomainParameters
+import org.bouncycastle.crypto.params.ECPublicKeyParameters
+import org.bouncycastle.crypto.params.Ed25519PublicKeyParameters
+import org.bouncycastle.crypto.params.ParametersWithID
+import org.bouncycastle.crypto.params.RSAKeyParameters
+import org.bouncycastle.crypto.signers.ECDSASigner
+import org.bouncycastle.crypto.signers.Ed25519Signer
+import org.bouncycastle.crypto.signers.PSSSigner
+import org.bouncycastle.crypto.signers.PlainDSAEncoding
+import org.bouncycastle.crypto.signers.SM2Signer
+import org.bouncycastle.jce.provider.BouncyCastleProvider
+import org.bouncycastle.math.ec.ECAlgorithms
+import java.math.BigInteger
+import java.security.KeyFactory
+import java.security.Provider
+import java.security.Signature
+import java.security.spec.RSAPublicKeySpec
+import javax.crypto.Cipher
+import javax.crypto.spec.IvParameterSpec
+import javax.crypto.spec.SecretKeySpec
+
+internal actual fun platformCryptoBackend(): CryptoBackend? = JvmCrypto
+
+/** The JDK's own providers (no service loader, so GraalVM native images need no extra configuration). */
+internal actual fun libraryProvider(): CryptographyProvider = CryptographyProvider.JDK()
+
+/**
+ * The JVM providers, last in the chain: Bouncy Castle (lightweight API where a pre-computed hash is verified) and
+ * the JCA for block ciphers. It covers every algorithm the chain names, so on the JVM and Android nothing is left
+ * unanswered.
+ */
+object JvmCrypto : CryptoBackend {
+    override val name: String = "Bouncy Castle"
+
+    private val bc: Provider by lazy { BouncyCastleProvider() }
+
+    private fun bcDigest(name: String): Digest? = when (name) {
+        "MD5" -> MD5Digest()
+        "SHA-1" -> SHA1Digest()
+        "SHA-224" -> SHA224Digest()
+        "SHA-256" -> SHA256Digest()
+        "SHA-384" -> SHA384Digest()
+        "SHA-512" -> SHA512Digest()
+        "SHA3-224" -> SHA3Digest(224)
+        "SHA3-256" -> SHA3Digest(256)
+        "SHA3-384" -> SHA3Digest(384)
+        "SHA3-512" -> SHA3Digest(512)
+        "SM3" -> SM3Digest()
+        "KECCAK-256" -> KeccakDigest(256)
+        else -> null
+    }
+
+    private fun digestOid(name: String): String? = when (name) {
+        "MD5" -> "1.2.840.113549.2.5"
+        "SHA-1" -> "1.3.14.3.2.26"
+        "SHA-224" -> "2.16.840.1.101.3.4.2.4"
+        "SHA-256" -> "2.16.840.1.101.3.4.2.1"
+        "SHA-384" -> "2.16.840.1.101.3.4.2.2"
+        "SHA-512" -> "2.16.840.1.101.3.4.2.3"
+        "SHA3-224" -> "2.16.840.1.101.3.4.2.7"
+        "SHA3-256" -> "2.16.840.1.101.3.4.2.8"
+        "SHA3-384" -> "2.16.840.1.101.3.4.2.9"
+        "SHA3-512" -> "2.16.840.1.101.3.4.2.10"
+        "SM3" -> "1.2.156.10197.1.401"
+        else -> null
+    }
+
+    override fun digest(algorithm: String, data: ByteArray): ByteArray? {
+        val d = bcDigest(algorithm) ?: return null
+        d.update(data, 0, data.size)
+        return ByteArray(d.digestSize).also { d.doFinal(it, 0) }
+    }
+
+    private fun unsigned(b: ByteArray) = BigInteger(1, b)
+
+    override fun rsaPkcs1Verify(modulus: ByteArray, exponent: ByteArray, digest: String, message: ByteArray?, hash: ByteArray, signature: ByteArray): Boolean? {
+        val oid = ASN1ObjectIdentifier(digestOid(digest) ?: return null)
+        val key = KeyFactory.getInstance("RSA", bc).generatePublic(RSAPublicKeySpec(unsigned(modulus), unsigned(exponent)))
+        // RFC 8017 9.2 note 2: the DigestInfo NULL parameter may be present or absent.
+        for (alg in listOf(AlgorithmIdentifier(oid, DERNull.INSTANCE), AlgorithmIdentifier(oid))) {
+            val s = Signature.getInstance("NONEwithRSA", bc)
+            s.initVerify(key)
+            s.update(DigestInfo(alg, hash).getEncoded("DER"))
+            if (runCatching { s.verify(signature) }.getOrDefault(false)) return true
+        }
+        return false
+    }
+
+    override fun rsaPssVerify(
+        modulus: ByteArray, exponent: ByteArray, digest: String, mgfDigest: String, saltLength: Int,
+        message: ByteArray?, hash: ByteArray, signature: ByteArray,
+    ): Boolean? {
+        val content = bcDigest(digest) ?: return null
+        val mgf = bcDigest(mgfDigest) ?: return null
+        val signer = PSSSigner.createRawSigner(RSAEngine(), content, mgf, saltLength, PSSSigner.TRAILER_IMPLICIT)
+        signer.init(false, RSAKeyParameters(false, unsigned(modulus), unsigned(exponent)))
+        signer.update(hash, 0, hash.size)
+        return runCatching { signer.verifySignature(signature) }.getOrDefault(false)
+    }
+
+    private fun curve(oid: String): X9ECParameters? = runCatching {
+        val id = ASN1ObjectIdentifier(oid)
+        CustomNamedCurves.getByOID(id) ?: ECNamedCurveTable.getByOID(id)
+    }.getOrNull()
+
+    private fun publicKey(oid: String, point: ByteArray): ECPublicKeyParameters? {
+        val x9 = curve(oid) ?: return null
+        val domain = ECDomainParameters(x9.curve, x9.g, x9.n, x9.h, x9.seed)
+        return ECPublicKeyParameters(x9.curve.decodePoint(point), domain)
+    }
+
+    override fun ecdsaVerify(curve: String, point: ByteArray, hash: ByteArray, signature: ByteArray): Boolean? {
+        val key = publicKey(curve, point) ?: return null
+        val size = signature.size / 2
+        if (signature.size % 2 != 0 || size == 0) return false
+        val signer = ECDSASigner()
+        signer.init(false, key)
+        return signer.verifySignature(hash, unsigned(signature.copyOfRange(0, size)), unsigned(signature.copyOfRange(size, signature.size)))
+    }
+
+    override fun sm2Verify(point: ByteArray, id: ByteArray, message: ByteArray, signature: ByteArray): Boolean? {
+        val key = publicKey(CurveOids.SM2, point) ?: return null
+        val signer = SM2Signer(PlainDSAEncoding.INSTANCE)
+        signer.init(false, ParametersWithID(key, id))
+        signer.update(message, 0, message.size)
+        return runCatching { signer.verifySignature(signature) }.getOrDefault(false)
+    }
+
+    override fun ed25519Verify(publicKey: ByteArray, message: ByteArray, signature: ByteArray): Boolean? {
+        if (publicKey.size != 32 || signature.size != 64) return false
+        // Bouncy Castle refuses keys that are not canonical or of small order when it reads them: no signature.
+        val key = try {
+            Ed25519PublicKeyParameters(publicKey, 0)
+        } catch (_: IllegalArgumentException) {
+            return false
+        }
+        val signer = Ed25519Signer()
+        signer.init(false, key)
+        signer.update(message, 0, message.size)
+        return signer.verifySignature(signature)
+    }
+
+    override fun ecUncompress(curve: String, point: ByteArray): ByteArray? {
+        val x9 = curve(curve) ?: return null
+        return x9.curve.decodePoint(point).getEncoded(false)
+    }
+
+    private val secp256k1 by lazy { CustomNamedCurves.getByName("secp256k1") }
+
+    override fun secp256k1Recover(hash: ByteArray, signature: ByteArray): ByteArray? {
+        if (hash.size != 32 || signature.size != 65) return ByteArray(0)
+        val v = signature[64].toInt() and 0xFF
+        val recId = when (v) {
+            27, 28 -> v - 27
+            0, 1 -> v
+            else -> return ByteArray(0)
+        }
+        val n = secp256k1.n
+        val r = unsigned(signature.copyOfRange(0, 32))
+        val s = unsigned(signature.copyOfRange(32, 64))
+        if (r.signum() == 0 || r >= n || s.signum() == 0 || s >= n) return ByteArray(0)
+        return runCatching {
+            // R is the point with x = r and the parity recId names; Q = r^-1 (sR - eG) (SEC 1 4.1.6).
+            val x = org.bouncycastle.util.BigIntegers.asUnsignedByteArray(32, r)
+            val rPoint = secp256k1.curve.decodePoint(byteArrayOf((0x02 + (recId and 1)).toByte()) + x)
+            val rInv = r.modInverse(n)
+            val q = ECAlgorithms.sumOfTwoMultiplies(
+                secp256k1.g, unsigned(hash).negate().mod(n).multiply(rInv).mod(n), rPoint, s.multiply(rInv).mod(n),
+            ).normalize()
+            if (q.isInfinity) ByteArray(0) else q.getEncoded(false)
+        }.getOrDefault(ByteArray(0))
+    }
+
+    override fun blockCipher(cipher: String, mode: String, encrypt: Boolean, key: ByteArray, iv: ByteArray?, data: ByteArray): ByteArray? {
+        val (algorithm, k) = when (cipher.uppercase()) {
+            "AES" -> "AES" to key
+            // A two-key 3DES key (K1 K2) is used as K1 K2 K1.
+            "DESEDE" -> "DESede" to (if (key.size == 16) key + key.copyOfRange(0, 8) else key)
+            else -> return null
+        }
+        val m = mode.uppercase()
+        if (m != "CBC" && m != "ECB") return null
+        val c = Cipher.getInstance("$algorithm/$m/NoPadding")
+        val op = if (encrypt) Cipher.ENCRYPT_MODE else Cipher.DECRYPT_MODE
+        if (m == "CBC") c.init(op, SecretKeySpec(k, algorithm), IvParameterSpec(iv ?: return null)) else c.init(op, SecretKeySpec(k, algorithm))
+        return c.doFinal(data)
+    }
+}

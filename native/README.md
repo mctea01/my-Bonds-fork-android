@@ -24,6 +24,14 @@ for iOS (`zk-native-ios`, `diw-zk-ffi/gobley.toml`; it installs `gobley-uniffi-b
 the same UniFFI 0.29.4, under `target/gobley`). On macOS, `native/ios-staticlib.sh iphoneos|iphonesimulator`
 builds `libdiw_zk.a` (default features) for the iOS app; the Xcode project runs it before Gradle.
 
+Every build of `diw_zk` (also the runtime-only and compatibility builds) carries `diw-zk-ffi/src/crypto.rs`: digests,
+AES and triple DES, RSA PKCS #1 v1.5 and PSS, ECDSA, SM2, Ed25519, point decompression and secp256k1 key recovery
+from maintained RustCrypto crates and ed25519-dalek. It is the first step of core's crypto chain (`CryptoChain`:
+this library, then cryptography-kotlin and KotlinCrypto, then Bouncy Castle on the JVM or CommonCrypto on iOS);
+`ZkException.Unsupported` hands the call to the next step. `test-servers`' `CryptoChainTest` checks every step
+against Bouncy Castle; with `DIW_ZK_NATIVE=skip`, point `DIW_ZK_NATIVE_LIBRARY` at `target/release/libdiw_zk.so`
+to include this one.
+
 The Gradle JVM resource task builds the host library; the Android JNI merge
 task builds arm64-v8a and x86_64. `-Pdiw.zkNative` (or `DIW_ZK_NATIVE`) picks
 how: `auto` (default) builds only when bash and cargo (and, for Android,

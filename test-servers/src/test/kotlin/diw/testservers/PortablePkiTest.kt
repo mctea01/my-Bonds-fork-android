@@ -365,7 +365,14 @@ class PortablePkiTest {
         }
         val rsa = Signatures.key(keys("RSA", 3072).public.encoded)
         assertTrue(rsa is Signatures.Key.Rsa && rsa.bits == 3072)
-        assertTrue(Signatures.key(keys("Ed25519", 0).public.encoded) is Signatures.Key.Other)
+        // Ed25519 (RFC 8419) is checked through the crypto chain.
+        val ed = keys("Ed25519", 0)
+        assertTrue(Signatures.key(ed.public.encoded) is Signatures.Key.Ed25519)
+        val edAlg = org.bouncycastle.asn1.x509.AlgorithmIdentifier(org.bouncycastle.asn1.ASN1ObjectIdentifier(Signatures.ED25519)).encoded
+        val message = "RFC 8419".encodeToByteArray()
+        val edSig = java.security.Signature.getInstance("Ed25519", bc).run { initSign(ed.private); update(message); sign() }
+        assertEquals(true, Signatures.verify(ed.public.encoded, edAlg, message, edSig))
+        assertEquals(false, Signatures.verify(ed.public.encoded, edAlg, message + 1, edSig))
         // CMSObjectIdentifiers is referenced so that the TSTInfo content type constant stays in step with Bouncy Castle.
         assertEquals(CMSObjectIdentifiers.signedData.id, CmsSignedData.SIGNED_DATA)
         assertEquals(org.bouncycastle.asn1.pkcs.PKCSObjectIdentifiers.id_ct_TSTInfo.id, CmsSignedData.TST_INFO)

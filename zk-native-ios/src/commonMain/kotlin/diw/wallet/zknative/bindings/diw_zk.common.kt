@@ -1128,6 +1128,64 @@ public expect fun `createAgePrepareInput`(`documentsPath`: kotlin.String, `sdJwt
 @Throws(ZkException::class)
 public expect fun `createAgeShowInput`(`documentsPath`: kotlin.String, `nonce`: kotlin.String, `deviceSignature`: kotlin.String, `claimName`: kotlin.String, `claimFormat`: kotlin.UByte, `cutoff`: kotlin.ULong)
 
+/**
+ * A block cipher without padding: `cipher` AES (16, 24 or 32 byte key) or DESede (16 or 24 byte key), `mode` CBC
+ * (with `iv`) or ECB; `data` is a whole number of blocks.
+ */
+@Throws(ZkException::class)
+public expect fun `cryptoBlockCipher`(`cipher`: kotlin.String, `mode`: kotlin.String, `encrypt`: kotlin.Boolean, `key`: kotlin.ByteArray, `iv`: kotlin.ByteArray?, `data`: kotlin.ByteArray): kotlin.ByteArray
+
+/**
+ * The digest of `data`. Names: MD5, SHA-1, SHA-224, SHA-256, SHA-384, SHA-512, SHA3-224, SHA3-256, SHA3-384,
+ * SHA3-512, SM3, KECCAK-256 (case and dashes ignored).
+ */
+@Throws(ZkException::class)
+public expect fun `cryptoDigest`(`algorithm`: kotlin.String, `data`: kotlin.ByteArray): kotlin.ByteArray
+
+/**
+ * The uncompressed SEC 1 form of a point on a named curve (OID as in [crypto_ecdsa_verify]).
+ */
+@Throws(ZkException::class)
+public expect fun `cryptoEcUncompress`(`curve`: kotlin.String, `point`: kotlin.ByteArray): kotlin.ByteArray
+
+/**
+ * ECDSA over an already computed `hash`. `curve` is the named-curve OID (P-256, P-384, P-521, secp256k1,
+ * brainpoolP256r1, brainpoolP384r1); `point` is a SEC 1 point (compressed or not); `signature` is raw r || s.
+ */
+@Throws(ZkException::class)
+public expect fun `cryptoEcdsaVerify`(`curve`: kotlin.String, `point`: kotlin.ByteArray, `hash`: kotlin.ByteArray, `signature`: kotlin.ByteArray): kotlin.Boolean
+
+/**
+ * Ed25519 (RFC 8032) with the strict checks: canonical encodings, no small-order key or R.
+ */
+@Throws(ZkException::class)
+public expect fun `cryptoEd25519Verify`(`publicKey`: kotlin.ByteArray, `message`: kotlin.ByteArray, `signature`: kotlin.ByteArray): kotlin.Boolean
+
+/**
+ * RSASSA-PKCS1-v1_5 over an already computed `hash` made with `digest`; the DigestInfo NULL may be absent.
+ */
+@Throws(ZkException::class)
+public expect fun `cryptoRsaPkcs1Verify`(`modulus`: kotlin.ByteArray, `exponent`: kotlin.ByteArray, `digest`: kotlin.String, `hash`: kotlin.ByteArray, `signature`: kotlin.ByteArray): kotlin.Boolean
+
+/**
+ * RSASSA-PSS over an already computed `hash`; MGF1 must use the same digest, trailer field 1.
+ */
+@Throws(ZkException::class)
+public expect fun `cryptoRsaPssVerify`(`modulus`: kotlin.ByteArray, `exponent`: kotlin.ByteArray, `digest`: kotlin.String, `mgfDigest`: kotlin.String, `saltLength`: kotlin.UInt, `hash`: kotlin.ByteArray, `signature`: kotlin.ByteArray): kotlin.Boolean
+
+/**
+ * The uncompressed secp256k1 key that made `signature` (r || s || v, v 0/1 or 27/28) over the 32-byte `hash`, as
+ * Ethereum's ecrecover; None when no key recovers.
+ */
+@Throws(ZkException::class)
+public expect fun `cryptoSecp256k1Recover`(`hash`: kotlin.ByteArray, `signature`: kotlin.ByteArray): kotlin.ByteArray?
+
+/**
+ * SM2 (GB/T 32918.2) over the message itself, with the signer's distinguishing identifier `id` (UTF-8).
+ */
+@Throws(ZkException::class)
+public expect fun `cryptoSm2Verify`(`point`: kotlin.ByteArray, `id`: kotlin.ByteArray, `message`: kotlin.ByteArray, `signature`: kotlin.ByteArray): kotlin.Boolean
+
 @Throws(ZkException::class)
 public expect fun `generateSharedBlinds`(`documentsPath`: kotlin.String, `cancel`: ZkCancelToken): kotlin.String
 

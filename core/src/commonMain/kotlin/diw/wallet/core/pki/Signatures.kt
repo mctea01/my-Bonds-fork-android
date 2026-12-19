@@ -1,10 +1,7 @@
 package diw.wallet.core.pki
 
-import diw.wallet.core.crypto.BigNat
-import diw.wallet.core.crypto.Hashes
-import diw.wallet.core.crypto.PrimeField
-import diw.wallet.core.crypto.WeierstrassCurve
-import diw.wallet.core.document.DocCrypto
+import diw.wallet.core.crypto.CryptoChain
+import diw.wallet.core.crypto.CurveOids
 import diw.wallet.core.x509.Der
 
 /** Digest algorithms by OID (RFC 3279, RFC 5754, NIST CSOR, GM/T 0006). */
@@ -39,16 +36,8 @@ object Digests {
 
     fun supported(oid: String): Boolean = name(oid) != oid
 
-    /** The digest of [data] by OID; null for an unknown algorithm. */
-    fun digest(oid: String, data: ByteArray): ByteArray? = when (oid) {
-        SHA3_224 -> Hashes.sha3(224, data)
-        SHA3_256 -> Hashes.sha3(256, data)
-        SHA3_384 -> Hashes.sha3(384, data)
-        SHA3_512 -> Hashes.sha3(512, data)
-        SM3 -> Hashes.sm3(data)
-        SHA1, SHA256, SHA384, SHA512, SHA224, MD5 -> DocCrypto.digest(name(oid), data)
-        else -> null
-    }
+    /** The digest of [data] by OID through the crypto chain; null for an unknown algorithm or one no backend has. */
+    fun digest(oid: String, data: ByteArray): ByteArray? = if (supported(oid)) CryptoChain.digestOrNull(name(oid), data) else null
 
     fun size(oid: String): Int? = when (oid) {
         MD5 -> 16
@@ -62,10 +51,11 @@ object Digests {
 }
 
 /**
- * Signature verification in pure Kotlin for every platform: RSA PKCS#1 v1.5 and RSASSA-PSS (RFC 8017), ECDSA over
- * the NIST, secp256k1 and Brainpool curves (SEC 1, RFC 5639) and SM2 (GB/T 32918.2). Keys are DER
- * SubjectPublicKeyInfo; algorithms are DER AlgorithmIdentifiers. Only public values are handled, so nothing needs to
- * run in constant time.
+ * Signature verification on every platform through the crypto chain ([CryptoChain]: the Rust library, then the
+ * maintained Kotlin libraries, then the JVM providers): RSA PKCS#1 v1.5 and RSASSA-PSS (RFC 8017), ECDSA over the
+ * NIST, secp256k1 and Brainpool curves (SEC 1, RFC 5639), SM2 (GB/T 32918.2) and Ed25519 (RFC 8032, RFC 8419). This
+ * object only reads the DER structures (SubjectPublicKeyInfo, AlgorithmIdentifier, signature encodings) and picks the
+ * primitive.
  */
 object Signatures {
     const val RSA = "1.2.840.113549.1.1.1"
@@ -92,7 +82,7 @@ object Signatures {
         else -> null
     }
 
-    private enum class Scheme { RSA, PSS, ECDSA, SM2 }
+    private enum class Scheme { RSA, PSS, ECDSA, SM2, ED25519 }
 
     private fun scheme(oid: String): Scheme? = when (oid) {
         RSA, "1.2.840.113549.1.1.4", "1.2.840.113549.1.1.5", "1.3.14.3.2.29", "1.2.840.113549.1.1.11", "1.2.840.113549.1.1.12",
@@ -103,16 +93,44 @@ object Signatures {
         "1.2.840.10045.4.3.4", "2.16.840.1.101.3.4.3.9", "2.16.840.1.101.3.4.3.10", "2.16.840.1.101.3.4.3.11",
         "2.16.840.1.101.3.4.3.12" -> Scheme.ECDSA
         SM2_KEY, SM2_SIGN, SM2_SM3 -> Scheme.SM2
+        ED25519 -> Scheme.ED25519
         else -> null
     }
 
     /** A public key read from a SubjectPublicKeyInfo. */
     sealed class Key {
-        class Rsa(val n: BigNat, val e: BigNat, val bits: Int) : Key()
-        class Ec(val curve: WeierstrassCurve, val curveOid: String, val point: WeierstrassCurve.Point) : Key() {
-            val sm2: Boolean get() = curve === WeierstrassCurve.SM2P256V1
+        /** [modulus] and [exponent] are unsigned big-endian without leading zero octets. */
+        class Rsa(val modulus: ByteArray, val exponent: ByteArray, val bits: Int) : Key() {
+            constructor(modulus: ByteArray, exponent: ByteArray) : this(strip(modulus), strip(exponent), bitLength(modulus))
         }
+
+        /** [point] is the SEC 1 encoding on the named curve [curveOid]. */
+        class Ec(val curveOid: String, val point: ByteArray) : Key() {
+            val sm2: Boolean get() = curveOid == SM2_KEY
+            val size: Int get() = CurveOids.size(curveOid) ?: 0
+        }
+
+        class Ed25519(val publicKey: ByteArray) : Key()
+
         class Other(val algorithm: String) : Key()
+    }
+
+    private val CURVES = setOf(
+        CurveOids.P256, CurveOids.P384, CurveOids.P521, CurveOids.SECP256K1, CurveOids.BRAINPOOL_P256R1,
+        CurveOids.BRAINPOOL_P384R1, CurveOids.BRAINPOOL_P512R1, CurveOids.SM2,
+    )
+
+    internal fun strip(b: ByteArray): ByteArray {
+        var i = 0
+        while (i < b.size - 1 && b[i].toInt() == 0) i++
+        return if (i == 0) b else b.copyOfRange(i, b.size)
+    }
+
+    /** The bit length of an unsigned big-endian number. */
+    fun bitLength(b: ByteArray): Int {
+        val s = strip(b)
+        if (s.isEmpty() || (s.size == 1 && s[0].toInt() == 0)) return 0
+        return (s.size - 1) * 8 + (32 - (s[0].toInt() and 0xFF).countLeadingZeroBits())
     }
 
     /** The key of a DER SubjectPublicKeyInfo. */
@@ -124,14 +142,23 @@ object Signatures {
         return when (oid) {
             RSA, RSA_PSS -> {
                 val rsa = Der.parse(bits).children()
-                val n = BigNat.of(rsa[0].content)
-                Key.Rsa(n, BigNat.of(rsa[1].content), n.bitLength())
+                Key.Rsa(rsa[0].content, rsa[1].content)
             }
             EC_PUBLIC_KEY, SM2_KEY -> {
                 val curveOid = alg.getOrNull(1)?.takeIf { it.isUniversal(Der.OID) }?.oid() ?: if (oid == SM2_KEY) SM2_KEY else return Key.Other(oid)
-                val curve = WeierstrassCurve.byOid(curveOid) ?: return Key.Other("$oid $curveOid")
-                val point = curve.decode(bits) ?: throw IllegalArgumentException("EC point not on the curve")
-                Key.Ec(curve, curveOid, point)
+                if (curveOid !in CURVES) return Key.Other("$oid $curveOid")
+                val size = CurveOids.size(curveOid)!!
+                val valid = when (bits.firstOrNull()?.toInt()) {
+                    4 -> bits.size == 1 + 2 * size
+                    2, 3 -> bits.size == 1 + size
+                    else -> false
+                }
+                require(valid) { "Invalid EC point encoding" }
+                Key.Ec(curveOid, bits)
+            }
+            ED25519 -> {
+                require(bits.size == 32) { "Invalid Ed25519 key" }
+                Key.Ed25519(bits)
             }
             else -> Key.Other(oid)
         }
@@ -146,7 +173,7 @@ object Signatures {
     /**
      * Verifies [signature] over [data]. [digestOid] is the digest for algorithms that do not name one (CMS
      * rsaEncryption and ecPublicKey with the SignerInfo digestAlgorithm). True or false for a checked signature;
-     * null when the algorithm, curve or digest is not supported.
+     * null when the algorithm, curve or digest is not supported by any backend.
      */
     fun verify(spki: ByteArray, algorithm: ByteArray, data: ByteArray, signature: ByteArray, digestOid: String? = null): Boolean? {
         val alg = Der.parse(algorithm).children()
@@ -154,6 +181,10 @@ object Signatures {
         val sch = scheme(oid) ?: return null
         val key = runCatching { key(spki) }.getOrElse { return false }
         if (key is Key.Other) return null
+        if (sch == Scheme.ED25519) {
+            if (key !is Key.Ed25519) return false
+            return CryptoChain.ed25519Verify(key.publicKey, data, signature)
+        }
         if (sch == Scheme.SM2 || (sch == Scheme.ECDSA && key is Key.Ec && key.sm2 && (impliedDigest(oid) ?: digestOid) == Digests.SM3)) {
             if (key !is Key.Ec) return false
             return sm2Verify(key, data, signature, SM2_DEFAULT_ID)
@@ -162,68 +193,49 @@ object Signatures {
             if (key !is Key.Rsa) return false
             val params = runCatching { PssParams.of(alg.getOrNull(1)) }.getOrElse { return false }
             val hash = Digests.digest(params.hash, data) ?: return null
-            return pssVerify(key, hash, signature, params)
+            return pssVerify(key, data, hash, signature, params)
         }
         val d = impliedDigest(oid) ?: digestOid ?: return null
         val hash = Digests.digest(d, data) ?: return null
-        return verifyHash(key, sch, d, hash, signature)
+        return verifyHash(key, sch, d, data, hash, signature)
     }
 
     /**
-     * Verifies [signature] over an already computed [hash] made with [digestOid]. SM2 needs the message itself and
-     * is not supported here (null).
+     * Verifies [signature] over an already computed [hash] made with [digestOid]. SM2 and Ed25519 need the message
+     * itself and are not supported here (null).
      */
     fun verifyDigest(spki: ByteArray, algorithm: ByteArray, digestOid: String, hash: ByteArray, signature: ByteArray): Boolean? {
         val alg = Der.parse(algorithm).children()
         val oid = alg[0].oid()
         val sch = scheme(oid) ?: return null
-        if (sch == Scheme.SM2) return null
+        if (sch == Scheme.SM2 || sch == Scheme.ED25519) return null
         val key = runCatching { key(spki) }.getOrElse { return false }
-        if (key is Key.Other) return null
+        if (key is Key.Other || key is Key.Ed25519) return null
         if (key is Key.Ec && key.sm2 && digestOid == Digests.SM3) return null
         if (sch == Scheme.PSS) {
             if (key !is Key.Rsa) return false
             val params = runCatching { PssParams.of(alg.getOrNull(1)) }.getOrElse { return false }
             if (params.hash != digestOid) return false
-            return pssVerify(key, hash, signature, params)
+            return pssVerify(key, null, hash, signature, params)
         }
         impliedDigest(oid)?.let { if (it != digestOid) return false }
-        return verifyHash(key, sch, digestOid, hash, signature)
+        return verifyHash(key, sch, digestOid, null, hash, signature)
     }
 
-    private fun verifyHash(key: Key, scheme: Scheme, digestOid: String, hash: ByteArray, signature: ByteArray): Boolean = when (scheme) {
-        Scheme.RSA -> key is Key.Rsa && pkcs1Verify(key, digestOid, hash, signature)
-        Scheme.ECDSA -> key is Key.Ec && ecdsaVerify(key, hash, signature)
+    private fun verifyHash(key: Key, scheme: Scheme, digestOid: String, message: ByteArray?, hash: ByteArray, signature: ByteArray): Boolean? = when (scheme) {
+        Scheme.RSA -> if (key is Key.Rsa) pkcs1Verify(key, digestOid, message, hash, signature) else false
+        Scheme.ECDSA -> if (key is Key.Ec) ecdsaVerify(key, hash, signature) else false
         else -> false
     }
 
-    /** s^e mod n as exactly k bytes, or null when the signature is out of range. */
-    private fun rsaPublic(key: Key.Rsa, signature: ByteArray): ByteArray? {
-        val k = (key.bits + 7) / 8
-        if (signature.size > k + 1 || signature.isEmpty()) return null
-        val s = BigNat.of(signature)
-        if (s >= key.n || !key.n.testBit(0)) return null
-        return PrimeField(key.n).pow(s, key.e).toBytes(k)
-    }
+    /** RSA PKCS#1 v1.5 verification of [hash] for a key given by its numbers (OpenPGP keys are not SPKI); null when no backend answers. */
+    internal fun verifyRsaPkcs1(key: Key.Rsa, digestOid: String, hash: ByteArray, signature: ByteArray): Boolean? =
+        pkcs1Verify(key, digestOid, null, hash, signature)
 
-    /** RSA PKCS#1 v1.5 verification of [hash] for a key given by its numbers (OpenPGP keys are not SPKI). */
-    internal fun verifyRsaPkcs1(key: Key.Rsa, digestOid: String, hash: ByteArray, signature: ByteArray): Boolean =
-        pkcs1Verify(key, digestOid, hash, signature)
-
-    /** EMSA-PKCS1-v1_5 (RFC 8017 9.2): 00 01 FF..FF 00 DigestInfo; the DigestInfo NULL parameter may be absent. */
-    private fun pkcs1Verify(key: Key.Rsa, digestOid: String, hash: ByteArray, signature: ByteArray): Boolean {
-        val em = rsaPublic(key, signature) ?: return false
-        if (em.size < 11 || em[0].toInt() != 0 || em[1].toInt() != 1) return false
-        var i = 2
-        while (i < em.size && em[i] == 0xFF.toByte()) i++
-        if (i - 2 < 8 || i >= em.size || em[i].toInt() != 0) return false
-        val info = runCatching { Der.parse(em.copyOfRange(i + 1, em.size)).children() }.getOrElse { return false }
-        if (info.size != 2) return false
-        val alg = runCatching { info[0].children() }.getOrElse { return false }
-        val oid = runCatching { alg[0].oid() }.getOrElse { return false }
-        if (oid != digestOid) return false
-        if (alg.size > 2 || (alg.size == 2 && !alg[1].isUniversal(Der.NULL))) return false
-        return info[1].isUniversal(Der.OCTET_STRING) && info[1].content.contentEquals(hash)
+    /** EMSA-PKCS1-v1_5 (RFC 8017 9.2); the DigestInfo NULL parameter may be absent. */
+    private fun pkcs1Verify(key: Key.Rsa, digestOid: String, message: ByteArray?, hash: ByteArray, signature: ByteArray): Boolean? {
+        if (!Digests.supported(digestOid)) return null
+        return CryptoChain.rsaPkcs1Verify(key.modulus, key.exponent, Digests.name(digestOid), message, hash, signature)
     }
 
     /** RSASSA-PSS parameters (RFC 4055 3.1) with their defaults: SHA-1, MGF1 with SHA-1, salt 20, trailer 1. */
@@ -249,61 +261,20 @@ object Signatures {
                     }
                 }
                 require(trailer == 1) { "Unknown PSS trailer" }
+                require(salt >= 0) { "Negative PSS salt length" }
                 return PssParams(hash, mgf, salt, trailer)
             }
         }
     }
 
-    private fun mgf1(hashOid: String, seed: ByteArray, length: Int): ByteArray {
-        val out = ByteSinkLite(length)
-        var counter = 0
-        while (out.size < length) {
-            val c = byteArrayOf((counter ushr 24).toByte(), (counter ushr 16).toByte(), (counter ushr 8).toByte(), counter.toByte())
-            out.add(Digests.digest(hashOid, seed + c)!!)
-            counter++
-        }
-        return out.bytes()
-    }
-
-    private class ByteSinkLite(private val length: Int) {
-        private val buf = ByteArray(length)
-        var size = 0
-            private set
-        fun add(b: ByteArray) {
-            val n = minOf(b.size, length - size)
-            b.copyInto(buf, size, 0, n)
-            size += n
-        }
-        fun bytes() = buf
-    }
-
     /** EMSA-PSS-VERIFY (RFC 8017 9.1.2). */
-    private fun pssVerify(key: Key.Rsa, mHash: ByteArray, signature: ByteArray, params: PssParams): Boolean {
-        val hLen = Digests.size(params.hash) ?: return false
-        if (mHash.size != hLen || Digests.size(params.mgfHash) == null) return false
-        val m = rsaPublic(key, signature) ?: return false
-        val emBits = key.bits - 1
-        val emLen = (emBits + 7) / 8
-        // m has k bytes; when emBits is a multiple of 8 the leading byte must be zero and EM is the rest.
-        if (m.size > emLen) { for (i in 0 until m.size - emLen) if (m[i].toInt() != 0) return false }
-        val em = m.copyOfRange(m.size - emLen, m.size)
-        val sLen = params.saltLength
-        if (emLen < hLen + sLen + 2) return false
-        if (em[emLen - 1] != 0xBC.toByte()) return false
-        val maskedDb = em.copyOfRange(0, emLen - hLen - 1)
-        val h = em.copyOfRange(emLen - hLen - 1, emLen - 1)
-        val zeroBits = 8 * emLen - emBits
-        if (zeroBits > 0 && (maskedDb[0].toInt() and 0xFF) ushr (8 - zeroBits) != 0) return false
-        val dbMask = mgf1(params.mgfHash, h, maskedDb.size)
-        val db = ByteArray(maskedDb.size) { (maskedDb[it].toInt() xor dbMask[it].toInt()).toByte() }
-        if (zeroBits > 0) db[0] = (db[0].toInt() and (0xFF ushr zeroBits)).toByte()
-        val psLen = emLen - hLen - sLen - 2
-        for (i in 0 until psLen) if (db[i].toInt() != 0) return false
-        if (db[psLen].toInt() != 1) return false
-        val salt = db.copyOfRange(db.size - sLen, db.size)
-        val mPrime = ByteArray(8) + mHash + salt
-        val h2 = Digests.digest(params.hash, mPrime) ?: return false
-        return h2.contentEquals(h)
+    private fun pssVerify(key: Key.Rsa, message: ByteArray?, mHash: ByteArray, signature: ByteArray, params: PssParams): Boolean? {
+        if (!Digests.supported(params.hash) || !Digests.supported(params.mgfHash)) return null
+        if (Digests.size(params.hash) != mHash.size) return false
+        return CryptoChain.rsaPssVerify(
+            key.modulus, key.exponent, Digests.name(params.hash), Digests.name(params.mgfHash), params.saltLength,
+            message, mHash, signature,
+        )
     }
 
     /** The raw r || s of an ECDSA or SM2 signature: DER Ecdsa-Sig-Value, or already raw (some PDF signers). */
@@ -325,30 +296,19 @@ object Signatures {
         return if (signature.size == 2 * size) signature else null
     }
 
-    private fun ecdsaVerify(key: Key.Ec, hash: ByteArray, signature: ByteArray): Boolean {
-        val raw = rawSignature(key.curve.size, signature) ?: return false
-        return key.curve.verify(key.point, hash, raw)
+    private fun ecdsaVerify(key: Key.Ec, hash: ByteArray, signature: ByteArray): Boolean? {
+        val raw = rawSignature(key.size, signature) ?: return false
+        if (raw.all { it.toInt() == 0 }) return false
+        return CryptoChain.ecdsaVerify(key.curveOid, key.point, hash, raw)
     }
 
     /** The default SM2 user identity, "1234567812345678" (GB/T 35276). */
     val SM2_DEFAULT_ID = "1234567812345678".encodeToByteArray()
 
-    /** SM2 verification (GB/T 32918.2 7.1): e = SM3(Z || M), R = (e + x1) mod n with (x1, y1) = s G + (r + s) P. */
-    fun sm2Verify(key: Key.Ec, message: ByteArray, signature: ByteArray, id: ByteArray = SM2_DEFAULT_ID): Boolean {
-        val c = key.curve
-        val raw = rawSignature(c.size, signature) ?: return false
-        val r = BigNat.of(raw.copyOfRange(0, c.size))
-        val s = BigNat.of(raw.copyOfRange(c.size, raw.size))
-        if (r.isZero || s.isZero || r >= c.n || s >= c.n) return false
-        val entl = id.size * 8
-        val z = Hashes.sm3(
-            byteArrayOf((entl ushr 8).toByte(), entl.toByte()) + id + c.a.toBytes(c.size) + c.b.toBytes(c.size) +
-                c.g.x.toBytes(c.size) + c.g.y.toBytes(c.size) + key.point.x.toBytes(c.size) + key.point.y.toBytes(c.size),
-        )
-        val e = BigNat.of(Hashes.sm3(z + message)) % c.n
-        val t = c.order.add(r, s)
-        if (t.isZero) return false
-        val pt = c.sumOfTwoMultiplies(c.g, s, key.point, t) ?: return false
-        return c.order.add(e, pt.x % c.n) == r
+    /** SM2 verification (GB/T 32918.2 7.1) of [message]; null when no backend offers SM2. */
+    fun sm2Verify(key: Key.Ec, message: ByteArray, signature: ByteArray, id: ByteArray = SM2_DEFAULT_ID): Boolean? {
+        if (!key.sm2) return false
+        val raw = rawSignature(key.size, signature) ?: return false
+        return CryptoChain.sm2Verify(key.point, id, message, raw)
     }
 }

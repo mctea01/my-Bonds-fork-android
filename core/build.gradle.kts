@@ -120,8 +120,14 @@ kotlin {
             api(libs.kotlinx.io)
             api(libs.ktor.client.core)
             implementation(libs.ktor.network)
+            implementation(libs.cryptography.core)
+            implementation(libs.kotlincrypto.sha3)
+        }
+        iosMain.dependencies {
+            implementation(libs.cryptography.provider.apple)
         }
         jvmCommonMain.dependencies {
+            implementation(libs.cryptography.provider.jdk)
             implementation(libs.bcprov)
             implementation(libs.bcpkix)
             implementation(libs.zxing.core)

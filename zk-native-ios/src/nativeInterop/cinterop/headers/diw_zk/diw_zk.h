@@ -258,6 +258,24 @@ RustBuffer uniffi_diw_zk_fn_func_create_age_prepare_input(RustBuffer documentsPa
 );
 void uniffi_diw_zk_fn_func_create_age_show_input(RustBuffer documentsPath, RustBuffer nonce, RustBuffer deviceSignature, RustBuffer claimName, int8_t claimFormat, int64_t cutoff, UniffiRustCallStatus *_Nonnull out_status
 );
+RustBuffer uniffi_diw_zk_fn_func_crypto_block_cipher(RustBuffer cipher, RustBuffer mode, int8_t encrypt, RustBuffer key, RustBuffer iv, RustBuffer data, UniffiRustCallStatus *_Nonnull out_status
+);
+RustBuffer uniffi_diw_zk_fn_func_crypto_digest(RustBuffer algorithm, RustBuffer data, UniffiRustCallStatus *_Nonnull out_status
+);
+RustBuffer uniffi_diw_zk_fn_func_crypto_ec_uncompress(RustBuffer curve, RustBuffer point, UniffiRustCallStatus *_Nonnull out_status
+);
+int8_t uniffi_diw_zk_fn_func_crypto_ecdsa_verify(RustBuffer curve, RustBuffer point, RustBuffer hash, RustBuffer signature, UniffiRustCallStatus *_Nonnull out_status
+);
+int8_t uniffi_diw_zk_fn_func_crypto_ed25519_verify(RustBuffer publicKey, RustBuffer message, RustBuffer signature, UniffiRustCallStatus *_Nonnull out_status
+);
+int8_t uniffi_diw_zk_fn_func_crypto_rsa_pkcs1_verify(RustBuffer modulus, RustBuffer exponent, RustBuffer digest, RustBuffer hash, RustBuffer signature, UniffiRustCallStatus *_Nonnull out_status
+);
+int8_t uniffi_diw_zk_fn_func_crypto_rsa_pss_verify(RustBuffer modulus, RustBuffer exponent, RustBuffer digest, RustBuffer mgfDigest, int32_t saltLength, RustBuffer hash, RustBuffer signature, UniffiRustCallStatus *_Nonnull out_status
+);
+RustBuffer uniffi_diw_zk_fn_func_crypto_secp256k1_recover(RustBuffer hash, RustBuffer signature, UniffiRustCallStatus *_Nonnull out_status
+);
+int8_t uniffi_diw_zk_fn_func_crypto_sm2_verify(RustBuffer point, RustBuffer id, RustBuffer message, RustBuffer signature, UniffiRustCallStatus *_Nonnull out_status
+);
 RustBuffer uniffi_diw_zk_fn_func_generate_shared_blinds(RustBuffer documentsPath, void * cancel, UniffiRustCallStatus *_Nonnull out_status
 );
 RustBuffer uniffi_diw_zk_fn_func_jpeg2000_decode(RustBuffer data, UniffiRustCallStatus *_Nonnull out_status
@@ -492,6 +510,33 @@ int16_t uniffi_diw_zk_checksum_func_create_age_prepare_input(void
     
 );
 int16_t uniffi_diw_zk_checksum_func_create_age_show_input(void
+    
+);
+int16_t uniffi_diw_zk_checksum_func_crypto_block_cipher(void
+    
+);
+int16_t uniffi_diw_zk_checksum_func_crypto_digest(void
+    
+);
+int16_t uniffi_diw_zk_checksum_func_crypto_ec_uncompress(void
+    
+);
+int16_t uniffi_diw_zk_checksum_func_crypto_ecdsa_verify(void
+    
+);
+int16_t uniffi_diw_zk_checksum_func_crypto_ed25519_verify(void
+    
+);
+int16_t uniffi_diw_zk_checksum_func_crypto_rsa_pkcs1_verify(void
+    
+);
+int16_t uniffi_diw_zk_checksum_func_crypto_rsa_pss_verify(void
+    
+);
+int16_t uniffi_diw_zk_checksum_func_crypto_secp256k1_recover(void
+    
+);
+int16_t uniffi_diw_zk_checksum_func_crypto_sm2_verify(void
     
 );
 int16_t uniffi_diw_zk_checksum_func_generate_shared_blinds(void

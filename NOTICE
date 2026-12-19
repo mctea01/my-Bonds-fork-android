@@ -32,6 +32,11 @@ libraries and third-party/components.json (see third-party/README.md).
   components-resources, navigation, lifecycle, savedstate) and the AndroidX
   libraries it builds on - Apache License 2.0
 - Bouncy Castle (bcprov, bcpkix, bcutil) - MIT-style Bouncy Castle License
+- cryptography-kotlin (dev.whyoleg.cryptography: core, JDK provider on the
+  JVM and Android, Apple provider on iOS; the crypto chain's library step)
+  - Apache License 2.0
+- KotlinCrypto hash (org.kotlincrypto.hash:sha3, SHA-3 and Keccak) and the
+  KotlinCrypto core, bitops and sponges modules it uses - Apache License 2.0
 - ZXing core (com.google.zxing:core, QR Code reading from images) - Apache
   License 2.0
 - JNA (net.java.dev.jna:jna) - Apache License 2.0 or LGPL 2.1 or later
@@ -157,6 +162,12 @@ Bindings and common crates
 - libloading - ISC License
 - hayro-jpeg2000 (JPEG 2000 decoding of chip portraits) with fearless_simd -
   Apache License 2.0 or MIT
+- RustCrypto rsa, p384, p521, bp256, bp384, sm2, sm3, md-5, ecdsa,
+  primeorder, primefield, crypto-bigint, crypto-primes, signature,
+  aes, des, cbc, ecb, cipher (the crypto chain's native step,
+  diw-zk-ffi/src/crypto.rs) - MIT or Apache License 2.0
+- ed25519-dalek and curve25519-dalek (Ed25519 verification) - BSD 3-Clause
+  License
 
 Age proof (OpenAC)
 

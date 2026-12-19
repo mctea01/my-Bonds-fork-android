@@ -1,7 +1,8 @@
 package diw.wallet.core.document.pgp
 
 import diw.wallet.core.crypto.BigNat
-import diw.wallet.core.crypto.Curve25519
+import diw.wallet.core.crypto.CryptoChain
+import diw.wallet.core.crypto.CurveOids
 import diw.wallet.core.crypto.PrimeField
 import diw.wallet.core.crypto.WeierstrassCurve
 import diw.wallet.core.document.DocCrypto
@@ -491,8 +492,7 @@ internal object PgpAlgorithms {
             1, 3 -> {
                 if (key.algorithm !in setOf(1, 3)) return false
                 val (s, _) = PgpBytes.mpi(m, 0)
-                val n = BigNat.of(key.mpis[0])
-                val rsa = Signatures.Key.Rsa(n, BigNat.of(key.mpis[1]), n.bitLength())
+                val rsa = Signatures.Key.Rsa(key.mpis[0], key.mpis[1])
                 Signatures.verifyRsaPkcs1(rsa, hashOid(sig.hashAlgorithm) ?: return null, hash, s)
             }
             17 -> {
@@ -503,12 +503,12 @@ internal object PgpAlgorithms {
             }
             19 -> {
                 if (key.algorithm != 19) return false
-                val curve = WeierstrassCurve.byOid(PgpBytes.oidText(key.curveOid ?: return false)) ?: return null
-                val q = curve.decode(key.point ?: return false) ?: return false
+                val curve = PgpBytes.oidText(key.curveOid ?: return false)
+                val size = CurveOids.size(curve) ?: return null
                 val (r, next) = PgpBytes.mpi(m, 0)
                 val (s, _) = PgpBytes.mpi(m, next)
-                val raw = (PgpBytes.leftPad(r, curve.size) ?: return false) + (PgpBytes.leftPad(s, curve.size) ?: return false)
-                curve.verify(q, hash, raw)
+                val raw = (PgpBytes.leftPad(r, size) ?: return false) + (PgpBytes.leftPad(s, size) ?: return false)
+                CryptoChain.ecdsaVerify(curve, key.point ?: return false, hash, raw)
             }
             22 -> {
                 if (key.algorithm != 22) return false
@@ -518,12 +518,12 @@ internal object PgpAlgorithms {
                 val (r, next) = PgpBytes.mpi(m, 0)
                 val (s, _) = PgpBytes.mpi(m, next)
                 val raw = (PgpBytes.leftPad(r, 32) ?: return false) + (PgpBytes.leftPad(s, 32) ?: return false)
-                Curve25519.verify(pt.copyOfRange(1, 33), hash, raw)
+                CryptoChain.ed25519Verify(pt.copyOfRange(1, 33), hash, raw)
             }
             27 -> {
                 if (key.algorithm != 27) return false
                 if (m.size < 64) return false
-                Curve25519.verify(key.point ?: return false, hash, m.copyOfRange(0, 64))
+                CryptoChain.ed25519Verify(key.point ?: return false, hash, m.copyOfRange(0, 64))
             }
             else -> null
         }

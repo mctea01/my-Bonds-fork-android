@@ -65,6 +65,8 @@ object ZkNative {
             }.toSet()
             val status = ZkNativeStatus(backends, info.crateVersion)
             loaded = status
+            // The library's crypto exports go first in the crypto chain from now on.
+            diw.wallet.core.crypto.CryptoChain.native = NativeCrypto
             ZkResult.Ok(status)
         } catch (e: LinkageError) {
             loadFailure = loadFailure ?: (e.message ?: e.javaClass.simpleName)
