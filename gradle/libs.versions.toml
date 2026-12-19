@@ -1,5 +1,5 @@
 [versions]
-multipaz = "0.102.0"
+multipaz = "0.103.0"
 ktor = "3.6.2"
 coroutines = "1.11.0"
 serialization = "1.13.0"
