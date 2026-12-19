@@ -533,6 +533,12 @@ class DerivedCredentialTest {
         ), "VALID", "T2", 0))
         assertEquals("A123456789", bonds.claims.first { it.name == IdentityBundle.NATIONAL_ID_NUMBER }.value)
         assertEquals("1995-06-20", bonds.birthDate)
+        // A Chinese name given as given_name and family_name is written family name first.
+        val chinese = assertNotNull(IdentityBundle.fromCredential("cred:tw", "數位憑證", "dd", listOf(
+            IdentityBundle.CredentialClaim(listOf("given_name"), "小明"), IdentityBundle.CredentialClaim(listOf("family_name"), "王"),
+            IdentityBundle.CredentialClaim(listOf("birth_date"), "1995-06-20"),
+        ), "VALID", "T2", 0))
+        assertEquals("王小明", chinese.claims.first { it.name == IdentityBundle.NAME }.value)
         // A revoked or expired credential counts at T4.
         val revoked = assertNotNull(IdentityBundle.fromCredential("cred:old", "PID", "cc", listOf(
             IdentityBundle.CredentialClaim(listOf("given_name"), "Erika"), IdentityBundle.CredentialClaim(listOf("family_name"), "Mustermann"),

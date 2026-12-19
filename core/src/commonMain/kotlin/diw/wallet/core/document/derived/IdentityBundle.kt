@@ -534,8 +534,14 @@ object IdentityBundle {
         if (national.isNotEmpty()) add(if (cjk(national)) NAME else FULL_NAME, national)
         val plain = credentialNames.firstNotNullOfOrNull { v(it) }
         plain?.let { add(if (cjk(it)) NAME else FULL_NAME, if (cjk(it)) it.replace(" ", "") else it) }
-        val latin = listOfNotNull(v("givenname", "givennames", "firstname"), v("familyname", "surname", "lastname")).joinToString(" ")
-        if (latin.isNotBlank()) add(if (cjk(latin)) NAME else FULL_NAME, if (cjk(latin)) latin.replace(" ", "") else latin)
+        val given = v("givenname", "givennames", "firstname")
+        val family = v("familyname", "surname", "lastname")
+        // A Chinese name is written family name first and without a space (林 + 哲全), a Latin one given name first.
+        val parts = listOfNotNull(given, family)
+        if (parts.isNotEmpty()) {
+            if (parts.any { cjk(it) }) add(NAME, listOfNotNull(family, given).joinToString("").replace(" ", ""))
+            else add(FULL_NAME, parts.joinToString(" "))
+        }
         v("englishname", "namelatin", "nameromanized")?.let { add(ENGLISH_NAME, it) }
         val birth = credentialBirth.firstNotNullOfOrNull { k -> byKey[k]?.value?.let { birthDateOf(it) } }
         add(BIRTH_DATE, birth)
