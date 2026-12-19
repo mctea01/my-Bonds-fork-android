@@ -33,7 +33,7 @@ Privacy
 - The history records field names only, never their values
 
 Languages and platforms
-- The interface is available in English, Traditional Chinese and Simplified Chinese
+- Interface in English, Traditional and Simplified Chinese, Japanese and Korean
 - Desktop versions for Windows and Linux are available on GitHub
 
 Important
