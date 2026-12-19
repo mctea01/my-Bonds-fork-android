@@ -1,6 +1,8 @@
 package diw.wallet.core.document.pgp
 
+import diw.wallet.core.document.sign.SigningException
 import diw.wallet.core.i18n.ct
+import kotlin.time.Clock
 import kotlinx.serialization.Serializable
 
 /** One key of an OpenPGP certificate: the primary key or a subkey. Times are epoch seconds. */
@@ -117,32 +119,57 @@ class OpenPgpTrustedKey(
 class OpenPgpPlaintext(val fileName: String?, val data: ByteArray, val detachedSignature: ByteArray?)
 
 /**
- * OpenPGP operations that need the full packet grammar (RFC 4880, RFC 9580): reading certificates, encrypting to
- * them, decrypting with a session key a card recovered, verifying a signature against a key packet. Backed by
- * Bouncy Castle on the JVM and Android. Signatures and session keys made with an OpenPGP card are built by
- * [OpenPgpPackets] instead, so the card never sits behind a synchronous library callback.
+ * OpenPGP operations that need the full packet grammar (RFC 9580, with v3 keys and the LibrePGP AEAD packet for
+ * reading): reading certificates, merging them, encrypting to them, decrypting with a session key a card recovered,
+ * verifying a signature against a key packet. Pure Kotlin on every platform ([PgpReader], [PgpCert], [PgpMessages]).
+ * Signatures and session keys made with an OpenPGP card are built by [OpenPgpPackets], so the card never sits behind
+ * a synchronous library callback.
  */
-expect object OpenPgp {
+object OpenPgp {
+    /** Literal data larger than this is refused, so a compressed message cannot exhaust memory. */
+    const val MAX_LITERAL = PgpMessages.MAX_LITERAL
+
     /**
      * The certificates in [data] (armored or binary, one or more), each with its binary public part. Subkeys without
      * a valid binding are listed as usable for nothing, except the keys in [cardKeys] (read from the holder's card).
      */
-    fun certificates(data: ByteArray, cardKeys: Set<String> = emptySet()): List<Pair<OpenPgpKeyInfo, ByteArray>>
+    fun certificates(data: ByteArray, cardKeys: Set<String> = emptySet()): List<Pair<OpenPgpKeyInfo, ByteArray>> =
+        OpenPgpArmor.blocks(data).flatMap { block ->
+            PgpCert.read(PgpReader.packets(block, lenient = true)).map { it.describe(cardKeys) to it.encode() }
+        }
 
     /**
      * [old] and [update] (binary certificates of the same primary key) joined: every user ID, subkey and signature of
      * both, so a newer copy that leaves out a revocation cannot remove it.
      */
-    fun merge(old: ByteArray, update: ByteArray): ByteArray
+    fun merge(old: ByteArray, update: ByteArray): ByteArray = try {
+        val a = PgpCert.read(PgpReader.packets(old)).firstOrNull() ?: throw IllegalArgumentException("no certificate")
+        val b = PgpCert.read(PgpReader.packets(update)).firstOrNull() ?: throw IllegalArgumentException("no certificate")
+        PgpCert.merge(a, b).encode()
+    } catch (e: Exception) {
+        throw SigningException(ct("core_pgpj_merge_failed") + (e.message ?: e::class.simpleName), e)
+    }
 
     /** The key packet bodies (primary key and subkeys) of the binary certificate [certificate], for matching card keys. */
-    fun keyBodies(certificate: ByteArray): List<ByteArray>
+    fun keyBodies(certificate: ByteArray): List<ByteArray> = runCatching {
+        OpenPgpArmor.blocks(certificate).flatMap { block ->
+            PgpCert.read(PgpReader.packets(block, lenient = true)).filter { !it.hadSecret }.flatMap { c -> c.keys.map { it.body } }
+        }
+    }.getOrDefault(emptyList())
 
     /** The literal data of an unencrypted OpenPGP message (plain or signed), or null when it has none. */
-    fun literal(message: ByteArray): OpenPgpPlaintext?
+    fun literal(message: ByteArray): OpenPgpPlaintext? = runCatching {
+        PgpMessages.plaintext(PgpMessages.read(PgpReader.packets(OpenPgpArmor.dearmor(message), lenient = true)))
+    }.getOrNull()?.takeIf { it.fileName != null || it.data.isNotEmpty() }
 
-    /** Whether [signature] (a binary or armored v4 signature packet) verifies over [data] with the key packet body [keyBody]. */
-    fun verifyDetached(keyBody: ByteArray, data: ByteArray, signature: ByteArray): Boolean
+    /** Whether [signature] (a binary or armored signature packet) verifies over [data] with the key packet body [keyBody]. */
+    fun verifyDetached(keyBody: ByteArray, data: ByteArray, signature: ByteArray): Boolean = runCatching {
+        val key = PgpKey.parse(keyBody)
+        val packet = PgpReader.packets(OpenPgpArmor.dearmor(signature), lenient = true).first { it.tag == 2 }
+        val sig = PgpSig.parse(packet.body)
+        val hash = sig.digest(if (sig.type == 0x01) PgpAlgorithms.canonicalText(data) else data) ?: return@runCatching false
+        PgpAlgorithms.verify(key, sig, hash) == true
+    }.getOrDefault(false)
 
     /**
      * Encrypts [data] to [recipients] (binary certificates, or a key packet the wallet built from a card) with AES-256
@@ -150,11 +177,70 @@ expect object OpenPgp {
      * chosen: a valid, unrevoked, unexpired key whose flags allow encryption; a subkey without a binding only when it
      * is in [cardKeys].
      */
-    fun encrypt(data: ByteArray, fileName: String, recipients: List<ByteArray>, armor: Boolean, cardKeys: Set<String> = emptySet()): ByteArray
+    fun encrypt(data: ByteArray, fileName: String, recipients: List<ByteArray>, armor: Boolean, cardKeys: Set<String> = emptySet()): ByteArray {
+        if (recipients.isEmpty()) throw SigningException(ct("core_pgpj_choose_recipient"))
+        val now = Clock.System.now().epochSeconds
+        val keys = recipients.map { bytes ->
+            val cert = PgpCert.read(PgpReader.packets(OpenPgpArmor.dearmor(bytes), lenient = true)).firstOrNull()
+                ?: throw SigningException(ct("core_pgpj_merge_failed") + "no certificate")
+            cert.encryptionKey(cardKeys, now)
+                ?: throw SigningException(ct("core_quote_open") + (cert.userIds.firstOrNull() ?: hex(cert.primary.fingerprint)) + ct("core_pgpj_no_enc_key"))
+        }
+        val message = PgpMessages.encrypt(data, fileName, keys, now)
+        return if (armor) OpenPgpPackets.armor("MESSAGE", message).encodeToByteArray() else message
+    }
 
     /**
      * Decrypts [message] with a session key ([algorithm], [key]) a card recovered. The integrity check (MDC or AEAD)
      * must pass; a message without integrity protection is refused.
      */
-    fun decrypt(message: ByteArray, algorithm: Int, key: ByteArray): OpenPgpPlaintext
+    fun decrypt(message: ByteArray, algorithm: Int, key: ByteArray): OpenPgpPlaintext = try {
+        PgpMessages.decrypt(message, algorithm, key)
+    } catch (e: SigningException) {
+        throw e
+    } catch (e: Exception) {
+        throw SigningException(ct("core_pgpj_session_failed") + (e.message ?: e::class.simpleName), e)
+    }
+
+    fun hashName(id: Int): String = when (id) {
+        1 -> "MD5"
+        2 -> "SHA-1"
+        3 -> "RIPEMD-160"
+        8 -> "SHA-256"
+        9 -> "SHA-384"
+        10 -> "SHA-512"
+        11 -> "SHA-224"
+        12 -> "SHA3-256"
+        14 -> "SHA3-512"
+        else -> ct("core_pgpj_hash", id)
+    }
+
+    fun publicKeyAlgorithmName(id: Int): String = when (id) {
+        1, 2, 3 -> "RSA"
+        16, 20 -> "ElGamal"
+        17 -> "DSA"
+        18 -> "ECDH"
+        19 -> "ECDSA"
+        22 -> "EdDSA"
+        25 -> "X25519"
+        26 -> "X448"
+        27 -> "Ed25519"
+        28 -> "Ed448"
+        else -> ct("core_pgpj_algorithm", id)
+    }
+
+    fun symmetricName(id: Int): String = when (id) {
+        1 -> "IDEA"
+        2 -> "3DES"
+        3 -> "CAST5"
+        4 -> "Blowfish"
+        7 -> "AES-128"
+        8 -> "AES-192"
+        9 -> "AES-256"
+        10 -> "Twofish"
+        11, 12, 13 -> "Camellia"
+        else -> ct("core_pgpj_algorithm", id)
+    }
+
+    fun hex(b: ByteArray): String = PgpBytes.hex(b)
 }

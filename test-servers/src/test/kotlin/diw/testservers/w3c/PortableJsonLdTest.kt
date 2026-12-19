@@ -1,0 +1,135 @@
+package diw.testservers.w3c
+
+import com.apicatalog.jsonld.JsonLdError
+import com.apicatalog.jsonld.JsonLdErrorCode
+import com.apicatalog.jsonld.JsonLdOptions
+import com.apicatalog.jsonld.api.CompactionApi
+import com.apicatalog.jsonld.api.ExpansionApi
+import com.apicatalog.jsonld.api.ToRdfApi
+import com.apicatalog.jsonld.document.JsonDocument
+import com.apicatalog.jsonld.loader.DocumentLoader
+import diw.wallet.core.w3c.ld.BlankNode
+import diw.wallet.core.w3c.ld.Iri
+import diw.wallet.core.w3c.ld.JsonLd
+import diw.wallet.core.w3c.ld.LdContextLoader
+import diw.wallet.core.w3c.ld.Literal
+import diw.wallet.core.w3c.ld.Quad
+import diw.wallet.core.w3c.ld.RDF_LANG_STRING
+import diw.wallet.core.w3c.ld.Rdfc10
+import diw.wallet.core.w3c.ld.XSD_STRING
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import java.io.File
+import java.io.StringReader
+import java.net.URI
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.test.fail
+
+/**
+ * The common JSON-LD processor against Titanium JSON-LD (the JVM library the wallet used before), with the same
+ * bundled contexts and the same safe mode (undefined terms fail): expansion, compaction with the document's own
+ * context and RDFC-1.0 canonical N-Quads must agree, and a document one refuses the other must refuse too.
+ * JsonLdSuiteTest runs the W3C test suite when it is available.
+ */
+class PortableJsonLdTest {
+    private val jsonLd = JsonLd(LdContextLoader.Offline)
+
+    private fun documents(): Map<String, JsonObject> {
+        val out = LinkedHashMap<String, JsonObject>()
+        val root = File("src/test/resources")
+        root.walkTopDown().filter { it.isFile && it.extension in setOf("json", "jsonld") }.sortedBy { it.path }.forEach { f ->
+            val doc = runCatching { Json.parseToJsonElement(f.readText()) }.getOrNull() as? JsonObject ?: return@forEach
+            if ("@context" in doc) out[f.relativeTo(root).path] = doc
+        }
+        INLINE.forEachIndexed { i, text -> out["inline-$i"] = Json.parseToJsonElement(text) as JsonObject }
+        return out
+    }
+
+    @Test
+    fun agreesWithTitanium() = runBlocking {
+        val docs = documents()
+        assertTrue(docs.size >= 20, "only ${docs.size} JSON-LD documents found")
+        var agreedFailures = 0
+        for ((name, doc) in docs) {
+            val ours = runCatching { jsonLd.expand(doc) }
+            val theirs = runCatching { Titanium.expand(doc) }
+            if (ours.isFailure || theirs.isFailure) {
+                if (ours.isFailure != theirs.isFailure) {
+                    fail("$name: ours ${ours.exceptionOrNull()?.message ?: "ok"}, Titanium ${theirs.exceptionOrNull()?.message ?: "ok"}")
+                }
+                agreedFailures++
+                continue
+            }
+            assertTrue(JsonLdCompare.same(theirs.getOrThrow(), ours.getOrThrow()), "$name: expansion differs\n${theirs.getOrThrow()}\n${ours.getOrThrow()}")
+            assertEquals(canonical(Titanium.toRdf(doc)), canonical(jsonLd.toRdf(doc)), "$name: canonical N-Quads differ")
+            val context = doc.getValue("@context")
+            assertTrue(
+                JsonLdCompare.same(Titanium.compact(doc, context), jsonLd.compact(doc, context)),
+                "$name: compaction differs",
+            )
+        }
+        println("JSON-LD: ${docs.size} documents, $agreedFailures refused by both")
+    }
+
+    private fun canonical(quads: List<Quad>): String = Rdfc10.canonicalize(quads).text()
+
+    /** Titanium with an explicit loader over the bundled contexts (no HTTP or file loader). */
+    private object Titanium {
+        private fun options(): JsonLdOptions {
+            val loader = DocumentLoader { url, _ ->
+                val text = LdContextLoader.Offline.cached(url.toString()) ?: throw JsonLdError(JsonLdErrorCode.LOADING_DOCUMENT_FAILED, "not bundled")
+                JsonDocument.of(StringReader(text)).also { it.documentUrl = URI.create(url.toString()) }
+            }
+            return JsonLdOptions(loader).apply {
+                isOrdered = false
+                isProduceGeneralizedRdf = false
+                undefinedTermsPolicy = JsonLdOptions.ProcessingPolicy.Fail
+            }
+        }
+
+        private fun parse(e: JsonElement) = JsonDocument.of(StringReader(e.toString()))
+
+        fun expand(doc: JsonElement): JsonArray = Json.parseToJsonElement(ExpansionApi(parse(doc)).options(options()).get().toString()) as JsonArray
+
+        fun compact(doc: JsonElement, context: JsonElement): JsonObject {
+            val ctx = parse(buildJsonObject { put("@context", context) })
+            return Json.parseToJsonElement(CompactionApi(parse(doc), ctx).options(options()).get().toString()) as JsonObject
+        }
+
+        fun toRdf(doc: JsonElement): List<Quad> = ToRdfApi(parse(doc)).options(options()).get().toList().map { q ->
+            fun res(r: com.apicatalog.rdf.RdfResource) = if (r.isBlankNode) BlankNode(r.value.removePrefix("_:")) else Iri(r.value)
+            val o = q.`object`
+            val obj = when {
+                o.isLiteral -> o.asLiteral().let { l ->
+                    val lang = l.language.orElse(null)
+                    Literal(l.value, if (lang != null) RDF_LANG_STRING else l.datatype ?: XSD_STRING, lang)
+                }
+                o.isBlankNode -> BlankNode(o.value.removePrefix("_:"))
+                else -> Iri(o.value)
+            }
+            Quad(res(q.subject), Iri(q.predicate.value), obj, q.graphName.orElse(null)?.let(::res))
+        }
+    }
+
+    companion object {
+        /** Shapes the fixtures lack: language maps, lists, nested graphs, @json, reverse properties, numbers. */
+        private val INLINE = listOf(
+            """{"@context":["https://www.w3.org/ns/credentials/v2",{"@vocab":"https://example.org/v#"}],"type":["VerifiableCredential"],
+               "issuer":"did:example:1","credentialSubject":{"id":"did:example:2","name":{"@value":"王小明","@language":"zh-TW"},
+               "scores":{"@list":[1,2.5,1e21,-0.0]},"data":{"@value":{"b":[1,{"a":true}],"a":null},"@type":"@json"},
+               "knows":{"@reverse":{"https://example.org/v#child":{"@id":"did:example:3"}}}}}""",
+            """{"@context":{"@vocab":"https://example.org/v#","label":{"@container":"@language"},"tags":{"@container":"@set"},
+               "g":{"@id":"https://example.org/v#g","@container":"@graph"},"when":{"@type":"http://www.w3.org/2001/XMLSchema#dateTime"}},
+               "@id":"https://example.org/a","label":{"en":"Card","zh-Hant":["卡片","憑證"]},"tags":["x"],"when":"2026-12-18T00:00:00Z",
+               "g":{"@id":"https://example.org/b","value":42}}""",
+            """{"@context":["https://www.w3.org/ns/credentials/v2"],"type":["VerifiableCredential"],"issuer":"did:example:1",
+               "credentialSubject":{"undefinedTerm":"refused in safe mode"}}""",
+        )
+    }
+}

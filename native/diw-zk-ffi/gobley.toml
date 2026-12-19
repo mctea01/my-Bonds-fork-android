@@ -1,0 +1,7 @@
+# Gobley (gobley-uniffi-bindgen 0.3.7, UniFFI 0.29.4) settings for the Kotlin/Native bindings of the iOS app:
+# native/generate-bindings.sh writes them to zk-native-ios. The JVM and Android bindings come from uniffi.toml.
+package_name = "diw.wallet.zknative.bindings"
+cdylib_name = "diw_zk"
+kotlin_multiplatform = true
+kotlin_targets = ["native"]
+kotlin_target_version = "2.4.21"

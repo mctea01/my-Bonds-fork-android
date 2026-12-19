@@ -33,6 +33,9 @@ dependencies {
     testImplementation("org.apache.pdfbox:pdfbox:3.0.8")
     // Decodes the compressed manifests (brob) the wallet's Brotli encoder writes.
     testImplementation(libs.brotli.dec)
+    // Cross-checks the common JSON-LD processor (PortableJsonLdTest); the wallet itself no longer uses it.
+    testImplementation(libs.titanium.jsonld.get().toString()) { exclude(group = "com.squareup.okhttp3") }
+    testImplementation(libs.jakarta.json)
 }
 
 configurations.all {

@@ -714,7 +714,7 @@ object BuiltInCscas {
     fun validAt(at: Instant): List<Csca> = all.filter { at in it.certificate.validityNotBefore..it.certificate.validityNotAfter }
 
     /** The countries the set covers, with how many CSCAs each. */
-    val countries: Map<String, Int> by lazy { all.groupingBy { it.country }.eachCount().toSortedMap() }
+    val countries: Map<String, Int> by lazy { all.groupingBy { it.country }.eachCount().entries.sortedBy { it.key }.associate { it.key to it.value } }
 }
 """
 

@@ -1,16 +1,18 @@
 # 專案現況
 
-最後更新：2026-12-19（core 的查驗結果附上驗過的 zkPDF 與 zkPassport 零知識證明，供服務端網頁查驗端在瀏覽器以 WebAssembly 再驗一次，附錄 C 文件配對改為優先滿足必要的 credential_sets）。變更細節看 git 紀錄與各列備註。
+最後更新：2026-12-19（年齡證明升級為 zkID 6.0.0，保留可選的 Bonds 相容版本）。變更細節看 git 紀錄與各列備註。
 
 這一頁是專案狀態的唯一來源：各階段、各功能目前做到哪裡、還缺什麼、哪些等實機驗證。其他文件不再各自寫「目前狀態」，需要時連到這裡。
+
+同日 PR #234（iOS 與以純 Kotlin 取代 JVM 元件）：以純 Kotlin 取代 JVM 元件第一步：CMS 簽章、RFC 3161 時戳、OCSP／CRL 驗證與 PDF、.p7s／.p7m、時戳檔檢查改為 commonMain 的共用程式（`core/.../pki`、`PkiCore`、`CmsCore`、`SignedFileInspection`），Android、電腦版與 iOS 走同一份；TIFF、JBIG2 與 PNG 輸出也搬到共用程式；JSON-LD 1.1 處理器也改為共用的純 Kotlin（通過 W3C 測試集，取代 Titanium），iOS 可檢查 RDFC 的 Data Integrity；Brotli 解碼改為共用程式（C2PA 的 brob 與 `br` 內容編碼，取代 org.brotli:dec）；XML 解析、正規化、XMLDSig／XAdES 與公文簽核點改為共用程式（自寫 XML 解析器，取代 JDK DOM、Android 的 Xerces 與 iOS 的 NSXMLParser），iOS 可檢查 XML 簽章並簽 XAdES B-B／B-T 與簽核點；簽署端（CMS 與 CAdES 屬性、PAdES、ASiC-E、XAdES 的 B-B 到 B-LTA、OCSP／CRL 收集、錢包自發憑證）改為共用程式，iOS 也能簽這些格式並檢查 ASiC 容器，EU DSS 交叉驗證全部通過；同日修正 iOS 的影像辨識與 PDF 預覽旋轉，iOS 的 http 時戳、OCSP、CRL 與 AIA 下載改走 socket 避開 ATS，連結系統 SQLite，ZIP 中文檔名比照 JVM 選字，選檔先限讀 64 MB 再判斷超限、保持螢幕開啟改在主執行緒；OpenPGP 改為共用的純 Kotlin（封包、v3／v4／v6 金鑰與簽章、SEIPD v1／v2 與 LibrePGP AEAD 解密、加密、BZip2，取代 bcpg），iOS 可查驗 OpenPGP 檔並加解密，與 Bouncy Castle、GnuPG 交叉驗證；iOS 的原生程式庫改以 Gobley 產生 Kotlin/Native 綁定（`zk-native-ios` 模組與 `native/ios-staticlib.sh`，先接上 bbs-2023 的 BBS，macOS CI 已建置並連結，未經 iDroid 執行）；2026-12-19 起密碼學元件改用有人維護的專案（使用者決定，順序為原生 Rust crate、維護中的 Kotlin 套件、JVM）：雜湊、AES／3DES、RSA、ECDSA、SM2、Ed25519 與 secp256k1 還原改走 `CryptoChain`（RustCrypto、cryptography-kotlin 0.6.0 與 KotlinCrypto、Bouncy Castle），自寫的 SHA-3／SM3／Keccak 與 secp256k1 已刪除，CMS 也能驗 Ed25519，JVM 上 RSA 驗章不再用純 Kotlin 大數運算；OpenPGP、Brotli、bzip2、XML 依序替換，見 `docs/design/p6-ios.md` 第 6 節第 8 項；電子護照證明在沒有原生程式庫時改回報 native_unavailable 而非連結錯誤；前一日：iOS 版（P6）第一階段，見 `docs/design/p6-ios.md`；彙整身分憑證，任何文件都可當基礎與來源、每欄標示來源。
 
 **維護規則：** 會改變狀態的提交或 PR（完成或新增功能、留下未完成項目、平台支援改變、決定改變）要在同一個 PR 內更新本頁與「最後更新」的日期；規則見 [AGENTS.md](../AGENTS.md#文件分支pr-與-ci)。本頁只寫結論，細節放在連結的文件。
 
 ## 1. 一眼看完
 
 - 版本線 `0.5`（[version.properties](../version.properties)，對應 P5），main 每次更新由 CI 發佈 nightly；穩定版由手動的 `Stable release` workflow 發佈為 `v<版本>` 標籤，見 [release.md](release.md#穩定版發佈)；已發佈 `v0.5.13`、`v0.5.25`。
-- P1 到 P4 與其後的延伸功能都已合併進 main；P5（驗證者透明與主動驗證）已完成並合併（PR #152），P6（iOS）尚未開始。
-- 平台：Android（API 29 以上）與 Windows、Linux 桌面版為正式發佈；macOS 只提供 jar。
+- P1 到 P4 與其後的延伸功能都已合併進 main；P5（驗證者透明與主動驗證）已完成並合併（PR #152）；P6（iOS）第一階段進行中。
+- 平台：Android（API 29 以上）與 Windows、Linux 桌面版為正式發佈；macOS 只提供 jar；iOS（16 以上）為開發中，CI 產生 ad-hoc 簽章的 .ipa（iDroid 與側載用），尚未上架。
 - 正式服務端在另一個 repo [diw-wallet-server](https://github.com/mctea01/diw-wallet-server)，狀態見該 repo 的 `docs/STATUS.md`。
 - 多數功能以自動測試與測試伺服器驗收，實機驗證只做了一部分，見第 5 節。
 
@@ -24,7 +26,7 @@
 | P3 | 文件、簽章、時戳、衍生憑證、電子公文、取件入口 | 完成（PR #8、#9、#11） | [p3-acceptance.md](acceptance/p3-acceptance.md)、[p1-p3-followup-2026-10-16.md](acceptance/p1-p3-followup-2026-10-16.md) |
 | P4 | 零知識證明：zkPDF、zkTLS、年齡證明、mdoc ZK | 完成（PR #12，2026-11-06） | [p4-zkp.md](design/p4-zkp.md)、[p4-work-packages.md](design/p4-work-packages.md) |
 | P5 | 驗證者透明與主動驗證（查驗方身分、代表關係、線上與近距離查驗） | 完成（PR #152）；實機驗收見第 5 節 | [p5-verifier.md](design/p5-verifier.md) |
-| P6 | iOS | 未開始 | 同上 |
+| P6 | iOS | 第一階段進行中：core 與 App 的 Kotlin 程式可編譯為 iOS，標準核心（OpenID4VCI、OpenID4VP、SD-JWT VC、mdoc、W3C JWT VC、狀態清單、信任評定）與文件保存可用；PDF、CMS（.p7s／.p7m）與時戳檔的簽章檢查、XML 簽章（XMLDSig、XAdES、公文簽核點）及 JSON-LD（RDFC 的 Data Integrity）、Brotli 解碼、OpenPGP（查驗、公開金鑰、加密與以卡解密）以共用的純 Kotlin 程式支援，PAdES、CAdES、ASiC-E、XAdES 由 B-B 到 B-LTA 與公文簽核點可簽、可收集 OCSP／CRL，ASiC 容器可檢查（與 Android、電腦版同一份）；bbs-2023 的 BBS 改由 iOS 靜態程式庫（Gobley 綁定）提供，macOS CI 已建置並連結，未經 iDroid 執行；OFD、C2PA 的簽章檢查、OFD 簽署、PKCS#12、零知識證明、NFC、藍牙與區網、相機掃描尚未支援；iOS workflow 已在 macOS 建置（第一次因缺系統 SQLite 連結失敗，已補），未經 iDroid 或實機驗證 | [p6-ios.md](design/p6-ios.md) |
 
 P4 之後合併的工作：
 
@@ -117,7 +119,7 @@ P4 之後合併的工作：
 | Linux x86_64 | AppImage、jar | 全部（glibc 2.38、libstdc++ 13、x86-64-v2 以上）；較舊的系統或 CPU 自動改用相容版：年齡證明、zkTLS、OPRF、BBS，沒有 zkPDF 與 zkPassport |
 | macOS arm64（14 以上） | 只有 jar | 全部 |
 | Linux ARM64 | 沒有安裝檔與 CI | 原生函式庫可交叉建置；Linux 的 Barretenberg 改用 clang 編譯（GCC 版對 P-256 簽章電路算出不同的驗證金鑰）後，ARM64 交叉建置尚未重新驗證 |
-| iOS | 未開始（P6） | |
+| iOS arm64（16 以上） | ad-hoc 簽章的 .ipa（CI Artifact，iDroid 與側載用）、模擬器 .app | 沒有證明後端（第一階段，見 [p6-ios.md](design/p6-ios.md#4-尚未支援第一階段)） |
 
 ### 3.6 介面
 
@@ -132,7 +134,7 @@ P4 之後合併的工作：
 
 | 項目 | 說明 | 等待 |
 |---|---|---|
-| P6 iOS | | 排程 |
+| P6 iOS 第一階段 | 標準核心與文件保存已能在 iOS 編譯；尚未支援的功能與移植方向見 [p6-ios.md](design/p6-ios.md#4-尚未支援第一階段)；iOS workflow（`.github/workflows/ios.yml`）已在分支上，第一次在 macOS 連結失敗（缺系統 SQLite）已補 | macOS 建置通過後以 iDroid 安裝測試 |
 | Windows 程式碼簽章 | `tools/windows-sign.ps1` 在本機以 YubiKey（或 `-SignCommand` 的 jsign 等命令）簽署 MSI、其中的程式與 jar 內的零知識原生程式庫（改寫 `.sha256`），或實驗原生版，並傳回 Release；2026-11-21 使用者在 Windows 實跑：exe、dll 簽章成功，以 WiX 7 重建 MSI 時的 WIX0091 已由 PR #165 修正；2026-11-27 簽署改為列舉資料夾與子資料夾內所有 .exe、.dll（原生版的 `bin\jawt.dll`），簽完確認沒有遺漏，否則失敗 | 使用者重跑確認 MSI 能產生、安裝與零知識功能正常，見 [release.md](release.md#windows-程式碼簽章) |
 | Release 附上原生桌面版 | `release` 工作打包 `desktop-native` 的 Windows 與 Linux 執行檔附到 nightly 與穩定版，下載指引列在「實驗版」，README 與使用教程補上解壓與執行步驟；改過的 `github-actions-ci.yml` 已由使用者貼上（PR #168） | 合併後確認下一次 nightly 有這兩個檔案 |
 | TWDIW 新版夥伴卡與數發部驗證 | 應用簽章格式已照 1.0.14 實作（appHash 為 `tw.gov.moda.diw`，簽章金鑰是本錢包自己的應用配對）；數發部系統更新後未公開實作細節，模擬部分內容仍不被系統接受，數發部提供的憑證及驗證目前不支持，App 與文件已加註請使用官方 App；官方 App 已到 1.0.15（2026-11，更新說明為調整無障礙功能、新增點對點驗證），尚未對照 | 數發部公開實作細節、合法的應用金鑰或官方契約；對照 1.0.15 的點對點驗證 |
@@ -158,6 +160,7 @@ P4 之後合併的工作：
 | DC API | 多重簽章請求、系統選擇器多張證件、收卡 |
 | 發證與出示 | 公開發證端（EUDI）以錢包證明或公開用戶端領卡、mdoc transaction_data、付款交易、VICAL 與 RICAL、外部查驗方加密的 request object（`request_uri_method=post`） |
 | TWDIW | 新版夥伴卡領卡、平台改版後的出示重測 |
+| iOS | 以 iDroid 安裝 .ipa、開啟錢包、領卡與出示、鑰匙圈與 Secure Enclave 是否可用、檔案匯入與分享 |
 | 簽章 | 自然人憑證卡與 CSC 的 B-LTA、延長保存、PDF 可見簽章（以 Acrobat 檢查）、PIV、OpenPGP 卡（YubiKey NFC 與 USB） |
 | 文件 | 交換檔真實樣本、C2PA 相機與編修軟體樣本、錢包簽出的 C2PA 檔（含 GIF、TIFF、SVG、音訊、JPEG XL、BMFF、PDF、ZIP 等容器與 C2PA 2.5 新增的文字、只附加文字、MIDI、Ogg、Parquet、ONNX、SafeTensors、BlockFact、WARC、直播串流，與更新 manifest、壓縮 manifest、多部分資產雜湊、錢包發行的身分彙整）在 c2pa-rs、contentcredentials.org 與 Adobe Content Authenticity 的檢查結果、自然人憑證卡與 PIV 的 RSA-PSS 簽章（卡片原始 RSA）、分享到常用 App 的檔名 |
 | 查驗方（P5） | 兩機線上查驗（服務端轉送與區網直連）、近距離 QR + 藍牙查驗與聲明、X.509 與 OpenPGP 卡證據、Bonds 藍牙加密與對原版 Bonds 的未加密傳輸 |

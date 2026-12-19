@@ -35,7 +35,6 @@ import io.ktor.http.Url
 import diw.wallet.core.zkpassport.ZkPassportChannel
 import diw.wallet.core.zkpassport.ZkPassportDiwNearby
 import diw.wallet.core.zkpassport.ZkPassportNearbyLink
-import diw.wallet.core.zkpassport.ZkPassportResponder
 import diw.wallet.core.zktls.ZkTlsTransport
 import diw.wallet.core.profile.bonds.postFirstFrom
 import kotlinx.coroutines.CancellationException
@@ -421,11 +420,11 @@ class ZkPassportFlow(private val model: WalletModel, private val ui: MutableStat
                     val reached = runCatching { lan.exchange(u, null, null, null, PROBE_TIMEOUT) }.isSuccess
                     if (reached) {
                         url = u
-                        return ZkPassportResponder.NEARBY_LAN
+                        return ZkPassportDiwNearby.WAY_LAN
                     }
                 }
             }
-            return if (ble()) ZkPassportResponder.NEARBY_BLE else null
+            return if (ble()) ZkPassportDiwNearby.WAY_BLE else null
         }
 
         private suspend fun ble(): Boolean = nearby.ble != null &&

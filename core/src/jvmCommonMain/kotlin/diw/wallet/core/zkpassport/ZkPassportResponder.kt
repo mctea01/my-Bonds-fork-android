@@ -420,8 +420,8 @@ class ZkPassportResponder(
         private val METHOD = Regex("^[A-Za-z_]{1,24}$")
         /** Messages after which a nearby answer is complete and goes out. */
         private val LAST = setOf("done", "reject", "error")
-        const val NEARBY_LAN = "lan"
-        const val NEARBY_BLE = "ble"
+        const val NEARBY_LAN = ZkPassportDiwNearby.WAY_LAN
+        const val NEARBY_BLE = ZkPassportDiwNearby.WAY_BLE
         private const val OOC_NONE = "ooc:none"
         private const val MAX_RECORDED = 8
         private const val CONNECT_MS = 15_000L

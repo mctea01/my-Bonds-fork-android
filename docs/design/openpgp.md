@@ -49,13 +49,13 @@ Android 的 YubiKey 與其他安全金鑰：
 | `core/commonMain/.../document/card/OpenPgpCard.kt` | `OpenPgpCard`、`OpenPgpCardInfo`、`OpenPgpCardKey`、`OpenPgpAlgorithm` | APDU：SELECT、GET DATA（6E、65、5F50、7A、F9）、讀公開金鑰（GENERATE ASYMMETRIC KEY PAIR P1=81）、SELECT DATA＋GET DATA 7F21、VERIFY（含 KDF-DO）、PSO:CDS、PSO:DECIPHER |
 | `core/commonMain/.../document/pgp/OpenPgpPackets.kt` | `OpenPgpPackets` | 純 Kotlin：由卡片公開金鑰重建 v4 公開金鑰封包並比對卡上指紋（C5）、MPI、v4 簽章封包、ASCII armor 與 CRC-24 |
 | `core/commonMain/.../document/pgp/OpenPgpCardSigner.kt` | `OpenPgpTapSigner` | `DocumentSigner`（X.509 格式）與 `signDetached`（OpenPGP 分離式簽章）；每次簽章前 VERIFY PW1，簽完以公開金鑰檢查簽章值 |
-| `core/commonMain/.../document/pgp/OpenPgp.kt` | `expect object OpenPgp`、`OpenPgpTrust`、`OpenPgpTrustedKey`、`OpenPgpReport` | App 需要的 OpenPGP 運算：解析公開金鑰、取出金鑰封包、加密、以會話金鑰解密、取出簽章訊息的內容；信任等級與報告模型 |
-| `core/jvmCommonMain/.../document/pgp/` | `OpenPgp` actual、`OpenPgpInspection` | 以 Bouncy Castle `bcpg` 實作；`DocumentInspector` 新增 `DocumentFormat.OPENPGP` 與 `SignatureFormat.OPENPGP` |
+| `core/commonMain/.../document/pgp/OpenPgp.kt` | `OpenPgp`、`OpenPgpTrust`、`OpenPgpTrustedKey`、`OpenPgpReport` | App 需要的 OpenPGP 運算：解析公開金鑰、取出金鑰封包、合併、加密、以會話金鑰解密、取出簽章訊息的內容；信任等級與報告模型 |
+| `core/commonMain/.../document/pgp/` | `PgpReader`、`PgpKey`、`PgpSig`、`PgpAlgorithms`、`PgpCert`、`PgpMessages`、`OpenPgpInspection` | 純 Kotlin（所有平台）：封包、金鑰與簽章（v3、v4、v6）、憑證的綁定、撤銷與到期、armor、解壓、加解密與查驗；`DocumentInspector` 的 `DocumentFormat.OPENPGP` 與 `SignatureFormat.OPENPGP`。2026-12-18 起取代 Bouncy Castle `bcpg`，細節見 [p6-ios.md](p6-ios.md) 第 6 節 |
 | `app/commonMain/.../OpenPgpModel.kt` | `OpenPgpModel` | 公開金鑰清單與信任（儲存表 `DiwOpenPgpKeys`）、卡片自簽憑證（`DiwOpenPgpCardCerts`）、讀卡、WKD 與 keys.openpgp.org 查詢 |
 | `app/commonMain/.../FilesModel.kt` | `SignerChoice.OpenPgp`、`SignForm.OPENPGP_DETACHED` | 以卡簽署（.asc 與 X.509 格式）、以卡解密、取出簽章訊息內容、加密給收件人 |
 | `app/commonMain/.../ui/OpenPgpScreens.kt` | 簽署者選擇、卡片資訊、公開金鑰清單、文件頁 OpenPGP 區塊、加密對話框 | |
 
-新增依賴 `org.bouncycastle:bcpg-jdk18on`（與 bcprov、bcpkix 同版，Renovate 同一組更新）。卡片 APDU 與簽章封包是 commonMain 純 Kotlin，不需要 bcpg；查驗、加密與解密用 bcpg 以涵蓋 v3／v4／v6、壓縮、各種演算法。
+不依賴 bcpg（2026-12-18 起；之前查驗、加密與解密用 bcpg）：卡片 APDU、簽章封包、查驗、加密與解密都是 commonMain 純 Kotlin，涵蓋 v3／v4／v6、ZIP／ZLIB／BZip2 壓縮、SEIPD v1／v2 與 LibrePGP AEAD；bcpg 只留在測試做比對。
 
 ## 5. 讀卡流程（不需 PIN）
 
@@ -155,8 +155,8 @@ OpenPGP 沒有 X.509 信任根。錢包不計算完整的 Web of Trust，而是�
 
 ## 10. 加密與解密
 
-- 加密：選擇清單內一或多把有加密能力、未撤銷、不是「不信任」的金鑰（預設勾選自己的卡），以 AES-256、SEIPD v1（MDC）加密，literal data 帶原檔名，輸出 `原檔名.asc`（armor）或 `原檔名.gpg`，存為新檔。收件人有未核對的金鑰時以紅字提醒。
-- 解密：讀卡比對收件人（PKESK v3 金鑰 ID 或 v6 指紋），不是寄給這張卡時在送出 PIN 前停止。RSA（1）：PSO:DECIPHER 送 `00`＋密文，卡片回傳去填充的會話資料（演算法、金鑰、檢查碼）。ECDH（18，NIST、brainpool 與 Curve25519）：送 `A6 { 7F49 { 86 臨時公開金鑰 } }` 取共享秘密，依 RFC 6637 以 KDF 與 AES Key Wrap 解出會話金鑰。v6 的 X25519（25）金鑰目前沒有 OpenPGP 卡支援，不實作。會話金鑰交給 bcpg 解密並檢查完整性（MDC 或 AEAD）；沒有完整性保護的舊式 SED 一律拒絕，MDC 不符就不保存。解出的檔案以 literal data 的檔名（清理後）存為新檔並檢查，內含的簽章另存為 `.asc` 分離式簽章與內容配對。
+- 加密：選擇清單內一或多把有加密能力、未撤銷、不是「不信任」的金鑰（預設勾選自己的卡），以 AES-256、SEIPD v1（MDC）加密（收件人有 v6 金鑰時改用 SEIPD v2 OCB 與 v6 PKESK），literal data 帶原檔名，輸出 `原檔名.asc`（armor）或 `原檔名.gpg`，存為新檔。收件人有未核對的金鑰時以紅字提醒。
+- 解密：讀卡比對收件人（PKESK v3 金鑰 ID 或 v6 指紋），不是寄給這張卡時在送出 PIN 前停止。RSA（1）：PSO:DECIPHER 送 `00`＋密文，卡片回傳去填充的會話資料（演算法、金鑰、檢查碼）。ECDH（18，NIST、brainpool 與 Curve25519）：送 `A6 { 7F49 { 86 臨時公開金鑰 } }` 取共享秘密，依 RFC 6637 以 KDF 與 AES Key Wrap 解出會話金鑰。v6 的 X25519（25）金鑰目前沒有 OpenPGP 卡支援，不實作。會話金鑰交給 `PgpMessages` 解密並檢查完整性（SEIPD v1 的 MDC，SEIPD v2 與 LibrePGP AEAD 封包的 EAX、OCB、GCM 標籤）；沒有完整性保護的舊式 SED 一律拒絕，MDC 不符就不保存。解出的檔案以 literal data 的檔名（清理後）存為新檔並檢查，內含的簽章另存為 `.asc` 分離式簽章與內容配對。
 - 簽章訊息（gpg --sign）與未簽章的 literal data：文件頁「取出內容另存」，簽章同樣另存為 `.asc`。
 
 ## 11. 介面
@@ -169,5 +169,6 @@ OpenPGP 沒有 X.509 信任根。錢包不計算完整的 Web of Trust，而是�
 
 - `test-servers` 的模擬 OpenPGP 卡（`CardChannel` 實作，以軟體金鑰回應 APDU，含 RSA-2048、P-256、Ed25519、Curve25519、KDF-DO、61XX 分段）：讀卡、指紋比對、PIN 錯誤次數、簽章、解密。
 - 產生的 `.asc` 以 bcpg 與系統 `gpg --verify` 驗證（CI 有 gpg 時執行，沒有時略過該斷言）。
+- `PortableOpenPgpTest`：共用實作與 Bouncy Castle、GnuPG 交叉比對金鑰、簽章、加密與解密（見 p6-ios.md 第 6 節）。
 - `gpg` 產生的分離式、明文、內含簽章與加密訊息由 `DocumentInspector` 檢查與以模擬卡解密。
 - 實機驗收（使用者）：YubiKey 5 NFC 以手機 NFC 與 USB、桌面 PC/SC 各簽一次 `.asc` 並以 GnuPG 驗證；以 GnuPG 加密給卡片後在錢包解密；有持卡人憑證與沒有時各簽一份 PAdES。

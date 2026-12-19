@@ -1349,7 +1349,11 @@ class WalletModel(val platform: PlatformServices) {
     fun twdiwAppIdentity(): TwdiwAppIdentity = TwdiwAppIdentity(
         appId = TwdiwAppIdentity.DEFAULT.appId,
         appVersion = AppBuild.version ?: TwdiwAppIdentity.DEFAULT.appVersion,
-        appPlatform = if (platform.platformName.startsWith("Android")) "Android" else "Desktop",
+        appPlatform = when {
+            platform.platformName.startsWith("Android") -> "Android"
+            platform.platformName.startsWith("iOS") || platform.platformName.startsWith("iPadOS") -> "iOS"
+            else -> "Desktop"
+        },
     )
 
     private var cachedProvider: Pair<String, WalletProvider>? = null

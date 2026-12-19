@@ -189,6 +189,9 @@ data class ZkPassportDiwNearby(val lan: List<String> = emptyList(), val ble: Str
 
     companion object {
         const val LAN_PARAM = "diw_lan"
+        /** How a nearby answer went out: the local network or the BLE link. */
+        const val WAY_LAN = "lan"
+        const val WAY_BLE = "ble"
         const val BLE_PARAM = "diw_ble"
         /** The most addresses a link names: as many as a Bonds local network request. */
         const val MAX_LAN = diw.wallet.core.profile.bonds.MAX_LAN_URLS

@@ -1,7 +1,7 @@
 package diw.wallet.app
 
 import diw.wallet.core.trust.TrustListKind
-import diw.wallet.core.trust.TrustListLoader
+import diw.wallet.core.trust.TrustListDownloads
 import diw.wallet.core.trust.TrustListSnapshot
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -73,10 +73,9 @@ class TrustListsModel(private val model: WalletModel) {
             update(kind) { it.copy(running = true, error = null) }
             try {
                 val previous = model.trust.trustLists.snapshot(kind)
-                val loader = TrustListLoader(client, parallelism = 2)
                 val snapshot = when (kind) {
-                    TrustListKind.AATL -> loader.aatl(previous)
-                    TrustListKind.EUTL -> loader.eutl(previous)
+                    TrustListKind.AATL -> TrustListDownloads.aatl(client, previous)
+                    TrustListKind.EUTL -> TrustListDownloads.eutl(client, previous)
                 }
                 lock.withLock { Blobs.put(model.storage.getTable(table), kind.id, snapshot.encode()) }
                 model.trust.trustLists.install(snapshot)

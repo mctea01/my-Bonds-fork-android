@@ -36,11 +36,11 @@ object Rdfc10 {
 
         fun run(): Result {
             for (q in dataset) for (b in q.blankNodes().distinct()) quadsOf.getOrPut(b) { mutableListOf() }.add(q)
-            val hashToNodes = sortedMapOf<String, MutableList<String>>()
+            val hashToNodes = HashMap<String, MutableList<String>>()
             for (b in quadsOf.keys) hashToNodes.getOrPut(hashFirstDegree(b)) { mutableListOf() }.add(b)
-            val remaining = sortedMapOf<String, MutableList<String>>()
-            for ((h, nodes) in hashToNodes) if (nodes.size == 1) canonical.issue(nodes[0]) else remaining[h] = nodes
-            for ((_, nodes) in remaining) {
+            val remaining = HashMap<String, MutableList<String>>()
+            for ((h, nodes) in hashToNodes.sortedByKey()) if (nodes.size == 1) canonical.issue(nodes[0]) else remaining[h] = nodes
+            for ((_, nodes) in remaining.sortedByKey()) {
                 val paths = mutableListOf<Pair<String, Issuer>>()
                 for (n in nodes) {
                     if (canonical.has(n)) continue
@@ -72,7 +72,7 @@ object Rdfc10 {
         fun hashNDegree(identifier: String, start: Issuer): Pair<String, Issuer> {
             if (++work > maxWork) throw ProtocolException("invalid_rdf", "RDF canonicalization exceeded its work limit")
             var issuer = start
-            val hashToRelated = sortedMapOf<String, MutableList<String>>()
+            val hashToRelated = HashMap<String, MutableList<String>>()
             for (q in quadsOf.getValue(identifier)) {
                 for ((term, pos) in listOf(q.subject to 's', q.obj to 'o', q.graph to 'g')) {
                     if (term is BlankNode && term.id != identifier) {
@@ -81,7 +81,7 @@ object Rdfc10 {
                 }
             }
             val data = StringBuilder()
-            for ((hash, related) in hashToRelated) {
+            for ((hash, related) in hashToRelated.sortedByKey()) {
                 data.append(hash)
                 var chosenPath = ""
                 var chosenIssuer: Issuer? = null
@@ -167,3 +167,6 @@ object Rdfc10 {
         (it.toInt() and 0xff).toString(16).padStart(2, '0')
     }
 }
+
+/** The entries in ascending key order (the hex hashes compare the same in every code point order). */
+private fun <V> Map<String, V>.sortedByKey(): List<Pair<String, V>> = entries.sortedBy { it.key }.map { it.key to it.value }
