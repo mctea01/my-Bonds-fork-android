@@ -112,7 +112,7 @@ fun IdentityBundleScreen(model: WalletModel) {
                         tier != null -> Text(stringResource(Res.string.bundle_tier_only, tier), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         else -> Text(stringResource(Res.string.bundle_unendorsed), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    if (c.source.claims.isNotEmpty()) Text(c.source.claims.joinToString("、") { DerivedCredentials.labelOf(it) }, style = MaterialTheme.typography.bodySmall)
+                    if (c.source.claims.isNotEmpty()) Text(c.source.claims.joinToString(stringResource(Res.string.sep_list)) { DerivedCredentials.labelOf(it) }, style = MaterialTheme.typography.bodySmall)
                     if (c.status == IdentityBundle.LinkStatus.NEEDS_CONFIRMATION) {
                         TextButton(onClick = { confirmed = confirmed + c.source.id }) { Text(stringResource(Res.string.bundle_confirm)) }
                     }
@@ -138,7 +138,7 @@ fun IdentityBundleScreen(model: WalletModel) {
                         if (t.alsoFrom.isNotEmpty()) {
                             val noTier = stringResource(Res.string.bundle_no_tier)
                             val items = t.alsoFrom.map { o -> stringResource(Res.string.bundle_also_item, o.title, o.trustTier ?: noTier) }
-                            Text(stringResource(Res.string.bundle_field_also, t.alsoFrom.size, items.joinToString("、")),
+                            Text(stringResource(Res.string.bundle_field_also, t.alsoFrom.size, items.joinToString(stringResource(Res.string.sep_list))),
                                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }

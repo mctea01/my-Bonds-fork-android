@@ -238,19 +238,19 @@ object TravelDocumentPhotoId {
      * was read by this holder.
      */
     suspend fun verify(disclosed: Map<String, Map<String, DataItem>>, trust: DocumentTrustSource?, now: Instant = Clock.System.now()): List<EvidenceResult> {
-        val title = "電子護照被動驗證（Photo ID）"
+        val title = ct("core_photo_id_pa_title")
         val groups = disclosed[DATAGROUPS_NAMESPACE].orEmpty()
         fun bytes(name: String): ByteArray? = runCatching { groups[name]?.asBstr }.getOrNull()
         val dg1 = bytes("dg1")
         val sod = bytes("sod")
         val dg2 = bytes("dg2")
         if (dg1 == null || sod == null) {
-            return listOf(EvidenceResult(EVIDENCE, title, Check.NOT_CHECKED, "未附 DG1 與 SOD，資料只有出示者錢包的簽章，查驗方無法向發證國核對"))
+            return listOf(EvidenceResult(EVIDENCE, title, Check.NOT_CHECKED, ct("core_photo_id_no_files")))
         }
-        if (trust == null) return listOf(EvidenceResult(EVIDENCE, title, Check.NOT_CHECKED, "此處無法重做被動驗證"))
+        if (trust == null) return listOf(EvidenceResult(EVIDENCE, title, Check.NOT_CHECKED, ct("core_photo_id_pa_not_here")))
         val result = TravelDocumentFields.passiveAuthentication(title, dg1, sod, dg2, trust, now).copy(type = EVIDENCE)
         if (result.check == Check.FAIL) return listOf(result)
-        val mrz = Lds.dg1(dg1) ?: return listOf(EvidenceResult(EVIDENCE, title, Check.FAIL, "DG1 無法解讀"))
+        val mrz = Lds.dg1(dg1) ?: return listOf(EvidenceResult(EVIDENCE, title, Check.FAIL, ct("core_mrtd_dg1_unreadable")))
         val expected = person(mrz, dg2?.let { Lds.dg2(it).firstOrNull()?.data }, now)
         val shown = disclosed[NAMESPACE].orEmpty()
         val differing = shown.filter { (name, value) ->
@@ -262,12 +262,12 @@ object TravelDocumentPhotoId {
         }.keys.map { labels[it] ?: it }
         val unchecked = shown.keys.filter { it !in expected && !it.startsWith("age_over_") && it != "age_birth_year" }.map { labels[it] ?: it }
         val fields = when {
-            differing.isNotEmpty() -> EvidenceResult(EVIDENCE, "Photo ID 欄位", Check.FAIL, "出示的欄位與晶片檔案不符：" + differing.joinToString("、"))
-            unchecked.isNotEmpty() -> EvidenceResult(EVIDENCE, "Photo ID 欄位", Check.WARN, "出示的欄位與晶片檔案相符，但下列欄位晶片檔案沒有，無法核對：" + unchecked.joinToString("、"))
-            else -> EvidenceResult(EVIDENCE, "Photo ID 欄位", Check.PASS, "出示的欄位與晶片檔案相符")
+            differing.isNotEmpty() -> EvidenceResult(EVIDENCE, ct("core_photo_id_fields_title"), Check.FAIL, ct("core_photo_id_fields_differ") + differing.joinToString(ct("core_sep_list")))
+            unchecked.isNotEmpty() -> EvidenceResult(EVIDENCE, ct("core_photo_id_fields_title"), Check.WARN, ct("core_photo_id_fields_unchecked") + unchecked.joinToString(ct("core_sep_list")))
+            else -> EvidenceResult(EVIDENCE, ct("core_photo_id_fields_title"), Check.PASS, ct("core_photo_id_fields_match"))
         }
-        val binding = EvidenceResult(EVIDENCE, "Photo ID 持有者綁定", Check.NOT_CHECKED,
-            "被動驗證證明資料出自發證國，但裝置金鑰由出示者的錢包綁定（自簽），不證明晶片由這位持有者讀取")
+        val binding = EvidenceResult(EVIDENCE, ct("core_photo_id_binding_title"), Check.NOT_CHECKED,
+            ct("core_photo_id_binding"))
         // The state's signature covers the shown values only when they all sit in the person namespace and each one
         // equals, in type and value, what the chip files give (an age_over_ answer included, true or false).
         val covered = fields.check == Check.PASS && disclosed.keys.all { it == NAMESPACE || it == DATAGROUPS_NAMESPACE } &&
@@ -276,9 +276,9 @@ object TravelDocumentPhotoId {
     }
 
     /** Names of the data elements, for the cards that list the credential's claims. */
-    val labels: Map<String, String> = mapOf(
-        "family_name" to "姓", "given_name" to "名", "birth_date" to "出生日期", "age_birth_year" to "出生年",
-        "portrait" to "相片", "expiry_date" to "效期截止日", "issuing_country" to "發證國", "nationality" to "國籍",
-        "sex" to "性別", "document_number" to "證件號碼", "dg1" to "DG1 原文", "dg2" to "DG2 原文（相片）", "sod" to "安全物件 SOD 原文",
-    ) + AGE_THRESHOLDS.associate { "age_over_${it.toString().padStart(2, '0')}" to "已滿 $it 歲" }
+    val labels: Map<String, String> get() = mapOf(
+        "family_name" to ct("core_mrtd_surname"), "given_name" to ct("core_photo_id_given_name"), "birth_date" to ct("core_mrtd_birth_date"), "age_birth_year" to ct("core_photo_id_birth_year"),
+        "portrait" to ct("core_mrtd_photo"), "expiry_date" to ct("core_mrtd_expiry"), "issuing_country" to ct("core_mrtd_issuing_state"), "nationality" to ct("core_mrtd_nationality"),
+        "sex" to ct("core_mrtd_sex"), "document_number" to ct("core_mrtd_document_number"), "dg1" to ct("core_mrtd_dg1"), "dg2" to ct("core_photo_id_dg2"), "sod" to ct("core_mrtd_sod"),
+    ) + AGE_THRESHOLDS.associate { "age_over_${it.toString().padStart(2, '0')}" to ct("core_photo_id_age_over", it) }
 }
