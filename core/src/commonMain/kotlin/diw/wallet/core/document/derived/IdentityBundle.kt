@@ -41,15 +41,12 @@ import kotlin.time.Instant
  * strong as its weakest source.
  */
 object IdentityBundle {
-    /** Version 2: its own credential, every claim taken from a source and labelled with that source's trust. */
-    const val VCT = "urn:diw-wallet:vct:identity-bundle:2"
-
-    /** Version 1, made as a document-derived credential of a base file; its evidence is still read. */
-    const val VCT_V1 = "urn:diw-wallet:vct:identity-bundle:1"
+    /** Its own credential, every claim taken from a source and labelled with that source's trust. */
+    const val VCT = "urn:diw-wallet:vct:identity-bundle:1"
     const val EVIDENCE = "IdentityBundleSources"
 
-    /** Whether [vct] is an identity bundle of either version. */
-    fun isBundle(vct: String?): Boolean = vct == VCT || vct == VCT_V1
+    /** Whether [vct] is an identity bundle. */
+    fun isBundle(vct: String?): Boolean = vct == VCT
 
     const val NAME = "name"
     const val FULL_NAME = "fullName"
@@ -707,9 +704,8 @@ object IdentityBundle {
         val bySource = kept.entries.groupBy({ it.value.id }, { it.key })
         val giving = merged.sources.filter { it.source.id in bySource }
         if (giving.isEmpty()) return null
-        // The base is listed when it is a document (version 1); the holder's personal information is not a source.
-        val base = listOf(primary).filter { it.kind != Kind.PERSON }
-        val through = (giving.flatMap { it.path } + base).distinctBy { it.id }.filter { p -> giving.none { it.source.id == p.id } }
+        // The holder's personal information is no source, so it is never listed.
+        val through = giving.flatMap { it.path }.filter { it.kind != Kind.PERSON }.distinctBy { it.id }.filter { p -> giving.none { it.source.id == p.id } }
         return buildJsonObject {
             put("type", EVIDENCE)
             put("checkedAt", now.toString())
@@ -740,8 +736,8 @@ object IdentityBundle {
             }
             putJsonArray("sources") {
                 fun confirmsOf(id: String) = merged.alsoFrom.filter { (name, l) -> name in kept && l.any { it.id == id } }.keys.toList()
-                giving.forEach { c -> add(sourceEntry(c.source, c.via, bySource[c.source.id].orEmpty(), c.path, base = c.source.id == primary.id, confirms = confirmsOf(c.source.id))) }
-                through.forEach { p -> add(sourceEntry(p, merged.sources.firstOrNull { it.source.id == p.id }?.via, emptyList(), emptyList(), linkOnly = true, base = p.id == primary.id)) }
+                giving.forEach { c -> add(sourceEntry(c.source, c.via, bySource[c.source.id].orEmpty(), c.path, confirms = confirmsOf(c.source.id))) }
+                through.forEach { p -> add(sourceEntry(p, merged.sources.firstOrNull { it.source.id == p.id }?.via, emptyList(), emptyList(), linkOnly = true)) }
                 // Sources that only confirm kept claims (the same value as the source that gives them).
                 (merged.sources + merged.confirming).filter { c -> giving.none { it.source.id == c.source.id } && through.none { it.id == c.source.id } }.forEach { c ->
                     val confirms = confirmsOf(c.source.id)
@@ -751,14 +747,13 @@ object IdentityBundle {
         }
     }
 
-    private fun sourceEntry(s: Source, via: String?, claims: List<String>, path: List<Source>, linkOnly: Boolean = false, base: Boolean = false, confirms: List<String> = emptyList()) = buildJsonObject {
+    private fun sourceEntry(s: Source, via: String?, claims: List<String>, path: List<Source>, linkOnly: Boolean = false, confirms: List<String> = emptyList()) = buildJsonObject {
         put("kind", s.kind.name)
         put("origin", s.origin.name)
         put("sha256", s.sha256.lowercase())
         s.verdict?.let { put("verdict", it) }
         s.trustTier?.let { put("trustTier", it) }
         s.checkedAt?.let { put("checkedAt", Instant.fromEpochSeconds(it).toString()) }
-        if (base) put("base", true)
         via?.let { put("linkedBy", it) }
         if (path.isNotEmpty()) putJsonArray("linkedThrough") { path.forEach { add(JsonPrimitive(it.sha256.lowercase())) } }
         if (linkOnly) put("linkOnly", true)
@@ -776,11 +771,8 @@ object IdentityBundle {
 
     private fun tierText(tier: String?) = tier ?: ct("core_bundle_no_tier")
 
-    /** The origin of a source written in evidence; version 1 evidence names none, so it is read from the verdict. */
-    private fun originOf(s: JsonObject): Origin = Origin.of(s.str("origin")) ?: when (s.str("verdict")) {
-        null, "UNSIGNED" -> Origin.UNSIGNED_FILE
-        else -> Origin.SIGNED_FILE
-    }
+    /** The origin of a source written in evidence; one that names none counts as an unsigned file. */
+    private fun originOf(s: JsonObject): Origin = Origin.of(s.str("origin")) ?: Origin.UNSIGNED_FILE
 
     /**
      * Verifier side of [evidence]: for each disclosed field (every field for the holder's own view) the source it came
@@ -791,12 +783,11 @@ object IdentityBundle {
         val sources = (e["sources"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
         val giving = if (own || disclosed.isEmpty()) sources else sources.filter { s -> (s.strList("claims") + s.strList("confirms")).any { it in disclosed } }
         val through = giving.flatMap { it.strList("linkedThrough") }.toSet()
-        val shown = sources.filter { it in giving || it.str("sha256") in through || it.str("base") == "true" && it.str("linkOnly") == "true" }
-        // Version 1 evidence has no field list: each source's claims are its fields.
-        val fields = (e["fields"] as? JsonArray)?.filterIsInstance<JsonObject>()?.mapNotNull { f ->
+        val shown = sources.filter { it in giving || it.str("sha256") in through }
+        val fields = (e["fields"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>().mapNotNull { f ->
             val name = f.str("name") ?: return@mapNotNull null
             Triple(name, f, sources.firstOrNull { it.str("sha256") == f.str("source") })
-        } ?: sources.flatMap { s -> s.strList("claims").map { Triple(it, s, s) } }
+        }
         val fieldResults = fields.filter { own || disclosed.isEmpty() || it.first in disclosed }.map { (name, f, s) ->
             val kind = runCatching { Kind.valueOf(f.str("kind") ?: s?.str("kind") ?: "") }.getOrNull()
             val origin = Origin.of(f.str("origin")) ?: s?.let { originOf(it) } ?: Origin.UNSIGNED_FILE
@@ -820,7 +811,6 @@ object IdentityBundle {
             val detail = (if (own) ct("core_bundle_checked_own", at, verdict) else ct("core_bundle_checked_other", at, verdict)) +
                 ct("core_bundle_origin", origin.label) +
                 (s.str("trustTier")?.let { if (credential) ct("core_bundle_issuer_tier", it) else ct("core_bundle_tier", it) } ?: "") +
-                (if (s.str("base") == "true") ct("core_bundle_base") else "") +
                 run {
                     val confirms = s.strList("confirms").filter { own || disclosed.isEmpty() || it in disclosed }.joinToString("、") { labelOf(it) }
                     when {

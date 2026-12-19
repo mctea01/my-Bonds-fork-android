@@ -5696,7 +5696,6 @@
     <string name="core_bundle_field_detail">来自%1$s（%2$s），信任等级：%3$s</string>
     <string name="core_bundle_origin">；来源类型：%1$s</string>
     <string name="core_bundle_issuer_tier">，发行者信任等级 %1$s</string>
-    <string name="core_bundle_base">；为汇整的基准文档</string>
     <string name="core_bundle_former_name">原姓名</string>
     <string name="core_bundle_also_item">%1$s（%2$s，%3$s）</string>
     <string name="core_bundle_also_from">；另有 %1$s 份来源写法相同：%2$s</string>

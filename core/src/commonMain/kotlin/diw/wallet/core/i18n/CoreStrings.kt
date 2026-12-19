@@ -77,7 +77,6 @@ object CoreStrings {
         "core_borrowed_unknown" to "以臨時憑證（借卡）簽核，補簽追認的簽章涵蓋不在錢包內的檔案，無法確認",
         "core_bundle_also_from" to "；另有 %1\$s 份來源寫法相同：%2\$s",
         "core_bundle_also_item" to "%1\$s（%2\$s，%3\$s）",
-        "core_bundle_base" to "；為彙整的基準文件",
         "core_bundle_birth_date" to "出生日期",
         "core_bundle_checked_other" to "出示者的錢包於 %1\$s 檢查此文件：%2\$s",
         "core_bundle_checked_own" to "產生憑證時（%1\$s）檢查此文件：%2\$s",
