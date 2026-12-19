@@ -4982,7 +4982,7 @@
     <string name="core_vd_registration_other">注册凭证属于其他对象（%1$s）</string>
     <string name="core_vd_unreadable">声明有部分无法读取（%1$s）</string>
     <string name="core_assurance_trusted_issuer">受信任的发行端</string>
-    <string name="core_assurance_document_derived">由机关签章文档衍生（zkPDF）</string>
+    <string name="core_assurance_document_derived">由机关签章文档衍生（zkPDF 或护照芯片）</string>
     <string name="core_assurance_holder_derived">持有人衍生</string>
     <string name="core_assurance_other_issuer">发行端未连到信任根</string>
     <string name="core_assurance_sandbox">测试环境</string>

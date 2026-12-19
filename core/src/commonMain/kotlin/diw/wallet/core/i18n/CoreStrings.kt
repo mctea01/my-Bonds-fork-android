@@ -59,7 +59,7 @@ object CoreStrings {
         "core_asset_install_failed" to "無法安裝證明資產，請重試",
         "core_asset_integrity" to "證明資產完整性檢查失敗，已刪除下載內容",
         "core_asset_interrupted" to "下載中斷，可稍後續傳",
-        "core_assurance_document_derived" to "由機關簽章文件衍生（zkPDF）",
+        "core_assurance_document_derived" to "由機關簽章文件衍生（zkPDF 或護照晶片）",
         "core_assurance_holder_derived" to "持有人衍生",
         "core_assurance_other_issuer" to "發行端未連到信任根",
         "core_assurance_sandbox" to "測試環境",
