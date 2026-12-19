@@ -545,8 +545,15 @@ object IdentityBundle {
             if (value.isNullOrBlank() || out.any { it.name == name }) return
             out += if (label != null) DerivedClaim(name, value, label) else claim(name, value)
         }
-        val national = listOfNotNull(v("familynamenationalcharacter"), v("givennamenationalcharacter")).joinToString("")
-        if (national.isNotEmpty()) add(if (cjk(national)) NAME else FULL_NAME, national)
+        // The same order rule as given_name and family_name below: a CJK name family name first without a space, any
+        // other given name first with a space between the parts (Anna Müller, not MüllerAnna).
+        val nationalFamily = v("familynamenationalcharacter")
+        val nationalGiven = v("givennamenationalcharacter")
+        val nationalParts = listOfNotNull(nationalFamily, nationalGiven)
+        if (nationalParts.isNotEmpty()) {
+            if (nationalParts.any { cjk(it) }) add(NAME, nationalParts.joinToString("").replace(" ", ""))
+            else add(FULL_NAME, listOfNotNull(nationalGiven, nationalFamily).joinToString(" "))
+        }
         val plain = credentialNames.firstNotNullOfOrNull { v(it) }
         plain?.let { add(if (cjk(it)) NAME else FULL_NAME, if (cjk(it)) it.replace(" ", "") else it) }
         val given = v("givenname", "givennames", "firstname")

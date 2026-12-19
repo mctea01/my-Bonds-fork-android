@@ -584,6 +584,20 @@ class DerivedCredentialTest {
         ), "VALID", "T2", 0)
         assertEquals(null, parentOnly, "nested claims alone identify no holder")
         assertTrue(IdentityBundle.holderPath(listOf("nationalities", "0")))
+        // National-character names: CJK joined family name first, any other given name first with a space.
+        val ns = "org.iso.18013.5.1"
+        val mdl = assertNotNull(IdentityBundle.fromCredential("cred:mdl", "mDL", "gg", listOf(
+            IdentityBundle.CredentialClaim(listOf(ns, "family_name_national_character"), "Müller"),
+            IdentityBundle.CredentialClaim(listOf(ns, "given_name_national_character"), "Anna"),
+            IdentityBundle.CredentialClaim(listOf(ns, "birth_date"), "1990-03-04"),
+        ), "VALID", "T2", 0))
+        assertEquals("Anna Müller", mdl.claims.first { it.name == IdentityBundle.FULL_NAME }.value)
+        val twMdl = assertNotNull(IdentityBundle.fromCredential("cred:mdl2", "mDL", "hh", listOf(
+            IdentityBundle.CredentialClaim(listOf(ns, "family_name_national_character"), "王"),
+            IdentityBundle.CredentialClaim(listOf(ns, "given_name_national_character"), "小明"),
+            IdentityBundle.CredentialClaim(listOf(ns, "birth_date"), "1995-06-20"),
+        ), "VALID", "T2", 0))
+        assertEquals("王小明", twMdl.claims.first { it.name == IdentityBundle.NAME }.value)
         // A revoked or expired credential counts at T4.
         val revoked = assertNotNull(IdentityBundle.fromCredential("cred:old", "PID", "cc", listOf(
             IdentityBundle.CredentialClaim(listOf("given_name"), "Erika"), IdentityBundle.CredentialClaim(listOf("family_name"), "Mustermann"),
