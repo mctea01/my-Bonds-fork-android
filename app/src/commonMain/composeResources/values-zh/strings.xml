@@ -5698,4 +5698,9 @@
     <string name="core_bundle_issuer_tier">，發行者信任等級 %1$s</string>
     <string name="core_bundle_base">；為彙整的基準文件</string>
     <string name="core_bundle_former_name">原姓名</string>
+    <string name="core_bundle_also_item">%1$s（%2$s，%3$s）</string>
+    <string name="core_bundle_also_from">；另有 %1$s 份來源寫法相同：%2$s</string>
+    <string name="core_bundle_confirms">；寫法相同，確認：%1$s</string>
+    <string name="bundle_field_also">另有 %1$s 份來源寫法相同：%2$s</string>
+    <string name="bundle_also_item">%1$s（%2$s）</string>
 </resources>

@@ -400,13 +400,28 @@ class DerivedCredentialTest {
         assertEquals(merged.claims.size, fields.size)
         assertEquals("T2", fields.getValue(IdentityBundle.NAME).trustTier)
         assertEquals(null, fields.getValue(IdentityBundle.PASSPORT_NUMBER).trustTier)
+        // Several sources giving the same value are all listed; the value and trust stay the first source's.
+        assertEquals("n", fields.getValue(IdentityBundle.NATIONAL_ID_NUMBER).source.id)
+        assertEquals(listOf("p"), fields.getValue(IdentityBundle.NATIONAL_ID_NUMBER).alsoFrom.map { it.id })
+        assertTrue(fields.getValue(IdentityBundle.BIRTH_DATE).alsoFrom.map { it.id }.containsAll(listOf("p", "c", "l", "m")))
+        val idEvidence = assertNotNull(IdentityBundle.evidence(person, merged, setOf(IdentityBundle.NATIONAL_ID_NUMBER), Instant.parse("2026-12-17T00:00:00Z")))
+        val idField = (idEvidence["fields"] as JsonArray).single() as kotlinx.serialization.json.JsonObject
+        assertEquals(listOf("aa"), (idField["alsoFrom"] as JsonArray).map { (it as kotlinx.serialization.json.JsonObject)["source"].toString().trim('"') })
+        val confirming = (idEvidence["sources"] as JsonArray).map { it as kotlinx.serialization.json.JsonObject }.single { it["sha256"].toString().trim('"') == "aa" }
+        assertEquals(listOf(IdentityBundle.NATIONAL_ID_NUMBER), (confirming["confirms"] as JsonArray).map { it.toString().trim('"') })
+        assertEquals("T2", idEvidence["weakestTier"].toString().trim('"'), "a source that only confirms a value does not lower the trust")
+        val idShown = DerivedEvidence.verify(buildJsonObject { put("evidence", JsonArray(listOf(idEvidence))) }, null, own = false,
+            disclosed = mapOf(IdentityBundle.NATIONAL_ID_NUMBER to JsonPrimitive("A123456789")))
+        assertTrue(idShown.any { "身分證統一編號" in it.title && "另有 1 份來源寫法相同" in it.detail && "旅行證件晶片" in it.detail }, idShown.toString())
+        assertTrue(idShown.any { "寫法相同，確認：身分證統一編號" in it.detail }, idShown.toString())
 
         val now = Instant.parse("2026-12-17T00:00:00Z")
         val names = setOf(IdentityBundle.NAME, IdentityBundle.PASSPORT_NUMBER, IdentityBundle.TRAVEL_PERMIT_NUMBER, IdentityBundle.RESIDENCE_PERMIT_NUMBER)
         val evidence = assertNotNull(IdentityBundle.evidence(person, merged, names, now))
         val listed = (evidence["sources"] as JsonArray).map { (it as kotlinx.serialization.json.JsonObject)["kind"].toString().trim('"') }
-        assertEquals(listOf("NATIONAL_ID", "TRAVEL_DOCUMENT", "TRAVEL_DOCUMENT", "PERMIT_LINK"), listed, "the personal information is no source")
-        val association = (evidence["sources"] as JsonArray).last() as kotlinx.serialization.json.JsonObject
+        // The record only confirms the travel permit number, so it is listed after the sources that give claims.
+        assertEquals(listOf("NATIONAL_ID", "TRAVEL_DOCUMENT", "TRAVEL_DOCUMENT", "PERMIT_LINK", "MAINLAND_ENTRY_EXIT"), listed, "the personal information is no source")
+        val association = (evidence["sources"] as JsonArray).map { it as kotlinx.serialization.json.JsonObject }.single { it["kind"].toString().trim('"') == "PERMIT_LINK" }
         assertEquals(listOf("cc"), (association["linkedThrough"] as JsonArray).map { it.toString().trim('"') })
         val fieldList = (evidence["fields"] as JsonArray).map { it as kotlinx.serialization.json.JsonObject }
         assertEquals(names, fieldList.map { it["name"].toString().trim('"') }.toSet())
@@ -417,11 +432,15 @@ class DerivedCredentialTest {
 
         val credential = buildJsonObject { put("evidence", JsonArray(listOf(evidence))) }
         val shown = DerivedEvidence.verify(credential, null, own = false, disclosed = mapOf(IdentityBundle.TRAVEL_PERMIT_NUMBER to JsonPrimitive("12345678")))
-        assertEquals(3, shown.size, shown.toString())
+        assertEquals(5, shown.size, shown.toString())
         assertTrue(shown.all { it.type == IdentityBundle.EVIDENCE && it.check == Check.NOT_CHECKED })
-        assertTrue("另有 3 份" in shown[0].detail, shown[0].detail)
+        assertTrue("另有 2 份" in shown[0].detail, shown[0].detail)
         assertTrue("台灣居民來往大陸通行證號碼" in shown[1].title && "未簽署檔案" in shown[1].detail && "沒有受信任的簽章" in shown[1].detail, shown[1].toString())
+        assertTrue("另有 2 份來源寫法相同" in shown[1].detail && "出入境記錄查詢結果" in shown[1].detail, shown[1].detail)
         assertTrue("持有人確認" in shown[2].detail, shown[2].detail)
+        // The association gives the residence permit (not disclosed) and confirms the travel permit number.
+        assertTrue("寫法相同，確認：台灣居民來往大陸通行證號碼" in shown[3].detail && "居住證" !in shown[3].detail, shown[3].detail)
+        assertTrue("寫法相同，確認：台灣居民來往大陸通行證號碼" in shown[4].detail, shown[4].detail)
         val nameShown = DerivedEvidence.verify(credential, null, own = false, disclosed = mapOf(IdentityBundle.NAME to JsonPrimitive("測試人員")))
         assertTrue(nameShown.any { "姓名" in it.title && "已簽署檔案" in it.detail && "T2" in it.detail }, nameShown.toString())
     }

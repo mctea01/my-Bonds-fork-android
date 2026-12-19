@@ -5698,4 +5698,9 @@
     <string name="core_bundle_issuer_tier">, issuer trust tier %1$s</string>
     <string name="core_bundle_base">; the base document of the bundle</string>
     <string name="core_bundle_former_name">Former name</string>
+    <string name="core_bundle_also_item">%1$s (%2$s, %3$s)</string>
+    <string name="core_bundle_also_from">; %1$s more sources give the same value: %2$s</string>
+    <string name="core_bundle_confirms">; gives the same value for: %1$s</string>
+    <string name="bundle_field_also">%1$s more sources give the same value: %2$s</string>
+    <string name="bundle_also_item">%1$s (%2$s)</string>
 </resources>

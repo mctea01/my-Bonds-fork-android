@@ -168,11 +168,25 @@ object IdentityBundle {
     /** Two sources that give different values for the same claim; [kept] is the one the credential carries. */
     data class Conflict(val name: String, val kept: String, val other: String, val otherSource: Source)
 
-    /** The claims of a bundle in the order given, with the source of each, the conflicts and the sources used. */
-    data class Merged(val claims: List<DerivedClaim>, val sourceOf: Map<String, Source>, val conflicts: List<Conflict>, val sources: List<Candidate>)
+    /**
+     * The claims of a bundle in the order given, with the source of each, the conflicts and the sources used.
+     * [alsoFrom] lists, for each claim, the other sources that give the same value (the claim's value and trust still
+     * come from [sourceOf]); [confirming] are the sources that only give such values.
+     */
+    data class Merged(
+        val claims: List<DerivedClaim>,
+        val sourceOf: Map<String, Source>,
+        val conflicts: List<Conflict>,
+        val sources: List<Candidate>,
+        val alsoFrom: Map<String, List<Source>> = emptyMap(),
+        val confirming: List<Candidate> = emptyList(),
+    )
 
-    /** The source a claim of the bundle came from, and the trust the claim is labelled with. */
-    data class FieldTrust(val name: String, val source: Source) {
+    /**
+     * The source a claim of the bundle came from, and the trust the claim is labelled with; [alsoFrom] are the other
+     * sources that give the same value.
+     */
+    data class FieldTrust(val name: String, val source: Source, val alsoFrom: List<Source> = emptyList()) {
         val trustTier: String? get() = source.trustTier
         val origin: Origin get() = source.origin
     }
@@ -648,6 +662,7 @@ object IdentityBundle {
         val added = ArrayList<DerivedClaim>()
         val sourceOf = LinkedHashMap<String, Source>()
         val conflicts = ArrayList<Conflict>()
+        val alsoFrom = LinkedHashMap<String, MutableList<Source>>()
         val used = chosen.filter { it.usable }.sortedWith(compareBy({ it.source.rank }, { it.source.kind.ordinal }))
         for (c in used) {
             for (claim in c.source.claims) {
@@ -658,15 +673,19 @@ object IdentityBundle {
                     sourceOf[claim.name] = c.source
                 } else if (!same(existing.value, claim.value)) {
                     conflicts += Conflict(claim.name, existing.value, claim.value, c.source)
+                } else if (claim.name in sourceOf && sourceOf[claim.name]?.id != c.source.id) {
+                    alsoFrom.getOrPut(claim.name) { ArrayList() } += c.source
                 }
             }
         }
         val contributing = used.filter { c -> sourceOf.values.any { it.id == c.source.id } }
-        return Merged(base + added, sourceOf, conflicts, contributing)
+        val confirming = used.filter { c -> c !in contributing && alsoFrom.values.any { l -> l.any { it.id == c.source.id } } }
+        return Merged(base + added, sourceOf, conflicts, contributing, alsoFrom, confirming)
     }
 
     /** The source and trust of each claim of [merged] that came from a source, in the order of the claims. */
-    fun fieldTrust(merged: Merged): List<FieldTrust> = merged.claims.mapNotNull { c -> merged.sourceOf[c.name]?.let { FieldTrust(c.name, it) } }
+    fun fieldTrust(merged: Merged): List<FieldTrust> =
+        merged.claims.mapNotNull { c -> merged.sourceOf[c.name]?.let { FieldTrust(c.name, it, merged.alsoFrom[c.name].orEmpty()) } }
 
     /** The weakest of the trust tiers ("T1" strongest); "none" when any source has no trusted signature. */
     fun weakestTier(tiers: List<String?>): String = if (tiers.any { it == null }) "none" else tiers.filterNotNull().maxOrNull() ?: "none"
@@ -698,17 +717,35 @@ object IdentityBundle {
                         put("kind", s.kind.name)
                         put("origin", s.origin.name)
                         s.trustTier?.let { put("trustTier", it) }
+                        // Other sources that give the same value: they confirm the claim, its trust is the source's above.
+                        val others = merged.alsoFrom[c.name].orEmpty()
+                        if (others.isNotEmpty()) putJsonArray("alsoFrom") {
+                            others.forEach { o ->
+                                add(buildJsonObject {
+                                    put("source", o.sha256.lowercase())
+                                    put("kind", o.kind.name)
+                                    put("origin", o.origin.name)
+                                    o.trustTier?.let { put("trustTier", it) }
+                                })
+                            }
+                        }
                     })
                 }
             }
             putJsonArray("sources") {
-                giving.forEach { c -> add(sourceEntry(c.source, c.via, bySource[c.source.id].orEmpty(), c.path, base = c.source.id == primary.id)) }
+                fun confirmsOf(id: String) = merged.alsoFrom.filter { (name, l) -> name in kept && l.any { it.id == id } }.keys.toList()
+                giving.forEach { c -> add(sourceEntry(c.source, c.via, bySource[c.source.id].orEmpty(), c.path, base = c.source.id == primary.id, confirms = confirmsOf(c.source.id))) }
                 through.forEach { p -> add(sourceEntry(p, merged.sources.firstOrNull { it.source.id == p.id }?.via, emptyList(), emptyList(), linkOnly = true, base = p.id == primary.id)) }
+                // Sources that only confirm kept claims (the same value as the source that gives them).
+                (merged.sources + merged.confirming).filter { c -> giving.none { it.source.id == c.source.id } && through.none { it.id == c.source.id } }.forEach { c ->
+                    val confirms = confirmsOf(c.source.id)
+                    if (confirms.isNotEmpty()) add(sourceEntry(c.source, c.via, emptyList(), c.path, confirms = confirms))
+                }
             }
         }
     }
 
-    private fun sourceEntry(s: Source, via: String?, claims: List<String>, path: List<Source>, linkOnly: Boolean = false, base: Boolean = false) = buildJsonObject {
+    private fun sourceEntry(s: Source, via: String?, claims: List<String>, path: List<Source>, linkOnly: Boolean = false, base: Boolean = false, confirms: List<String> = emptyList()) = buildJsonObject {
         put("kind", s.kind.name)
         put("origin", s.origin.name)
         put("sha256", s.sha256.lowercase())
@@ -720,6 +757,7 @@ object IdentityBundle {
         if (path.isNotEmpty()) putJsonArray("linkedThrough") { path.forEach { add(JsonPrimitive(it.sha256.lowercase())) } }
         if (linkOnly) put("linkOnly", true)
         putJsonArray("claims") { claims.forEach { add(JsonPrimitive(it)) } }
+        if (confirms.isNotEmpty()) putJsonArray("confirms") { confirms.forEach { add(JsonPrimitive(it)) } }
     }
 
     private fun verdictText(v: String?, credential: Boolean) = when (v) {
@@ -745,7 +783,7 @@ object IdentityBundle {
      */
     fun verify(e: JsonObject, disclosed: Map<String, JsonElement>, own: Boolean): List<EvidenceResult> {
         val sources = (e["sources"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
-        val giving = if (own || disclosed.isEmpty()) sources else sources.filter { s -> s.strList("claims").any { it in disclosed } }
+        val giving = if (own || disclosed.isEmpty()) sources else sources.filter { s -> (s.strList("claims") + s.strList("confirms")).any { it in disclosed } }
         val through = giving.flatMap { it.strList("linkedThrough") }.toSet()
         val shown = sources.filter { it in giving || it.str("sha256") in through || it.str("base") == "true" && it.str("linkOnly") == "true" }
         // Version 1 evidence has no field list: each source's claims are its fields.
@@ -756,9 +794,14 @@ object IdentityBundle {
         val fieldResults = fields.filter { own || disclosed.isEmpty() || it.first in disclosed }.map { (name, f, s) ->
             val kind = runCatching { Kind.valueOf(f.str("kind") ?: s?.str("kind") ?: "") }.getOrNull()
             val origin = Origin.of(f.str("origin")) ?: s?.let { originOf(it) } ?: Origin.UNSIGNED_FILE
+            val others = (f["alsoFrom"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>().map { o ->
+                val oKind = runCatching { Kind.valueOf(o.str("kind") ?: "") }.getOrNull()?.label ?: ct("core_bundle_other_kind")
+                ct("core_bundle_also_item", oKind, (Origin.of(o.str("origin")) ?: Origin.UNSIGNED_FILE).label, tierText(o.str("trustTier")))
+            }
             EvidenceResult(
                 EVIDENCE, ct("core_bundle_field_title", labelOf(name)), Check.NOT_CHECKED,
-                ct("core_bundle_field_detail", kind?.label ?: ct("core_bundle_other_kind"), origin.label, tierText(f.str("trustTier") ?: s?.str("trustTier"))),
+                ct("core_bundle_field_detail", kind?.label ?: ct("core_bundle_other_kind"), origin.label, tierText(f.str("trustTier") ?: s?.str("trustTier"))) +
+                    if (others.isEmpty()) "" else ct("core_bundle_also_from", others.size, others.joinToString("、")),
             )
         }
         val results = shown.map { s ->
@@ -772,7 +815,13 @@ object IdentityBundle {
                 ct("core_bundle_origin", origin.label) +
                 (s.str("trustTier")?.let { if (credential) ct("core_bundle_issuer_tier", it) else ct("core_bundle_tier", it) } ?: "") +
                 (if (s.str("base") == "true") ct("core_bundle_base") else "") +
-                (if (claims.isEmpty()) ct("core_bundle_link_only") else ct("core_bundle_gives", claims)) +
+                run {
+                    val confirms = s.strList("confirms").filter { own || disclosed.isEmpty() || it in disclosed }.joinToString("、") { labelOf(it) }
+                    when {
+                        claims.isEmpty() && confirms.isEmpty() -> ct("core_bundle_link_only")
+                        else -> (if (claims.isNotEmpty()) ct("core_bundle_gives", claims) else "") + (if (confirms.isNotEmpty()) ct("core_bundle_confirms", confirms) else "")
+                    }
+                } +
                 (s.str("linkedBy")?.let { ct("core_bundle_linked", labelOf(it)) } ?: "") +
                 if (own) "" else ct("core_bundle_statement")
             EvidenceResult(EVIDENCE, ct("core_bundle_source_title", kind?.label ?: ct("core_bundle_other_kind")), Check.NOT_CHECKED, detail)

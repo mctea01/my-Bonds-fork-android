@@ -133,6 +133,13 @@ fun IdentityBundleScreen(model: WalletModel) {
                             style = MaterialTheme.typography.labelSmall,
                             color = if (t.source.endorsed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        // Other sources that give the same value confirm the claim; its trust stays the source's above.
+                        if (t.alsoFrom.isNotEmpty()) {
+                            val noTier = stringResource(Res.string.bundle_no_tier)
+                            val items = t.alsoFrom.map { o -> stringResource(Res.string.bundle_also_item, o.title, o.trustTier ?: noTier) }
+                            Text(stringResource(Res.string.bundle_field_also, t.alsoFrom.size, items.joinToString("、")),
+                                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
             }
