@@ -33,6 +33,11 @@ data class EvidenceResult(
     val detail: String,
     /** The zero-knowledge proofs behind this entry, for a verifier that checks them again on its own. */
     val proofs: List<diw.wallet.core.zk.ZkBrowserProof> = emptyList(),
+    /**
+     * This entry checked the issuing authority's own signature over every value the holder disclosed (passive
+     * authentication of a travel document, redone to a trusted CSCA, with every disclosed value matching the chip).
+     */
+    val authority: Boolean = false,
 )
 
 /**

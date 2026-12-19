@@ -19,7 +19,13 @@ import diw.wallet.core.status.StatusPolicy
 import diw.wallet.core.status.StatusVerdict
 import diw.wallet.core.trust.TrustDecision
 import diw.wallet.core.trust.TrustRole
+import diw.wallet.core.trust.TrustLabel
+import diw.wallet.core.trust.TrustTier
+import diw.wallet.core.jose.PlatformCrypto
+import diw.wallet.core.document.derived.SelfIssuedSignature
+import diw.wallet.core.document.derived.TravelDocumentPhotoId
 import diw.wallet.core.util.DiwJson
+import diw.wallet.core.util.ProtocolException
 import diw.wallet.core.w3c.W3cVc
 import diw.wallet.core.w3c.W3cVcCredential
 import kotlinx.coroutines.Job
@@ -274,7 +280,10 @@ class StatusMonitor(private val model: WalletModel) {
         for (doc in model.documents.value) {
             val record = doc.issuanceRecord ?: continue
             // A switched-off integration's trust source is not consulted, so its cards keep their last result.
-            if (!affected(record) || !model.legal.allows(doc)) continue
+            // A credential signed with the holder's own X.509 key records a readable signer, not the anchor's name, so
+            // it is judged again on every change of trust sources (selfIssuedTrust works from its own chain).
+            val ownX509 = record.credentialIssuer.startsWith(SelfIssuedSignature.X509_ISSUER_PREFIX)
+            if (!(affected(record) || ownX509) || !model.legal.allows(doc)) continue
             val trust = runCatching { currentIssuerTrust(doc) }.getOrNull() ?: continue
             if (accept(trust) && applyTrust(doc, trust, why)) changed = true
         }
@@ -286,6 +295,7 @@ class StatusMonitor(private val model: WalletModel) {
      * docType, SD-JWT VC x5c), or its DID (W3C credentials, and SD-JWT VCs whose key came from the issuer DID).
      */
     private suspend fun currentIssuerTrust(doc: Document): TrustDecision? {
+        if (doc.issuanceRecord?.labels?.contains(TrustLabel.SELF_ISSUED.name) == true) return selfIssuedTrust(doc)
         issuerDid(doc)?.let { return model.didTrust.decideOrDefault(it, TrustRole.ISSUER, "Not listed by any trust source") }
         return when (val cred = doc.getCertifiedCredentials().firstOrNull()) {
             is MdocCredential -> cred.issuerAuth.unprotectedHeaders[CoseNumberLabel(Cose.COSE_LABEL_X5CHAIN)]?.asX509CertChain?.certificates
@@ -295,6 +305,37 @@ class StatusMonitor(private val model: WalletModel) {
             else -> null
         }
     }
+
+    /**
+     * The trust of a credential this wallet issued itself, by the sources as they are now: signed with the holder's own
+     * X.509 key, its chain as a document signer; with the holder's own OpenPGP key, the OpenPGP list; never above T2
+     * (docs/design/self-issued-keys.md). Null for one the wallet's own key signed, which stays T3 whatever the sources.
+     */
+    private suspend fun selfIssuedTrust(doc: Document): TrustDecision? = runCatching {
+        when (val cred = doc.getCertifiedCredentials().firstOrNull()) {
+            is SdJwtVcCredential -> {
+                val token = cred.issuerProvidedData.decodeToString()
+                if (!SelfIssuedSignature.ownKey(token)) null
+                else try {
+                    SelfIssuedSignature.check(token.substringBefore('~'), model.files.trustSource, Instant.fromEpochSeconds(doc.issuanceRecord!!.issuedAt)).trust
+                } catch (e: ProtocolException) {
+                    // The signer no longer passes (a distrusted OpenPGP key, a certificate the sources now reject):
+                    // the credential drops to T4 instead of keeping the tier it had when issued.
+                    TrustDecision(TrustTier.T4, null, official = false, anchorName = doc.issuanceRecord?.anchorName,
+                        labels = setOf(TrustLabel.SELF_ISSUED), reasons = listOfNotNull(e.message))
+                }
+            }
+            is MdocCredential -> {
+                val chain = cred.issuerAuth.unprotectedHeaders[CoseNumberLabel(Cose.COSE_LABEL_X5CHAIN)]?.asX509CertChain?.certificates.orEmpty()
+                if (chain.isEmpty() || TravelDocumentPhotoId.walletCertificate(chain)) null
+                else SelfIssuedSignature.decision(
+                    model.trust.decide(TrustRole.DOCUMENT, chain, Instant.fromEpochSeconds(doc.issuanceRecord!!.issuedAt)),
+                    PlatformCrypto.certificateSubjectCn(chain.first().encoded.toByteArray()) ?: doc.issuanceRecord?.anchorName ?: "",
+                )
+            }
+            else -> null
+        }
+    }.getOrNull()
 
     /** The issuer DID of a W3C credential, or of an SD-JWT VC that has no x5c (its key came from the DID). */
     private suspend fun issuerDid(doc: Document): String? {

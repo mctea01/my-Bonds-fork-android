@@ -1,7 +1,6 @@
 package diw.wallet.core.document.derived
 
 import diw.wallet.core.i18n.ct
-import diw.wallet.core.did.DidKeys
 import diw.wallet.core.document.DocumentReport
 import diw.wallet.core.document.DocumentVerdict
 import diw.wallet.core.document.SignatureInfo
@@ -12,6 +11,7 @@ import diw.wallet.core.holder.HolderKey
 import diw.wallet.core.profile.bonds.HolderHint
 import diw.wallet.core.jose.PlatformCrypto
 import diw.wallet.core.w3c.SdJwtDisclosures
+import diw.wallet.core.verifier.declaration.JwsSigner
 import diw.wallet.core.document.zkpdf.ZkPdfEvidence
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -21,7 +21,6 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
-import org.multipaz.crypto.AsymmetricKey
 import org.multipaz.crypto.EcPublicKey
 import org.multipaz.util.toBase64
 import org.multipaz.util.toBase64Url
@@ -160,8 +159,12 @@ object DerivedCredentials {
     /** Claims shown as evidence rather than data: proof data and the chip files of a travel document. */
     fun isTechnicalClaim(name: String): Boolean = isProofClaim(name) || TravelDocumentFields.isRaw(name)
 
-    /** A credential this wallet derives from a document: from any file, a travel document chip, or a bundle of both. */
-    fun isDerived(vct: String?): Boolean = vct == VCT || vct == TravelDocumentFields.VCT || vct == IdentityBundle.VCT
+    /**
+     * A credential this wallet issues itself with evidence of what it checked: one derived from a file or a travel
+     * document chip, and the identity bundle ([IdentityBundle], its own credential type, which is presented and
+     * verified the same way: self-issued at T3, weighed by its evidence).
+     */
+    fun isDerived(vct: String?): Boolean = vct == VCT || vct == TravelDocumentFields.VCT || IdentityBundle.isBundle(vct)
 
     /**
      * [names] to disclose, plus the zkPDF opening of each disclosed field when the zkPDF bundle is among them, so a
@@ -203,44 +206,53 @@ object DerivedCredentials {
 
     private fun sdDigests(disclosures: List<String>): List<String> = disclosures.map { SdJwtDisclosures.digest(it) }.sorted()
 
-    /** The IETF SD-JWT VC (compact, ending in '~'), signed by [issuer] (its DID must be set) and bound to [holderKey]. */
+    /**
+     * The IETF SD-JWT VC (compact, ending in '~'), signed by the wallet's [issuer] key (its DID must be set) and bound to [holderKey].
+     * [document] is the file a derived credential stands for; an identity bundle stands for no file and has none.
+     */
     suspend fun sdJwtVc(
         issuer: HolderKey,
         holderKey: EcPublicKey,
-        document: DerivedDocument,
+        document: DerivedDocument?,
         evidence: List<JsonObject>,
         disclosures: List<String>,
         now: Instant = Clock.System.now(),
         validUntil: Instant? = null,
         vct: String = VCT,
     ): String {
-        val iss = issuer.did ?: throw SigningException(ct("core_dc_no_did"))
+        if (issuer.did == null) throw SigningException(ct("core_dc_no_did"))
+        return sdJwtVc(SelfIssuedSignature.wallet(issuer), holderKey, document, evidence, disclosures, now, validUntil, vct)
+    }
+
+    /**
+     * The IETF SD-JWT VC (compact, ending in '~') signed by [signer]: the wallet's issuer key, or the holder's own X.509
+     * or OpenPGP key ([SelfIssuedSignature]), and bound to [holderKey]. [document] is null for an identity bundle.
+     */
+    suspend fun sdJwtVc(
+        signer: JwsSigner,
+        holderKey: EcPublicKey,
+        document: DerivedDocument?,
+        evidence: List<JsonObject>,
+        disclosures: List<String>,
+        now: Instant = Clock.System.now(),
+        validUntil: Instant? = null,
+        vct: String = VCT,
+    ): String {
         val jwk = holderKey.toJwk()
         val payload = buildJsonObject {
-            put("iss", iss)
+            put("iss", SelfIssuedSignature.issuerOf(signer))
             put("iat", now.epochSeconds)
             put("nbf", now.epochSeconds)
             validUntil?.let { put("exp", it.epochSeconds) }
             put("vct", vct)
             putJsonObject("cnf") { put("jwk", jwk) }
-            put("document", documentObject(document))
+            document?.let { put("document", documentObject(it)) }
             if (evidence.isNotEmpty()) put("evidence", JsonArray(evidence))
             putJsonArray("_sd") { sdDigests(disclosures).forEach { add(JsonPrimitive(it)) } }
             put("_sd_alg", "sha-256")
         }
-        val header = buildJsonObject {
-            put("alg", "ES256")
-            put("kid", DidKeys.verificationMethod(iss))
-            put("typ", "dc+sd-jwt")
-        }
-        val jwt = compactJws(header, payload.toString().encodeToByteArray(), issuer.signingKey("ES256"))
+        val jwt = SelfIssuedSignature.sign(signer, "dc+sd-jwt", payload)
         return (listOf(jwt) + disclosures).joinToString("~") + "~"
-    }
-
-    private suspend fun compactJws(header: JsonObject, payload: ByteArray, key: AsymmetricKey): String {
-        val input = header.toString().encodeToByteArray().toBase64Url() + "." + payload.toBase64Url()
-        val sig = key.sign(input.encodeToByteArray())
-        return input + "." + sig.toCoseEncoded().toBase64Url()
     }
 
     internal fun hex(b: ByteArray): String = b.joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
