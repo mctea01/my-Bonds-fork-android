@@ -41,8 +41,15 @@ object ZkPdfProfiles {
     /** Every template usable here: the signed ones, plus the test ones when [testEnvironment]. */
     fun available(testEnvironment: Boolean): List<ZkPdfProfile> = if (testEnvironment) signed + test else signed
 
+    /**
+     * The templates to offer a holder: of each family only its newest version (an older version stays available to
+     * verifiers of credentials made with it, [find], but a new proof always uses the newest one).
+     */
+    fun latest(testEnvironment: Boolean): List<ZkPdfProfile> =
+        available(testEnvironment).groupBy { it.family }.values.map { versions -> versions.maxBy { it.version } }
+
     /** The template named [id], a test template only when [testEnvironment]. */
     fun find(id: String, testEnvironment: Boolean): ZkPdfProfile? = available(testEnvironment).firstOrNull { it.id == id }
 
-    private fun ZkPdfProfile.asTest(): ZkPdfProfile = if (test) this else ZkPdfProfile(id, title, opaqueImages, fields, true)
+    private fun ZkPdfProfile.asTest(): ZkPdfProfile = if (test) this else ZkPdfProfile(id, title, opaqueImages, fields, true, claimSets)
 }

@@ -1,4 +1,5 @@
-//! Bonds OpenAC age profile with private-input-safe desktop and Android hosting.
+//! OpenAC age profiles with private-input-safe desktop and Android hosting: zkID v6 here, and
+//! the Bonds-compatible zkID v5 profile when built as `openac-age-v1` (see `pins`).
 
 use ecdsa_spartan2::{
     load_instance, load_proof, load_proving_key, load_shared_blinds, load_verifying_key,
@@ -22,11 +23,14 @@ use std::{
     time::{Instant, SystemTime},
 };
 
+mod pins;
 mod predicate;
 mod witness;
+pub use pins::{PROFILE, ZKID_REVISION};
 pub use predicate::AgePrepareInput;
 
-pub const ZKID_REVISION: &str = "b395e09c225ff45b003f0087c28e2e208e22f944";
+/// The installed Show verifying key length of this profile, which tells the profiles apart.
+pub const SHOW_VERIFYING_KEY_BYTES: u64 = pins::SHOW_VERIFYING_KEY.0;
 pub const PROVER_STACK_BYTES: usize = 64 * 1024 * 1024;
 /// Upper bound on prover threads; Spartan scales with cores and phones have up to eight.
 const MAX_PROVER_THREADS: usize = 8;
@@ -181,7 +185,7 @@ fn storage_error() -> ZkProofError {
     }
 }
 
-fn pinned_asset(path: impl AsRef<Path>, size: u64, hash: &str) -> Result<(), ZkProofError> {
+fn pinned_asset(path: impl AsRef<Path>, (size, hash): pins::Pin) -> Result<(), ZkProofError> {
     let resolved = fs::canonicalize(path).map_err(|_| storage_error())?;
     let mut file = fs::File::open(&resolved).map_err(|_| storage_error())?;
     let metadata = file.metadata().map_err(|_| storage_error())?;
@@ -226,41 +230,35 @@ fn pinned_asset(path: impl AsRef<Path>, size: u64, hash: &str) -> Result<(), ZkP
 fn pinned_verifying_keys(config: &PathConfig) -> Result<(), ZkProofError> {
     pinned_asset(
         config.key_path(PREPARE_VERIFYING_KEY),
-        431866442,
-        "9b45cc7462a236b1056d21c19e1e4dfc2cf52fd20538d43fbe072d9ed106e9d6",
+        pins::PREPARE_VERIFYING_KEY,
     )?;
-    pinned_asset(
-        config.key_path(SHOW_VERIFYING_KEY),
-        4862746,
-        "f0c447a9757d182e8aa23083bc3dba5a9a22f3e0fcbb344724568cc3c83352d8",
-    )
+    pinned_asset(config.key_path(SHOW_VERIFYING_KEY), pins::SHOW_VERIFYING_KEY)
 }
 
 fn pinned_proving_assets(config: &PathConfig, prepare: bool) -> Result<(), ZkProofError> {
     pinned_verifying_keys(config)?;
     if prepare {
-        pinned_asset(
-            config.r1cs_path("jwt"),
-            374342852,
-            "d4f8b34dfd454234872a34f47ea486545cb4d989c41ed75f856268718251dc6a",
-        )?;
-        pinned_asset(
-            config.key_path(PREPARE_PROVING_KEY),
-            431866474,
-            "853657d2e701215a65c5d97ab3cf5640e9aa8379ac6d106b7c82dc9b9d078e79",
-        )
+        pinned_asset(config.r1cs_path("jwt"), pins::JWT_R1CS)?;
+        pinned_asset(config.key_path(PREPARE_PROVING_KEY), pins::PREPARE_PROVING_KEY)
     } else {
-        pinned_asset(
-            config.r1cs_path("show"),
-            4017428,
-            "3809e70502fa90f2038760da5f1399a1e3eb17923e5af872edf3dfa0b7d37a9a",
-        )?;
-        pinned_asset(
-            config.key_path(SHOW_PROVING_KEY),
-            4862778,
-            "809f24ca6ee003b684e2282b77f5a47279528edee7654a3801770a2ffca67831",
-        )
+        pinned_asset(config.r1cs_path("show"), pins::SHOW_R1CS)?;
+        pinned_asset(config.key_path(SHOW_PROVING_KEY), pins::SHOW_PROVING_KEY)
     }
+}
+
+type VerifierKey = <spartan2::zk_spartan::R1CSSNARK<E> as R1CSSNARKTrait<E>>::VerifierKey;
+
+/// A verifying key whose hash `pinned_verifying_keys` already checked. Its Spartan digest is
+/// computed from the key: upstream's `.digest` sidecar from the same setup run made honest
+/// v6 proofs fail verification, so none is restored.
+pub(crate) fn load_pinned_verifying_key(
+    config: &PathConfig,
+    name: &str,
+) -> Result<VerifierKey, Box<dyn std::error::Error>> {
+    if name != PREPARE_VERIFYING_KEY && name != SHOW_VERIFYING_KEY {
+        return Err("unknown verifying key".into());
+    }
+    load_verifying_key(config.key_path(name))
 }
 
 fn private_write(path: PathBuf, data: Vec<u8>) -> std::io::Result<()> {
@@ -371,7 +369,7 @@ fn prove<C: SpartanCircuit<E> + Clone + std::fmt::Debug>(
         prove_circuit_in_memory(circuit, &pk).map_err(|_| ZkProofError::Proof)?;
     drop(pk);
     check_cancelled()?;
-    let vk = load_verifying_key(config.key_path(verifying_key)).map_err(|_| storage_error())?;
+    let vk = load_pinned_verifying_key(config, verifying_key).map_err(|_| storage_error())?;
     // Every proof is verified before its artifacts are published.
     proof.verify(&vk).map_err(|_| ZkProofError::Proof)?;
     check_cancelled()?;
@@ -486,10 +484,10 @@ pub fn read_public_signals(documents_path: String) -> Result<PublicSignals, ZkPr
         let prepare =
             load_proof(config.artifact_path(PREPARE_PROOF)).map_err(|_| storage_error())?;
         let show = load_proof(config.artifact_path(SHOW_PROOF)).map_err(|_| storage_error())?;
-        let prepare_vk = load_verifying_key(config.key_path(PREPARE_VERIFYING_KEY))
+        let prepare_vk = load_pinned_verifying_key(&config, PREPARE_VERIFYING_KEY)
             .map_err(|_| storage_error())?;
         let show_vk =
-            load_verifying_key(config.key_path(SHOW_VERIFYING_KEY)).map_err(|_| storage_error())?;
+            load_pinned_verifying_key(&config, SHOW_VERIFYING_KEY).map_err(|_| storage_error())?;
         let (prepare, show) =
             ecdsa_spartan2::prover::verify_linked(&prepare, &prepare_vk, &show, &show_vk)
                 .ok_or(ZkProofError::Proof)?;
@@ -534,7 +532,7 @@ mod hosting_tests {
     fn wrong_asset_identity_and_oversized_proof_fail_safely() {
         let file = tempfile::NamedTempFile::new().unwrap();
         fs::write(file.path(), b"synthetic-public-asset").unwrap();
-        let result = pinned_asset(file.path(), 22, "wrong-public-hash");
+        let result = pinned_asset(file.path(), (22, "wrong-public-hash"));
         assert!(matches!(result, Err(ZkProofError::InvalidInput { .. })));
         file.as_file().set_len(2_000_001).unwrap();
         assert!(load_proof(file.path()).is_err());

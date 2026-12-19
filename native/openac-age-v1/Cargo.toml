@@ -1,0 +1,33 @@
+[package]
+name = "openac-age-v1"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# The Bonds-compatible zkID v5.0.0 profile (openac-age-v1): the same host source as
+# ../openac-age, compiled against the older Spartan2 and its vendored circuit code.
+[lib]
+name = "openac_age_v1"
+path = "../openac-age/src/lib.rs"
+
+[dependencies]
+circom-witnesscalc = { path = "../openac-age/vendor/circom-witnesscalc", default-features = false }
+ecdsa-spartan2 = { package = "ecdsa-spartan2-v1", path = "vendor/ecdsa-spartan2", default-features = false }
+spartan2 = { git = "https://github.com/0xVikasRushi/Spartan2.git", rev = "d687dbb639eccbdd21e62fecec97c5826bc4dbbf", default-features = false }
+base64 = "0.23"
+chrono = "0.4"
+ff = "0.13"
+num-bigint = "0.4"
+num-traits = "0.2"
+p256 = { version = "0.14", features = ["ecdsa"] }
+rand_core = { version = "0.6", features = ["getrandom"] }
+rayon = "1.10"
+serde_json = "1.0"
+sha2.workspace = true
+thiserror.workspace = true
+tempfile = "3.8"
+
+[features]
+# Selects the zkID v5.0.0 pins in the shared source.
+default = ["v1"]
+v1 = []

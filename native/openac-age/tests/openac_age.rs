@@ -1,4 +1,5 @@
-//! Synthetic ES256 SD-JWT generator and the complete linked age-proof acceptance test.
+// Synthetic ES256 SD-JWT generator and the complete linked age-proof acceptance test, shared with
+// ../openac-age-v1/tests (the Bonds-compatible profile), which includes this file.
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
 use openac_age::*;
 use p256::ecdsa::{signature::Signer, Signature, SigningKey};

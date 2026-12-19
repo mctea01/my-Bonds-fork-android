@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check pinned sources and reproduce the Bonds R1CS/wasm build artifacts."""
+"""Check pinned sources and reproduce the openac-age-v2 R1CS/wasm build artifacts (zkID v6.0.0)."""
 import argparse
 import hashlib
 import json
@@ -36,6 +36,11 @@ def checkout(name, url, revision):
         run("git", "checkout", "--detach", revision, cwd=path)
     actual = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=path, text=True).strip()
     if actual != revision:
+        # A cache from an earlier pin moves to the new one; build outputs there are rebuilt and rechecked.
+        run("git", "fetch", "--filter=blob:none", "origin", revision, cwd=path)
+        run("git", "checkout", "--detach", revision, cwd=path)
+        actual = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=path, text=True).strip()
+    if actual != revision:
         raise SystemExit(f"Refusing unpinned {name} revision")
     return path
 
@@ -58,10 +63,14 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--sources-only", action="store_true")
     parser.add_argument("--force", action="store_true", help="Recompile cached R1CS/wasm")
+    parser.add_argument("--graph-sources", action="store_true",
+                        help="Check sources and install the circuit dependencies only (no circom; graphs are pinned by hash)")
     args = parser.parse_args()
     CACHE.mkdir(exist_ok=True)
+    # The circuits and setup tool are used as tagged: no patch touches the pinned zkID tree.
     zkid = checkout("zkid", "https://github.com/privacy-ethereum/zkID.git", VERSIONS["zkid"])
-    apply_patch(zkid, ROOT / "patches/zkid-mobile.patch")
+    if subprocess.check_output(["git", "status", "--porcelain", "--untracked-files=no"], cwd=zkid, text=True).strip():
+        raise SystemExit("The pinned zkID tree has local changes")
     runtime = checkout("circom-witnesscalc", "https://github.com/iden3/circom-witnesscalc.git", VERSIONS["circom_witnesscalc"])
     patch = ROOT / "patches/circom-witnesscalc-secq256r1.patch"
     if source_digest(patch) != VERSIONS["circom_witnesscalc_patch_sha256"]:
@@ -76,13 +85,17 @@ def main():
             raise SystemExit("Vendored witness runtime checksum mismatch")
     if args.sources_only:
         return
-    version = subprocess.check_output(["circom", "--version"], text=True).strip()
-    if version != "circom compiler 2.2.3":
-        raise SystemExit("Circom 2.2.3 is required")
     circom = zkid / "wallet-unit-poc/circom"
+    if not args.graph_sources:
+        version = subprocess.check_output(["circom", "--version"], text=True).strip()
+        if version != "circom compiler 2.2.3":
+            raise SystemExit("Circom 2.2.3 is required")
     env = os.environ.copy()
     env["YARN_NODE_LINKER"] = "node-modules"
     run("corepack", "yarn", "install", "--immutable", cwd=circom, env=env)
+    if args.graph_sources:
+        print("Pinned age sources verified and circuit dependencies installed")
+        return
     for name, expected in CIRCUITS.items():
         output = circom / "build" / name
         output.mkdir(parents=True, exist_ok=True)
@@ -92,7 +105,7 @@ def main():
             run("circom", f"circuits/main/{name}.circom", "--r1cs", "--wasm", "--sym",
                 "--prime", "secq256r1", "--O2", "-l", "node_modules", "-o", output, cwd=circom)
         if digest(r1cs) != expected:
-            raise SystemExit(f"{name} does not match the pinned Bonds circuit")
+            raise SystemExit(f"{name} does not match the pinned circuit")
     print("Pinned age R1CS and wasm artifacts verified")
 
 

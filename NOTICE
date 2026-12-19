@@ -164,9 +164,13 @@ Age proof (OpenAC)
 
 - Bonds-iOS OpenACAge overlay (predicate.rs and zkid-mobile.patch), revision
   e22de5f114a593e90f28b0525f6e4f230154c641 - Apache License 2.0
-- zkID OpenAC wallet-unit-poc, revision
-  b395e09c225ff45b003f0087c28e2e208e22f944 - MIT License
-- Spartan2, revision d687dbb639eccbdd21e62fecec97c5826bc4dbbf - MIT License
+- zkID OpenAC wallet-unit-poc, tag v6.0.0 (revision
+  df6b190aaa23d204017aba84a433fc1f8986802b, default profile) and revision
+  b395e09c225ff45b003f0087c28e2e208e22f944 (v5.0.0, Bonds-compatible
+  profile) - MIT License
+- Spartan2, revisions 0578977f51cf0989dc90ec4fec5a951e5cec7fe8 (default
+  profile) and d687dbb639eccbdd21e62fecec97c5826bc4dbbf (Bonds-compatible
+  profile) - MIT License
 - circom-scotia, revision bd39c019dba20d32ce5727e2408632dbca269e82 -
   MIT or Apache License 2.0
 - circom-witnesscalc 0.3.0, revision
@@ -297,14 +301,22 @@ Linux runtime linked by Zig
 6. Downloaded proof assets (not embedded in the application)
 ========================================================================
 
-- openac-age-v1 (Bonds R1CS and proving/verifying keys) and
-  openac-age-graph-v1 (witness graphs) compile zkID circuits (MIT) and
-  circomlib 2.0.5 templates (GPL-3.0-or-later). These assets are distributed
-  separately under GPL-3.0, not linked into the wallet native library.
-  Corresponding source: https://github.com/privacy-ethereum/zkID/tree/b395e09c225ff45b003f0087c28e2e208e22f944/wallet-unit-poc/circom and
+- openac-age-v2 (default age proof: R1CS, Spartan2 keys and witness graphs
+  of zkID v6.0.0) compiles zkID circuits (MIT) and circomlib 2.0.5
+  templates (GPL-3.0-or-later). Corresponding source:
+  https://github.com/privacy-ethereum/zkID/tree/df6b190aaa23d204017aba84a433fc1f8986802b/wallet-unit-poc/circom and
+  https://github.com/iden3/circomlib/tree/v2.0.5 ; @zk-email/circuits 6.3.4. Rebuild with
+  native/openac-age/build-assets.sh; revisions and asset hashes are pinned
+  in native/openac-age/VERSIONS.json.
+- openac-age-v1 (optional Bonds-compatible profile: Bonds R1CS and
+  proving/verifying keys) and openac-age-graph-v1 (its witness graphs)
+  compile zkID circuits (MIT) and circomlib 2.0.5 templates
+  (GPL-3.0-or-later). Corresponding source: https://github.com/privacy-ethereum/zkID/tree/b395e09c225ff45b003f0087c28e2e208e22f944/wallet-unit-poc/circom and
   https://github.com/iden3/circomlib/tree/v2.0.5 ; @zk-email/circuits 6.3.4.
-  Rebuild with native/openac-age/build-graphs.sh; source revisions, the
-  secq256r1 patch and asset hashes are pinned in that package's VERSIONS.json.
+  Pins are in native/openac-age-v1/VERSIONS.json.
+- These assets are distributed separately under GPL-3.0, not linked into
+  the wallet native library. The secq256r1 witness-runtime patch is pinned in
+  native/openac-age/VERSIONS.json.
 - The BN254 CRS used by Barretenberg is the public Aztec Ignition ceremony
   transcript prefix; hashes are in native/zkpdf-prover/assets.json.
 - zkPassport circuits, registry data and certificate packages are downloaded

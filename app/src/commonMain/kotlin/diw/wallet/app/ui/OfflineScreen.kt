@@ -186,8 +186,13 @@ private fun BondsChooseView(model: WalletModel, s: OfflineUi.BondsChoose) {
                 if (card.selective) Checkbox(checked = locked || name in chosen, enabled = !locked, onCheckedChange = { on -> chosen = if (on) chosen + name else chosen - name })
                 Column(if (card.selective) Modifier else Modifier.padding(start = 12.dp)) {
                     val label = model.claimLabel(name.split('.'), null, record)
-                    Text(label, style = MaterialTheme.typography.bodyMedium)
-                    ClaimValueView(model, label, value)
+                    val table = remember(name, value) { claimTableOf(name.substringAfterLast('.'), value) }
+                    if (table != null) {
+                        ClaimTableView(label, table)
+                    } else {
+                        Text(label, style = MaterialTheme.typography.bodyMedium)
+                        ClaimValueView(model, label, value)
+                    }
                 }
             }
         }
@@ -378,7 +383,7 @@ private fun VerifierResultView(model: WalletModel, s: OfflineUi.VerifierResult) 
                     model.screen.value = Screen.Certificate(chain, 0, Screen.Offline, TrustRole.ISSUER)
                 }
             }
-            r.claims.forEach { (k, v) -> ClaimRow(model, model.claimLabel(k.split('.'), null, null), v) }
+            r.claims.forEach { (k, v) -> ClaimRow(model, model.claimLabel(k.split('.'), null, null), v, k.substringAfterLast('.')) }
             if (r.claims.isEmpty()) Text(stringResource(Res.string.reader_nothing_disclosed), style = MaterialTheme.typography.bodySmall)
             r.moica?.let { if (it.withheldClaims > 0) Text(stringResource(Res.string.offline_withheld, it.withheldClaims), style = MaterialTheme.typography.bodySmall) }
             EvidenceRows(r.evidence)

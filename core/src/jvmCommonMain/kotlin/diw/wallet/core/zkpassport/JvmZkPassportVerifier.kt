@@ -453,7 +453,7 @@ class JvmZkPassportVerifier(
                     } else it
                 }
                 (if (decided.verified && !dev) decided.copy(csca = csca(chain, certificateRoot, decided, config.cscaAnchors)) else decided)
-                    .copy(registryAsOf = asOf)
+                    .copy(registryAsOf = asOf, proofs = ZkPassport.browserProofs(proofs, vkeys, version))
             } catch (e: ZkPassportRegistry.Unreachable) {
                 ZkPassport.failure(e.code, dev)
             } catch (e: ZkException) {

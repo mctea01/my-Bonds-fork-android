@@ -170,7 +170,7 @@ OpenID4VP（2026-11-06）：查驗方在 DCQL 的 `claims` 列出要的欄位與
 
 ### 5.3 OpenAC 年齡證明（Bonds 相容）
 
-完全沿用 Bonds 的格式【確認：Bonds-iOS `backupTW/Presentation/AgePredicateProof.swift`、`docs/zkp-web-verification-2026-09-04.md`】：
+2026-12-18 起預設電路為 zkID 6.0.0（`openac-age-v2`，修正上游的電路安全問題），Bonds 的 zkID 5.0.0（`openac-age-v1`）改為可選下載。兩版的輸入與公開訊號相同，但證明不互通。版本協商是本錢包的延伸，Bonds 忽略未知鍵：本錢包的請求加 `z`（可接受的最新證明包版本，目前 2），沒有 `z` 時只接受 1；證明包 `version` 1 為 v1、2 為 v2，查驗端依它選驗證金鑰。Bonds 會拒絕 `version` 2，所以回應 Bonds 的請求一定用 v1。其餘完全沿用 Bonds 的格式【確認：Bonds-iOS `backupTW/Presentation/AgePredicateProof.swift`、`docs/zkp-web-verification-2026-09-04.md`】：
 
 - 請求 QR：`{"a":<最低年齡>,"b":"<UUID>","c":"<nonce>","d":"<cutoff YYYY-MM-DD>","p":"<用途>","s":"g"|"s","t":<秒>,"u":"<回應網址，可省略>","v":1}`。`s=g` 為政府皮夾卡片，`s=s` 為自發卡。
 - 證明包：`AgePredicateProofPackage` v1（JSON、鍵排序、日期為毫秒），欄位 `version`、`requestNonce`、`credentialSource`、`claimName`、`claimFormat`（2 為 ISO，3 為民國 YYYMMDD）、`cutoffDate`、`minimumAge`、`issuerDID`、`prepareProof`、`showProof`、`prepareMilliseconds`、`showMilliseconds`、`createdAt`。單一證明上限 2,000,000 bytes。
@@ -222,7 +222,7 @@ zkPDF 的完整洩漏分析見 p4-circuits.md 第 3.9 節。同意畫面要以�
 - 證明在背景執行，可取消，逾時（預設 zkPDF 10 分鐘、OpenAC 3 分鐘、zkTLS 2 分鐘，使用者選擇「仍在這台裝置產生」時 zkPDF 改為 60 分鐘、其他 30 分鐘）就停止並保留可重試狀態。
 - Android 以前景服務執行長時間證明，避免被系統終止【推論】；原生記憶體不受 `largeHeap` 影響。
 - 證明效能紀錄（2026-11-06）：每個證明結束時（完成、失敗、逾時或停止）記錄耗時與執行期間每 0.5 秒取樣的程序常駐記憶體峰值（Linux 與 Android 讀 `/proc/self/status` 的 VmRSS），以及組合與裝置等級資訊，不含任何證明輸入；只保留在這次執行的最新 10 筆，設定的「零知識證明」頁可複製。手機門檻（`ZkThresholds`、`ZkProofKind.peakMemoryMb`）以持有人回報的實機紀錄調整。
-- 實機量測（2026-11-06）：一頁的福州大學在學證明以手機版電路在手機上產生，611 秒時逾時（當時上限 10 分鐘），程序記憶體峰值 2501 MB。因此 zkPDF 在任何手機上都附建議（`ZkCapabilities`），先顯示選擇畫面並推薦電腦版或自架主機；選「仍在這台裝置產生」時 zkPDF 的上限是 60 分鐘（其他證明 30 分鐘），預估峰值改為 2600 MB。紀錄會附上停止時的進度（第幾段／共幾段），用來估計手機完整產生所需時間。
+- 實機量測（2026-11-06）：一頁的福州大學在學證明以手機版電路在手機上產生，611 秒時逾時（當時上限 10 分鐘），程序記憶體峰值 2501 MB。因此 zkPDF 在任何手機上都附建議（`ZkCapabilities`），先顯示選擇畫面並推薦電腦版或自架主機；選「仍在這台裝置產生」時 zkPDF 的上限是 60 分鐘（其他證明 30 分鐘），預估峰值改為 2600 MB。紀錄會附上停止時的進度（第幾段／共幾段），用來估計手機完整產生所需時間。2026-12-14 使用者以 60 分鐘上限在 arm64-v8a、15 GB RAM（偵測時可用 5.4 GB）的手機上完整產生兩次 zkPDF 證明（手機版電路）：669 秒、峰值 2425 MB 與 729 秒、峰值 2462 MB，都完成。同一支手機的 zkTLS 網站查驗證明為 11 秒、峰值 478 MB 與 12 秒、峰值 446 MB。數字與「手機約 11–12 分鐘、2.5 GB」一致，維持推薦電腦版或自架主機。
 
 ## 9. 電路與金鑰資產
 
@@ -232,9 +232,10 @@ zkPDF 的完整洩漏分析見 p4-circuits.md 第 3.9 節。同意畫面要以�
 
 | 資產 | 角色 | 下載 | 安裝後 | 來源 |
 |---|---|---|---|---|
-| OpenAC `jwt_2k.r1cs`、`show.r1cs`、prepare／show proving key | 持有端 | 約 53 MB | 約 815 MB | Bonds `openac-age-v1`【確認】 |
-| OpenAC `jwt_2k`、`show` 見證計算圖 | 持有端 | 約 30 MB | 約 94 MB | 本專案 `openac-age-graph-v1`（WP7） |
-| OpenAC prepare／show verifying key | 兩端（持有端自驗） | 約 24 MB | 約 437 MB | 同上【確認】 |
+| OpenAC v2 `jwt_2k.r1cs`、`show.r1cs`、prepare／show proving key | 持有端 | 約 57 MB | 約 894 MB | 本專案 `openac-age-v2`（zkID 6.0.0）【確認】 |
+| OpenAC v2 `jwt_2k`、`show` 見證計算圖 | 持有端 | 約 32 MB | 約 101 MB | 同上 |
+| OpenAC v2 prepare／show verifying key | 兩端（持有端自驗） | 約 26 MB | 約 476 MB | 同上 |
+| OpenAC v1 的同一組 8 個檔案（可選，回應 Bonds 請求用） | 兩端 | 約 107 MB | 約 1.35 GB | Bonds `openac-age-v1` 與本專案 `openac-age-graph-v1`【確認】 |
 | zkPDF ACIR 與驗證金鑰 | 兩端 | 數 MB【推論】 | 數 MB | 本專案建置，隨 App 或 release 發布 |
 | UltraHonk 的 BN254 SRS（Aztec 公開儀式） | 持有端 | 依電路大小，2^22 點約 256 MB【推論】 | 同左 | Aztec 公開檔案，SHA-256 釘選 |
 | Longfellow 電路 | 兩端 | 約 1 MB | 同左 | Multipaz 內建【確認】 |

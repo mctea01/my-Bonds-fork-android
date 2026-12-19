@@ -8,11 +8,11 @@
 //! promises: a signed birth-date claim is at or before a verifier-supplied
 //! cutoff date.
 
-use super::{make_config, ZkProofError};
+use super::{load_pinned_verifying_key, make_config, ZkProofError};
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
 use chrono::NaiveDate;
 use ecdsa_spartan2::{
-    load_proof, load_verifying_key, load_witness,
+    load_proof, load_witness,
     paths::keys::{
         PREPARE_PROOF, PREPARE_VERIFYING_KEY, PREPARE_WITNESS, SHOW_PROOF, SHOW_VERIFYING_KEY,
     },
@@ -559,9 +559,9 @@ pub fn verify_age_presentation(
         load_proof(config.artifact_path(PREPARE_PROOF)).map_err(|e| invalid(e.to_string()))?;
     let show_proof =
         load_proof(config.artifact_path(SHOW_PROOF)).map_err(|e| invalid(e.to_string()))?;
-    let prepare_vk = load_verifying_key(config.key_path(PREPARE_VERIFYING_KEY))
+    let prepare_vk = load_pinned_verifying_key(&config, PREPARE_VERIFYING_KEY)
         .map_err(|e| invalid(e.to_string()))?;
-    let show_vk = load_verifying_key(config.key_path(SHOW_VERIFYING_KEY))
+    let show_vk = load_pinned_verifying_key(&config, SHOW_VERIFYING_KEY)
         .map_err(|e| invalid(e.to_string()))?;
     let Some((prepare_public, show_public)) =
         verify_linked(&prepare_proof, &prepare_vk, &show_proof, &show_vk)

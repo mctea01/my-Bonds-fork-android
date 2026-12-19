@@ -65,6 +65,47 @@ class SyntheticDocumentsTest {
     }
 
     /**
+     * Claim sets (as DCQL claim_sets): a field of another variant of the layout is optional, so a document of one
+     * variant is complete and nothing is reported missing; without claim sets the same field is reported.
+     */
+    @Test fun claimSetsMakeOtherVariantsOptional() = runBlocking<Unit> {
+        val two = SyntheticDocuments.twoPages(fonts, material)
+        val fields = listOf(
+            ZkPdfFieldRule("passportNumber", "Passport", listOf("護照號碼:"), listOf("學號"), ZkPdfNormalize.COMPACT),
+            ZkPdfFieldRule("name", "Name", listOf("姓名"), listOf("學號"), ZkPdfNormalize.TEXT),
+        )
+        val plain = ZkPdfPlanner.plan(two, ZkPdfProfile("test.variants/1", "Synthetic", emptyList(), fields, test = true))
+        assertEquals(listOf("name"), plain.slots.map { it.claim })
+        assertEquals(setOf("passportNumber"), plain.unavailable.keys)
+        assertNull(plain.claimSet)
+        assertTrue(plain.complete)
+
+        val sets = ZkPdfProfile("test.variants/2", "Synthetic", emptyList(), fields, test = true,
+            claimSets = listOf(listOf("passportNumber"), listOf("name")))
+        val plan = ZkPdfPlanner.plan(two, sets)
+        assertEquals(listOf("name"), plan.slots.map { it.claim })
+        assertEquals(listOf("name"), plan.claimSet)
+        assertTrue(plan.unavailable.isEmpty(), plan.unavailable.toString())
+        assertTrue(plan.complete)
+        // A set that no document satisfies reports what the closest set lacks.
+        val strict = ZkPdfProfile("test.variants/3", "Synthetic", emptyList(), fields, test = true,
+            claimSets = listOf(listOf("name", "passportNumber")))
+        val partial = ZkPdfPlanner.plan(two, strict)
+        assertFalse(partial.complete)
+        assertEquals(setOf("passportNumber"), partial.unavailable.keys)
+        // The sets survive the template's JSON and name only its fields.
+        assertEquals(sets.claimSets, ZkPdfProfile.parse(sets.toJson()).claimSets)
+        assertFailsWith<IllegalArgumentException> {
+            ZkPdfProfile("test.variants/4", "Synthetic", emptyList(), fields, claimSets = listOf(listOf("other")))
+        }
+        // A holder is offered the newest version of a family only.
+        ZkPdfProfiles.installTest(listOf(ZkPdfProfile("test.variants/1", "Synthetic", emptyList(), fields), sets))
+        assertEquals(listOf("test.variants/2"), ZkPdfProfiles.latest(testEnvironment = true).filter { it.family == "test.variants" }.map { it.id })
+        assertNotNull(ZkPdfProfiles.find("test.variants/1", testEnvironment = true))
+        ZkPdfProfiles.installTest(emptyList())
+    }
+
+    /**
      * Fields on pages 1 and 2 are proven as two statements; every stream page 3 draws (both content streams, the
      * form XObject, the thumbnail and the annotation appearance) becomes an opaque window, so its text cannot be
      * read from the masked file while the proven pages still can.

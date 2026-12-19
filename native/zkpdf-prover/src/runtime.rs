@@ -102,7 +102,9 @@ pub fn verify(
 ) -> Result<ZkPdfVerified> {
     let verified = crate::verify::policy(spec, bundle)?;
     let directory = Path::new(assets_dir);
-    let session = Session::open(directory)?;
+    // The full CRS when the directory holds it (so proving keeps working in this process); otherwise only the
+    // two ceremony constants verification needs, for a verifier that installs the keys alone.
+    let session = Session::open_verifier(Some(directory))?;
     for segment in &bundle.segments {
         let vk = assets::circuit(directory, &spec.composition, &segment.kind, true)?;
         session.verify(&vk, &segment.proof, &segment.public_inputs)?;
