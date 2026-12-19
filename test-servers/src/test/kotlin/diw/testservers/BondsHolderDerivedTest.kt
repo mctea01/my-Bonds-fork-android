@@ -20,6 +20,14 @@ import diw.wallet.core.profile.bonds.HouseholdTranscripts
 import diw.wallet.core.profile.bonds.MyDataParsers
 import diw.wallet.core.profile.bonds.MyDataText
 import diw.wallet.core.util.DiwJson
+import diw.wallet.core.trust.TrustRegistry
+import diw.wallet.core.verifier.AssuranceLevel
+import diw.wallet.core.verifier.CheckStatus
+import diw.wallet.core.verifier.PresentationVerifier
+import diw.wallet.core.verifier.VerificationPolicy
+import diw.wallet.core.verifier.VerifierSession
+import org.multipaz.documenttype.DocumentTypeRepository
+import org.multipaz.storage.ephemeral.EphemeralStorage
 import diw.wallet.core.util.ProtocolException
 import diw.wallet.core.util.obj
 import diw.wallet.core.util.str
@@ -56,6 +64,7 @@ import java.security.MessageDigest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -72,6 +81,8 @@ class BondsHolderDerivedTest {
     private val errors = mutableListOf<String>()
     private val disclosed = mutableListOf<Map<String, String>>()
     private val pending = HashMap<String, Triple<String, List<String>, DerivedRule>>()
+    /** The response bodies the mock verifier received, by state. */
+    private val posted = HashMap<String, Map<String, String>>()
     private val resolver = DidResolver(HttpClient(MockEngine { respond("", HttpStatusCode.NotFound) }))
 
     private fun MockRequestHandleScope.json(o: JsonObject, status: HttpStatusCode = HttpStatusCode.OK) =
@@ -88,6 +99,7 @@ class BondsHolderDerivedTest {
             }
             path == "/response" -> {
                 val form = parseQueryString(request.body.toByteArray().decodeToString())
+                form["state"]?.let { st -> posted[st] = form.names().associateWith { form[it].orEmpty() } }
                 val problem = runCatching { check(form["state"]!!, form["vp_token"]!!) }.exceptionOrNull()
                 if (problem != null) {
                     errors += problem.message ?: problem.toString()
@@ -194,6 +206,39 @@ class BondsHolderDerivedTest {
         // A parameter outside the rule is refused before the vault is opened.
         val smuggled = DerivedRule(DerivedRule.INCOME, mapOf("tax_year" to "2024", "ceiling_twd" to "1", "name" to "x"))
         assertFailsWith<ProtocolException> { h.prepare(h.resolveUri(uri("s4", HolderDerivedTypes.INCOME, listOf("income_within_ceiling"), smuggled))) }
+    }
+
+    /** The core verifier (the server's web verifier) checks a holder-derived answer against the question it asked. */
+    @Test
+    fun coreVerifierChecksTheAnswerAgainstTheQuestion() = runBlocking<Unit> {
+        val h = holder(listOf(source("income", HolderDerivedTypes.INCOME, INCOME)))
+        val rule = DerivedRule(DerivedRule.INCOME, mapOf("tax_year" to "2024", "ceiling_twd" to "500000"))
+        val claims = listOf("tax_year", "income_within_ceiling")
+        val prepared = h.prepare(h.resolveUri(uri("v1", HolderDerivedTypes.INCOME, claims, rule))) as PreparedDerived
+        assertTrue(h.respond(prepared) is PresentationOutcome.Posted)
+        val form = posted.getValue("v1")
+        val dcql = buildJsonObject {
+            putJsonArray("credentials") {
+                addJsonObject {
+                    put("id", "derived"); put("format", "dc+sd-jwt")
+                    putJsonObject("meta") { putJsonArray("vct_values") { add(HolderDerivedTypes.income.vct) } }
+                    putJsonArray("claims") { claims.forEach { c -> addJsonObject { putJsonArray("path") { add(c) } } } }
+                }
+            }
+        }
+        val verifier = PresentationVerifier(TrustRegistry(EphemeralStorage(), EnvironmentPolicy()), DocumentTypeRepository(), null, didResolver = resolver)
+        fun session(asked: DerivedRule?) = VerifierSession("nonce-v1", verifierDid, "direct_post", dcql, "$ORIGIN/response", "v1", bondsRule = asked?.toJson())
+        val ok = verifier.verifyDirectPost(form, session(rule))
+        assertTrue(ok.passed, ok.toString())
+        val c = ok.credentials.single()
+        assertEquals(AssuranceLevel.HOLDER_DERIVED, VerificationPolicy.assurance(c))
+        assertEquals(mapOf("tax_year" to "2024", "income_within_ceiling" to "true"), c.claims)
+        assertEquals(CheckStatus.PASS, c.evidence.single { it.name == "查驗問題" }.status)
+        // The same answer read against another question, or against none, is refused.
+        val other = verifier.verifyDirectPost(form, session(DerivedRule(DerivedRule.INCOME, mapOf("tax_year" to "2024", "ceiling_twd" to "900000"))))
+        assertFalse(other.passed)
+        assertEquals(CheckStatus.FAIL, other.credentials.single().evidence.single { it.name == "查驗問題" }.status)
+        assertFalse(verifier.verifyDirectPost(form, session(null)).passed)
     }
 
     /** Income records of several years stay side by side; the one of the asked year answers. */

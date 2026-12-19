@@ -9,6 +9,8 @@ import diw.wallet.core.document.derived.SelfIssuedSignature
 import diw.wallet.core.zktls.WebProofCredentials
 import diw.wallet.core.document.derived.TravelDocumentPhotoId
 import diw.wallet.core.document.derived.ZkPdfContext
+import diw.wallet.core.profile.bonds.BondsHolderDerived
+import diw.wallet.core.profile.bonds.HolderDerivedTypes
 import diw.wallet.core.env.TrustEnvironment
 import diw.wallet.core.status.RiskLevel
 import diw.wallet.core.status.StatusDecision
@@ -87,6 +89,11 @@ data class VerifierSession(
     val encryptionKey: EcPrivateKey? = null,
     /** Expected caller origin for DC API sessions. */
     val origin: String? = null,
+    /**
+     * The question of a Bonds holder-derived request (`bonds_rule`, [diw.wallet.core.profile.bonds.DerivedRule]
+     * JSON), which the answering credential must carry unchanged; null when none was asked.
+     */
+    val bondsRule: JsonObject? = null,
 )
 
 enum class CheckStatus { PASS, FAIL, WARN, UNKNOWN }
@@ -114,6 +121,11 @@ data class CredentialVerification(
     val status: StatusFinding? = null,
     /** The zero-knowledge proofs behind [evidence] (zkPDF segments), for a verifier that checks them again itself. */
     val browserProofs: List<diw.wallet.core.zk.ZkBrowserProof> = emptyList(),
+    /**
+     * The issuing authority's own signature over the disclosed values was checked here: passive authentication of
+     * the chip files of a travel document credential, redone to a trusted CSCA with every disclosed value matching.
+     */
+    val authorityVerified: Boolean = false,
 ) {
     val passed: Boolean
         get() = checks.all { it.status == CheckStatus.PASS } && issuerTrust.environment != null &&
@@ -291,16 +303,20 @@ class PresentationVerifier(
         val ldpIds = queries.filter { it.str("format") in LDP_FORMATS }.mapNotNull { it.str("id") }.toSet()
         val jwtIds = queries.filter { it.str("format") in JWT_VC_FORMATS }.mapNotNull { it.str("id") }.toSet()
         val ownIds = ldpIds + jwtIds
-        val multipazDcql = if (ownIds.isEmpty()) session.dcqlQuery
-            else JsonObject(session.dcqlQuery - "credential_sets" + ("credentials" to JsonArray(queries.filter { it.str("id") !in ownIds })))
-        val queryData = (if (ownIds.size == queries.size) emptyList() else QueryData.fromDcql(multipazDcql)).associateBy { it.id!! }
-        val requestedIds = queryData.keys + ownIds
+        val requestedIds = queries.mapNotNull { it.str("id") }.toSet()
         val unknown = vpToken.keys - requestedIds
         if (unknown.isNotEmpty()) sessionChecks += Check("vp_token ids", CheckStatus.FAIL, "unrequested ids $unknown")
 
         val now = Clock.System.now()
         // SD-JWT VCs whose issuer is a DID (no x5c) are verified here; the rest go through Multipaz.
         val didIssued = vpToken.keys.filter { id -> id !in ownIds && didIssuedSdJwt(vpToken[id]) != null }.toSet()
+        // Multipaz reads only the queries it verifies itself, in the shape its parser takes.
+        val multipazQueries = queries.filter { it.str("id") !in ownIds && it.str("id") !in didIssued }.map { forMultipaz(it) }
+        val queryData = if (multipazQueries.isEmpty()) emptyMap() else try {
+            QueryData.fromDcql(JsonObject(mapOf("credentials" to JsonArray(multipazQueries)))).associateBy { it.id!! }
+        } catch (e: IllegalArgumentException) {
+            return PresentationVerification(emptyList(), "invalid_request", "unsupported credential query: ${e.message}", sessionChecks)
+        }
         // Data Integrity credentials and presentations (ldp_vc, ldp_vp) are verified here as well.
         val ldp = vpToken.keys.filter { id -> id in ldpIds && ldpEntry(vpToken[id]) != null }.toSet()
         // So are JWT-secured W3C credentials and their presentations (jwt_vc_json, jwt_vp).
@@ -318,7 +334,7 @@ class PresentationVerifier(
                 nonce = session.nonce,
                 documentTypeRepository = documentTypeRepository,
                 zkSystemRepository = zkSystemRepository,
-                queryData = queryData.filterKeys { it !in didIssued && it !in ldp },
+                queryData = queryData,
             )
         } catch (e: Exception) {
             return PresentationVerification(emptyList(), "invalid_presentation", "signature/binding verification failed: ${e.message}", sessionChecks)
@@ -327,7 +343,7 @@ class PresentationVerifier(
             didIssued.mapNotNull { id ->
                 val query = (session.dcqlQuery["credentials"] as? JsonArray)?.filterIsInstance<JsonObject>()?.firstOrNull { it.str("id") == id }
                     ?: return@mapNotNull null
-                verifyDidIssued(id, didIssuedSdJwt(vpToken[id])!!, query, session.nonce, expectedAud, now)
+                verifyDidIssued(id, didIssuedSdJwt(vpToken[id])!!, query, session.nonce, expectedAud, now, session.bondsRule)
             } +
             ldp.mapNotNull { id ->
                 val query = (session.dcqlQuery["credentials"] as? JsonArray)?.filterIsInstance<JsonObject>()?.firstOrNull { it.str("id") == id }
@@ -390,16 +406,18 @@ class PresentationVerifier(
                 SelfIssuedSignature.decision(trustRegistry.decide(TrustRole.DOCUMENT, certs, now), name)
             }
         } else anchored
-        val evidence = if (photoId) {
+        val photoResults = if (photoId) {
             val disclosed = (vp as MdocVerifiedPresentation).issuerSignedClaims.groupBy { it.namespaceName }
                 .mapValues { (_, list) -> list.associate { it.dataElementName to it.value } }
-            TravelDocumentPhotoId.verify(disclosed, documentTrust, now).map { e -> Check(e.title, checkStatus(e.check), e.detail) }
+            TravelDocumentPhotoId.verify(disclosed, documentTrust, now)
         } else emptyList()
+        val evidence = photoResults.map { e -> Check(e.title, checkStatus(e.check), e.detail) }
         checks += if (trust.environment != null) Check("issuer trust", CheckStatus.PASS, "${trust.anchorName} (${trust.environment.id})")
         else Check("issuer trust", CheckStatus.FAIL, "issuer chain not anchored in an enabled environment")
         return CredentialVerification(id, format, typeName, claims, checks, trust, evidence,
             derived = photoId, zkProof = (vp as? MdocVerifiedPresentation)?.zkpUsed == true,
-            status = status ?: if (vp.revocationStatus == null) StatusFinding.NO_STATUS else null)
+            status = status ?: if (vp.revocationStatus == null) StatusFinding.NO_STATUS else null,
+            authorityVerified = photoResults.any { it.authority && it.check == DocumentCheck.PASS })
     }
 
     private fun checkStatus(c: DocumentCheck): CheckStatus = when (c) {
@@ -407,6 +425,18 @@ class PresentationVerifier(
         DocumentCheck.FAIL -> CheckStatus.FAIL
         DocumentCheck.WARN -> CheckStatus.WARN
         DocumentCheck.NOT_CHECKED -> CheckStatus.UNKNOWN
+    }
+
+    /**
+     * [query] as Multipaz's DCQL parser takes it: DCQL lets `claims` be absent (only the claims the format always
+     * presents are asked for) and this verifier accepts the older `vc+sd-jwt` format name, both of which that parser
+     * refuses.
+     */
+    private fun forMultipaz(query: JsonObject): JsonObject {
+        var q = query
+        if (q["claims"] !is JsonArray) q = JsonObject(q + ("claims" to JsonArray(emptyList())))
+        if (q.str("format") == "vc+sd-jwt") q = JsonObject(q + ("format" to JsonPrimitive("dc+sd-jwt")))
+        return q
     }
 
     /**
@@ -458,6 +488,7 @@ class PresentationVerifier(
         nonce: String,
         expectedAud: String,
         now: Instant,
+        bondsRule: JsonObject? = null,
     ): CredentialVerification {
         val checks = mutableListOf<Check>()
         fun failed(reason: String) = CredentialVerification(id, "dc+sd-jwt", "unknown", emptyMap(), checks + Check("signature and holder binding", CheckStatus.FAIL, reason),
@@ -501,21 +532,27 @@ class PresentationVerifier(
         checks += requestedClaims(query, processed)
         sdJwt.validFrom?.let { checks += if (it <= now + 2.minutes) Check("validFrom", CheckStatus.PASS) else Check("validFrom", CheckStatus.FAIL, "not yet valid") }
         sdJwt.validUntil?.let { checks += if (it >= now) Check("validUntil", CheckStatus.PASS) else Check("validUntil", CheckStatus.FAIL, "expired") }
-        val derived = DerivedCredentials.isDerived(vct)
+        // A Bonds holder-derived credential answers the verifier's question (bonds_rule) from a MyData document.
+        val holderType = HolderDerivedTypes.byVct(vct)
+        val derived = DerivedCredentials.isDerived(vct) || holderType != null
         val results = if (derived) {
             val signed = Jws.parse(SdJwtDisclosures.parse(token.substringBeforeLast('~') + "~").issuerJwt).payload
-            DerivedEvidence.verify(signed, documentTrust, disclosed = processed, zk = zkPdf, now = now)
+            // A Bonds type is issued by a DID, never with a holder's own key, so its issuer key is always resolved here.
+            if (holderType != null) BondsHolderDerived.verify(holderType, signed, issuerKey ?: return failed("issuer DID key cannot be resolved"), bondsRule)
+            else DerivedEvidence.verify(signed, documentTrust, disclosed = processed, zk = zkPdf, now = now)
         } else emptyList()
         val evidence = results.map { e -> Check(e.title, checkStatus(e.check), e.detail) }
         val zkProof = results.any { it.type == diw.wallet.core.document.zkpdf.ZkPdfEvidence.TYPE && it.check == DocumentCheck.PASS }
-        val technical = setOf("iss", "iat", "nbf", "exp", "vct", "cnf", "status", "_sd_alg", "sub")
+        val authority = results.any { it.authority && it.check == DocumentCheck.PASS }
+        val technical = setOf("iss", "iat", "nbf", "exp", "vct", "cnf", "status", "_sd_alg", "sub") +
+            if (holderType != null) BondsHolderDerived.TECHNICAL_CLAIMS else emptySet()
         val claims = processed.filterKeys { k -> k !in technical && !(derived && (k == "evidence" || DerivedCredentials.isTechnicalClaim(k))) }
             .mapValues { (_, v) -> (v as? JsonPrimitive)?.takeIf { it.isString }?.content ?: v.toString() }
         // A credential a holder wallet issued itself is the holder's own statement: T3 under the wallet's key, or as
         // far as a trust root confirms the holder's own signing key (never above T2); its evidence is what a verifier weighs.
         val trust = when {
             own != null -> own.trust
-            selfIssuedVct(vct) -> TrustDecision(TrustTier.T3, TrustEnvironment.USER, official = false, anchorName = ct("core_pv_holder_wallet"), labels = setOf(TrustLabel.SELF_ISSUED))
+            derived || selfIssuedVct(vct) -> TrustDecision(TrustTier.T3, TrustEnvironment.USER, official = false, anchorName = ct("core_pv_holder_wallet"), labels = setOf(TrustLabel.SELF_ISSUED))
             else -> TrustDecision.unknown("issuer identified by a DID that this verifier does not trust")
         }
         checks += if (trust.environment != null) Check("issuer trust", CheckStatus.PASS, trust.anchorName ?: iss)
@@ -523,7 +560,7 @@ class PresentationVerifier(
         // This path does not read status lists: a credential that names one is reported as not checked.
         val status = if (processed["status"] == null) StatusFinding.NO_STATUS else StatusFinding.NOT_CHECKED
         return CredentialVerification(id, "dc+sd-jwt", vct, claims, checks, trust, evidence, derived = derived, zkProof = zkProof, status = status,
-            browserProofs = results.flatMap { it.proofs })
+            browserProofs = results.flatMap { it.proofs }, authorityVerified = authority)
     }
 
     /** The JSON-LD credential or presentation in [entry] (a DCQL array of one, or the object itself); null otherwise. */

@@ -8,6 +8,9 @@ import diw.wallet.core.util.ProtocolException
 import diw.wallet.core.util.arr
 import diw.wallet.core.util.obj
 import diw.wallet.core.util.str
+import diw.wallet.core.document.Check
+import diw.wallet.core.document.derived.EvidenceResult
+import org.multipaz.crypto.EcPublicKey
 import diw.wallet.core.w3c.SdJwtDisclosures
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -387,15 +390,23 @@ object MyDataParsers {
      * The labelled layout: each person's block starts at its own 姓名 field (exactly that label, so 姓名羅馬拼音
      * and 父姓名 do not start one), or at the 稱謂 line right above it, and runs to the next block. Running headers
      * and footers are dropped first, and a line repeating the household part (the header printed again on each page)
-     * is left out of the blocks.
+     * is left out of the blocks. Where a person's ID number comes before their 姓名 (the 個人戶籍資料 pages list
+     * 統號 first, then 姓名 in the next column), each block starts at its own ID number field instead (exactly that
+     * label, so 父親統號 and 配偶統號 do not start one); otherwise every block would hold the next person's number.
      */
     fun householdLayout(source: String): HouseholdLayout {
         val lines = MyDataText.withoutPageFurniture(source).lines()
+        fun has(labels: List<String>, line: String) = labels.any { MyDataText.labelled(it, MyDataText.halfWidth(line)) != null }
+        val firstPerson = lines.indexOfFirst { has(NAME_LABELS, it) || has(ID_LABELS, it) || has(BLOCK_LEADS, it) }
+        val idFirst = firstPerson >= 0 && has(ID_LABELS, lines[firstPerson]) && !has(NAME_LABELS, lines[firstPerson])
         val starts = ArrayList<Int>()
         lines.forEachIndexed { i, line ->
-            if (NAME_LABELS.none { MyDataText.labelled(it, MyDataText.halfWidth(line)) != null }) return@forEachIndexed
-            val lead = i > 0 && BLOCK_LEADS.any { MyDataText.labelled(it, MyDataText.halfWidth(lines[i - 1])) != null } &&
-                NAME_LABELS.none { MyDataText.labelled(it, MyDataText.halfWidth(lines[i - 1])) != null }
+            if (idFirst) {
+                if (has(ID_LABELS, line)) starts += i
+                return@forEachIndexed
+            }
+            if (!has(NAME_LABELS, line)) return@forEachIndexed
+            val lead = i > 0 && has(BLOCK_LEADS, lines[i - 1]) && !has(NAME_LABELS, lines[i - 1])
             val start = if (lead) i - 1 else i
             if (starts.lastOrNull() != start) starts += start
         }
@@ -696,6 +707,49 @@ object BondsHolderDerived {
         )
         return presented + kb
     }
+
+    const val EVIDENCE = "BondsHolderDerived"
+
+    /** Members the minting wallet signs in the clear beside the answers: the verifier reads them as evidence, not claims. */
+    val TECHNICAL_CLAIMS = setOf("source", "rule", "assurance", "vct#integrity")
+
+    /**
+     * Verifier side of [present], after the issuer signature and the KB-JWT were checked with [issuerKey] (the key of
+     * the did:key in iss): the credential is the pinned [type] minted for this presentation by the key that presents
+     * it, it answers exactly [askedRule] (the verifier's bonds_rule), and it names its source document and parser.
+     * The answers themselves are the holder wallet's computation; without the document a verifier cannot redo it.
+     */
+    fun verify(type: HolderDerivedType, signed: JsonObject, issuerKey: EcPublicKey, askedRule: JsonObject?): List<EvidenceResult> = buildList {
+        val title = "Bonds 衍生憑證（${type.title}）"
+        add(if (signed.str("assurance") == ASSURANCE && signed.str("vct#integrity") == type.integrity) {
+            EvidenceResult(EVIDENCE, title, Check.PASS, "Bonds 定義的類型，保證等級 $ASSURANCE，類型中繼資料的雜湊與釘選值相符")
+        } else EvidenceResult(EVIDENCE, title, Check.FAIL, "保證等級或類型中繼資料的雜湊與 Bonds 釘選的不符"))
+        val cnf = signed.obj("cnf")?.obj("jwk")?.let { runCatching { EcPublicKey.fromJwk(it) }.getOrNull() }
+        add(if (cnf != null && cnf == issuerKey) {
+            EvidenceResult(EVIDENCE, "一次性簽發金鑰", Check.PASS, "憑證由出示者這次產生的金鑰簽發並綁定，不同次出示無法連結")
+        } else EvidenceResult(EVIDENCE, "一次性簽發金鑰", Check.FAIL, "綁定的金鑰不是簽發憑證的金鑰"))
+        val asked = askedRule?.let { DerivedRule.parse(it) }
+        val answered = DerivedRule.parse(signed["rule"])
+        add(when {
+            asked == null -> EvidenceResult(EVIDENCE, "查驗問題", Check.FAIL, "這次請求沒有提出問題（bonds_rule），無法確認憑證回答的是什麼")
+            answered == asked -> EvidenceResult(EVIDENCE, "查驗問題", Check.PASS, "憑證回答的就是這次的問題：${asked.question}")
+            else -> EvidenceResult(EVIDENCE, "查驗問題", Check.FAIL, "憑證回答的問題與這次提出的不同")
+        })
+        val source = signed.obj("source")
+        val sha = source?.str("sha256")
+        add(if (source?.str("kind") == SOURCE_KIND && sha != null && SHA256_HEX.matches(sha) && source.str("document_type") == type.documentType &&
+            !source.str("parser").isNullOrBlank()) {
+            EvidenceResult(EVIDENCE, "來源文件", Check.NOT_CHECKED,
+                "出示者的錢包以解析器 ${source.str("parser")} 從 MyData 下載的${type.title}計算答案（文件指紋 ${sha.take(12)}…）；查驗方沒有原檔，無法重算")
+        } else EvidenceResult(EVIDENCE, "來源文件", Check.FAIL, "沒有寫明來源文件、文件類型或解析器"))
+        val iat = (signed["iat"] as? JsonPrimitive)?.content?.toLongOrNull()
+        val exp = (signed["exp"] as? JsonPrimitive)?.content?.toLongOrNull()
+        if (iat == null || exp == null || exp - iat > VALID_SECONDS + 60) {
+            add(EvidenceResult(EVIDENCE, "有效時間", Check.FAIL, "Bonds 衍生憑證只在出示當下有效（$VALID_SECONDS 秒內）"))
+        }
+    }
+
+    private val SHA256_HEX = Regex("^[0-9a-f]{64}$")
 
     /** Form parameters of the response: a DCQL vp_token keyed by the credential query id, and the state. */
     suspend fun response(request: ValidatedAuthorizationRequest, plan: HolderDerivedPlan, now: Instant = Clock.System.now()): JsonObject {

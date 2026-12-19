@@ -159,8 +159,12 @@ object DerivedCredentials {
     /** Claims shown as evidence rather than data: proof data and the chip files of a travel document. */
     fun isTechnicalClaim(name: String): Boolean = isProofClaim(name) || TravelDocumentFields.isRaw(name)
 
-    /** A credential this wallet derives from a document: from any file, a travel document chip, or a bundle of both. */
-    fun isDerived(vct: String?): Boolean = vct == VCT || vct == TravelDocumentFields.VCT || vct == IdentityBundle.VCT
+    /**
+     * A credential this wallet issues itself with evidence of what it checked: one derived from a file or a travel
+     * document chip, and the identity bundle ([IdentityBundle], its own credential type, which is presented and
+     * verified the same way: self-issued at T3, weighed by its evidence).
+     */
+    fun isDerived(vct: String?): Boolean = vct == VCT || vct == TravelDocumentFields.VCT || IdentityBundle.isBundle(vct)
 
     /**
      * [names] to disclose, plus the zkPDF opening of each disclosed field when the zkPDF bundle is among them, so a
@@ -202,11 +206,14 @@ object DerivedCredentials {
 
     private fun sdDigests(disclosures: List<String>): List<String> = disclosures.map { SdJwtDisclosures.digest(it) }.sorted()
 
-    /** The IETF SD-JWT VC (compact, ending in '~'), signed by the wallet's [issuer] key (its DID must be set) and bound to [holderKey]. */
+    /**
+     * The IETF SD-JWT VC (compact, ending in '~'), signed by the wallet's [issuer] key (its DID must be set) and bound to [holderKey].
+     * [document] is the file a derived credential stands for; an identity bundle stands for no file and has none.
+     */
     suspend fun sdJwtVc(
         issuer: HolderKey,
         holderKey: EcPublicKey,
-        document: DerivedDocument,
+        document: DerivedDocument?,
         evidence: List<JsonObject>,
         disclosures: List<String>,
         now: Instant = Clock.System.now(),
@@ -219,12 +226,12 @@ object DerivedCredentials {
 
     /**
      * The IETF SD-JWT VC (compact, ending in '~') signed by [signer]: the wallet's issuer key, or the holder's own X.509
-     * or OpenPGP key ([SelfIssuedSignature]), and bound to [holderKey].
+     * or OpenPGP key ([SelfIssuedSignature]), and bound to [holderKey]. [document] is null for an identity bundle.
      */
     suspend fun sdJwtVc(
         signer: JwsSigner,
         holderKey: EcPublicKey,
-        document: DerivedDocument,
+        document: DerivedDocument?,
         evidence: List<JsonObject>,
         disclosures: List<String>,
         now: Instant = Clock.System.now(),
@@ -239,7 +246,7 @@ object DerivedCredentials {
             validUntil?.let { put("exp", it.epochSeconds) }
             put("vct", vct)
             putJsonObject("cnf") { put("jwk", jwk) }
-            put("document", documentObject(document))
+            document?.let { put("document", documentObject(it)) }
             if (evidence.isNotEmpty()) put("evidence", JsonArray(evidence))
             putJsonArray("_sd") { sdDigests(disclosures).forEach { add(JsonPrimitive(it)) } }
             put("_sd_alg", "sha-256")

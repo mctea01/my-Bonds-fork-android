@@ -8,7 +8,7 @@
 
 | 項目 | 原本的簽署者 | 可改用 | 入口 |
 |---|---|---|---|
-| 文件衍生憑證（`urn:diw-wallet:vct:document-derived:1`）、電子護照衍生憑證（`TravelDocumentFields.VCT`）、彙整身分憑證（`IdentityBundle.VCT`） | `HolderIdentities.DOCUMENT_ISSUER` did:key，ES256 | X.509、OpenPGP | 製作衍生憑證畫面「4. 簽發者金鑰」；桌面證明匯入（「匯入證明」先問簽發者） |
+| 文件衍生憑證（`urn:diw-wallet:vct:document-derived:1`）、電子護照衍生憑證（`TravelDocumentFields.VCT`）、彙整身分憑證（`IdentityBundle.VCT`） | `HolderIdentities.DOCUMENT_ISSUER` did:key，ES256 | X.509、OpenPGP | 製作衍生憑證畫面「4. 簽發者金鑰」；彙整身分憑證畫面「5. 簽發者金鑰」；桌面證明匯入（「匯入證明」先問簽發者） |
 | 網頁紀錄（zkTLS 沒有查驗方收據時的 `web-record`） | 同上，附錢包金鑰的金鑰證明 | X.509、OpenPGP | zkTLS 同意畫面勾選「保存結果」後、自行查詢畫面 |
 | Photo ID（ISO/IEC 23220 mdoc） | 同一把金鑰，自簽的 Photo ID 憑證 | X.509（EC P-256） | 「製作 Photo ID」先問簽發者 |
 

@@ -137,13 +137,13 @@ class SelfIssuedKeysTest {
 
     private class Issued(val compact: String, val credentialKey: org.multipaz.crypto.EcPrivateKey)
 
-    private suspend fun issue(signer: JwsSigner, vct: String = DerivedCredentials.VCT): Issued {
+    private suspend fun issue(signer: JwsSigner, vct: String = DerivedCredentials.VCT, document: DerivedDocument? = DerivedDocument("00".repeat(32), "application/pdf", 10)): Issued {
         val credentialKey = Crypto.createEcPrivateKey(EcCurve.P256)
         val disclosures = DerivedCredentials.disclosures(listOf(
             diw.wallet.core.document.derived.DerivedClaim(DerivedCredentials.CLAIM_TITLE, "在學證明"),
             diw.wallet.core.document.derived.DerivedClaim("name", "林測試"),
         ))
-        val compact = DerivedCredentials.sdJwtVc(signer, credentialKey.publicKey, DerivedDocument("00".repeat(32), "application/pdf", 10), emptyList(), disclosures, vct = vct)
+        val compact = DerivedCredentials.sdJwtVc(signer, credentialKey.publicKey, document, emptyList(), disclosures, vct = vct)
         return Issued(compact, credentialKey)
     }
 
@@ -195,6 +195,14 @@ class SelfIssuedKeysTest {
             val plain = verifier(registry(false)).verifyDirectPost(present(issued), session())
             assertTrue(plain.passed, plain.toString())
             assertEquals(TrustTier.T3, plain.credentials.single().issuerTrust.tier)
+
+            // An identity bundle stands for no file and can be signed with the same key.
+            val bundle = issue(jws, diw.wallet.core.document.derived.IdentityBundle.VCT, document = null)
+            assertEquals(null, payload(bundle.compact)["document"])
+            val bundled = verifier(registry(true)).verifyDirectPost(present(bundle), session(diw.wallet.core.document.derived.IdentityBundle.VCT))
+            val b = bundled.credentials.single()
+            assertEquals(CheckStatus.PASS, b.checks.single { it.name == "signature and holder binding" }.status, b.toString())
+            assertEquals(TrustTier.T2, b.issuerTrust.tier, b.toString())
 
             // A verifier without DID resolution still checks the holder's own key.
             val noDid = PresentationVerifier(registry(true), org.multipaz.documenttype.DocumentTypeRepository(), null)
