@@ -131,8 +131,9 @@ class BondsAgeFlow(private val model: WalletModel, private val ui: MutableStateF
                 }
                 // Keyed by the stored card, not the per-request derivative, so a self-issued card reuses its Prepare too.
                 val stored = card.moica?.serialized() ?: card.credential!!.raw
+                // The request decides the profile: a Bonds verifier only checks zkID v5 (the optional Bonds-compatible files).
                 val input = OpenAcAgeInput(material.sdJwt, material.issuerKeyX, material.issuerKeyY, request.nonce, signature,
-                    cacheKey = card.source.wire + ":" + stored) { request.cutoffValue(it) }
+                    cacheKey = card.source.wire + ":" + stored, profile = request.profile) { request.cutoffValue(it) }
                 when (val r = model.zk.prove(id, ZkProofKind.AGE, extended) { step -> prover.prove(input, step) }.await()) {
                     is ZkResult.Ok -> send(request, card, material, r.value)
                     is ZkResult.Failed -> {
@@ -176,7 +177,7 @@ class BondsAgeFlow(private val model: WalletModel, private val ui: MutableStateF
             return EXPIRED
         }
         val pkg = BondsAgePackage(request, proof.claimName, proof.claimFormat, material.issuerDid, proof.prepareProof, proof.showProof,
-            proof.prepareMs, proof.showMs, now)
+            proof.prepareMs, proof.showMs, now, proof.profile)
         ui.value = OfflineUi.AgeWorking(request, card, jobId(request), sending = true)
         val timing = tr(Res.string.age_proof_time, seconds(proof.prepareMs + proof.showMs))
         val who = who(request)

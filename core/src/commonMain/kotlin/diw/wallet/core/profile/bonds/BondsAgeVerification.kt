@@ -8,6 +8,7 @@ import diw.wallet.core.trust.TrustRole
 import diw.wallet.core.trust.TrustTier
 import diw.wallet.core.zk.OpenAcAgeCheck
 import diw.wallet.core.zk.OpenAcAgeVerifier
+import diw.wallet.core.zk.OpenAcProfile
 import diw.wallet.core.zk.ZkResult
 import org.multipaz.crypto.EcCurve
 import org.multipaz.crypto.EcPublicKeyDoubleCoordinate
@@ -31,6 +32,8 @@ data class BondsAgeVerification(
     val verifyMs: Long,
     val prepareMs: Long,
     val showMs: Long,
+    /** The package's proof profile; Bonds' zkID v5 profile is accepted, with a note that the wallet is moving to v6. */
+    val profile: OpenAcProfile = OpenAcProfile.DEFAULT,
 ) {
     val selfIssued: Boolean get() = request.source == BondsCredentialSource.SELF_ISSUED
 
@@ -54,14 +57,14 @@ object BondsAgeVerifier {
     ): BondsAgeVerification {
         val request = pkg.request
         fun result(valid: Boolean, accepted: Boolean, reason: String?, trust: TrustDecision?, ms: Long) =
-            BondsAgeVerification(request, valid, accepted, reason, pkg.issuerDid, pkg.claimName, trust, ms, pkg.prepareMs, pkg.showMs)
+            BondsAgeVerification(request, valid, accepted, reason, pkg.issuerDid, pkg.claimName, trust, ms, pkg.prepareMs, pkg.showMs, pkg.profile)
 
         val key = runCatching { (resolver.resolve(pkg.issuerDid).methods.singleOrNull()?.key as? VerificationKey.Ec)?.key }
             .getOrNull() as? EcPublicKeyDoubleCoordinate
         if (key == null || key.curve != EcCurve.P256) return result(false, false, ISSUER_KEY, null, 0)
         val started = TimeSource.Monotonic.markNow()
         val check = OpenAcAgeCheck(pkg.prepareProof, pkg.showProof, request.nonce, pkg.claimName, pkg.claimFormat,
-            request.cutoffValue(pkg.claimFormat), key.x.toBase64Url(), key.y.toBase64Url())
+            request.cutoffValue(pkg.claimFormat), key.x.toBase64Url(), key.y.toBase64Url(), pkg.profile)
         val valid = when (val r = engine.verify(check)) {
             is ZkResult.Ok -> r.value
             is ZkResult.Failed -> throw IllegalStateException(r.reason)

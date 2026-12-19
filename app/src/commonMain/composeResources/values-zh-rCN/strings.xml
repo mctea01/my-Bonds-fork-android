@@ -4820,7 +4820,7 @@
     <string name="zkp_needs_circuits">电路：zkPassport 链上注册表最新的版本（本版已核对到 %1$s，读不到或无法使用时改用此版）。电路不需预先下载：回应请求时依证件与请求内容从 zkPassport 取得所需电路，与链上电路注册表核对后保存供下次使用。</string>
     <string name="zkp_legacy_error">安装失败：%1$s</string>
     <string name="zkp_legacy_installed">旧版电路验证组件已安装。请按「重新要求」再请对方出示一次。</string>
-    <string name="zkp_legacy_installing">正在安装旧版电路验证组件（%1$d%%）</string>
+    <string name="zkp_legacy_installing">正在安装旧版电路验证组件（%1$d%）</string>
     <string name="zkp_legacy_install">安装旧版电路验证组件</string>
     <string name="zkp_needs_legacy_unavailable">这份安装档不含，也无法在 App 内安装；GitHub 发布的完整 APK 已内含</string>
     <string name="zkp_needs_legacy_missing">未安装；收到这些版本的证明时无法在本机验证</string>
@@ -5209,7 +5209,7 @@
     <string name="zkp_face_model_missing">FaceNet-512 尚未安装。</string>
     <string name="zkp_face_model_unavailable">这个 App 安装档没有附 FaceNet-512。要使用请改装 GitHub 的完整 APK 或 Google Play 版。</string>
     <string name="zkp_face_model_install">安装 FaceNet-512</string>
-    <string name="zkp_face_model_installing">正在安装 FaceNet-512（%1$d%%）</string>
+    <string name="zkp_face_model_installing">正在安装 FaceNet-512（%1$d%）</string>
     <string name="zkp_face_model_error">安装失败：%1$s</string>
     <string name="zkp_answer_err_facematch_model">zkPassport 设置选用的 FaceNet-512 模型尚未安装。请在该处安装，或改回内置模型。请求方没有收到任何数据。</string>
     <string name="cert_alg_params">算法参数</string>
@@ -5654,4 +5654,20 @@
     <string name="core_bundle_untrusted">至少一份来源没有受信任的签章</string>
     <string name="core_bundle_hidden">；另有 %1$s 份来源的字段这次没有出示</string>
     <string name="core_bundle_date_unknown">未知日期</string>
+    <string name="core_age_circuit_missing_bonds">Bonds 兼容（v1）的年龄证明电路档尚未下载：请到零知识设置的电路档页下载</string>
+    <string name="zk_asset_outdated">已下载旧版，可更新</string>
+    <string name="zk_part_assets_updates">・%1$d 个可更新</string>
+    <string name="zk_group_optional">（可选）</string>
+    <string name="zk_group_version">版本 %1$s・Release %2$s</string>
+    <string name="zk_group_optional_bonds">只有和 Bonds 钱包或查验端互通时需要：Bonds 兼容的 v1 年龄证明（zkID 5.0.0）。本钱包自己的年龄证明使用上方的 v2（zkID 6.0.0）。</string>
+    <string name="zk_group_current">已下载，是这个 App 版本使用的版本</string>
+    <string name="zk_group_update">有更新：%1$d 个文件是旧版，更新需下载 %2$s</string>
+    <string name="zk_group_not_downloaded">尚未下载・需下载 %1$s，安装后 %2$s</string>
+    <string name="zk_update_files">更新</string>
+    <string name="age_bonds_profile">这个查验端只查验 Bonds 兼容的 v1 证明（zkID 5.0.0），需要可选的 Bonds 兼容电路档。</string>
+    <string name="age_v1_received">这份证明使用 Bonds 兼容的 v1 格式（zkID 5.0.0）。本钱包正改用 v2 新版证明（zkID 6.0.0，修正了电路安全问题），v1 只保留为可选的兼容支持。</string>
+    <string name="age_proof_profile">证明格式：%1$s</string>
+    <string name="age_profile_v2">v2（zkID 6.0.0）</string>
+    <string name="age_profile_v1">v1，Bonds 兼容（zkID 5.0.0）</string>
+    <string name="core_zkv_browser_segment">zkPDF 第 %1$s 页 %2$s 第 %3$s 段</string>
 </resources>

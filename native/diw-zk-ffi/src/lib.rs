@@ -194,7 +194,7 @@ pub fn self_test() -> bool {
         let runtime_ok = Sha256::digest(b"abc")[..] == expected;
         #[cfg(feature = "openac")]
         {
-            Ok(runtime_ok && openac_age::self_test())
+            Ok(runtime_ok && openac_age::self_test() && openac_age_v1::self_test())
         }
         #[cfg(not(feature = "openac"))]
         {

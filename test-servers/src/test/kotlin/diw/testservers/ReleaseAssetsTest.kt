@@ -39,10 +39,42 @@ class ReleaseAssetsTest {
             if (tag != null) assertTrue(tag in tags, "Release $tag is not in docs/release-assets.md")
             else release.find(url)?.let { assertTrue(it.groupValues[1] in doc, "${it.groupValues[1]} is not in docs/release-assets.md") }
         }
-        // Each OpenAC file has this repository's mirror after its first source.
+        // Each Bonds-compatible OpenAC file has this repository's mirror after its first source; v2 files are this
+        // repository's own, in the Release their group names.
         catalog.map { it as JsonObject }.filter { (it["backend"] as JsonPrimitive).content == "OPENAC_SPARTAN2" }.forEach { e ->
             val list = (e["urls"] as JsonArray).map { (it as JsonPrimitive).content }
-            assertTrue(list.size == 2 && own.find(list[1])?.groupValues?.get(1) == "openac-age-v1", list.toString())
+            when (val group = (e["group"] as JsonPrimitive).content) {
+                "openac-age-v1" -> assertTrue(list.size == 2 && own.find(list[1])?.groupValues?.get(1) == group, list.toString())
+                "openac-age-v2" -> assertTrue(list.size == 1 && own.find(list[0])?.groupValues?.get(1) == group, list.toString())
+                else -> error("Unknown OpenAC group $group")
+            }
         }
+    }
+
+    /** Every file names its group (the Release it is published in) and version, which the settings page shows. */
+    @Test fun everyAssetHasAGroupAndVersion() {
+        val catalog = DiwJson.parseToJsonElement(File(root, "native/assets.json").readText(Charsets.UTF_8)) as JsonArray
+        for (e in catalog.map { it as JsonObject }) {
+            val group = (e["group"] as? JsonPrimitive)?.content.orEmpty()
+            assertTrue(group.isNotEmpty() && (e["version"] as? JsonPrimitive)?.content.orEmpty().isNotEmpty(), e["id"].toString())
+            (e["urls"] as JsonArray).map { (it as JsonPrimitive).content }.mapNotNull { own.find(it)?.groupValues?.get(1) }
+                .filter { it != "openac-age-graph-v1" }.forEach { assertEquals(group, it, e["id"].toString()) }
+        }
+    }
+
+    /** The v2 age files are exactly the native profile's pins (native/openac-age/VERSIONS.json). */
+    @Test fun ageV2FilesMatchTheNativePins() {
+        val versions = DiwJson.parseToJsonElement(File(root, "native/openac-age/VERSIONS.json").readText(Charsets.UTF_8)) as JsonObject
+        fun pin(o: JsonObject?) = (o!!["sha256"] as JsonPrimitive).content
+        val expected = mapOf(
+            "jwt_2k.r1cs" to (versions["jwt_2k_r1cs_sha256"] as JsonPrimitive).content,
+            "show.r1cs" to (versions["show_r1cs_sha256"] as JsonPrimitive).content,
+            "jwt_2k.graph" to pin((versions["graphs"] as JsonObject)["jwt_2k"] as JsonObject),
+            "show.graph" to pin((versions["graphs"] as JsonObject)["show"] as JsonObject),
+        ) + (versions["keys"] as JsonObject).mapValues { pin(it.value as JsonObject) }
+        val catalog = DiwJson.parseToJsonElement(File(root, "native/assets.json").readText(Charsets.UTF_8)) as JsonArray
+        val v2 = catalog.map { it as JsonObject }.filter { (it["group"] as? JsonPrimitive)?.content == "openac-age-v2" }
+            .associate { (it["id"] as JsonPrimitive).content.removePrefix("age-v2.") to (it["installedSha256"] as JsonPrimitive).content }
+        assertEquals(expected, v2)
     }
 }

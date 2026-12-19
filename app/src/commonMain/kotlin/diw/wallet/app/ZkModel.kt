@@ -14,6 +14,7 @@ import diw.wallet.core.zk.ZkNativeStatus
 import diw.wallet.core.zk.ZkPdfEngine
 import diw.wallet.core.zk.OpenAcAgeCheck
 import diw.wallet.core.zk.OpenAcAgeVerifier
+import diw.wallet.core.zk.OpenAcProfile
 import diw.wallet.core.zk.ZkPlatformInfo
 import diw.wallet.core.zk.ZkResult
 import diw.wallet.core.zktls.ZkTlsEngine
@@ -190,12 +191,13 @@ class ZkModel(
 
     /**
      * What producing [kind] here needs; evaluates the device first if that has not been done. [only] limits the
-     * prover assets to those identifiers (a zkPDF composition needs only its own circuits).
+     * prover assets to those identifiers (a zkPDF composition needs only its own circuits, a Bonds-compatible age proof
+     * the optional zkID v5 files); without it optional files are left out.
      */
     suspend fun readiness(kind: ZkProofKind, only: Collection<String>? = null): ZkReadiness = withContext(dispatcher) {
         val capable = capability.value ?: evaluate()
         val store = environment?.assets
-        val missing = proverAssets(kind.backend).filter { only == null || it.id in only }.filter { asset ->
+        val missing = proverAssets(kind.backend).filter { if (only == null) !it.optional else it.id in only }.filter { asset ->
             val status = assetStatus.value[asset.id] ?: store?.status(asset.id)?.also { s -> assetStatus.update { it + (asset.id to s) } }
             status != ZkAssetStatus.READY
         }
@@ -213,10 +215,14 @@ class ZkModel(
         ZkReadiness(kind, canRun, advice, missing, info)
     }
 
-    /** Verifying assets for [backend] that are not installed. */
-    suspend fun missingVerifierAssets(backend: ZkBackend): List<ZkAsset> = withContext(dispatcher) {
+    /** The prover files of an age proof [profile], for [readiness]'s only. */
+    fun ageAssets(profile: OpenAcProfile): List<String> =
+        catalog.filter { it.group == profile.group && "prover" in it.role }.map { it.id }
+
+    /** Verifying assets for [backend] (only [group]'s when given; optional groups count only then) that are not installed. */
+    suspend fun missingVerifierAssets(backend: ZkBackend, group: String? = null): List<ZkAsset> = withContext(dispatcher) {
         val store = environment?.assets
-        catalog.filter { it.backend == backend && "verifier" in it.role }.filter { asset ->
+        catalog.filter { it.backend == backend && "verifier" in it.role && (if (group == null) !it.optional else it.group == group) }.filter { asset ->
             val status = assetStatus.value[asset.id] ?: store?.status(asset.id)?.also { s -> assetStatus.update { it + (asset.id to s) } }
             status != ZkAssetStatus.READY
         }
@@ -224,18 +230,21 @@ class ZkModel(
 
     /**
      * The OpenAC age verifier, or why this device cannot check age proofs. Each check waits for any running proof and
-     * stops after [VERIFY_TIMEOUT], since both load hundreds of megabytes of keys.
+     * stops after [VERIFY_TIMEOUT], since both load hundreds of megabytes of keys. It is offered when either profile's
+     * verifying keys are installed; a package of a profile whose keys are missing then fails with that reason.
      */
     suspend fun ageVerifier(): ZkResult<OpenAcAgeVerifier> {
         val capable = withContext(dispatcher) { capability.value ?: evaluate() }
         if (ZkBackend.OPENAC_SPARTAN2 !in capable.backends) {
             return ZkResult.Failed(nativeProblem.value ?: capable.reasons[ZkBackend.OPENAC_SPARTAN2] ?: tr(Res.string.zk_no_age_engine), false)
         }
-        if (missingVerifierAssets(ZkBackend.OPENAC_SPARTAN2).isNotEmpty()) {
-            return ZkResult.Failed(tr(Res.string.zk_age_circuit_needed), false)
-        }
+        val installed = OpenAcProfile.entries.filter { missingVerifierAssets(ZkBackend.OPENAC_SPARTAN2, it.group).isEmpty() }
+        if (installed.isEmpty()) return ZkResult.Failed(tr(Res.string.zk_age_circuit_needed), false)
         val engine = environment?.ageVerifier ?: return ZkErrors.unsupported
         return ZkResult.Ok(object : OpenAcAgeVerifier {
+            // With only the Bonds keys, requests must not ask for proofs this device cannot check.
+            override val maxPackageVersion = installed.maxOf { it.packageVersion }
+
             override suspend fun verify(check: OpenAcAgeCheck): ZkResult<Boolean> = withContext(dispatcher) {
                 proving.withLock { withTimeoutOrNull(VERIFY_TIMEOUT) { engine.verify(check) } ?: ZkResult.Failed(TIMED_OUT, true) }
             }

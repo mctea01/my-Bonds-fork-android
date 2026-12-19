@@ -2,6 +2,7 @@ package diw.wallet.core.zk.native
 
 import diw.wallet.core.i18n.ct
 import diw.wallet.core.zk.OpenAcAgeInput
+import diw.wallet.core.zk.OpenAcProfile
 import diw.wallet.core.zk.OpenAcAgeProof
 import diw.wallet.core.zk.OpenAcAgeProver
 import diw.wallet.core.zk.ZkErrors
@@ -43,13 +44,14 @@ class OpenAcAgeNativeProver(
     private val cacheDirectory: File,
 ) : OpenAcAgeProver {
     override suspend fun prove(input: OpenAcAgeInput, step: (String) -> Unit): ZkResult<OpenAcAgeProof> = withContext(Dispatchers.IO) {
-        val sources = LAYOUT.mapValues { (id, _) -> store.installedFile(id) ?: return@withContext MISSING_ASSETS }
+        val sources = LAYOUT.mapKeys { input.profile.assetId(it.key) }
+            .mapValues { (id, _) -> store.installedFile(id) ?: return@withContext missingAssets(input.profile) }
         // Proofs run one at a time, so anything left here is from a run the system stopped.
         workDirectory.listFiles()?.forEach { it.deleteRecursively() }
         val root = File(workDirectory, UUID.randomUUID().toString())
         val documents = File(root, "circom")
         try {
-            sources.forEach { (id, file) -> link(file, File(documents, LAYOUT.getValue(id))) }
+            LAYOUT.forEach { (name, path) -> link(sources.getValue(input.profile.assetId(name)), File(documents, path)) }
             ZkCancelToken().use { token ->
                 coroutineScope {
                     // Cancelling this coroutine (the user, or the time limit) stops the native call through the token.
@@ -72,7 +74,8 @@ class OpenAcAgeNativeProver(
 
     private fun proveIn(path: String, input: OpenAcAgeInput, token: ZkCancelToken, step: (String) -> Unit): ZkResult<OpenAcAgeProof> {
         val keys = File(path, "keys")
-        val entry = input.cacheKey?.let { File(cacheDirectory, sha256(it)) }
+        // Each profile has its own Prepare state: a proof of one never verifies with the other's keys.
+        val entry = input.cacheKey?.let { File(cacheDirectory, sha256(input.profile.group + ":" + it)) }
         val cached = entry?.let { restore(it, keys) }
         step(ct("core_age_step_prepare"))
         var started = System.nanoTime()
@@ -112,7 +115,7 @@ class OpenAcAgeNativeProver(
         }
         return ZkResult.Ok(
             OpenAcAgeProof(claimName, format, File(keys, "prepare_proof.bin").readBytes(),
-                File(keys, "show_proof.bin").readBytes(), prepareMs, showMs),
+                File(keys, "show_proof.bin").readBytes(), prepareMs, showMs, input.profile),
         )
     }
 
@@ -146,7 +149,7 @@ class OpenAcAgeNativeProver(
     private fun elapsed(since: Long) = (System.nanoTime() - since) / 1_000_000
 
     companion object {
-        /** Asset id to the path the native code reads under its documents directory. */
+        /** Base asset name (OpenAcProfile.assetId gives the catalog id) to the path the native code reads under its documents directory. */
         val LAYOUT = mapOf(
             "jwt_2k.r1cs" to "build/jwt/jwt_js/jwt.r1cs",
             "show.r1cs" to "build/show/show_js/show.r1cs",
@@ -161,7 +164,10 @@ class OpenAcAgeNativeProver(
         private const val CLAIM = "claim.txt"
         const val CACHE_DAYS = 30L
         private const val DAY_MS = 86_400_000L
-        val MISSING_ASSETS get() = ZkResult.Failed(ct("core_age_circuit_missing"), false)
+        /** The profile's circuit files are not installed; the Bonds-compatible ones are an optional download. */
+        fun missingAssets(profile: OpenAcProfile) = ZkResult.Failed(
+            ct(if (profile == OpenAcProfile.BONDS_V1) "core_age_circuit_missing_bonds" else "core_age_circuit_missing"), false,
+        )
         val SELF_CHECK_FAILED get() = ZkResult.Failed(ct("core_age_not_verified"), true)
     }
 }

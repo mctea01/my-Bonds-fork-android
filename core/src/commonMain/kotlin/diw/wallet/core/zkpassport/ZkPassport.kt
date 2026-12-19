@@ -20,6 +20,7 @@ import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import io.ktor.http.encodeURLParameter
 import kotlin.io.encoding.Base64
+import diw.wallet.core.zk.ZkBrowserProof
 
 /** Data a zkPassport request can ask the holder to disclose (the SDK's query keys). */
 enum class ZkPassportField(val key: String) {
@@ -573,6 +574,8 @@ data class ZkPassportResult(
      * the time (Unix seconds) of the oldest such check, "registry state as of". Null when every root was checked now.
      */
     val registryAsOf: Long? = null,
+    /** The proofs as checked, for a verifier that checks them again itself; empty when they were not checked here. */
+    val proofs: List<ZkBrowserProof> = emptyList(),
 )
 
 sealed interface ZkPassportState {
@@ -679,6 +682,36 @@ object ZkPassport {
      * commit to the revocation tree's root (registry [ATTESTATION_REVOCATION_REGISTRY]): from 0.23.0.
      */
     fun commitsRevocationRoot(version: String): Boolean = compareVersions(version, "0.23.0")?.let { it >= 0 } == true
+
+    /**
+     * Public inputs at the head of a proof of circuit [name] (the SDK's `getNumberOfPublicInputs`, native
+     * zkpassport-verify `num_public_inputs`): two for the ID data and DSC signature checks, two for the integrity
+     * check (three from 0.23.0, which adds the verification method), eight for every other circuit.
+     */
+    fun publicInputCount(name: String, version: String): Int = when {
+        name.startsWith("data_check_integrity") -> if (compareVersions(version, "0.23.0")?.let { it >= 0 } == true) 3 else 2
+        name.startsWith("sig_check_id_data") || name.startsWith("sig_check_dsc") -> 2
+        else -> 8
+    }
+
+    /**
+     * The proofs of a checked answer for a verifier that checks them again itself ([ZkBrowserProof]): each proof
+     * split into its public inputs and body as the native checker splits it, with the verification key the check
+     * used ([vkeys], base64 by circuit name). A proof that cannot be split or has no key is left out.
+     */
+    fun browserProofs(proofs: List<JsonObject>, vkeys: Map<String, String>, version: String): List<ZkBrowserProof> =
+        proofs.mapNotNull { p ->
+            val name = (p["name"] as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null
+            val hex = (p["proof"] as? JsonPrimitive)?.contentOrNull?.removePrefix("0x") ?: return@mapNotNull null
+            if (hex.length % 2 != 0 || hex.any { it !in "0123456789abcdefABCDEF" }) return@mapNotNull null
+            val bytes = ByteArray(hex.length / 2) { hex.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
+            val proofVersion = (p["version"] as? JsonPrimitive)?.contentOrNull ?: version
+            val head = publicInputCount(name, proofVersion) * 32
+            if (bytes.size % 32 != 0 || bytes.size <= head) return@mapNotNull null
+            val vk = vkeys[name]?.let { runCatching { Base64.decode(it) }.getOrNull() } ?: return@mapNotNull null
+            val backend = if (legacyBackend(proofVersion)) ZkBrowserProof.BB5 else ZkBrowserProof.BB6
+            ZkBrowserProof(backend, "zkPassport $name", null, vk, bytes.copyOfRange(head, bytes.size), bytes.copyOfRange(0, head))
+        }
 
     /** The root registry's id for the attestation revocation tree. */
     const val ATTESTATION_REVOCATION_REGISTRY = 4

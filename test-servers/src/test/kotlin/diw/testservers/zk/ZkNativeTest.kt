@@ -27,7 +27,7 @@ class ZkNativeTest {
             assertEquals(listOf("runtime", "bbs") + listOf("openac", "tlsn", "zkpdf", "oprf").filter { it in info.features }, info.features)
             if ("zkpdf" in info.features) assertTrue("oprf" in info.features, "zkPassport proving needs the OPRF")
             if ("openac" in info.features) {
-                assertEquals("b395e09c225ff45b003f0087c28e2e208e22f944", info.zkid)
+                assertEquals("df6b190aaa23d204017aba84a433fc1f8986802b", info.zkid)
             } else {
                 // The OpenAC exports stay in every build and report a left-out backend as unsupported.
                 assertNull(info.zkid)

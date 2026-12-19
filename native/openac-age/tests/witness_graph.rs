@@ -7,7 +7,7 @@ use std::{fs, path::Path};
 fn graph_hash_mismatch_is_rejected_before_reading_inputs() {
     let temporary = tempfile::tempdir().unwrap();
     fs::create_dir(temporary.path().join("graphs")).unwrap();
-    fs::write(temporary.path().join("graphs/show.graph"), vec![0; 551_178]).unwrap();
+    fs::write(temporary.path().join("graphs/show.graph"), vec![0; 558_653]).unwrap();
     assert!(matches!(
         calculate_witness(temporary.path().to_string_lossy().into_owned(), false),
         Err(ZkProofError::InvalidInput { .. })
@@ -24,14 +24,14 @@ fn pinned_graphs_match_circom_wasm_vectors() {
         (
             "jwt",
             true,
-            "a3ac60db590b8e8e0e3d5483febda90bf8c89a73c2df9be4108a13c51ea149ac",
-            1_523_033,
+            "a7b052edcdb64e44ff4c140abcd429a3699cfc511f51aa5cec6e0cdb7ce3b1b2",
+            1_712_951,
         ),
         (
             "show",
             false,
-            "53538ff17f49eb1a9a1615e3794f3a257ff4e88f67f4d02f1ab4f3b599389ef8",
-            18_890,
+            "c899982a27c86acbddfc786e406624cda64fe33cedfe8dbb28c044692aea5431",
+            19_172,
         ),
     ] {
         let temporary = tempfile::tempdir().unwrap();

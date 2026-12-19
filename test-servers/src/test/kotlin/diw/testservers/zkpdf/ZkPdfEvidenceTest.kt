@@ -287,6 +287,20 @@ class ZkPdfEvidenceTest {
         assertTrue(c.claims.keys.none { DerivedCredentials.isProofClaim(it) }, c.claims.keys.toString())
         assertEquals(diw.wallet.core.verifier.CheckStatus.PASS, c.evidence.first { it.name.startsWith("PDF 簽章零知識證明") }.status)
         assertEquals(diw.wallet.core.verifier.CheckStatus.PASS, c.evidence.single { it.name == "zkPDF 欄位：姓名" }.status)
+        // Every segment goes out for a second check elsewhere, with the asset of its key and its own public inputs.
+        val segments = created.evidence.segments
+        assertEquals(segments.size, c.browserProofs.size)
+        c.browserProofs.zip(segments).forEach { (b, s) ->
+            assertEquals(diw.wallet.core.zk.ZkBrowserProof.BB6, b.backend)
+            assertEquals(diw.wallet.core.zk.ZkPdfAssets.vk(ZkPdfStatement.PHONE, s.kind), b.vkId)
+            assertTrue(b.proof.contentEquals(s.proof) && b.publicInputs.contentEquals(s.publicInputs))
+        }
+        assertEquals("pdf_lex_seg_v1_desktop.vk", diw.wallet.core.zk.ZkPdfAssets.vk(ZkPdfStatement.DESKTOP, "lex"))
+        assertEquals("pdf_claim_v1.vk", diw.wallet.core.zk.ZkPdfAssets.vk(ZkPdfStatement.DESKTOP, "claim"))
+        diw.wallet.core.zk.ZkPdfAssets.required(ZkPdfStatement.DESKTOP, false).let { required ->
+            listOf("sha_content", "sha_opaque", "inflate0", "inflate", "lex", "claim", "pred")
+                .forEach { k -> assertTrue(diw.wallet.core.zk.ZkPdfAssets.vk(ZkPdfStatement.DESKTOP, k) in required, k) }
+        }
 
         // A KB-JWT made for another request is refused.
         assertFalse(verifier.verifyDirectPost(present(nonce = "other-nonce-0123456789"), session).passed)
@@ -294,6 +308,7 @@ class ZkPdfEvidenceTest {
         val plain = verifier.verifyDirectPost(present(paths = listOf("name")), session)
         assertTrue(plain.credentials.single().checks.any { it.name == "requested claims" && it.status == diw.wallet.core.verifier.CheckStatus.FAIL })
         assertTrue(plain.credentials.single().evidence.none { "zkPDF" in it.name })
+        assertTrue(plain.credentials.single().browserProofs.isEmpty())
 
         // DCQL paths are resolved in full and values are enforced.
         fun requestedClaims(claims: String): diw.wallet.core.verifier.CheckStatus {

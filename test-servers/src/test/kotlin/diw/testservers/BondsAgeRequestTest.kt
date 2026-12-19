@@ -11,6 +11,7 @@ import diw.wallet.core.profile.bonds.BondsReception
 import diw.wallet.core.profile.bonds.BondsTransportException
 import diw.wallet.core.profile.bonds.BondsPresentationRequest
 import diw.wallet.core.util.ProtocolException
+import diw.wallet.core.zk.OpenAcProfile
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.int
@@ -143,6 +144,31 @@ class BondsAgeRequestTest {
         assertFailsWith<ProtocolException> { BondsAgePackage(r, "name", 3, "did:key:zTest", byteArrayOf(1), byteArrayOf(1), 0, 0, Instant.DISTANT_PAST) }
         assertFailsWith<ProtocolException> { BondsAgePackage(r, "birthdate", 3, "did:web:x", byteArrayOf(1), byteArrayOf(1), 0, 0, Instant.DISTANT_PAST) }
         assertFailsWith<ProtocolException> { BondsAgePackage(r, "birthdate", 3, "did:key:z", ByteArray(0), byteArrayOf(1), 0, 0, Instant.DISTANT_PAST) }
+    }
+
+    /** This wallet's requests ask for v2 (zkID 6.0.0) proofs with z; Bonds' have no z and get Bonds' own v1. */
+    @Test
+    fun proofProfileIsNegotiated() {
+        val bonds = BondsAgeRequest.parse(request())
+        assertEquals(1, bonds.maxPackageVersion)
+        assertEquals(OpenAcProfile.BONDS_V1, bonds.profile)
+        assertTrue("\"z\"" !in bonds.encode(), "a Bonds request stays exactly Bonds' shape")
+        val ours = BondsAgeRequest.create(18, BondsCredentialSource.TWDIW, "x", "https://verifier.mashbean.net/r")
+        assertEquals(OpenAcProfile.V2, ours.profile)
+        assertTrue(ours.encode().endsWith("\"v\":1,\"z\":2}"), ours.encode())
+        assertEquals(OpenAcProfile.V2, BondsAgeRequest.parse(ours.encode()).profile)
+        // A newer verifier still gets the newest profile this wallet makes.
+        assertEquals(OpenAcProfile.V2, BondsAgeRequest.parse(ours.encode().replace("\"z\":2", "\"z\":7")).profile)
+        assertFailsWith<ProtocolException> { BondsAgeRequest.parse(ours.encode().replace("\"z\":2", "\"z\":\"2\"")) }
+        assertFailsWith<ProtocolException> { BondsAgeRequest.parse(ours.encode().replace("\"z\":2", "\"z\":0")) }
+
+        val v2 = BondsAgePackage(ours, "birthdate", 3, "did:key:zTest", byteArrayOf(1), byteArrayOf(2), 1, 1, Instant.fromEpochMilliseconds(1), OpenAcProfile.V2)
+        assertEquals(2, Json.parseToJsonElement(v2.encode()).jsonObject["version"]!!.jsonPrimitive.int)
+        assertEquals(OpenAcProfile.V2, BondsAgePackage.parse(v2.encode(), ours).profile)
+        // A Bonds wallet answers this wallet's request with version 1, which is still accepted.
+        val v1 = BondsAgePackage(ours, "birthdate", 3, "did:key:zTest", byteArrayOf(1), byteArrayOf(2), 1, 1, Instant.fromEpochMilliseconds(1))
+        assertEquals(OpenAcProfile.BONDS_V1, BondsAgePackage.parse(v1.encode(), ours).profile)
+        assertFailsWith<ProtocolException> { BondsAgePackage.parse(v1.encode().replace("\"version\":1", "\"version\":3"), ours) }
     }
 
     @Test
