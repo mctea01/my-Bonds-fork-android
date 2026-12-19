@@ -2765,6 +2765,17 @@ class FilesModel(private val model: WalletModel) {
         return SelfIssuerKey(signer.signer, checked.trust, checked.trust.anchorName ?: signer.anchorName)
     }
 
+    /**
+     * Runs [block], which signs with the holder's own key from outside this tab's actions (a web record kept from the
+     * zkTLS screens): the signing steps show on this tab's busy line and the CSC prompt, so the line is cleared when the
+     * block ends, unless one of this tab's own actions is running.
+     */
+    internal suspend fun <T> signingOutside(block: suspend () -> T): T = try {
+        block()
+    } finally {
+        if (running == null) busy.value = null
+    }
+
     /** The IssuanceRecord fields that say who signed a self-issued credential. */
     private fun SelfIssuerKey.recordTrust(): Triple<String, String, List<String>> =
         Triple(trust.tier.name, (trust.environment ?: TrustEnvironment.USER).id, trust.labels.map { it.name })

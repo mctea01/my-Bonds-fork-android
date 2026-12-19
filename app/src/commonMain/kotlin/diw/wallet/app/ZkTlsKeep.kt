@@ -82,7 +82,7 @@ class ZkTlsKeep(private val model: WalletModel) {
                 .getOrNull()
         }
         if (proved.receipt == null) note = tr(Res.string.zkk_no_receipt)
-        if (receipt == null) return@unlocked writeRecord(p, outcome, proved.time, proved.certChainDer, proved.cipherSuite, note, issuer)
+        if (receipt == null) return@unlocked model.files.signingOutside { writeRecord(p, outcome, proved.time, proved.certChainDer, proved.cipherSuite, note, issuer) }
         val tier = when (verifierTrust?.tier) {
             TrustTier.T1, TrustTier.T2 -> TrustTier.T2
             else -> TrustTier.T3
@@ -108,7 +108,7 @@ class ZkTlsKeep(private val model: WalletModel) {
     suspend fun record(
         p: Pending, outcome: ZkTlsOutcome, time: Long, chain: List<ByteArray>, cipherSuite: String?, note: String? = null,
         issuer: IssuerChoice = IssuerChoice.Wallet,
-    ): Kept = unlocked { writeRecord(p, outcome, time, chain, cipherSuite, note, issuer) }
+    ): Kept = unlocked { model.files.signingOutside { writeRecord(p, outcome, time, chain, cipherSuite, note, issuer) } }
 
     /**
      * The web-record, signed by the wallet's issuer key (with its key attestation) or, when [issuer] says so, by the
