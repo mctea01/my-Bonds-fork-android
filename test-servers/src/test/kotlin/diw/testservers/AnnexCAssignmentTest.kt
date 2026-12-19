@@ -64,4 +64,12 @@ class AnnexCAssignmentTest {
         val sets = """[{"options":[["a","b"],["c"]]}]"""
         assertEquals(listOf("c"), assign(queries, listOf(setOf("family_name")), sets = sets))
     }
+
+    @Test
+    fun anEarlierRequiredSetGivesWayWhenALaterOneNeedsItsDocument() {
+        val queries = listOf(query("a", listOf("family_name")), query("b", listOf("birth_date")), query("c", listOf("family_name")))
+        // Document 0 fits a and c, document 1 only b: the first set must take b so that the second can have c.
+        val sets = """[{"options":[["a"],["b"]]},{"options":[["c"]]}]"""
+        assertEquals(listOf("c", "b"), assign(queries, listOf(setOf("family_name"), setOf("birth_date")), sets = sets))
+    }
 }

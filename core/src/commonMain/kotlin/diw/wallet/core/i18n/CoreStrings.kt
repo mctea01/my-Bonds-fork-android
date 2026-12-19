@@ -1432,6 +1432,7 @@ object CoreStrings {
         "core_zkt_wrong_key" to "版型包的簽章不是本專案的發布金鑰",
         "core_zkv_anchors" to "證明的錨點或欄位與版型不符",
         "core_zkv_bad_evidence" to "零知識證據的格式不正確",
+        "core_zkv_browser_segment" to "zkPDF 第 %1\$s 頁 %2\$s 第 %3\$s 段",
         "core_zkv_cancelled" to "查驗已取消",
         "core_zkv_cannot_here" to "零知識證明無法在這台裝置查驗：%1\$s",
         "core_zkv_hash" to "文件雜湊無法重建",
