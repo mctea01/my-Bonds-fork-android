@@ -17,6 +17,6 @@ bb = []
 vk = ["bb"]
 
 [dev-dependencies]
-serde_json = "=1.0.154"
+serde_json = "=1.0.157"
 base64 = "=0.23.1"
 flate2 = "=1.1.11"
