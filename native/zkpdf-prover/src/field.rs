@@ -88,7 +88,7 @@ pub fn power(r: F, mut n: usize) -> F {
 }
 pub fn fresh_salt() -> Result<F> {
     let mut bytes = [0u8; 31];
-    getrandom::getrandom(&mut bytes).map_err(|_| Error("random_unavailable"))?;
+    getrandom::fill(&mut bytes).map_err(|_| Error("random_unavailable"))?;
     Ok(F::from_be_bytes_reduce(&bytes))
 }
 
