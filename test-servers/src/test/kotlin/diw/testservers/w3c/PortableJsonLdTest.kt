@@ -105,6 +105,11 @@ class PortableJsonLdTest {
         val remote = ld.expand(doc(outer.format("\"https://ex.org/scoped\""), """"p":{"a":"x"}"""))
         assertTrue(JsonLdCompare.same(inline, remote), "remote scoped context differs\n$inline\n$remote")
         assertTrue("https://ex.org/other" in remote.toString(), remote.toString())
+        // The same holds for a scalar value read as a vocabulary term.
+        val vocabOuter = """{"@protected":true,"a":"https://ex.org/a","p":{"@id":"https://ex.org/p","@type":"@vocab","@context":{"a":"https://ex.org/other"}}}"""
+        val scalar = ld.expand(doc(vocabOuter, """"p":"a""""))
+        val node = ld.expand(doc(vocabOuter, """"p":{"@id":"https://ex.org/other"}"""))
+        assertTrue(JsonLdCompare.same(node, scalar), "scalar value differs\n$node\n$scalar")
         // A term referring to a later term with a relative scoped context resolves it against the remote context's URL
         // in either member order.
         val ab = ld.expand(doc("\"https://ex.org/ab\"", """"b":{"c":"v"}"""))

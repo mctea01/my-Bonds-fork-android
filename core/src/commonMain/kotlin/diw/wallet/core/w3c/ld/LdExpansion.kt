@@ -33,7 +33,9 @@ internal class LdExpansion(private val p: LdProcessor) {
         val propertyDef = active.term(activeProperty)
         if (element is JsonPrimitive) {
             if (activeProperty == null || activeProperty == Kw.GRAPH) return null
-            if (propertyDef?.hasContext == true) active = p.process(active, propertyDef.context, propertyDef.baseUrl)
+            // A property-scoped context may redefine protected terms for a scalar value too (as jsonld.js), so a node
+            // compacted to a string expands again.
+            if (propertyDef?.hasContext == true) active = p.process(active, propertyDef.context, propertyDef.baseUrl, overrideProtected = true)
             return expandValue(active, activeProperty, element)
         }
         if (element is JsonArray) {
