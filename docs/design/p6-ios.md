@@ -112,7 +112,7 @@ XML（第四步）評估：xmlutil 0.91 的 `KtXmlReader` 會略過 DTD 的 ATTL
 
 CMS／OCSP（第五步）評估：簽章運算已走密碼學鏈，剩下的是 ASN.1 結構讀取（`core/.../pki` 的 `Ber`、`Cms`、`Revocation`、`TimeStamps`）。維護中的選項都只收 DER：Multipaz 的 `org.multipaz.asn1` 遇到不定長度直接拒絕（"Indeterminate length not supported"），RustCrypto 的 `der`／`cms` crate 也只解 DER，而 PDF 與 .p7m 的 CMS 實際上常是 BER，所以保留自寫的 BER 讀取（Kotlin 有邊界檢查，`PortablePkiTest` 以 Bouncy Castle 交叉比對）。
 
-相依弱點檢查（第六步）：`native/.cargo/audit.toml` 是 `cargo audit` 的設定（在 `native/` 執行）。2026-12-24 的檢查修掉 rsa 0.9（Marvin）、curve25519-dalek 4、serde_json 1.0.154 與被撤回的 serde 1.0.229（rPGP 升到 0.23.1、釘選版本更新）；留下兩筆並寫明理由：crypto-bigint 0.5 只經 zkryptium 的 bls12_381_plus 與 TLSNotary 進來，tracing-subscriber 0.2 只是 ark-relations 的相依且沒有安裝 subscriber。CI 每日與 Cargo.lock 變更時執行的 workflow 草稿在專案檔案 `diw-wallet/ci/dependency-audit.yml`，需使用者貼到 `.github/workflows/`。
+相依弱點檢查（第六步）：`native/.cargo/audit.toml` 是 `cargo audit` 的設定（在 `native/` 執行）。2026-12-24 的檢查修掉 rsa 0.9（Marvin）、curve25519-dalek 4、serde_json 1.0.154 與被撤回的 serde 1.0.229（rPGP 升到 0.23.1、釘選版本更新）；留下兩筆並寫明理由：crypto-bigint 0.5 只經 zkryptium 的 bls12_381_plus 與 TLSNotary 進來，tracing-subscriber 0.2 只是 ark-relations 的相依且沒有安裝 subscriber。使用者不要另加 CI 檢查（避免依賴更新混亂），所以不加 workflow：弱點由現有的 Renovate 追蹤，`renovate.json` 除了 GitHub 弱點警示（`vulnerabilityAlerts`）也開了 `osvVulnerabilityAlerts`，OSV 資料庫含 RustSec 公告，有修正版時開安全更新 PR；`cargo audit` 只在手動檢查時執行。
 
 尚未換掉的自寫元件：XML 解析改用 xmlutil（C14N 沒有維護中的 Kotlin 實作，仍自寫）；JSON-LD 沒有維護中的 Kotlin 多平台實作，JVM 可退回 Titanium。
 
