@@ -1570,6 +1570,8 @@ internal val UniffiVTableCallbackInterfaceZkTlsRevealChooserUniffiByValue.`uniff
 
 
 
+
+
 internal object UniffiLib {
     init {
             uniffiCallbackInterfaceZkProgress.register(this)
@@ -1920,6 +1922,15 @@ internal object UniffiLib {
         `signature`,
         `header`,
         `messages`,
+        uniffiCallStatus,
+    )
+    fun uniffi_diw_zk_fn_func_brotli_decode(
+        `data`: RustBufferByValue,
+        `limit`: Long,
+        uniffiCallStatus: UniffiRustCallStatus,
+    ): RustBufferByValue = diw_zk.cinterop.uniffi_diw_zk_fn_func_brotli_decode(
+        `data`,
+        `limit`,
         uniffiCallStatus,
     )
     fun uniffi_diw_zk_fn_func_create_age_prepare_input(
@@ -2871,6 +2882,9 @@ internal object UniffiLib {
     )
     fun uniffi_diw_zk_checksum_func_bbs_verify(
     ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_bbs_verify(
+    )
+    fun uniffi_diw_zk_checksum_func_brotli_decode(
+    ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_brotli_decode(
     )
     fun uniffi_diw_zk_checksum_func_create_age_prepare_input(
     ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_create_age_prepare_input(
@@ -6153,6 +6167,22 @@ public actual fun `bbsVerify`(`publicKeyBytes`: kotlin.ByteArray, `signature`: k
             FfiConverterByteArray.lower(`signature`),
             FfiConverterByteArray.lower(`header`),
             FfiConverterSequenceByteArray.lower(`messages`),
+            uniffiRustCallStatus,
+        )
+    })
+}
+
+/**
+ * The bytes `data` decompresses to. Errors: `too_large` when the output would exceed `limit` bytes, otherwise
+ * `invalid: <detail>` for a stream that is malformed, truncated or followed by more bytes (as google/brotli's decoder
+ * refuses them). Large-window streams, which RFC 7932 does not define, are refused.
+ */
+@Throws(ZkException::class)
+public actual fun `brotliDecode`(`data`: kotlin.ByteArray, `limit`: kotlin.ULong): kotlin.ByteArray {
+    return FfiConverterByteArray.lift(uniffiRustCallWithError(ZkExceptionErrorHandler) { uniffiRustCallStatus ->
+        UniffiLib.uniffi_diw_zk_fn_func_brotli_decode(
+            FfiConverterByteArray.lower(`data`),
+            FfiConverterULong.lower(`limit`),
             uniffiRustCallStatus,
         )
     })

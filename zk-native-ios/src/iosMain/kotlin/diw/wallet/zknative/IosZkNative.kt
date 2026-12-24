@@ -35,6 +35,7 @@ object IosZkNative {
         Bbs.engine = NativeBbs
         CryptoChain.native = IosNativeCrypto
         PgpEngines.native = IosNativePgpEngine
+        diw.wallet.core.util.brotli.Brotli.native = IosNativeBrotli
     }
 
     /** The library's version and features, or null when it does not answer. */

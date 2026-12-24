@@ -72,6 +72,8 @@ des = { version = "=0.9.0", default-features = false }
 cbc = { version = "=0.2.1", default-features = false, features = ["alloc", "block-padding", "zeroize"] }
 ecb = { version = "=0.2.1", default-features = false, features = ["alloc", "block-padding", "zeroize"] }
 aes-kw = { version = "=0.3.1", default-features = false, features = ["zeroize"] }
+# Brotli decoding (BSD-3-Clause OR MIT, Dropbox), for C2PA; google/brotli's Kotlin decoder stays as the fallback.
+brotli-decompressor = { version = "=6.4.2", default-features = false, features = ["std"] }
 # OpenPGP (rPGP, Apache-2.0 OR MIT): packets, signatures, decryption and encryption; bzip2 through the pure-Rust
 # libbz2-rs-sys. Keys and messages are only parsed and verified here, the trust decisions stay in Kotlin.
 pgp = { version = "=0.22.1", default-features = false, features = ["bzip2"] }

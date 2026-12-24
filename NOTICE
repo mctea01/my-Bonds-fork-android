@@ -179,6 +179,8 @@ Bindings and common crates
   spin: MIT; byteorder: Unlicense or MIT)
 - x25519-dalek and cx448 (X25519 and X448/Ed448 for OpenPGP) - BSD 3-Clause
   License
+- brotli-decompressor (Dropbox, Brotli decoding of C2PA data) with
+  alloc-no-stdlib and alloc-stdlib - BSD 3-Clause License or MIT License
 - zlib-rs (DEFLATE and ZLIB for OpenPGP compressed data) - Zlib License
 - libbz2-rs-sys (BZip2 for OpenPGP compressed data, a Rust port of bzip2) -
   bzip2-1.0.6 License (BSD-style)

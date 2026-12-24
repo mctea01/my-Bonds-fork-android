@@ -964,6 +964,8 @@ internal open class UniffiVTableCallbackInterfaceZkTlsRevealChooser(
 
 
 
+
+
 // For large crates we prevent `MethodTooLargeException` (see #2340)
 // N.B. the name of the extension is very misleading, since it is 
 // rather `InterfaceTooLargeException`, caused by too many methods 
@@ -1012,6 +1014,8 @@ fun uniffi_diw_zk_checksum_func_bbs_random_scalar(
 fun uniffi_diw_zk_checksum_func_bbs_sign(
 ): Short
 fun uniffi_diw_zk_checksum_func_bbs_verify(
+): Short
+fun uniffi_diw_zk_checksum_func_brotli_decode(
 ): Short
 fun uniffi_diw_zk_checksum_func_create_age_prepare_input(
 ): Short
@@ -1254,6 +1258,8 @@ fun uniffi_diw_zk_fn_func_bbs_sign(`secretKeyBytes`: RustBuffer.ByValue,`publicK
 ): RustBuffer.ByValue
 fun uniffi_diw_zk_fn_func_bbs_verify(`publicKeyBytes`: RustBuffer.ByValue,`signature`: RustBuffer.ByValue,`header`: RustBuffer.ByValue,`messages`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): Byte
+fun uniffi_diw_zk_fn_func_brotli_decode(`data`: RustBuffer.ByValue,`limit`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
 fun uniffi_diw_zk_fn_func_create_age_prepare_input(`documentsPath`: RustBuffer.ByValue,`sdJwt`: RustBuffer.ByValue,`issuerKeyX`: RustBuffer.ByValue,`issuerKeyY`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 fun uniffi_diw_zk_fn_func_create_age_show_input(`documentsPath`: RustBuffer.ByValue,`nonce`: RustBuffer.ByValue,`deviceSignature`: RustBuffer.ByValue,`claimName`: RustBuffer.ByValue,`claimFormat`: Byte,`cutoff`: Long,uniffi_out_err: UniffiRustCallStatus, 
@@ -1535,6 +1541,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_diw_zk_checksum_func_bbs_verify() != 47376.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_brotli_decode() != 52074.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_diw_zk_checksum_func_create_age_prepare_input() != 2782.toShort()) {
@@ -5664,6 +5673,21 @@ public object FfiConverterSequenceTypeZkTlsCommitment: FfiConverterRustBuffer<Li
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_bbs_verify(
         FfiConverterByteArray.lower(`publicKeyBytes`),FfiConverterByteArray.lower(`signature`),FfiConverterByteArray.lower(`header`),FfiConverterSequenceByteArray.lower(`messages`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * The bytes `data` decompresses to. Errors: `too_large` when the output would exceed `limit` bytes, otherwise
+         * `invalid: <detail>` for a stream that is malformed, truncated or followed by more bytes (as google/brotli's decoder
+         * refuses them). Large-window streams, which RFC 7932 does not define, are refused.
+         */
+    @Throws(ZkException::class) fun `brotliDecode`(`data`: kotlin.ByteArray, `limit`: kotlin.ULong): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_brotli_decode(
+        FfiConverterByteArray.lower(`data`),FfiConverterULong.lower(`limit`),_status)
 }
     )
     }

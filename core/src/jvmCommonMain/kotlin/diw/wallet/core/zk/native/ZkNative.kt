@@ -65,9 +65,11 @@ object ZkNative {
             }.toSet()
             val status = ZkNativeStatus(backends, info.crateVersion)
             loaded = status
-            // The library's crypto exports go first in the crypto chain, and rPGP becomes the OpenPGP engine.
+            // The library's crypto exports go first in the crypto chain; rPGP and brotli-decompressor decode OpenPGP
+            // and Brotli.
             diw.wallet.core.crypto.CryptoChain.native = NativeCrypto
             diw.wallet.core.document.pgp.PgpEngines.native = NativePgpEngine
+            diw.wallet.core.util.brotli.Brotli.native = NativeBrotli
             ZkResult.Ok(status)
         } catch (e: LinkageError) {
             loadFailure = loadFailure ?: (e.message ?: e.javaClass.simpleName)
