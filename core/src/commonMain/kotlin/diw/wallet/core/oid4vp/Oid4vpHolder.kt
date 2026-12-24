@@ -349,6 +349,12 @@ class Oid4vpHolder(
     }
 
     companion object {
+        /**
+         * Error codes a wallet sends to the response endpoint of a request it will not answer (OpenID4VP 1.0 section
+         * 8.5); any other failure is reported as access_denied.
+         */
+        val WALLET_ERRORS = setOf("access_denied", "invalid_request", "vp_formats_not_supported", "invalid_request_uri_method", "wallet_unavailable")
+
         /** DCQL formats the Multipaz engine presents; requests for other formats use the wallet's own engine. */
         val MULTIPAZ_FORMATS = setOf("mso_mdoc", "mso_mdoc_zk", "dc+sd-jwt")
 

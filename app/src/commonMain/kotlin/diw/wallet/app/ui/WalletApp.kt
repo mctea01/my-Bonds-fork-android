@@ -53,6 +53,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -347,10 +348,14 @@ fun PinDialog(reason: String, onResult: (String?) -> Unit) {
 }
 
 @Composable
-fun LabelValue(label: String, value: String, small: Boolean = false, onClick: (() -> Unit)? = null) {
+fun LabelValue(label: String, value: String, small: Boolean = false, name: String? = null, onClick: (() -> Unit)? = null) {
     val style = if (small) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium
     Row(Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)) {
-        Text(label, Modifier.weight(0.4f), style = style)
+        if (name == null) Text(label, Modifier.weight(0.4f), style = style)
+        else Column(Modifier.weight(0.4f)) {
+            Text(label, style = style)
+            ClaimName(name)
+        }
         Text(
             if (onClick != null) "$value  >" else value,
             Modifier.weight(0.6f),
@@ -358,6 +363,12 @@ fun LabelValue(label: String, value: String, small: Boolean = false, onClick: ((
             color = if (onClick != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
         )
     }
+}
+
+/** A claim's name as a request names it (its path, the parts joined by dots), for whoever writes the query. */
+@Composable
+fun ClaimName(name: String) {
+    Text(name, style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 /** A claim's value as shown: the picture when the value is an encoded image (base64, base64url, data: URL), else the text. */
@@ -415,7 +426,7 @@ fun storedTrust(doc: Document): TrustDecision? = doc.issuanceRecord?.let { r ->
 }
 
 /** A claim of the document screen: its label, its text, a picture claim's image and a record list's table. */
-private data class ShownClaim(val label: String, val value: String, val picture: ImageBitmap?, val table: ClaimTable?)
+private data class ShownClaim(val label: String, val value: String, val picture: ImageBitmap?, val table: ClaimTable?, val name: String)
 
 /** One document: its card, trust, status, data and details, and how to present it. [scan] opens the camera. */
 @Composable
@@ -447,7 +458,7 @@ fun DocumentScreen(model: WalletModel, screen: Screen.DocumentDetail, scan: Scan
             ?.filterNot { web && it.path.firstOrNull() in WebProofCredentials.SOURCE_CLAIMS }
             ?.map {
                 val value = if (web && it.path == listOf(WebProofCredentials.CLAIM_STATUS)) WebProofCredentials.plainStatus(it.value) else it.value
-                ShownClaim(model.claimLabel(it.path, it.label, record), value, it.picture?.let { b -> model.platform.decodeImage(b) }, it.table)
+                ShownClaim(model.claimLabel(it.path, it.label, record), value, it.picture?.let { b -> model.platform.decodeImage(b) }, it.table, it.path.joinToString("."))
             }.orEmpty()
         if (web && first is SdJwtVcCredential) runCatching {
             val compact = first.issuerProvidedData.decodeToString()
@@ -475,14 +486,17 @@ fun DocumentScreen(model: WalletModel, screen: Screen.DocumentDetail, scan: Scan
         storedTrust(doc)?.let { TrustCard(stringResource(Res.string.credential_issuer), doc.typeDisplayName ?: record?.credentialIssuer ?: "", it) }
         if (record?.pendingTransactionId == null) StatusPanel(model, doc)
         if (claims.isNotEmpty()) SectionTitle(stringResource(Res.string.credential_claims))
-        claims.forEach { (k, v, picture, table) ->
+        // With the details shown, each claim also carries the name a verifier's request uses for it.
+        claims.forEach { (k, v, picture, table, name) ->
             if (table != null) {
                 ClaimTableView(k, table)
+                if (showDetails) ClaimName(name)
             } else if (picture != null) {
                 Text(k, style = MaterialTheme.typography.bodySmall)
+                if (showDetails) ClaimName(name)
                 Image(picture, contentDescription = k, contentScale = ContentScale.Fit,
                     modifier = Modifier.widthIn(max = 240.dp).aspectRatio(picture.width.toFloat() / picture.height.coerceAtLeast(1)).clip(RoundedCornerShape(8.dp)))
-            } else LabelValue(k, v)
+            } else LabelValue(k, v, name = name.takeIf { showDetails })
         }
         // Presenting comes right after the data, before the evidence and the technical information below it.
         if (record?.pendingTransactionId == null) PresentThisDocument(model, doc, scan)

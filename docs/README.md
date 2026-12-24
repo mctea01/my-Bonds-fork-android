@@ -77,6 +77,7 @@
 | [research/documents-signatures.md](research/documents-signatures.md) | 簽章電子文件格式（PAdES、CAdES、XAdES、OFD、ASiC、時戳）與驗證 |
 | [research/official-document-files.md](research/official-document-files.md) | 電子公文檔案結構、線上簽核點、檔案管理局健檢類別與錢包的對應 |
 | [research/zkp-verifier.md](research/zkp-verifier.md) | ZKP 全景、驗證者身分與意圖揭露、信任分級 UI |
+| [research/decentralized-trust.md](research/decentralized-trust.md) | 2026-12-24 自簽發內容的去中心化互信：OpenPGP Web of Trust、背書憑證、同服務端投票與服務端再簽發（兩層簽章）；決定先不做 |
 | [research/p4-benchmarks.md](research/p4-benchmarks.md) | P4 證明系統的效能量測 |
 | [research/native-dependencies/](research/native-dependencies/README.md) | 原生依賴跨平台研究與 PoC（資料夾內有結論與導覽） |
 | [research/validation-2026-10-10.md](research/validation-2026-10-10.md)、[research/validation-network-2026-10-10.md](research/validation-network-2026-10-10.md) | P0 本地驗證與需要外部網路的補驗 |

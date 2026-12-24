@@ -1123,6 +1123,14 @@ class WalletModelE2eTest {
         assertNull(holder.files.error.value, "photo id: ${holder.files.error.value}")
         val photoId = holder.documents.value.single { it.identifier == holder.files.file(passport.id)?.photoIdDocumentId }
         assertEquals(diw.wallet.core.document.derived.TravelDocumentPhotoId.DOCTYPE, photoId.issuanceRecord?.docType)
+        // Named by the passport (kind, state, expiry), not by the holder or the file; a name given before is renamed once.
+        val named = assertNotNull(photoId.displayName)
+        assertTrue("TWN" in named && "2030-01-01" in named && "passport" !in named && "312345678" !in named, named)
+        photoId.edit { displayName = "Photo ID・old name" }
+        holder.updateSettings { it.copy(derivedNames = 0) }.join()
+        holder.files.renameDerived()
+        assertEquals(named, holder.documentStore.lookupDocument(photoId.identifier)?.displayName)
+        assertEquals(FilesModel.DERIVED_NAMES, holder.settings.derivedNames)
         holder.refreshDocuments().join()
         holder.proximity.transportFactory = object : org.multipaz.mdoc.transport.MdocTransportFactory {
             override fun createTransport(
@@ -1708,6 +1716,7 @@ class WalletModelE2eTest {
         val derivedId = assertNotNull(holder.files.file(original.id)?.derivedDocumentId)
         val doc = holder.documents.value.single { it.identifier == derivedId }
         assertEquals(diw.wallet.core.document.derived.DerivedCredentials.VCT, doc.issuanceRecord?.vct)
+        assertTrue(doc.displayName != original.name && doc.displayName?.endsWith(".pdf") != true, "named by its content, not the file: ${doc.displayName}")
 
         val (verifier, _) = newWallet()
         verifier.taiwan.startVerifier("文件查驗", diw.wallet.core.status.RiskLevel.LOW, diw.wallet.core.profile.bonds.BondsCredentialSource.ANY)

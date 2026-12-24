@@ -39,15 +39,33 @@ import kotlin.time.Instant
  * labelled with that source's trust tier ([FieldTrust]); the evidence lists the fields with their sources' tiers and the
  * sources (and those a link goes through) with what the wallet found about each, and the whole credential is only as
  * strong as its weakest source.
+ *
+ * Names and places of birth are kept in every script the sources write them in ([NAME_NATIVE], [NAME_LATIN],
+ * [PLACE_OF_BIRTH_NATIVE], [PLACE_OF_BIRTH_LATIN]): a document in the holder's own script and a chip in Latin letters
+ * do not contradict each other, so neither is dropped. Each of these claims is a JSON array of every distinct value,
+ * the most trusted source's first, so a holder with several names in one script, or documents in more than two
+ * languages, keeps them all; a holder whose names are written in Latin letters only has no native claim.
  */
 object IdentityBundle {
     /** Its own credential, every claim taken from a source and labelled with that source's trust. */
-    const val VCT = "urn:diw-wallet:vct:identity-bundle:1"
+    const val VCT = "urn:diw-wallet:vct:identity-bundle:2"
+
+    /** The first version, whose name and place of birth were single values ([NAME], [FULL_NAME], [PLACE_OF_BIRTH]). */
+    const val VCT_V1 = "urn:diw-wallet:vct:identity-bundle:1"
     const val EVIDENCE = "IdentityBundleSources"
 
     /** Whether [vct] is an identity bundle. */
-    fun isBundle(vct: String?): Boolean = vct == VCT
+    fun isBundle(vct: String?): Boolean = vct == VCT || vct == VCT_V1
 
+    /** Every name in a script other than Latin letters (Han characters, kana, Hangul, Cyrillic, Arabic and so on). */
+    const val NAME_NATIVE = "nameNative"
+
+    /** Every name in Latin letters (a machine readable zone, a romanised name, a name in a Latin-script language). */
+    const val NAME_LATIN = "nameLatin"
+    const val PLACE_OF_BIRTH_NATIVE = "placeOfBirthNative"
+    const val PLACE_OF_BIRTH_LATIN = "placeOfBirthLatin"
+
+    /** Claims of the first version ([VCT_V1]), read only to show its credentials. */
     const val NAME = "name"
     const val FULL_NAME = "fullName"
     const val ENGLISH_NAME = "englishName"
@@ -67,6 +85,12 @@ object IdentityBundle {
     const val OTHER_ID_NUMBER = "otherIdNumber"
     const val FORMER_NAME = DocumentFields.FORMER_NAME
     const val BIRTH_DATE = TravelDocumentFields.BIRTH_DATE
+
+    /** Claims holding every distinct value their sources give, as a JSON array, the most trusted source's first. */
+    val MULTI: Set<String> = setOf(NAME_NATIVE, NAME_LATIN, PLACE_OF_BIRTH_NATIVE, PLACE_OF_BIRTH_LATIN)
+
+    /** The claims a source names the holder by. */
+    private val nameClaimNames = setOf(NAME_NATIVE, NAME_LATIN, NAME, FULL_NAME, ENGLISH_NAME)
 
     /** The tier of a verified national ID card: its citizen certificate chains to the built-in GPKI anchors. */
     const val NATIONAL_ID_TIER = "T2"
@@ -177,18 +201,24 @@ object IdentityBundle {
         val sources: List<Candidate>,
         val alsoFrom: Map<String, List<Source>> = emptyMap(),
         val confirming: List<Candidate> = emptyList(),
-    )
+        val valueSources: Map<String, List<Source>> = emptyMap(),
+    ) {
+        /** The sources a claim's values came from: one per value of a [MULTI] claim, else the one source. */
+        fun giversOf(name: String): List<Source> = valueSources[name] ?: listOfNotNull(sourceOf[name])
+    }
 
     /**
      * The source a claim of the bundle came from, and the trust the claim is labelled with; [alsoFrom] are the other
      * sources that give the same value.
      */
-    data class FieldTrust(val name: String, val source: Source, val alsoFrom: List<Source> = emptyList()) {
+    data class FieldTrust(val name: String, val source: Source, val alsoFrom: List<Source> = emptyList(), val values: List<Source> = emptyList()) {
         val trustTier: String? get() = source.trustTier
         val origin: Origin get() = source.origin
     }
 
     private val labelKeys: Map<String, String> = mapOf(
+        NAME_NATIVE to "core_bundle_name_native", NAME_LATIN to "core_bundle_name_latin",
+        PLACE_OF_BIRTH_NATIVE to "core_bundle_place_of_birth_native", PLACE_OF_BIRTH_LATIN to "core_bundle_place_of_birth_latin",
         NAME to "core_bundle_name", FULL_NAME to "core_bundle_full_name", ENGLISH_NAME to "core_bundle_english_name",
         NATIONAL_ID_NUMBER to "core_bundle_national_id_number", HOUSEHOLD_ADDRESS to "core_bundle_household_address",
         PLACE_OF_BIRTH to "core_bundle_place_of_birth", NATIONALITY to "core_bundle_nationality", PERSONAL_NUMBER to "core_bundle_personal_number",
@@ -247,6 +277,66 @@ object IdentityBundle {
 
     private fun cjk(s: String) = s.any { it in '\u4e00'..'\u9fff' }
 
+    /** The writing systems names and places are told apart by, for showing a value; [LATIN] is never native. */
+    enum class Script(private val key: String) {
+        LATIN("core_script_latin"), HAN("core_script_han"), KANA("core_script_kana"), HANGUL("core_script_hangul"),
+        CYRILLIC("core_script_cyrillic"), GREEK("core_script_greek"), ARABIC("core_script_arabic"), HEBREW("core_script_hebrew"),
+        THAI("core_script_thai"), DEVANAGARI("core_script_devanagari"), OTHER("core_script_other");
+
+        val label: String get() = ct(key)
+    }
+
+    private fun latinLetter(c: Char): Boolean = c in 'A'..'Z' || c in 'a'..'z' ||
+        c.code in 0xC0..0x24F && c.code != 0xD7 && c.code != 0xF7 || c.code in 0x1E00..0x1EFF || c.code in 0x2C60..0x2C7F || c.code in 0xA720..0xA7FF
+
+    /** The script of [value]: kana or Hangul when it has any (a Japanese or Korean name may mix in Han characters), else its letters' own. */
+    fun scriptOf(value: String): Script {
+        val letters = MyDataText.halfWidth(value).filter { it.isLetter() }
+        fun any(range: IntRange) = letters.any { it.code in range }
+        return when {
+            letters.isEmpty() -> Script.OTHER
+            letters.all { latinLetter(it) } -> Script.LATIN
+            any(0x3040..0x30FF) || any(0x31F0..0x31FF) || any(0xFF66..0xFF9F) -> Script.KANA
+            any(0xAC00..0xD7AF) || any(0x1100..0x11FF) || any(0x3130..0x318F) -> Script.HANGUL
+            any(0x4E00..0x9FFF) || any(0x3400..0x4DBF) || any(0xF900..0xFAFF) || any(0x20000..0x3FFFF) -> Script.HAN
+            any(0x0400..0x052F) -> Script.CYRILLIC
+            any(0x0370..0x03FF) -> Script.GREEK
+            any(0x0600..0x06FF) || any(0x0750..0x077F) -> Script.ARABIC
+            any(0x0590..0x05FF) -> Script.HEBREW
+            any(0x0E00..0x0E7F) -> Script.THAI
+            any(0x0900..0x097F) -> Script.DEVANAGARI
+            else -> Script.OTHER
+        }
+    }
+
+    /** Whether [value] is written in Latin letters only (accented letters included); a value with no letters is not. */
+    fun isLatin(value: String): Boolean = scriptOf(value) == Script.LATIN
+
+    /** A name as a source gives it: a Han name loses the spaces some documents put between characters. */
+    private fun nameClaim(raw: String): DerivedClaim? {
+        val v = raw.replace('<', ' ').trim().replace(Regex("\\s+"), " ").let { if (cjk(it) && !isLatin(it)) it.replace(" ", "") else it }
+        if (v.none { it.isLetter() }) return null
+        return claim(if (isLatin(v)) NAME_LATIN else NAME_NATIVE, v)
+    }
+
+    private fun birthPlaceClaim(raw: String): DerivedClaim? {
+        val v = raw.replace('<', ' ').trim().replace(Regex("\\s+"), " ")
+        if (v.none { it.isLetter() }) return null
+        return claim(if (isLatin(v)) PLACE_OF_BIRTH_LATIN else PLACE_OF_BIRTH_NATIVE, v)
+    }
+
+    /**
+     * What two values of a [MULTI] claim are compared by: letters and digits in upper case, words in sorted order
+     * (WANG HSIAO MING, HSIAO MING WANG and WANG, HSIAO-MING are one name) and the variant 臺 written as 台.
+     */
+    fun valueKey(value: String): String =
+        MyDataText.halfWidth(value).uppercase().replace('臺', '台').map { if (it.isLetterOrDigit()) it else ' ' }.joinToString("")
+            .split(' ').filter { it.isNotEmpty() }.sorted().joinToString(" ")
+
+    /** [claims] without repeats: one claim per name, except [MULTI] claims, kept once per value. */
+    private fun distinctClaims(claims: List<DerivedClaim>): List<DerivedClaim> =
+        claims.distinctBy { if (it.name in MULTI) it.name + "\u0000" + valueKey(it.value) else it.name }
+
     private fun signature(report: DocumentReport?): Triple<String?, String?, Long?> {
         if (report == null) return Triple(null, null, null)
         return Triple(report.verdict.name, effectiveTier(report.verdict.name, report.signatures.firstNotNullOfOrNull { it.trust?.tier }), report.checkedAt)
@@ -301,23 +391,24 @@ object IdentityBundle {
             add(claim(n, number))
             add(claim(e, TravelDocumentFields.date(mrz.expiryDate, true, currentYear)))
             (taiwanIdIn(mrz.optionalData) ?: taiwanIdIn(mrz.optionalData2))?.let { add(claim(NATIONAL_ID_NUMBER, it)) }
-            dg11?.fullName?.let { raw ->
-                // DG11 writes the separator of name parts as a comma; a Chinese name is written without one.
-                val v = raw.replace('<', ' ').trim().let { if (cjk(it)) it.filterNot { c -> c == ',' || c.isWhitespace() } else it }
-                if (v.isNotEmpty()) add(claim(if (cjk(v)) NAME else FULL_NAME, v))
+            // DG11 writes the separator of name parts as a comma; a Chinese name is written without one. Its other
+            // names (5F0F) are names of the holder too, in whatever script the state writes them.
+            (listOfNotNull(dg11?.fullName) + dg11?.otherNames.orEmpty()).forEach { raw ->
+                val v = raw.replace('<', ' ').trim().let { if (cjk(it) && !isLatin(it)) it.filterNot { c -> c == ',' || c.isWhitespace() } else it }
+                nameClaim(v)?.let { add(it) }
             }
-            if (zoneName.isNotEmpty()) add(claim(FULL_NAME, zoneName))
+            if (zoneName.isNotEmpty()) add(claim(NAME_LATIN, zoneName))
             birth?.let { add(claim(BIRTH_DATE, it)) }
             mrz.nationality.replace("<", "").takeIf { it.isNotEmpty() }?.let { add(claim(NATIONALITY, it)) }
-            dg11?.placeOfBirth?.replace('<', ' ')?.trim()?.takeIf { it.isNotEmpty() }?.let { add(claim(PLACE_OF_BIRTH, it)) }
+            dg11?.placeOfBirth?.let { birthPlaceClaim(it) }?.let { add(it) }
             dg11?.personalNumber?.let { p ->
                 val tw = taiwanIdIn(p)
                 if (tw != null) add(claim(NATIONAL_ID_NUMBER, tw))
                 else normalize(p).takeIf { it.length >= 4 }?.let { add(claim(PERSONAL_NUMBER, it)) }
             }
-        }.distinctBy { it.name }
+        }.let { distinctClaims(it) }
         val numbers = setOf(number) + claims.filter { it.name.endsWith("Number") }.map { normalize(it.value) }
-        val names = (listOf(zoneName) + claims.filter { it.name == NAME || it.name == FULL_NAME }.map { it.value }).flatMap { nameKeys(it) }.toSet()
+        val names = (listOf(zoneName) + claims.filter { it.name in nameClaimNames }.map { it.value }).flatMap { nameKeys(it) }.toSet()
         val (verdict, tier, at) = signature(report)
         val permits = if (mrz.format == Mrz.Format.CN_PERMIT) setOf(number) else emptySet()
         return Source(id, Kind.TRAVEL_DOCUMENT, title, sha256, numbers.filter { it.length >= 6 }.toSet(), birth, claims, verdict, tier, at, names, permits)
@@ -338,7 +429,7 @@ object IdentityBundle {
         }.toMap()
         val unifiedNo = values["unifiedNo"]?.let { normalize(it) } ?: return null
         val claims = listOfNotNull(
-            values["name"]?.replace(" ", "")?.takeIf { it.isNotEmpty() }?.let { claim(NAME, it) },
+            values["name"]?.let { nameClaim(it) },
             claim(NATIONAL_ID_NUMBER, unifiedNo),
             values["addressOfHousehold"]?.trim()?.takeIf { it.isNotEmpty() }?.let { claim(HOUSEHOLD_ADDRESS, it) },
         )
@@ -359,7 +450,7 @@ object IdentityBundle {
         val (verdict, tier, at) = signature(report)
         MainlandPermitLink.parse(text)?.let { p ->
             val claims = buildList {
-                p.name?.let { add(claim(NAME, it)) }
+                p.name?.let { nameClaim(it) }?.let { add(it) }
                 p.birthDate?.let { add(claim(BIRTH_DATE, it.toString())) }
                 p.travelPermit?.let { t ->
                     add(claim(TRAVEL_PERMIT_NUMBER, normalize(t.number)))
@@ -376,7 +467,7 @@ object IdentityBundle {
         MainlandEntryExitRecord.parse(text)?.let { r ->
             val kind = MainlandEntryExitRecord.documentKind(r.documentLabel)
             val claims = buildList {
-                r.name?.let { add(claim(NAME, it)) }
+                r.name?.let { nameClaim(it) }?.let { add(it) }
                 r.birthDate?.let { add(claim(BIRTH_DATE, it.toString())) }
                 if (kind != null && r.documentNumber != null) add(DerivedClaim(kind.claim, normalize(r.documentNumber), labelKeys[kind.claim]?.let { ct(it) } ?: kind.label))
             }
@@ -386,8 +477,8 @@ object IdentityBundle {
         }
         EntryExitCertificate.parse(text)?.let { c ->
             val claims = buildList {
-                c.name?.let { add(claim(NAME, it)) }
-                c.englishName?.let { add(claim(ENGLISH_NAME, it)) }
+                c.name?.let { nameClaim(it) }?.let { add(it) }
+                c.englishName?.let { nameClaim(it) }?.let { add(it) }
                 c.birthDate?.let { add(claim(BIRTH_DATE, it.toString())) }
                 taiwanIdIn(c.idNumber)?.let { add(claim(NATIONAL_ID_NUMBER, it)) }
             }
@@ -487,15 +578,15 @@ object IdentityBundle {
         val tw = numbers.firstOrNull { taiwanId.matches(it) }
         val typed = numbered.filter { it.second != tw }.mapNotNull { (c, n) -> typedClaim(c)?.let { it to n } }.distinctBy { it.first }
         val other = numbered.firstOrNull { (_, n) -> n != tw && typed.none { it.second == n } }
-        val out = listOfNotNull(
-            name?.let { claim(NAME, it) },
+        val out = distinctClaims(listOfNotNull(
+            name?.let { nameClaim(it) },
             former?.let { claim(FORMER_NAME, it) },
-            romanised?.let { claim(ENGLISH_NAME, it) },
+            romanised?.let { nameClaim(it) },
             birth?.let { claim(BIRTH_DATE, it) },
-            birthPlace?.let { claim(PLACE_OF_BIRTH, it) },
+            birthPlace?.let { birthPlaceClaim(it) },
             tw?.let { claim(NATIONAL_ID_NUMBER, it) },
         ) + typed.map { (claimName, n) -> claim(claimName, n) } +
-            listOfNotNull(other?.let { (c, n) -> DerivedClaim(OTHER_ID_NUMBER, n, c.label ?: c.name) })
+            listOfNotNull(other?.let { (c, n) -> DerivedClaim(OTHER_ID_NUMBER, n, c.label ?: c.name) }))
         val permits = typed.filter { it.first == TRAVEL_PERMIT_NUMBER }.map { it.second }.toSet()
         // A document made out under a former name still names the same person.
         val names = (listOfNotNull(name, romanised) + former?.split('、').orEmpty()).flatMap { nameKeys(it) }.toSet()
@@ -545,29 +636,33 @@ object IdentityBundle {
             if (value.isNullOrBlank() || out.any { it.name == name }) return
             out += if (label != null) DerivedClaim(name, value, label) else claim(name, value)
         }
+        // A name or place in any script: several may be kept, one per distinct value.
+        fun addAll(c: DerivedClaim?) {
+            if (c == null || out.any { it.name == c.name && valueKey(it.value) == valueKey(c.value) }) return
+            out += c
+        }
         // The same order rule as given_name and family_name below: a CJK name family name first without a space, any
         // other given name first with a space between the parts (Anna Müller, not MüllerAnna).
         val nationalFamily = v("familynamenationalcharacter")
         val nationalGiven = v("givennamenationalcharacter")
         val nationalParts = listOfNotNull(nationalFamily, nationalGiven)
         if (nationalParts.isNotEmpty()) {
-            if (nationalParts.any { cjk(it) }) add(NAME, nationalParts.joinToString("").replace(" ", ""))
-            else add(FULL_NAME, listOfNotNull(nationalGiven, nationalFamily).joinToString(" "))
+            if (nationalParts.any { cjk(it) }) addAll(nameClaim(nationalParts.joinToString("")))
+            else addAll(nameClaim(listOfNotNull(nationalGiven, nationalFamily).joinToString(" ")))
         }
-        val plain = credentialNames.firstNotNullOfOrNull { v(it) }
-        plain?.let { add(if (cjk(it)) NAME else FULL_NAME, if (cjk(it)) it.replace(" ", "") else it) }
+        credentialNames.firstNotNullOfOrNull { v(it) }?.let { addAll(nameClaim(it)) }
         val given = v("givenname", "givennames", "firstname")
         val family = v("familyname", "surname", "lastname")
         // A Chinese name is written family name first and without a space (林 + 哲全), a Latin one given name first.
         val parts = listOfNotNull(given, family)
         if (parts.isNotEmpty()) {
-            if (parts.any { cjk(it) }) add(NAME, listOfNotNull(family, given).joinToString("").replace(" ", ""))
-            else add(FULL_NAME, parts.joinToString(" "))
+            if (parts.any { cjk(it) }) addAll(nameClaim(listOfNotNull(family, given).joinToString("")))
+            else addAll(nameClaim(parts.joinToString(" ")))
         }
-        v("englishname", "namelatin", "nameromanized")?.let { add(ENGLISH_NAME, it) }
+        v("englishname", "namelatin", "nameromanized")?.let { addAll(nameClaim(it)) }
         val birth = credentialBirth.firstNotNullOfOrNull { k -> byKey[k]?.value?.let { birthDateOf(it) } }
         add(BIRTH_DATE, birth)
-        v("placeofbirth", "birthplace")?.let { add(PLACE_OF_BIRTH, it) }
+        v("placeofbirth", "birthplace")?.let { addAll(birthPlaceClaim(it)) }
         v("nationality", "nationalities")?.let { add(NATIONALITY, it) }
         v("addressofhousehold", "householdaddress")?.let { add(HOUSEHOLD_ADDRESS, it) }
         credentialIds.firstNotNullOfOrNull { k -> byKey[k] }?.let { c ->
@@ -586,16 +681,16 @@ object IdentityBundle {
         // A credential whose claims carry other names (a TWDIW card in its own words) is read by labels, as a document.
         val asDocument = claims.map { DerivedClaim(it.path.joinToString("."), it.value, it.label) }
         val read = fromClaims(id, Kind.CREDENTIAL, title, sha256, asDocument, verdict, tier, checkedAt)
-        val nameClaims = setOf(NAME, FULL_NAME, ENGLISH_NAME, FORMER_NAME)
+        val nameClaims = nameClaimNames + FORMER_NAME
         val hasName = out.any { it.name in nameClaims }
         read?.claims?.forEach { c ->
-            val taken = out.any { it.name == c.name || c.name.endsWith("Number") && normalize(it.value) == normalize(c.value) }
+            val taken = out.any { it.name == c.name && (c.name !in MULTI || valueKey(it.value) == valueKey(c.value)) || c.name.endsWith("Number") && normalize(it.value) == normalize(c.value) }
             if (!taken && !(hasName && c.name in nameClaims)) out += c
         }
         val birthDate = out.firstOrNull { it.name == BIRTH_DATE }?.value
         val numbers = out.filter { it.name.endsWith("Number") }.map { normalize(it.value) }.filter { it.length >= 6 }.toSet() + read?.numbers.orEmpty()
-        if (numbers.isEmpty() && (out.none { it.name == NAME || it.name == FULL_NAME } || birthDate == null)) return null
-        val names = out.filter { it.name == NAME || it.name == FULL_NAME || it.name == ENGLISH_NAME }.flatMap { nameKeys(it.value) }.toSet()
+        if (numbers.isEmpty() && (out.none { it.name in nameClaimNames } || birthDate == null)) return null
+        val names = out.filter { it.name in nameClaimNames }.flatMap { nameKeys(it.value) }.toSet()
         val permits = out.filter { it.name == TRAVEL_PERMIT_NUMBER }.map { normalize(it.value) }.toSet()
         return Source(id, Kind.CREDENTIAL, title, sha256, numbers, birthDate, out, verdict, effectiveTier(verdict, tier), checkedAt, names, permits)
     }
@@ -683,7 +778,9 @@ object IdentityBundle {
     /**
      * The claims of [base] (claims of no source, normally none) followed by those of [chosen], the most trusted first:
      * the first source to give a claim decides its value, and a different value from a later source is reported as a
-     * conflict. Sources that are not [Candidate.usable] are skipped.
+     * conflict. A [MULTI] claim (a name or place in one kind of script) instead keeps every distinct value, the most
+     * trusted source's first, as a JSON array; a value given again by another source confirms it. Sources that are
+     * not [Candidate.usable] are skipped.
      */
     fun merge(base: List<DerivedClaim>, chosen: List<Candidate>): Merged {
         val taken = base.associateBy { it.name }.toMutableMap()
@@ -691,9 +788,27 @@ object IdentityBundle {
         val sourceOf = LinkedHashMap<String, Source>()
         val conflicts = ArrayList<Conflict>()
         val alsoFrom = LinkedHashMap<String, MutableList<Source>>()
+        val multi = LinkedHashMap<String, MutableList<Pair<String, Source>>>()
         val used = chosen.filter { it.usable }.sortedWith(compareBy({ it.source.rank }, { it.source.kind.ordinal }))
         for (c in used) {
             for (claim in c.source.claims) {
+                if (claim.name in MULTI && claim.name !in taken) {
+                    val values = multi.getOrPut(claim.name) {
+                        // The claim takes its place among the others where its first value comes.
+                        added += claim
+                        sourceOf[claim.name] = c.source
+                        ArrayList()
+                    }
+                    val same = values.firstOrNull { valueKey(it.first) == valueKey(claim.value) }
+                    when {
+                        same == null -> values += claim.value to c.source
+                        same.second.id != c.source.id -> {
+                            val list = alsoFrom.getOrPut(claim.name) { ArrayList() }
+                            if (list.none { it.id == c.source.id }) list += c.source
+                        }
+                    }
+                    continue
+                }
                 val existing = taken[claim.name]
                 if (existing == null) {
                     taken[claim.name] = claim
@@ -706,14 +821,24 @@ object IdentityBundle {
                 }
             }
         }
-        val contributing = used.filter { c -> sourceOf.values.any { it.id == c.source.id } }
+        val valueSources = multi.mapValues { (_, l) -> l.map { it.second } }
+        val claims = (base + added).map { c ->
+            val values = multi[c.name] ?: return@map c
+            DerivedClaim(c.name, values.joinToString(ct("core_sep_list")) { it.first }, c.label, JsonArray(values.map { JsonPrimitive(it.first) }))
+        }
+        val givers = sourceOf.values + valueSources.values.flatten()
+        val contributing = used.filter { c -> givers.any { it.id == c.source.id } }
         val confirming = used.filter { c -> c !in contributing && alsoFrom.values.any { l -> l.any { it.id == c.source.id } } }
-        return Merged(base + added, sourceOf, conflicts, contributing, alsoFrom, confirming)
+        return Merged(claims, sourceOf, conflicts, contributing, alsoFrom, confirming, valueSources)
     }
+
+    /** The values of a claim of a bundle: each element of a [MULTI] claim's array, else its one value. */
+    fun valuesOf(claim: DerivedClaim): List<String> =
+        (claim.json as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content } ?: listOf(claim.value)
 
     /** The source and trust of each claim of [merged] that came from a source, in the order of the claims. */
     fun fieldTrust(merged: Merged): List<FieldTrust> =
-        merged.claims.mapNotNull { c -> merged.sourceOf[c.name]?.let { FieldTrust(c.name, it, merged.alsoFrom[c.name].orEmpty()) } }
+        merged.claims.mapNotNull { c -> merged.sourceOf[c.name]?.let { FieldTrust(c.name, it, merged.alsoFrom[c.name].orEmpty(), merged.valueSources[c.name].orEmpty()) } }
 
     /** The weakest of the trust tiers ("T1" strongest); "none" when any source has no trusted signature. */
     fun weakestTier(tiers: List<String?>): String = if (tiers.any { it == null }) "none" else tiers.filterNotNull().maxOrNull() ?: "none"
@@ -726,7 +851,7 @@ object IdentityBundle {
      */
     fun evidence(primary: Source, merged: Merged, names: Set<String>, now: Instant): JsonObject? {
         val kept = merged.sourceOf.filterKeys { it in names }
-        val bySource = kept.entries.groupBy({ it.value.id }, { it.key })
+        val bySource = kept.keys.flatMap { n -> merged.giversOf(n).map { it.id to n } }.distinct().groupBy({ it.first }, { it.second })
         val giving = merged.sources.filter { it.source.id in bySource }
         if (giving.isEmpty()) return null
         // The holder's personal information is no source, so it is never listed.
@@ -738,12 +863,26 @@ object IdentityBundle {
             putJsonArray("fields") {
                 merged.claims.filter { it.name in kept }.forEach { c ->
                     val s = kept.getValue(c.name)
+                    val values = merged.valueSources[c.name].orEmpty()
                     add(buildJsonObject {
                         put("name", c.name)
                         put("source", s.sha256.lowercase())
                         put("kind", s.kind.name)
                         put("origin", s.origin.name)
-                        s.trustTier?.let { put("trustTier", it) }
+                        // A claim of several values is as strong as the weakest source of one of them.
+                        val tier = if (values.size > 1) weakestTier(values.map { it.trustTier }).takeIf { it != "none" } else s.trustTier
+                        tier?.let { put("trustTier", it) }
+                        // The source of each value of a claim of several values, in the order of its array.
+                        if (values.size > 1) putJsonArray("values") {
+                            values.forEach { v ->
+                                add(buildJsonObject {
+                                    put("source", v.sha256.lowercase())
+                                    put("kind", v.kind.name)
+                                    put("origin", v.origin.name)
+                                    v.trustTier?.let { put("trustTier", it) }
+                                })
+                            }
+                        }
                         // Other sources that give the same value: they confirm the claim, its trust is the source's above.
                         val others = merged.alsoFrom[c.name].orEmpty()
                         if (others.isNotEmpty()) putJsonArray("alsoFrom") {
@@ -816,14 +955,21 @@ object IdentityBundle {
         val fieldResults = fields.filter { own || disclosed.isEmpty() || it.first in disclosed }.map { (name, f, s) ->
             val kind = runCatching { Kind.valueOf(f.str("kind") ?: s?.str("kind") ?: "") }.getOrNull()
             val origin = Origin.of(f.str("origin")) ?: s?.let { originOf(it) } ?: Origin.UNSIGNED_FILE
-            val others = (f["alsoFrom"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>().map { o ->
+            fun item(o: JsonObject): String {
                 val oKind = runCatching { Kind.valueOf(o.str("kind") ?: "") }.getOrNull()?.label ?: ct("core_bundle_other_kind")
-                ct("core_bundle_also_item", oKind, (Origin.of(o.str("origin")) ?: Origin.UNSIGNED_FILE).label, tierText(o.str("trustTier")))
+                return ct("core_bundle_also_item", oKind, (Origin.of(o.str("origin")) ?: Origin.UNSIGNED_FILE).label, tierText(o.str("trustTier")))
+            }
+            val others = (f["alsoFrom"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>().map { item(it) }
+            val values = (f["values"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
+            val head = if (values.size > 1) {
+                ct("core_bundle_field_values", values.size, values.mapIndexed { i, v -> ct("core_bundle_value_item", i + 1, item(v)) }.joinToString(ct("core_sep_list")),
+                    tierText(f.str("trustTier")))
+            } else {
+                ct("core_bundle_field_detail", kind?.label ?: ct("core_bundle_other_kind"), origin.label, tierText(f.str("trustTier") ?: s?.str("trustTier")))
             }
             EvidenceResult(
                 EVIDENCE, ct("core_bundle_field_title", labelOf(name)), Check.NOT_CHECKED,
-                ct("core_bundle_field_detail", kind?.label ?: ct("core_bundle_other_kind"), origin.label, tierText(f.str("trustTier") ?: s?.str("trustTier"))) +
-                    if (others.isEmpty()) "" else ct("core_bundle_also_from", others.size, others.joinToString(ct("core_sep_list"))),
+                head + if (others.isEmpty()) "" else ct("core_bundle_also_from", others.size, others.joinToString(ct("core_sep_list"))),
             )
         }
         val results = shown.map { s ->
