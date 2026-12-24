@@ -413,11 +413,12 @@ object XmlParser {
         }
 
         /** A content particle (3.2.1): a name, or a choice or sequence group, with an optional occurrence. */
-        fun contentParticle(group: Boolean = false) {
+        fun contentParticle(group: Boolean = false, depth: Int = 1) {
             if (peek("(")) {
+                if (depth > MAX_DEPTH) fail("Content model groups nested deeper than $MAX_DEPTH")
                 pos++
                 skipSpace()
-                contentParticle()
+                contentParticle(depth = depth + 1)
                 skipSpace()
                 var separator: Char? = null
                 while (!peek(")")) {
@@ -428,7 +429,7 @@ object XmlParser {
                     separator = c
                     pos++
                     skipSpace()
-                    contentParticle()
+                    contentParticle(depth = depth + 1)
                     skipSpace()
                 }
                 pos++

@@ -196,6 +196,11 @@ class PortableXmlTest {
         assertEquals("r", parse(("<r>".repeat(ok) + "</r>".repeat(ok)).toByteArray()).documentElement!!.name)
         val chain = "<!DOCTYPE r [<!ENTITY e0 \"x\">" + (1..30).joinToString("") { "<!ENTITY e$it \"&e${it - 1};\">" } + "]><r>&e30;</r>"
         assertFailsWith<XmlParseException> { parse(chain.toByteArray()) }
+        // Content model groups in a DTD are nested within the same limit, as libxml2 (the JDK accepts any depth).
+        fun model(groups: Int) = "<!DOCTYPE r [<!ELEMENT r " + "(".repeat(groups) + "a" + ")".repeat(groups) + ">]><r/>"
+        assertFailsWith<XmlParseException> { parse(model(10_000).toByteArray()) }
+        assertFailsWith<XmlParseException> { parse(model(XmlParser.MAX_DEPTH + 1).toByteArray()) }
+        assertEquals("r", parse(model(XmlParser.MAX_DEPTH).toByteArray()).documentElement!!.name)
     }
 
     @Test
