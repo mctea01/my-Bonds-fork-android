@@ -30,7 +30,6 @@ internal class LdCompaction(private val p: LdProcessor) {
 
     fun compact(activeIn: ActiveContext, activeProperty: String?, element: JsonElement): JsonElement? {
         var active = activeIn
-        val typeContext = activeIn
         if (element is JsonPrimitive || element is JsonNull) return element
         val propertyDef = active.term(activeProperty)
         if (element is JsonArray) {
@@ -43,6 +42,9 @@ internal class LdCompaction(private val p: LdProcessor) {
         element as JsonObject
         if (active.previous != null && Kw.VALUE !in element && !(Kw.ID in element && element.size == 1)) active = active.previous!!
         if (propertyDef?.hasContext == true) active = p.process(active, propertyDef.context, propertyDef.baseUrl, overrideProtected = true)
+        // Types are compacted with the property-scoped context applied, as expansion reads them (and jsonld.js), not
+        // with the context before it, which can map a prefix elsewhere.
+        val typeContext = active
         if (Kw.VALUE in element || Kw.ID in element) {
             val result = compactValue(active, activeProperty, element)
             if (result !is JsonObject || propertyDef?.type == Kw.JSON) return result
@@ -256,8 +258,9 @@ internal class LdCompaction(private val p: LdProcessor) {
         val activeVocab = active.vocab
         if (vocab && activeVocab != null && iri.startsWith(activeVocab) && iri.length > activeVocab.length) {
             val suffix = iri.substring(activeVocab.length)
-            // A suffix with a colon reads as an absolute or compact IRI, so it is used only if it expands back.
-            if (suffix !in active.terms && (':' !in suffix || p.expandIri(active, suffix, vocab = true) == iri)) return suffix
+            // A suffix with a colon reads as an IRI or a compact IRI and one like "@id" as a keyword, so a suffix is
+            // used only if it expands back.
+            if (suffix !in active.terms && p.expandIri(active, suffix, vocab = true) == iri) return suffix
         }
         var compactIri: String? = null
         for ((term, def) in active.terms) {
