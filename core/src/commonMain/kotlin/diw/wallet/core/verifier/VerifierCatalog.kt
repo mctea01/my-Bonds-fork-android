@@ -19,7 +19,7 @@ import org.multipaz.documenttype.knowntypes.PhotoID
 
 /**
  * The credentials this wallet holds and presents, with the claims a verifier can ask for: each claim's path as a
- * DCQL query names it and its name in the app's language. A verifier page offers these as choices, so its user never
+ * DCQL query names it and its name in the language asked for. A verifier page offers these as choices, so its user never
  * has to know or type claim names (the server's /api/vp/catalog). The standard types come from the Multipaz document
  * type definitions, the wallet's own derived credentials from the code that writes them.
  */
@@ -37,28 +37,27 @@ object VerifierCatalog {
      */
     data class Type(val id: String, val format: String, val type: String, val title: String, val fields: List<Field>, val freeClaims: Boolean = false)
 
-    private val labels = ClaimLabels(listOf("zh-TW"))
-
-    private fun label(path: List<String>, displayName: String?): String = labels.label(path, emptyMap(), displayName)
+    /** The language of the names when a page asks for none: that of core's own text. */
+    const val DEFAULT_LANGUAGE = "zh-TW"
 
     /** The mdoc data elements of [documentType], namespace by namespace; [preset] names the elements asked for by default. */
-    private fun mdoc(id: String, documentType: DocumentType, preset: Set<String>): Type {
+    private fun mdoc(labels: ClaimLabels, id: String, documentType: DocumentType, preset: Set<String>): Type {
         val mdoc = documentType.mdocDocumentType!!
         val fields = mdoc.namespaces.values.flatMap { ns ->
             ns.dataElements.values.map { e ->
                 val path = listOf(ns.namespace, e.attribute.identifier)
-                Field(path, label(path, e.attribute.displayName), group = ns.namespace, preset = e.attribute.identifier in preset, always = e.mandatory)
+                Field(path, labels.label(path, emptyMap(), e.attribute.displayName), group = ns.namespace, preset = e.attribute.identifier in preset, always = e.mandatory)
             }
         }
         return Type(id, "mso_mdoc", mdoc.docType, documentType.displayName, fields)
     }
 
     /** The SD-JWT VC claims of [documentType]; a nested claim is named by its whole path. */
-    private fun sdJwt(id: String, documentType: DocumentType, preset: Set<String>): Type {
+    private fun sdJwt(labels: ClaimLabels, id: String, documentType: DocumentType, preset: Set<String>): Type {
         val json = documentType.jsonDocumentType!!
         val fields = json.claims.values.map { a ->
             val path = a.identifier.split('.')
-            Field(path, label(path, a.displayName), preset = a.identifier in preset)
+            Field(path, labels.label(path, emptyMap(), a.displayName), preset = a.identifier in preset)
         }
         return Type(id, "dc+sd-jwt", json.vct, documentType.displayName + " (SD-JWT VC)", fields)
     }
@@ -94,13 +93,18 @@ object VerifierCatalog {
             base + content.filter { names.add(it.path) }, freeClaims = true)
     }
 
-    /** Every type, standard ones first. */
-    fun types(): List<Type> = listOf(
-        sdJwt("eudi-pid-sdjwt", EUPersonalID.getDocumentType(), setOf("family_name", "given_name", "birthdate", "nationalities")),
-        mdoc("eudi-pid-mdoc", EUPersonalID.getDocumentType(), setOf("family_name", "given_name", "birth_date", "nationality", "issuing_country", "expiry_date")),
-        mdoc("mdl", DrivingLicense.getDocumentType(), setOf("family_name", "given_name", "birth_date", "portrait", "document_number", "issuing_country",
+    /**
+     * Every type, standard ones first. [language] (BCP 47) names the standard types' claims; the wallet's own types
+     * use core's messages ([ct]), so a caller that shows another language than the default sets both.
+     */
+    fun types(language: String = DEFAULT_LANGUAGE): List<Type> = types(ClaimLabels(listOf(language)))
+
+    private fun types(labels: ClaimLabels): List<Type> = listOf(
+        sdJwt(labels, "eudi-pid-sdjwt", EUPersonalID.getDocumentType(), setOf("family_name", "given_name", "birthdate", "nationalities")),
+        mdoc(labels, "eudi-pid-mdoc", EUPersonalID.getDocumentType(), setOf("family_name", "given_name", "birth_date", "nationality", "issuing_country", "expiry_date")),
+        mdoc(labels, "mdl", DrivingLicense.getDocumentType(), setOf("family_name", "given_name", "birth_date", "portrait", "document_number", "issuing_country",
             "issuing_authority", "issue_date", "expiry_date")),
-        mdoc("photo-id", PhotoID.getDocumentType(), setOf("family_name", "given_name", "birth_date", "portrait", "nationality", "issuing_country",
+        mdoc(labels, "photo-id", PhotoID.getDocumentType(), setOf("family_name", "given_name", "birth_date", "portrait", "nationality", "issuing_country",
             "document_number", "expiry_date", "dg1", "dg2", "sod")),
         travel(),
         document(),
@@ -108,8 +112,8 @@ object VerifierCatalog {
     )
 
     /** [types] as JSON, for pages. */
-    fun json(): JsonArray = buildJsonArray {
-        types().forEach { t ->
+    fun json(language: String = DEFAULT_LANGUAGE): JsonArray = buildJsonArray {
+        types(language).forEach { t ->
             addJsonObject {
                 put("id", t.id); put("format", t.format); put("type", t.type); put("title", t.title)
                 if (t.freeClaims) put("freeClaims", true)

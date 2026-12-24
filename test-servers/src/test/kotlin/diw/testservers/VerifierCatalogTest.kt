@@ -4,6 +4,7 @@ import diw.wallet.core.document.derived.DerivedCredentials
 import diw.wallet.core.document.derived.IdentityBundle
 import diw.wallet.core.document.derived.TravelDocumentFields
 import diw.wallet.core.env.EnvironmentPolicy
+import diw.wallet.core.i18n.CoreText
 import diw.wallet.core.trust.TrustRegistry
 import diw.wallet.core.verifier.PresentationVerifier
 import diw.wallet.core.verifier.VerifierCatalog
@@ -47,6 +48,24 @@ class VerifierCatalogTest {
         assertTrue(document.fields.any { it.path == listOf("studentId") && it.group != null })
         // The JSON pages read carries every type.
         assertEquals(types.size, VerifierCatalog.json().size)
+    }
+
+    @Test
+    fun theCatalogFollowsTheLanguageAskedFor() {
+        fun familyName(language: String) = VerifierCatalog.types(language).single { it.id == "mdl" }
+            .fields.first { it.path == listOf("org.iso.18013.5.1", "family_name") }.label
+        assertEquals(listOf("姓氏", "姓", "성"), listOf("zh-TW", "ja", "ko").map(::familyName))
+        assertTrue(familyName("en").all { it.code < 128 }, familyName("en"))
+        // The claims of documents come from core's messages: every key has a text.
+        val previous = CoreText.resolver
+        try {
+            CoreText.resolver = { "en:$it" }
+            val document = VerifierCatalog.types("en").single { it.id == "document-derived" }
+            assertEquals("en:core_field_student_id", document.fields.first { it.path == listOf("studentId") }.label)
+        } finally {
+            CoreText.resolver = previous
+        }
+        VerifierCatalog.types().forEach { t -> t.fields.forEach { assertTrue(!it.label.startsWith("core_"), "${t.id} ${it.path}") } }
     }
 
     private val verifier = PresentationVerifier(TrustRegistry(EphemeralStorage(), EnvironmentPolicy()), DocumentTypeRepository(), null)
