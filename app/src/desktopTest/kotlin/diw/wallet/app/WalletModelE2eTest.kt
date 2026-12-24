@@ -62,6 +62,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -944,6 +945,36 @@ class WalletModelE2eTest {
     /** NFC CCE through a PC/SC reader limited to short APDUs, in one tap. */
     @Test
     fun nfcCceReadWithShortApdus() = runBlocking<Unit> { cceRead(261, retap = false) }
+
+    /** NFC CCE where both phones have Bluetooth: the holder chooses it and the response comes over Bluetooth. */
+    @Test
+    fun nfcCceWithBluetooth() = runBlocking<Unit> {
+        start()
+        val ble = LoopbackBle()
+        val (holder, _) = newWallet(bluetooth = true)
+        assertIs<IssuanceResult.Issued>(issue(holder, offer(listOf("mdl_mdoc")), null).single())
+        holder.refreshDocuments().join()
+        holder.proximity.transportFactory = ble
+        val (verifier, _) = newWallet(bluetooth = true)
+        verifier.reader.transportFactory = ble
+        holder.proximity.open()
+        val tag = LoopbackTag(null, 65536, cce = assertNotNull(holder.proximity.nfcCceEngagement()))
+        try {
+            // A phone's own antenna: after the tap the data may go over Bluetooth.
+            verifier.reader.start(NfcReaderOption("Loopback", external = false, reader = LoopbackReader(tag), bluetooth = true), ReaderRequest.MDL_IDENTITY, diw.wallet.core.status.RiskLevel.MEDIUM)
+            val consent = withTimeout(60.seconds) { holder.proximity.state.first { it is ProximityUi.Consent || it is ProximityUi.Failed } }
+            assertIs<ProximityUi.Consent>(consent, "consent: $consent; reader: ${verifier.reader.state.value}")
+            holder.proximity.approve(consent)
+            val result = withTimeout(60.seconds) { verifier.reader.state.first { it is ReaderUi.Result || it is ReaderUi.Failed } }
+            assertIs<ReaderUi.Result>(result, "result: $result")
+            assertNull(result.integrityError)
+            assertNotEquals("NFC", result.transport, "the holder chose Bluetooth")
+            assertEquals("行動駕照", result.documents.single().title)
+            withTimeout(30.seconds) { holder.proximity.state.first { it is ProximityUi.Done } }
+        } finally {
+            verifier.reader.close(); holder.proximity.close()
+        }
+    }
 
     private suspend fun cceRead(maxTransceive: Int, retap: Boolean) {
         start()

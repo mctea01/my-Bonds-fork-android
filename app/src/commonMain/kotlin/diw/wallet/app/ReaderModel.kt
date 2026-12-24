@@ -286,8 +286,6 @@ class ReaderModel(private val model: WalletModel) {
     private sealed class Tapped {
         class Done(val received: Received) : Tapped()
         class Bluetooth(val handover: MdocReaderNfcHandoverResult, val eReaderKey: EcPrivateKey) : Tapped()
-        /** NFC CCE with Bluetooth: [transport] carries the messages on both until the holder ends NFC. */
-        class Cce(val handover: MdocReaderNfcHandoverResult, val eReaderKey: EcPrivateKey, val transport: NfcCceTransportMdocReader) : Tapped()
     }
 
     internal suspend fun read(option: NfcReaderOption, request: ReaderRequest, risk: RiskLevel, requireZk: Boolean = false, identity: ReaderIdentity? = null) {
@@ -320,8 +318,14 @@ class ReaderModel(private val model: WalletModel) {
                     if (handover.type == MdocHandoverType.CCE_HANDOVER) {
                         val ble = methods.firstOrNull { it is MdocConnectionMethod.Ble }
                         if (ble != null) {
+                            // NFC and Bluetooth together. The exchange stays inside this callback, where the tag is
+                            // valid (Android ends reader mode when the scan returns); once the phone leaves the reader
+                            // the transport goes on over Bluetooth alone.
+                            state.value = ReaderUi.Scanning(request, tr(Res.string.reader_tapped_ble))
                             val secondary = transportFactory.createTransport(ble, MdocRole.MDOC_READER, transportOptions)
-                            Tapped.Cce(handover, eReaderKey, NfcCceTransportMdocReader(tag, secondary, handover.apduCommandMaxSize, handover.apduResponseMaxSize))
+                            val transport = NfcCceTransportMdocReader(tag, secondary, handover.apduCommandMaxSize, handover.apduResponseMaxSize)
+                            Tapped.Done(exchange(transport, handover.encodedDeviceEngagement.toByteArray(), handover.handover, eReaderKey,
+                                request, tr(Res.string.age_route_label_bluetooth), zkSpecs, identity, sequenced = true))
                         } else {
                             if (identity?.profile?.openPgp?.isNotEmpty() == true) throw Unavailable(tr(Res.string.reader_pgp_needs_ble))
                             state.value = ReaderUi.Scanning(request, tr(Res.string.reader_tapped))
@@ -351,11 +355,6 @@ class ReaderModel(private val model: WalletModel) {
             )
             val received = when (tapped) {
                 is Tapped.Done -> tapped.received
-                is Tapped.Cce -> {
-                    state.value = ReaderUi.Scanning(request, tr(Res.string.reader_tapped_ble))
-                    exchange(tapped.transport, tapped.handover.encodedDeviceEngagement.toByteArray(), tapped.handover.handover, tapped.eReaderKey,
-                        request, tr(Res.string.age_route_label_bluetooth), zkSpecs, identity, sequenced = true)
-                }
                 is Tapped.Bluetooth -> {
                     val ble = tapped.handover.connectionMethods.firstOrNull { it is MdocConnectionMethod.Ble }
                     if (ble == null || !bluetooth) {
