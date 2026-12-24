@@ -703,6 +703,11 @@ class DerivedCredentialTest {
         assertTrue(IdentityBundle.isLatin("Anna Müller") && !IdentityBundle.isLatin("測試"))
         assertEquals(IdentityBundle.valueKey("台北市"), IdentityBundle.valueKey("臺北市"))
         assertEquals(IdentityBundle.valueKey("WANG, HSIAO-MING"), IdentityBundle.valueKey("Hsiao Ming Wang"))
+        // The multi-value fields keep the risk of the fields they replace, also when asked by array element.
+        assertEquals(diw.wallet.core.status.RiskLevel.MEDIUM, diw.wallet.core.credential.ClaimSensitivity.of(listOf(IdentityBundle.NAME_NATIVE, "0")))
+        assertEquals(diw.wallet.core.status.RiskLevel.MEDIUM, diw.wallet.core.credential.ClaimSensitivity.of(IdentityBundle.NAME_LATIN))
+        assertEquals(diw.wallet.core.status.RiskLevel.HIGH, diw.wallet.core.credential.ClaimSensitivity.of(IdentityBundle.PLACE_OF_BIRTH_NATIVE))
+        assertEquals(diw.wallet.core.status.RiskLevel.HIGH, diw.wallet.core.credential.ClaimSensitivity.of(IdentityBundle.PLACE_OF_BIRTH_LATIN))
         // The evidence names the source of every value.
         val evidence = assertNotNull(IdentityBundle.evidence(person, merged, setOf(IdentityBundle.NAME_NATIVE, IdentityBundle.PLACE_OF_BIRTH_NATIVE), Instant.parse("2026-12-24T00:00:00Z")))
         val field = (evidence["fields"] as JsonArray).map { it as kotlinx.serialization.json.JsonObject }.first { it["name"].toString().trim('"') == IdentityBundle.NAME_NATIVE }
