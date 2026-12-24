@@ -3207,6 +3207,7 @@
     <string name="prox_request_failed">Cannot handle the request: </string>
     <string name="prox_sending">Sending the credential data</string>
     <string name="prox_tapped">Tapped; connecting to the reader</string>
+    <string name="prox_retap">Tap the reader again to send the response.</string>
     <string name="prox_unsupported">This platform does not support proximity transfer (Bluetooth or NFC)</string>
     <string name="prox_use_qr"> Use a QR Code instead</string>
     <string name="prox_waiting">Waiting for the reader's request</string>
@@ -3287,6 +3288,7 @@
     <string name="reader_tap_lost">Tap interrupted: keep the other phone close until reading finishes.</string>
     <string name="reader_tap_or_link_lost">Tap interrupted or the connection failed: keep the other phone close until reading finishes.</string>
     <string name="reader_tapped">Tapped. Ask the other person to confirm sharing on their phone, and keep the phones close meanwhile.</string>
+    <string name="reader_retap">Ask the other person to hold their phone near %1$s again to continue; they can keep deciding meanwhile.</string>
     <string name="reader_tapped_ble">Tapped; connecting over Bluetooth. Ask the other person to confirm sharing on their phone.</string>
     <string name="reader_text">Read mdoc credentials such as a mobile driving licence from the other wallet (ISO/IEC 18013-5), by NFC tap or by scanning its QR code and reading over Bluetooth. Signatures, data integrity and the holder's key are checked here, and the status when online. Nothing of the other person is kept; the history keeps field names only.</string>
     <string name="reader_this_credential">this credential.</string>

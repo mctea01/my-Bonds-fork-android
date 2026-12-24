@@ -1,6 +1,6 @@
 # 專案現況
 
-最後更新：2026-12-24（Multipaz 升到 0.103.0（ISO/IEC 18013-5 第二版 FDIS、OpenID4VP 1.0 正式版）：近距離改用新的連線方式型別，讀取端的零知識年齡請求改為第二版格式並帶 use case，RICAL 改為檢查每一項都是 CA 憑證；zkPassport Rust crates 同步到上游 `cd84d20`，並支援 bridge 信封第 2 版（官方 SDK 新連結的 `bv=2`），本錢包產生的連結也改用第 2 版）。變更細節看 git 紀錄與各列備註。
+最後更新：2026-12-24（Multipaz 升到 0.103.0（ISO/IEC 18013-5 第二版 FDIS、OpenID4VP 1.0 正式版）：近距離改用新的連線方式型別並支援第二版的 NFC Concurrent Channel Engagement（持有端與查驗端，純 NFC 時中途離開可再次感應），讀取端的零知識年齡請求改為第二版格式並帶 use case，RICAL 改為檢查每一項都是 CA 憑證；zkPassport Rust crates 同步到上游 `cd84d20`，並支援 bridge 信封第 2 版（官方 SDK 新連結的 `bv=2`），本錢包產生的連結也改用第 2 版）。變更細節看 git 紀錄與各列備註。
 
 這一頁是專案狀態的唯一來源：各階段、各功能目前做到哪裡、還缺什麼、哪些等實機驗證。其他文件不再各自寫「目前狀態」，需要時連到這裡。
 
@@ -186,7 +186,7 @@ P4 之後合併的工作：
 |---|---|
 | Kotlin、AGP、Compose Multiplatform | 2.4.21（CodeQL 支援前不升 2.5）、9.5.3（`android.builtInKotlin=false`、`android.newDsl=false`）、1.13.0（Material3 1.13.0） |
 | Gradle | 9.9.4 |
-| Multipaz | 0.103.0（讀取端只用 ISO/IEC 18013-5:2021 的 NFC 交握，尚未發起第二版的 NFC Concurrent Channel Engagement） |
+| Multipaz | 0.103.0（近距離 NFC 支援第二版的 NFC Concurrent Channel Engagement 與 2021 版交握，CCE 純 NFC 時可再次感應續傳；尚未實機驗證） |
 | Ktor | 3.6.3（OkHttp 5.5） |
 | Bouncy Castle | 1.87 |
 | JDK | 21（Android 目標為 17） |
