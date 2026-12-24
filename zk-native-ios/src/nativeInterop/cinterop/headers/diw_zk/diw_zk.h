@@ -330,6 +330,8 @@ int8_t uniffi_diw_zk_fn_func_self_test(UniffiRustCallStatus *_Nonnull out_status
 );
 int8_t uniffi_diw_zk_fn_func_verify_age_presentation(RustBuffer documentsPath, RustBuffer nonce, RustBuffer claimName, int8_t claimFormat, int64_t cutoff, RustBuffer expectedIssuerKeyX, RustBuffer expectedIssuerKeyY, void * cancel, UniffiRustCallStatus *_Nonnull out_status
 );
+RustBuffer uniffi_diw_zk_fn_func_xml_parse(RustBuffer text, UniffiRustCallStatus *_Nonnull out_status
+);
 RustBuffer uniffi_diw_zk_fn_func_zkpassport_certificates(RustBuffer packageJson, UniffiRustCallStatus *_Nonnull out_status
 );
 RustBuffer uniffi_diw_zk_fn_func_zkpassport_circuit_root(RustBuffer manifestJson, UniffiRustCallStatus *_Nonnull out_status
@@ -637,6 +639,9 @@ int16_t uniffi_diw_zk_checksum_func_self_test(void
     
 );
 int16_t uniffi_diw_zk_checksum_func_verify_age_presentation(void
+    
+);
+int16_t uniffi_diw_zk_checksum_func_xml_parse(void
     
 );
 int16_t uniffi_diw_zk_checksum_func_zkpassport_certificates(void

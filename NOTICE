@@ -183,6 +183,9 @@ Bindings and common crates
 - zlib-rs (DEFLATE and ZLIB for OpenPGP compressed data) - Zlib License
 - libbz2-rs-sys (BZip2 for OpenPGP compressed data, a Rust port of bzip2) -
   bzip2-1.0.6 License (BSD-style)
+- libxml2 2.15.4 (XML parsing, vendored in native/vendor/libxml2 and built
+  statically by native/diw-libxml2), Copyright (C) 1998-2012 Daniel Veillard
+  and the libxml2 contributors - MIT License
 
 Age proof (OpenAC)
 

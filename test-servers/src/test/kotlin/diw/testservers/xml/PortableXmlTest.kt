@@ -4,7 +4,10 @@ import diw.wallet.core.document.XmlC14n
 import diw.wallet.core.document.xml.DomDocument
 import diw.wallet.core.document.xml.DomElement
 import diw.wallet.core.document.xml.DomParent
+import diw.wallet.core.document.xml.XmlParseException
 import diw.wallet.core.document.xml.XmlParser
+import diw.wallet.core.zk.native.NativeXml
+import diw.wallet.core.zk.native.ZkNative
 import org.w3c.dom.Document
 import org.w3c.dom.Element
 import org.w3c.dom.Node
@@ -12,6 +15,8 @@ import java.io.File
 import java.util.zip.ZipInputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.test.fail
 
@@ -19,9 +24,30 @@ import kotlin.test.fail
  * The common XML parser and canonicalization against the JDK DOM parser and the canonicalization the wallet used on
  * the JVM before ([JdkXmlC14n]): a document one refuses the other must refuse, and every canonical form (whole
  * document and each element's subtree, six algorithms) must be byte for byte the same. With DIW_XMLTS pointing at
- * the W3C XML conformance suite (xmlconf), every file of it is compared too.
+ * the W3C XML conformance suite (xmlconf), every file of it is compared too. Each test runs on the Kotlin parser
+ * and, when the Rust library is built (CI builds it; locally DIW_ZK_NATIVE_LIBRARY can name one), on libxml2.
  */
 class PortableXmlTest {
+    private val nativeWanted = System.getProperty("diw.zkNative") == "require" || System.getenv("DIW_ZK_NATIVE_LIBRARY") != null ||
+        ZkNative::class.java.getResource("/zk/native") != null
+
+    private val parsers: List<Pair<String, (ByteArray) -> DomDocument>> by lazy {
+        val kotlin = "Kotlin" to { b: ByteArray -> XmlParser.parseInKotlin(b) }
+        if (!nativeWanted) return@lazy listOf(kotlin)
+        assertTrue(ZkNative.ensureLoaded(), "the Rust library does not load: ${ZkNative.loadFailure}")
+        listOf(kotlin, "libxml2" to { b: ByteArray -> assertNotNull(XmlParser.parseWith(NativeXml, b)) })
+    }
+
+    private fun onEachParser(block: (String, (ByteArray) -> DomDocument) -> Unit) {
+        for ((name, parse) in parsers) {
+            try {
+                block(name, parse)
+            } catch (t: Throwable) {
+                throw AssertionError("parser $name: ${t.message}", t)
+            }
+        }
+    }
+
     private val algorithms = listOf(XmlC14n.C14N, XmlC14n.C14N_COMMENTS, XmlC14n.C14N11, XmlC14n.C14N11_COMMENTS, XmlC14n.EXC, XmlC14n.EXC_COMMENTS)
 
     private val inline = listOf(
@@ -36,6 +62,8 @@ class PortableXmlTest {
         "<!DOCTYPE r [<!ENTITY e \"<a x='1'>t&amp;<b/></a>\"><!ENTITY f \"&e;&e;\">]><r xml:lang=\"zh\" xml:space=\"preserve\">&f;<c xml:lang=\"en\" xml:id=\"i\" xml:base=\"http://x/\"><d/></c></r>",
         "\uFEFF<?xml version=\"1.0\" encoding=\"UTF-8\"?><!DOCTYPE 函 SYSTEM \"104_2_utf8.dtd\"><函><發文機關 代碼=\"A01\">數位發展部</發文機關><主旨>測試\t與 &lt;特殊&gt; 字元</主旨></函>",
         "<!DOCTYPE r [<!ENTITY % p \"<!ENTITY q 'from-pe'>\">%p;]><r a=\"&q;\">&q;</r>",
+        // A general and a parameter entity of the same name are different entities, so this is no recursion.
+        "<!DOCTYPE r [<!ENTITY e \"v\"><!ENTITY % e \"<!ATTLIST r a CDATA '&e;'>\">%e;]><r/>",
         "<r><a xmlns:p=\"urn:p\" p:x=\"1\" xmlns=\"urn:d\"><p:b xmlns:q=\"urn:q\" q:y=\"2\"/></a><!--c--><?t d?></r>",
         "<a:b:c xmlns:a=\"urn:a\"/>", "<r a:=\"1\"/>", "<?a:b c?><r/>",
         // Not well-formed: both must refuse.
@@ -46,7 +74,6 @@ class PortableXmlTest {
 
     private fun jdk(bytes: ByteArray): Document? = runCatching { JdkXmlParsing.parse(bytes) }.getOrNull()
 
-    private fun common(bytes: ByteArray): DomDocument? = XmlParser.parseOrNull(bytes)
 
     private fun jdkElements(n: Node): List<Element> {
         val out = ArrayList<Element>()
@@ -66,9 +93,9 @@ class PortableXmlTest {
     }
 
     /** Null when both agree, else what differs. */
-    private fun compare(bytes: ByteArray, subsets: Int = 200): String? {
+    private fun compare(parse: (ByteArray) -> DomDocument, bytes: ByteArray, subsets: Int = 200): String? {
         val a = jdk(bytes)
-        val b = runCatching { XmlParser.parse(bytes) }
+        val b = runCatching { parse(bytes) }.onFailure { if (it !is XmlParseException) throw it }
         if (a == null || b.isFailure) {
             return if ((a == null) == b.isFailure) null else "JDK ${if (a == null) "refuses" else "accepts"}, common ${b.exceptionOrNull()?.message ?: "accepts"}"
         }
@@ -90,23 +117,31 @@ class PortableXmlTest {
     }
 
     @Test
-    fun inlineDocumentsMatchTheJdk() {
-        val failures = inline.mapIndexedNotNull { i, d -> compare(d.toByteArray(if (d.contains("ISO-8859-1")) Charsets.ISO_8859_1 else Charsets.UTF_8))?.let { "#$i: $it" } }
+    fun inlineDocumentsMatchTheJdk() = onEachParser { _, parse ->
+        val failures = inline.mapIndexedNotNull { i, d -> compare(parse, d.toByteArray(if (d.contains("ISO-8859-1")) Charsets.ISO_8859_1 else Charsets.UTF_8))?.let { "#$i: $it" } }
         if (failures.isNotEmpty()) fail(failures.joinToString("\n"))
-        assertTrue(inline.count { common(it.toByteArray()) != null } >= 12)
+        assertTrue(inline.count { runCatching { parse(it.toByteArray()) }.isSuccess } >= 12)
     }
 
     @Test
-    fun utf16AndBomMatchTheJdk() {
+    fun utf16AndBomMatchTheJdk() = onEachParser { _, parse ->
         val text = "<?xml version=\"1.0\" encoding=\"UTF-16\"?><r a=\"\u4e2d\">\u6587\uD83D\uDE00</r>"
         for (bytes in listOf(text.toByteArray(Charsets.UTF_16), byteArrayOf(0xFF.toByte(), 0xFE.toByte()) + text.toByteArray(Charsets.UTF_16LE))) {
-            assertEquals(null, compare(bytes))
-            assertTrue(common(bytes) != null)
+            assertEquals(null, compare(parse, bytes))
+            parse(bytes)
         }
     }
 
     @Test
-    fun resourceDocumentsMatchTheJdk() {
+    fun theNativeParserIsUsedOnceLoaded() {
+        if (parsers.size < 2) return
+        assertTrue(XmlParser.native === NativeXml)
+        assertEquals("t", XmlParser.parse("<r>t</r>".toByteArray()).documentElement!!.textContent)
+        assertFailsWith<XmlParseException> { XmlParser.parse("<r>".toByteArray()) }
+    }
+
+    @Test
+    fun resourceDocumentsMatchTheJdk() = onEachParser { _, parse ->
         val dir = File(javaClass.getResource("/documents/signed-xades-t.xml")!!.toURI()).parentFile
         val docs = ArrayList<Pair<String, ByteArray>>()
         dir.listFiles()!!.filter { it.name.endsWith(".xml") }.forEach { docs.add(it.name to it.readBytes()) }
@@ -119,13 +154,13 @@ class PortableXmlTest {
             }
         }
         assertTrue(docs.size >= 10, "resource XML missing")
-        val failures = docs.mapNotNull { (name, b) -> compare(b)?.let { "$name: $it" } }
+        val failures = docs.mapNotNull { (name, b) -> compare(parse, b)?.let { "$name: $it" } }
         if (failures.isNotEmpty()) fail(failures.joinToString("\n"))
     }
 
     @Test
-    fun conformanceSuiteMatchesTheJdk() {
-        val root = System.getenv("DIW_XMLTS")?.let(::File) ?: return
+    fun conformanceSuiteMatchesTheJdk() = onEachParser { name, parse ->
+        val root = System.getenv("DIW_XMLTS")?.let(::File) ?: return@onEachParser
         // The JDK parser keeps the name characters of XML 1.0 Fourth Edition and version 1.0 only; the common parser
         // follows the Fifth Edition (wider name characters, any 1.x version), so the tests of those rules differ.
         // XML 1.1 documents (NEL line ends, prefix unbinding) are read as XML 1.0.
@@ -137,15 +172,49 @@ class PortableXmlTest {
             // The suite's expected output (xmltest/valid/sa/out/068.xml) keeps the carriage return; the JDK makes it a line feed.
             "xmltest/valid/sa/068.xml" to "&#13; in an entity value stays a carriage return",
         )
+        // Where libxml2 follows the suite and the JDK does not: undeclared entities after a parameter entity
+        // reference are validity errors (E13 invalid, E18 valid); an undefined parameter entity and a SYSTEM id with a
+        // fragment are errors a processor may report (ibm69n05, uri01, TYPE="error").
+        val libxml2Known = if (name != "libxml2") emptySet() else setOf(
+            "eduni/errata-2e/E18.xml", "eduni/errata-3e/E13.xml", "ibm/not-wf/P69/ibm69n05.xml", "sun/not-wf/uri01.xml",
+        )
         val files = root.walkTopDown().filter { it.isFile && it.name.endsWith(".xml") }.filter { f ->
             val rel = f.relativeTo(root).invariantSeparatorsPath
-            !fifthEdition.containsMatchIn("$rel/") && rel !in known
+            !fifthEdition.containsMatchIn("$rel/") && rel !in known && rel !in libxml2Known
         }.sortedBy { it.path }.toList()
-        val failures = files.mapNotNull { f -> runCatching { compare(f.readBytes(), subsets = 20) }.getOrElse { "crash $it" }?.let { f.relativeTo(root).path + ": " + it } }
-        println("XML conformance suite: ${files.size} files, ${failures.size} differ")
+        val failures = files.mapNotNull { f -> runCatching { compare(parse, f.readBytes(), subsets = 20) }.getOrElse { "crash $it" }?.let { f.relativeTo(root).path + ": " + it } }
+        println("XML conformance suite ($name): ${files.size} files, ${failures.size} differ")
         failures.forEach { println("  $it") }
         if (failures.isNotEmpty()) fail("${failures.size} of ${files.size} files differ from the JDK")
     }
+    @Test
+    fun deepNestingIsRefusedNotOverflowed() = onEachParser { _, parse ->
+        // Truncated and complete documents nested past the limit fail as not well-formed instead of overflowing the
+        // stack; a document within it parses.
+        assertFailsWith<XmlParseException> { parse("<r>".repeat(10_000).toByteArray()) }
+        val deep = XmlParser.MAX_DEPTH + 1
+        assertFailsWith<XmlParseException> { parse(("<r>".repeat(deep) + "</r>".repeat(deep)).toByteArray()) }
+        val ok = XmlParser.MAX_DEPTH
+        assertEquals("r", parse(("<r>".repeat(ok) + "</r>".repeat(ok)).toByteArray()).documentElement!!.name)
+        val chain = "<!DOCTYPE r [<!ENTITY e0 \"x\">" + (1..30).joinToString("") { "<!ENTITY e$it \"&e${it - 1};\">" } + "]><r>&e30;</r>"
+        assertFailsWith<XmlParseException> { parse(chain.toByteArray()) }
+        // Content model groups in a DTD are nested within the same limit, as libxml2 (the JDK accepts any depth).
+        fun model(groups: Int) = "<!DOCTYPE r [<!ELEMENT r " + "(".repeat(groups) + "a" + ")".repeat(groups) + ">]><r/>"
+        assertFailsWith<XmlParseException> { parse(model(10_000).toByteArray()) }
+        assertFailsWith<XmlParseException> { parse(model(XmlParser.MAX_DEPTH + 1).toByteArray()) }
+        assertEquals("r", parse(model(XmlParser.MAX_DEPTH).toByteArray()).documentElement!!.name)
+    }
+
+    @Test
+    fun libxml2RefusesLargeEntityAmplification() {
+        if (parsers.size < 2) return
+        // 63,000 references to a 512-character entity: within the JDK's and the Kotlin parser's limits, but past
+        // libxml2's amplification limit (output more than five times the input once over 1 MB).
+        val xml = "<?xml version=\"1.0\"?><!DOCTYPE r [<!ENTITY e \"${"a".repeat(512)}\">]><r>" + "&e;".repeat(63_000) + "</r>"
+        val e = assertFailsWith<XmlParseException> { XmlParser.parseWith(NativeXml, xml.toByteArray()) }
+        assertTrue(e.message!!.startsWith("limit: "), e.message)
+    }
+
     @Test
     fun manyAdjacentEntityReferencesStayLinear() {
         // 63,000 references to a 512-character entity (about 32 MB of text) are within the limits; joining the text
@@ -153,7 +222,7 @@ class PortableXmlTest {
         val value = "a".repeat(512)
         val xml = "<?xml version=\"1.0\"?><!DOCTYPE r [<!ENTITY e \"$value\">]><r>" + "&e;".repeat(63_000) + "</r>"
         val start = System.nanoTime()
-        val doc = XmlParser.parseText(xml)
+        val doc = XmlParser.parseInKotlin(xml.toByteArray())
         val seconds = (System.nanoTime() - start) / 1e9
         assertEquals(512L * 63_000, doc.documentElement!!.textContent.length.toLong())
         assertTrue(seconds < 20, "took $seconds s")

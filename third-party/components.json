@@ -11,6 +11,7 @@
     "0BSD": { "name": "BSD Zero Clause License", "url": "https://opensource.org/license/0bsd" },
     "ISC": { "name": "ISC License", "url": "https://opensource.org/license/isc-license-txt" },
     "Zlib": { "name": "zlib License", "url": "https://opensource.org/license/zlib" },
+    "bzip2-1.0.6": { "name": "bzip2 and libbzip2 License v1.0.6", "url": "https://spdx.org/licenses/bzip2-1.0.6.html" },
     "BSL-1.0": { "name": "Boost Software License 1.0", "url": "https://www.boost.org/LICENSE_1_0.txt" },
     "Unlicense": { "name": "The Unlicense", "url": "https://unlicense.org/" },
     "CC0-1.0": { "name": "Creative Commons Zero v1.0 Universal", "url": "https://creativecommons.org/publicdomain/zero/1.0/" },
@@ -93,6 +94,14 @@
       "copyright": "Copyright 2016 Eric Biggers; Copyright 2024 Google LLC",
       "when": { "runtime": ["barretenberg-6", "barretenberg-5"] },
       "description": { "en": "Used by Barretenberg.", "zh": "Barretenberg 使用。" }
+    },
+    {
+      "id": "libxml2", "kind": "native", "name": "libxml2", "version": "2.15.4",
+      "license": "MIT", "url": "https://gitlab.gnome.org/GNOME/libxml2",
+      "copyright": "Copyright (C) 1998-2012 Daniel Veillard; Copyright (C) The libxml2 contributors",
+      "when": { "runtime": ["libxml2"] },
+      "files": ["native/vendor/libxml2/Copyright"],
+      "description": { "en": "XML parser, compiled into the native library (native/diw-libxml2); external DTDs and entities are never loaded.", "zh": "XML 解析器，編入原生程式庫（native/diw-libxml2）；不載入外部 DTD 與實體。" }
     },
     {
       "id": "tracy", "kind": "native", "name": "Tracy (headers)", "version": "5d542dc09f3d9378d005092a4ad446bd405f819a",

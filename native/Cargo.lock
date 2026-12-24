@@ -2111,6 +2111,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "diw-libxml2"
+version = "0.1.0"
+dependencies = [
+ "cc",
+]
+
+[[package]]
 name = "diw-zk-ffi"
 version = "0.1.0"
 dependencies = [
@@ -2124,6 +2131,7 @@ dependencies = [
  "brotli-decompressor",
  "cbc",
  "des",
+ "diw-libxml2",
  "ecb",
  "ecdsa 0.17.1",
  "ed25519-dalek",

@@ -1572,6 +1572,8 @@ internal val UniffiVTableCallbackInterfaceZkTlsRevealChooserUniffiByValue.`uniff
 
 
 
+
+
 internal object UniffiLib {
     init {
             uniffiCallbackInterfaceZkProgress.register(this)
@@ -2299,6 +2301,13 @@ internal object UniffiLib {
         `cancel`,
         uniffiCallStatus,
     )
+    fun uniffi_diw_zk_fn_func_xml_parse(
+        `text`: RustBufferByValue,
+        uniffiCallStatus: UniffiRustCallStatus,
+    ): RustBufferByValue = diw_zk.cinterop.uniffi_diw_zk_fn_func_xml_parse(
+        `text`,
+        uniffiCallStatus,
+    )
     fun uniffi_diw_zk_fn_func_zkpassport_certificates(
         `packageJson`: RustBufferByValue,
         uniffiCallStatus: UniffiRustCallStatus,
@@ -2993,6 +3002,9 @@ internal object UniffiLib {
     )
     fun uniffi_diw_zk_checksum_func_verify_age_presentation(
     ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_verify_age_presentation(
+    )
+    fun uniffi_diw_zk_checksum_func_xml_parse(
+    ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_xml_parse(
     )
     fun uniffi_diw_zk_checksum_func_zkpassport_certificates(
     ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_zkpassport_certificates(
@@ -6680,6 +6692,21 @@ public actual fun `verifyAgePresentation`(`documentsPath`: kotlin.String, `nonce
             FfiConverterString.lower(`expectedIssuerKeyX`),
             FfiConverterString.lower(`expectedIssuerKeyY`),
             FfiConverterTypeZkCancelToken.lower(`cancel`),
+            uniffiRustCallStatus,
+        )
+    })
+}
+
+/**
+ * The event stream (see diw-libxml2/csrc/diw_xml.c) of the UTF-8 XML document `text`; its encoding declaration is
+ * ignored, external DTDs and entities are never loaded. Errors: `invalid: <message>` for a document that is not
+ * well-formed namespace-aware XML or exceeds libxml2's limits, `too_large` over 2 GiB.
+ */
+@Throws(ZkException::class)
+public actual fun `xmlParse`(`text`: kotlin.ByteArray): kotlin.ByteArray {
+    return FfiConverterByteArray.lift(uniffiRustCallWithError(ZkExceptionErrorHandler) { uniffiRustCallStatus ->
+        UniffiLib.uniffi_diw_zk_fn_func_xml_parse(
+            FfiConverterByteArray.lower(`text`),
             uniffiRustCallStatus,
         )
     })

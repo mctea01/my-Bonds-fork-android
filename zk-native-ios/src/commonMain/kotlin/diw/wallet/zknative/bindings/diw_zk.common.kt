@@ -1683,6 +1683,14 @@ public expect fun `selfTest`(): kotlin.Boolean
 public expect fun `verifyAgePresentation`(`documentsPath`: kotlin.String, `nonce`: kotlin.String, `claimName`: kotlin.String, `claimFormat`: kotlin.UByte, `cutoff`: kotlin.ULong, `expectedIssuerKeyX`: kotlin.String, `expectedIssuerKeyY`: kotlin.String, `cancel`: ZkCancelToken): kotlin.Boolean
 
 /**
+ * The event stream (see diw-libxml2/csrc/diw_xml.c) of the UTF-8 XML document `text`; its encoding declaration is
+ * ignored, external DTDs and entities are never loaded. Errors: `invalid: <message>` for a document that is not
+ * well-formed namespace-aware XML or exceeds libxml2's limits, `too_large` over 2 GiB.
+ */
+@Throws(ZkException::class)
+public expect fun `xmlParse`(`text`: kotlin.ByteArray): kotlin.ByteArray
+
+/**
  * The certificate registry root a packaged certificates file hashes to, and its CSCA keys by country, as JSON.
  */
 @Throws(ZkException::class)
