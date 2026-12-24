@@ -266,6 +266,8 @@ data class WalletSettings(
      * SHA-256 (hex) of its signing certificates, separated by spaces.
      */
     val zkPassportFaceApps: String = "",
+    /** The version of the names given to the credentials the wallet derives ([FilesModel.renameDerived]); not a setting. */
+    val derivedNames: Int = 0,
 )
 
 /**
@@ -342,6 +344,8 @@ sealed class Screen {
     data object Reader : Screen()
     /** Online verification as an OpenID4VP verifier, through the user's server or the local network. */
     data object OnlineVerify : Screen()
+    /** Setting up a Bonds-compatible check from the verify tab: the offline challenge, or the age check ([age]). */
+    data class BondsVerify(val age: Boolean) : Screen()
     /** Who this wallet says it is when it verifies: verifier profiles with their evidence and mandates. */
     data object VerifierProfiles : Screen()
     /** Reads any signing key and shows its certificate, opened from the certificates, keys and trust settings. */
@@ -673,6 +677,7 @@ class WalletModel(val platform: PlatformServices) {
         documents.value = documentStore.listDocuments()
         files.reconcileDerived(documents.value.map { it.identifier }.toSet())
         ready.value = true
+        scope.launch { runCatching { files.renameDerived() } }
         // Nothing is fetched before the holder has accepted the terms and decided on every statement.
         scope.launch {
             legal.awaitComplete()
@@ -886,6 +891,7 @@ class WalletModel(val platform: PlatformServices) {
                 screen.value = Screen.Home
             }
             Screen.Presentation -> {
+                declineOnLeave()
                 leaveDcApi()
                 screen.value = Screen.Home
             }
@@ -924,6 +930,7 @@ class WalletModel(val platform: PlatformServices) {
                 verifier.close()
                 showTab(HomeTab.VERIFY)
             }
+            is Screen.BondsVerify -> showTab(HomeTab.VERIFY)
             Screen.VerifierProfiles -> {
                 if (verifier.editing.value != null) verifier.editing.value = null
                 else screen.previousOrNull()?.let { screen.value = it } ?: showTab(HomeTab.VERIFY)
@@ -1731,17 +1738,43 @@ class WalletModel(val platform: PlatformServices) {
         presentation.value = PresentationUi.Loading
         screen.value = Screen.Presentation
         scope.launch {
+            var validated: ValidatedAuthorizationRequest? = null
             try {
                 blockedIntegration(uri)?.let { throw IntegrationDisabledException(it, legal.disabledMessage(it)) }
                 val h = holder()
                 val request = h.resolveUri(uri, entryHint)
+                validated = request.takeIf { offline == null }
                 requireTwdiwAllowed(request.target)
                 offline?.let { twdiwServices.checkOfflineRequest(it, request) }
                 presentation.value = consentFor(h.prepare(request), fields, offline)
             } catch (e: Exception) {
                 presentation.value = PresentationUi.Failed(describe(e))
                 endAuthorizationPresentation(null, tr(Res.string.msg_presentation_failed) + describe(e))
+                validated?.let { reportUnanswerable(it, e) }
             }
+        }
+    }
+
+    /**
+     * Tells the verifier of a request that passed its checks that this wallet will not answer it (OpenID4VP 1.0
+     * section 8.5), so its page ends the session instead of waiting until the request expires. Only the error code
+     * goes out: what the wallet holds or why it could not match stays on this device.
+     */
+    private suspend fun reportUnanswerable(request: ValidatedAuthorizationRequest, e: Exception) {
+        // A service the holder switched off hears nothing from this wallet.
+        if (request.responseMode.dcApi || e is IntegrationDisabledException) return
+        val code = (e as? ProtocolException)?.code?.takeIf { it in Oid4vpHolder.WALLET_ERRORS } ?: "access_denied"
+        runCatching { holder().decline(request, code) }
+    }
+
+    /** Leaving an open consent screen declines the request, as the Decline button does; a DC API request is cancelled instead. */
+    private fun declineOnLeave() {
+        val consent = presentation.value as? PresentationUi.Consent ?: return
+        if (consent.request.responseMode.dcApi || consent.offline != null) return
+        presentation.value = PresentationUi.Loading
+        scope.launch {
+            runCatching { holder().decline(consent.request) }
+            recordPresentation(HistoryKind.DECLINED, consent)
         }
     }
 

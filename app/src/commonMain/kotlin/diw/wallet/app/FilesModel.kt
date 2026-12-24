@@ -77,6 +77,7 @@ import diw.wallet.core.zk.ZkProverHost
 import diw.wallet.core.zk.ZkResult
 import diw.wallet.core.document.derived.DerivedClaim
 import diw.wallet.core.document.derived.DerivedCredentials
+import diw.wallet.core.document.derived.DerivedNames
 import diw.wallet.core.document.derived.MovementRecord
 import diw.wallet.core.document.derived.ParsedCertificate
 import diw.wallet.core.document.derived.ChinaInvoice
@@ -1109,9 +1110,13 @@ class FilesModel(private val model: WalletModel) {
 
     /** The personal information an identity bundle is based on, as the holder states it on the screen. */
     data class BundlePerson(val name: String, val birthDate: String, val numbers: String) {
-        /** The base of the bundle; several numbers may be written, separated by commas or spaces. */
+        /**
+         * The base of the bundle; several numbers may be written, separated by commas or spaces, and several names
+         * (in the holder's own script and in Latin letters) separated by 、 or semicolons, since a comma may be part
+         * of a Latin name (SURNAME, GIVEN).
+         */
         fun source(): IdentityBundle.Source =
-            IdentityBundle.person(listOf(name), birthDate.takeIf { it.isNotBlank() }, numbers.split(',', '，', ' ', '、', ';').filter { it.isNotBlank() })
+            IdentityBundle.person(name.split('、', ';', '；', '\n').map { it.trim() }, birthDate.takeIf { it.isNotBlank() }, numbers.split(',', '，', ' ', '、', ';').filter { it.isNotBlank() })
     }
 
     /** The first page of a PDF (opened with the session password) or the image of [f], for card art; null otherwise. */
@@ -2881,8 +2886,10 @@ class FilesModel(private val model: WalletModel) {
                 claimNames = TravelDocumentPhotoId.labels,
                 profile = PROFILE,
             )
+            // Named by the document, not the holder: two Photo IDs of the same person differ by their passports.
+            val documentName = DerivedNames.travelDocument(dump, now.toString().take(4).toInt())
             val created = model.documentStore.createDocument(
-                displayName = tr(Res.string.photo_id_title) + if (name.isNotBlank()) "・$name" else "",
+                displayName = tr(Res.string.photo_id_title) + (documentName ?: name.takeIf { it.isNotBlank() })?.let { "・$it" }.orEmpty(),
                 typeDisplayName = tr(Res.string.photo_id_type),
                 appData = record.encode(),
             )
@@ -2964,9 +2971,10 @@ class FilesModel(private val model: WalletModel) {
                 p.slots.associate { s -> ZkPdfEvidence.OPEN_PREFIX + s.claim to tr(Res.string.derive_zk_opening, p.profile.field(s.claim)?.label ?: s.claim) } +
                 (ZkPdfEvidence.CLAIM to tr(Res.string.derive_zk_claim))
         }.orEmpty()
+        // Named by what the document is and what sets it apart, never by the file name.
+        val title = derivedName(f, travel, report)
         val doc = withContext(model.unlockProvider) {
             busy.value = tr(Res.string.step_derive)
-            val title = textClaims.firstOrNull { it.name == DerivedCredentials.CLAIM_TITLE }?.value ?: plan?.profile?.title ?: f.name
             // The holder's own key is read first (a card's first tap), so a refused key leaves nothing behind.
             val signer = selfIssuer(issuer, title)
             busy.value = tr(Res.string.step_derive)
@@ -2988,7 +2996,11 @@ class FilesModel(private val model: WalletModel) {
                 claimNames = DerivedCredentials.claimLabels + (if (travel != null) TravelDocumentFields.labels else emptyMap()) + textClaims.filter { it.label != null }.associate { it.name to it.label!! } + zkLabels,
                 profile = PROFILE,
             )
-            val created = model.documentStore.createDocument(displayName = title, typeDisplayName = tr(Res.string.files_derived), appData = record.encode())
+            val created = model.documentStore.createDocument(
+                displayName = title,
+                typeDisplayName = tr(if (travel != null) Res.string.files_derived_travel else Res.string.files_derived),
+                appData = record.encode(),
+            )
             try {
                 val credential = if (key != null) {
                     KeyBoundSdJwtVcCredential.createForExistingAlias(created, null, CredentialDomains.SD_JWT, key.secureArea, vct, key.alias)
@@ -3028,6 +3040,42 @@ class FilesModel(private val model: WalletModel) {
         show(Screen.FileDetail(f.id))
     }
 
+    /**
+     * The name of a credential derived from [f] ([DerivedNames]): a travel document by its kind, state and expiry,
+     * any other document by what its content says it is.
+     */
+    private suspend fun derivedName(f: StoredFile, travel: MrtdDump?, report: DocumentReport?): String {
+        val year = Clock.System.now().toString().take(4).toInt()
+        travel?.let { DerivedNames.travelDocument(it, year) }?.let { return it }
+        val text = if (travel == null) runCatching { documentText(f) }.getOrNull() else null
+        return DerivedNames.document(text, report ?: f.report, f.source, f.period, f.addedAt)
+    }
+
+    /**
+     * Gives the derived credentials and Photo IDs made before names were taken from the document (2026-12-24) the
+     * name they would get now, once: they were named by the file name or by the document's first line, which told two
+     * records of one office, or two passports, apart from nothing.
+     */
+    suspend fun renameDerived() {
+        if (model.settings.derivedNames >= DERIVED_NAMES) return
+        val year = Clock.System.now().toString().take(4).toInt()
+        for (f in files.value) {
+            val ids = listOfNotNull(f.derivedDocumentId, f.photoIdDocumentId)
+            if (ids.isEmpty()) continue
+            val travel = if (f.report?.format == DocumentFormat.EMRTD) runCatching { MrtdDump.decode(data(f.id)) }.getOrNull() else null
+            val name = runCatching { derivedName(f, travel, null) }.getOrNull() ?: continue
+            for (id in ids) {
+                val doc = runCatching { model.documentStore.lookupDocument(id) }.getOrNull() ?: continue
+                val wanted = if (id == f.photoIdDocumentId) {
+                    tr(Res.string.photo_id_title) + (travel?.let { DerivedNames.travelDocument(it, year) } ?: continue).let { "・$it" }
+                } else name
+                if (doc.displayName != wanted) runCatching { doc.edit { displayName = wanted } }
+            }
+        }
+        model.documents.value = model.documentStore.listDocuments()
+        model.updateSettings { it.copy(derivedNames = DERIVED_NAMES) }.join()
+    }
+
     // ---------------------------------------------------------------- identity bundle
 
     /**
@@ -3054,7 +3102,9 @@ class FilesModel(private val model: WalletModel) {
         val merged = IdentityBundle.merge(emptyList(), fresh)
         val before = shown.claims.associate { it.name to it.value }
         val after = merged.claims.associate { it.name to it.value }
-        val moved = names.any { shown.sourceOf[it]?.id != merged.sourceOf[it]?.id || before[it] != after[it] }
+        val moved = names.any { n ->
+            shown.sourceOf[n]?.id != merged.sourceOf[n]?.id || before[n] != after[n] || shown.giversOf(n).map { it.id } != merged.giversOf(n).map { it.id }
+        }
         if (fresh.size != ids.size || fresh.any { !it.usable } || moved) throw SigningException(tr(Res.string.bundle_changed))
         val now = Clock.System.now()
         val evidence = IdentityBundle.evidence(base, merged, names, now) ?: throw SigningException(tr(Res.string.derive_choose_one))
@@ -3084,7 +3134,8 @@ class FilesModel(private val model: WalletModel) {
                 claimNames = IdentityBundle.labels + claims.filter { it.label != null }.associate { it.name to it.label!! },
                 profile = PROFILE,
             )
-            val created = model.documentStore.createDocument(displayName = title, typeDisplayName = title, appData = record.encode())
+            // The date tells one bundle from another made later from other sources; the type says what it is.
+            val created = model.documentStore.createDocument(displayName = tr(Res.string.bundle_name_dated, title, now.toString().take(10)), typeDisplayName = title, appData = record.encode())
             try {
                 val credential = KeyBoundSdJwtVcCredential.create(
                     created, null, CredentialDomains.SD_JWT, keys.secureArea, IdentityBundle.VCT,
@@ -3467,6 +3518,9 @@ class FilesModel(private val model: WalletModel) {
         const val CONFIGURATION = "document-derived"
         const val PHOTO_ID_CONFIGURATION = "travel-document-photo-id"
         const val BUNDLE_CONFIGURATION = "identity-bundle"
+
+        /** The version of [renameDerived] the stored names follow. */
+        const val DERIVED_NAMES = 1
         /** The formats whose text can name a passport. */
         val LINKABLE = setOf(DocumentFormat.PDF, DocumentFormat.TEXT, DocumentFormat.XML)
         const val MAX_FILE_BYTES = 64 * 1024 * 1024

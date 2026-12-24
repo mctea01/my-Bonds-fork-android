@@ -58,6 +58,7 @@ import diw.wallet.app.WalletModel
 import diw.wallet.app.legal.Integration
 import diw.wallet.core.oid4vci.issuanceRecord
 import diw.wallet.core.profile.bonds.BondsCredentialSource
+import diw.wallet.core.profile.twdiw.TwdiwOfflineService
 import diw.wallet.core.status.RiskLevel
 import diw.wallet.core.trust.TrustTier
 import org.multipaz.revocation.RevocationCheckState
@@ -183,15 +184,17 @@ fun DocumentsTab(model: WalletModel, onAdd: () -> Unit) {
 
 /**
  * What the holder does: read a QR Code (one entry, the code decides the flow: a presentation request, a credential
- * offer or a Bonds challenge), present by NFC, counter services, and adding documents.
+ * offer or a Bonds challenge), present in person, the services of the government wallet (TWDIW, only while its
+ * statement is accepted) grouped as the official app groups them, and adding documents.
  */
 @Composable
 fun UseTab(model: WalletModel, scan: ScanActions) {
     val docs by model.documents.collectAsState()
     val services by model.taiwan.offlineServices.collectAsState()
     val error by model.taiwan.servicesError.collectAsState()
+    val twdiw = model.legal.enabled(Integration.TWDIW)
     var input by remember { mutableStateOf("") }
-    LaunchedEffect(Unit) { if (services == null && error == null) model.taiwan.loadServices() }
+    LaunchedEffect(twdiw) { if (twdiw && services == null && error == null) model.taiwan.loadServices() }
     ScreenColumn(spacing = 12.dp) {
         Card(
             Modifier.fillMaxWidth(),
@@ -208,9 +211,10 @@ fun UseTab(model: WalletModel, scan: ScanActions) {
                 ScanButtons(scan)
             }
         }
+        SectionTitle(stringResource(Res.string.use_in_person))
         ActionRow(
             WalletIcons.Nfc, stringResource(Res.string.use_proximity),
-            stringResource(Res.string.use_proximity_text),
+            if (docs.isEmpty()) stringResource(Res.string.use_counter_need_credential) else stringResource(Res.string.use_proximity_text),
             enabled = docs.isNotEmpty(),
         ) { model.proximity.open() }
         ActionRow(
@@ -218,40 +222,95 @@ fun UseTab(model: WalletModel, scan: ScanActions) {
             stringResource(Res.string.use_age_proof_text),
         ) { scan.primary() }
         SectionTitle(stringResource(Res.string.use_counter))
-        Text(stringResource(Res.string.use_counter_text), style = MaterialTheme.typography.bodySmall)
-        Text(stringResource(Res.string.twdiw_unsupported_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-        when {
-            !model.legal.enabled(diw.wallet.app.legal.Integration.TWDIW) -> IntegrationOffRow(model, diw.wallet.app.legal.Integration.TWDIW, stringResource(Res.string.use_counter_services))
-            error != null -> InlineError(error!!) { model.taiwan.loadServices() }
-            services == null -> CircularProgressIndicator(Modifier.size(24.dp))
-            services!!.isEmpty() -> Text(stringResource(Res.string.use_counter_none), style = MaterialTheme.typography.bodySmall)
-            else -> services!!.forEach { s ->
-                ActionRow(WalletIcons.Store, s.name, if (docs.isEmpty()) stringResource(Res.string.use_counter_need_credential) else stringResource(Res.string.use_counter_barcode), enabled = docs.isNotEmpty()) {
-                    model.withTwdiwNotice { model.taiwan.startPickup(s) }
-                }
+        if (!twdiw) {
+            IntegrationOffRow(model, Integration.TWDIW, stringResource(Res.string.use_counter_services))
+        } else {
+            Text(stringResource(Res.string.use_counter_text), style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(Res.string.twdiw_unsupported_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            when {
+                error != null -> InlineError(error!!) { model.taiwan.loadServices() }
+                services == null -> CircularProgressIndicator(Modifier.size(24.dp))
+                services!!.isEmpty() -> Text(stringResource(Res.string.use_counter_none), style = MaterialTheme.typography.bodySmall)
+                else -> TwdiwServiceGroups(model, services!!, hasCredentials = docs.isNotEmpty())
             }
         }
         SectionTitle(stringResource(Res.string.action_add_credential))
         ActionRow(WalletIcons.Document, stringResource(Res.string.screen_add_document), stringResource(Res.string.add_sheet_list_text)) { model.screen.value = Screen.AddDocument }
-        SectionTitle(stringResource(Res.string.use_paste))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                value = input,
-                onValueChange = { input = it },
-                modifier = Modifier.weight(1f),
-                singleLine = true,
-                label = { Text(stringResource(Res.string.use_paste_label)) },
-            )
-            Button(onClick = { model.handleUri(input); input = "" }, enabled = input.isNotBlank()) { Text(stringResource(Res.string.action_open)) }
+        // Without a camera the pasted link is the main way in, so it stays open there.
+        CollapsibleSection(stringResource(Res.string.use_paste), initiallyExpanded = scan.camera == null, key = "use-paste") {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = input,
+                    onValueChange = { input = it },
+                    modifier = Modifier.weight(1f).onEnterKey { if (input.isNotBlank()) { model.handleUri(input); input = "" } },
+                    singleLine = true,
+                    label = { Text(stringResource(Res.string.use_paste_label)) },
+                )
+                Button(onClick = { model.handleUri(input); input = "" }, enabled = input.isNotBlank()) { Text(stringResource(Res.string.action_open)) }
+            }
         }
     }
 }
 
+/**
+ * The government wallet's services in the official app's groups: the quick list (listKey 1) and the trial list
+ * (listKey 2), each folded under its count; a group the platform adds later is listed after them. A long list gets
+ * the official app's search.
+ */
+@Composable
+private fun TwdiwServiceGroups(model: WalletModel, services: List<TwdiwOfflineService>, hasCredentials: Boolean) {
+    var query by remember { mutableStateOf("") }
+    if (services.size > SERVICE_SEARCH_FROM) {
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            leadingIcon = { Icon(WalletIcons.Search, contentDescription = null) },
+            placeholder = { Text(stringResource(Res.string.documents_search)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+    val q = query.trim()
+    val shown = services.filter { q.isEmpty() || it.name.contains(q, ignoreCase = true) || it.nameEn?.contains(q, ignoreCase = true) == true }
+    if (shown.isEmpty()) {
+        Text(stringResource(Res.string.documents_no_match), style = MaterialTheme.typography.bodySmall)
+        return
+    }
+    val groups = shown.groupBy { s ->
+        when (s.listKey) {
+            TwdiwOfflineService.LIST_QUICK, TwdiwOfflineService.LIST_TRIAL -> s.listKey
+            else -> null
+        }
+    }
+    listOf(TwdiwOfflineService.LIST_QUICK, TwdiwOfflineService.LIST_TRIAL, null).forEach { key ->
+        val list = groups[key] ?: return@forEach
+        val title = when (key) {
+            TwdiwOfflineService.LIST_QUICK -> stringResource(Res.string.use_counter_quick)
+            TwdiwOfflineService.LIST_TRIAL -> stringResource(Res.string.use_counter_trial)
+            else -> stringResource(Res.string.use_counter_other)
+        }
+        CollapsibleSection(title, count = list.size, initiallyExpanded = true, key = "twdiw-list-$key") {
+            list.forEach { s ->
+                ActionRow(
+                    WalletIcons.Store, model.taiwan.serviceName(s),
+                    if (hasCredentials) stringResource(Res.string.use_counter_barcode) else stringResource(Res.string.use_counter_need_credential),
+                    enabled = hasCredentials,
+                ) { model.withTwdiwNotice { model.taiwan.startPickup(s) } }
+            }
+        }
+    }
+}
+
+/** The service list gets a search field from this many services on. */
+private const val SERVICE_SEARCH_FROM = 8
+
 // ---------------------------------------------------------------- verify
 
 /**
- * The wallet as a verifier: the offline check of a Bonds or TWDIW presentation, and in-person reading of an mdoc
- * by NFC. The rest of the verifier is laid out and stays disabled until its design is implemented.
+ * The wallet as a verifier, one row per way of verifying: the standard protocols first, then the zero-knowledge
+ * checks, the Bonds-compatible (non-standard) checks, and last who this wallet verifies as. Every form opens on its
+ * own page, so the tab reads the same whichever integrations are on; an integration that is off keeps its row, which
+ * opens its statement.
  */
 @Composable
 fun VerifyTab(model: WalletModel, canScanFrames: Boolean = false) {
@@ -272,14 +331,6 @@ fun VerifyTab(model: WalletModel, canScanFrames: Boolean = false) {
         SectionTitle(stringResource(Res.string.verify_standard))
         ActionRow(WalletIcons.Link, stringResource(Res.string.verify_online), stringResource(Res.string.verify_online_text)) { model.verifier.openOnline() }
         ActionRow(WalletIcons.Nfc, stringResource(Res.string.verify_reader), stringResource(Res.string.verify_reader_text)) { model.reader.open() }
-        SectionTitle(stringResource(Res.string.verify_verifier_identity))
-        ActionRow(
-            WalletIcons.Person, stringResource(Res.string.verify_as_whom),
-            if (profiles.isEmpty()) stringResource(Res.string.verify_as_whom_text) else stringResource(Res.string.verify_as_whom_count, profiles.size),
-        ) { model.verifier.openProfiles() }
-        ActionRow(WalletIcons.Card, stringResource(Res.string.settings_section_trust), stringResource(Res.string.verify_keys_text)) {
-            model.screen.value = Screen.SettingsPage(SettingsSection.TRUST)
-        }
         SectionTitle(stringResource(Res.string.verify_zk))
         ActionRow(
             WalletIcons.Link, stringResource(Res.string.verify_zktls),
@@ -291,29 +342,56 @@ fun VerifyTab(model: WalletModel, canScanFrames: Boolean = false) {
             }
         } else IntegrationOffRow(model, Integration.ZKPASSPORT, stringResource(Res.string.verify_zkpassport))
         Text(stringResource(Res.string.verify_zk_age_hint), style = MaterialTheme.typography.bodySmall)
-        HorizontalDivider()
-        CollapsibleSection(stringResource(Res.string.verify_bonds), key = "verify-bonds") {
-            Text(stringResource(Res.string.verify_bonds_text), style = MaterialTheme.typography.bodySmall)
-            BondsChallengeSetup(model)
-            BondsAgeVerifierSetup(model, canScanFrames)
+        SectionTitle(stringResource(Res.string.verify_bonds))
+        Text(stringResource(Res.string.verify_bonds_text), style = MaterialTheme.typography.bodySmall)
+        ActionRow(WalletIcons.Qr, stringResource(Res.string.verify_bonds_challenge), stringResource(Res.string.verify_bonds_challenge_row)) {
+            model.screen.value = Screen.BondsVerify(age = false)
+        }
+        ActionRow(WalletIcons.Shield, stringResource(Res.string.age_verify_title), stringResource(Res.string.verify_bonds_age_row)) {
+            model.screen.value = Screen.BondsVerify(age = true)
+        }
+        SectionTitle(stringResource(Res.string.verify_verifier_identity))
+        ActionRow(
+            WalletIcons.Person, stringResource(Res.string.verify_as_whom),
+            if (profiles.isEmpty()) stringResource(Res.string.verify_as_whom_text) else stringResource(Res.string.verify_as_whom_count, profiles.size),
+        ) { model.verifier.openProfiles() }
+        ActionRow(WalletIcons.Card, stringResource(Res.string.settings_section_trust), stringResource(Res.string.verify_keys_text)) {
+            model.screen.value = Screen.SettingsPage(SettingsSection.TRUST)
         }
     }
 }
 
+/** A Bonds-compatible check set up on its own page: the offline challenge, or the age check ([age]). */
+@Composable
+fun BondsVerifyScreen(model: WalletModel, age: Boolean, canScanFrames: Boolean) {
+    ScreenColumn(spacing = 12.dp) {
+        // The page title names the check, so the form leaves its own title out.
+        if (age) BondsAgeVerifierSetup(model, canScanFrames, titled = false) else BondsChallengeSetup(model, titled = false)
+    }
+}
+
+/**
+ * The card sources a Bonds check can ask for. Government wallet cards are checked against the TWDIW trust list, so
+ * they are offered only while the TWDIW statement is accepted.
+ */
+internal fun bondsSources(model: WalletModel, vararg all: BondsCredentialSource): List<BondsCredentialSource> =
+    all.filter { it != BondsCredentialSource.TWDIW || model.legal.enabled(Integration.TWDIW) }
+
 /** A Bonds offline challenge: the cards accepted, the purpose shown to the holder and its risk. */
 @Composable
-private fun BondsChallengeSetup(model: WalletModel) {
+private fun BondsChallengeSetup(model: WalletModel, titled: Boolean = true) {
     val defaultPurpose = stringResource(Res.string.verify_identity)
     var purpose by remember { mutableStateOf(defaultPurpose) }
     var risk by remember { mutableStateOf(RiskLevel.MEDIUM) }
-    var source by remember { mutableStateOf(BondsCredentialSource.TWDIW) }
+    val sources = bondsSources(model, BondsCredentialSource.TWDIW, BondsCredentialSource.SELF_ISSUED, BondsCredentialSource.ANY)
+    var source by remember { mutableStateOf(sources.first()) }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(Res.string.verify_bonds_challenge), style = MaterialTheme.typography.titleMedium)
+            if (titled) Text(stringResource(Res.string.verify_bonds_challenge), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(Res.string.verify_others_text), style = MaterialTheme.typography.bodySmall)
             Text(stringResource(Res.string.verify_accepted), style = MaterialTheme.typography.titleSmall)
             WrapRow() {
-                listOf(BondsCredentialSource.TWDIW, BondsCredentialSource.SELF_ISSUED, BondsCredentialSource.ANY).forEach { s ->
+                sources.forEach { s ->
                     FilterChip(selected = source == s, onClick = { source = s }, label = { Text(bondsSourceLabel(s)) })
                 }
             }

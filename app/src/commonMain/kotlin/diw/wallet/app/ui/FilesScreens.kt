@@ -921,18 +921,42 @@ private fun TimestampLine(model: WalletModel, t: TimestampInfo) {
         onClick = if (chain.isEmpty()) null else ({ model.screen.value = Screen.Certificate(chain, 0, model.screen.value, TrustRole.TSA, at = Instant.fromEpochSeconds(t.time)) }))
 }
 
-/** Checked evidence of a derived credential, for the verifier result. */
+/**
+ * A check's title with its outcome. A check this device could not make carries no warning pill: it is not a finding,
+ * so it shows as its title alone and the detail below says what is known.
+ */
 @Composable
-fun EvidenceRows(evidence: List<EvidenceResult>) {
+internal fun CheckLine(check: Check, title: String) {
+    if (check == Check.NOT_CHECKED) Text(title, style = MaterialTheme.typography.labelLarge)
+    else VerdictPill(checkVerdict(check), title + stringResource(Res.string.label_colon_sep) + checkText(check))
+}
+
+/**
+ * Checked evidence of a derived credential, for the document screen and the verifier results. A long list (an
+ * identity bundle names a source for every field) is folded under its count, and opens by itself when a check failed.
+ */
+@Composable
+fun EvidenceRows(evidence: List<EvidenceResult>, key: String = "evidence") {
     if (evidence.isEmpty()) return
-    Text(stringResource(Res.string.files_evidence), style = MaterialTheme.typography.titleSmall)
-    evidence.forEach { e ->
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            VerdictPill(checkVerdict(e.check), e.title + stringResource(Res.string.label_colon_sep) + checkText(e.check))
-            Text(e.detail, style = MaterialTheme.typography.bodySmall)
+    val rows: @Composable () -> Unit = {
+        evidence.forEach { e ->
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                CheckLine(e.check, e.title)
+                Text(e.detail, style = MaterialTheme.typography.bodySmall)
+            }
         }
     }
+    if (evidence.size <= EVIDENCE_SHOWN_OPEN) {
+        Text(stringResource(Res.string.files_evidence), style = MaterialTheme.typography.titleSmall)
+        rows()
+    } else {
+        CollapsibleSection(stringResource(Res.string.files_evidence), count = evidence.size,
+            initiallyExpanded = evidence.any { it.check == Check.FAIL }, key = key) { rows() }
+    }
 }
+
+/** Evidence lists up to this long are shown open; longer ones fold under their count. */
+private const val EVIDENCE_SHOWN_OPEN = 3
 
 /** The start of the core problem for a PDF that needs an open password, in the app language and in Chinese (older reports). */
 private val ENCRYPTED_PDF_PROBLEMS: List<String>
@@ -2329,15 +2353,15 @@ private fun OpenCertSection(model: WalletModel, f: StoredFile, oc: OpenCertInfo,
     SectionTitle(stringResource(Res.string.oa_title))
     (v?.title ?: oc.name)?.let { LabelValue(stringResource(Res.string.oa_name), it) }
     LabelValue(stringResource(Res.string.oa_version), oc.version, small = true)
-    VerdictPill(checkVerdict(oc.integrity), stringResource(Res.string.oa_integrity) + checkText(oc.integrity))
+    CheckLine(oc.integrity, stringResource(Res.string.oa_integrity).trimEnd(' ', ':', '：'))
     if (oc.integrity == Check.FAIL) Text(stringResource(Res.string.oa_tampered), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
     val online = oc.online
     if (online == null) {
         Text(stringResource(Res.string.oa_not_checked), style = MaterialTheme.typography.bodySmall)
     } else {
-        VerdictPill(checkVerdict(online.issuance), stringResource(Res.string.oa_issuance) + checkText(online.issuance))
+        CheckLine(online.issuance, stringResource(Res.string.oa_issuance).trimEnd(' ', ':', '：'))
         online.issuanceDetail.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
-        VerdictPill(checkVerdict(online.identity), stringResource(Res.string.oa_identity) + checkText(online.identity))
+        CheckLine(online.identity, stringResource(Res.string.oa_identity).trimEnd(' ', ':', '：'))
         online.identityDetail.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
         online.registryName?.let { LabelValue(stringResource(Res.string.oa_registry), it, small = true) }
         Text(stringResource(Res.string.oa_checked_at, localTime(online.checkedAt)), style = MaterialTheme.typography.bodySmall)

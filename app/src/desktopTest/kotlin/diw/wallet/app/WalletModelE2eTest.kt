@@ -483,7 +483,14 @@ class WalletModelE2eTest {
         withTimeout(60.seconds) { m.presentation.first { it is PresentationUi.Done || it is PresentationUi.Failed } }
         screen("06-presentation-done", Screen.Presentation)
         screen("01-documents", Screen.Home, HomeTab.DOCUMENTS)
-        screen("02-use", Screen.Home, HomeTab.USE)
+        // The government wallet's services as the platform lists them (fictional names), in its listKey groups.
+        m.taiwan.offlineServices.value = listOf(
+            diw.wallet.core.profile.twdiw.TwdiwOfflineService("a", "模擬超商包裹取貨", "https://a.example.org/oid4vp", null, listKey = 1),
+            diw.wallet.core.profile.twdiw.TwdiwOfflineService("b", "模擬便利商店包裹取貨", "https://b.example.org/oid4vp", null, listKey = 1),
+            diw.wallet.core.profile.twdiw.TwdiwOfflineService("c", "模擬旅館數位房卡", "https://c.example.org/oid4vp", null, listKey = 2, isTest = true),
+            diw.wallet.core.profile.twdiw.TwdiwOfflineService("d", "模擬大學數位學生證", "https://d.example.org/oid4vp", null, "Mock student ID", listKey = 2),
+        )
+        screen("02-use", Screen.Home, HomeTab.USE, height = 1900)
         screen("03-history", Screen.Home, HomeTab.HISTORY)
         screen("04-document-detail", Screen.DocumentDetail(m.documents.value.first().identifier))
         screen("07-add-document", Screen.AddDocument)
@@ -513,6 +520,11 @@ class WalletModelE2eTest {
             }
         }
         screen("09-verify", Screen.Home, HomeTab.VERIFY, height = 1900)
+        screen("09d-bonds-challenge", Screen.BondsVerify(age = false), height = 1200)
+        screen("09e-bonds-age", Screen.BondsVerify(age = true), height = 1400)
+        m.verifier.openOnline()
+        screen("09f-online-verify", Screen.OnlineVerify, height = 1700)
+        m.verifier.close()
         m.reader.open()
         screen("09b-reader", Screen.Reader, height = 2400)
         m.reader.close()
@@ -571,6 +583,12 @@ class WalletModelE2eTest {
         m.taiwan.startVerifier("年齡確認")
         m.challenge()
         screen("11-verifier-challenge", Screen.Offline)
+        // The same tabs with the government wallet and zkPassport statements declined.
+        m.legal.decide(diw.wallet.app.legal.Integration.TWDIW, false).join()
+        m.legal.decide(diw.wallet.app.legal.Integration.ZKPASSPORT, false).join()
+        screen("02c-use-twdiw-off", Screen.Home, HomeTab.USE, height = 1400)
+        screen("09g-verify-integrations-off", Screen.Home, HomeTab.VERIFY, height = 1900)
+        screen("09h-bonds-challenge-twdiw-off", Screen.BondsVerify(age = false), height = 1200)
         shot("10-add-sheet") {
             diw.wallet.app.ui.WalletTheme {
                 androidx.compose.material3.Surface(androidx.compose.ui.Modifier.fillMaxSize()) {
@@ -1105,6 +1123,14 @@ class WalletModelE2eTest {
         assertNull(holder.files.error.value, "photo id: ${holder.files.error.value}")
         val photoId = holder.documents.value.single { it.identifier == holder.files.file(passport.id)?.photoIdDocumentId }
         assertEquals(diw.wallet.core.document.derived.TravelDocumentPhotoId.DOCTYPE, photoId.issuanceRecord?.docType)
+        // Named by the passport (kind, state, expiry), not by the holder or the file; a name given before is renamed once.
+        val named = assertNotNull(photoId.displayName)
+        assertTrue("TWN" in named && "2030-01-01" in named && "passport" !in named && "312345678" !in named, named)
+        photoId.edit { displayName = "Photo ID・old name" }
+        holder.updateSettings { it.copy(derivedNames = 0) }.join()
+        holder.files.renameDerived()
+        assertEquals(named, holder.documentStore.lookupDocument(photoId.identifier)?.displayName)
+        assertEquals(FilesModel.DERIVED_NAMES, holder.settings.derivedNames)
         holder.refreshDocuments().join()
         holder.proximity.transportFactory = object : org.multipaz.mdoc.transport.MdocTransportFactory {
             override fun createTransport(
@@ -1745,6 +1771,7 @@ class WalletModelE2eTest {
         val derivedId = assertNotNull(holder.files.file(original.id)?.derivedDocumentId)
         val doc = holder.documents.value.single { it.identifier == derivedId }
         assertEquals(diw.wallet.core.document.derived.DerivedCredentials.VCT, doc.issuanceRecord?.vct)
+        assertTrue(doc.displayName != original.name && doc.displayName?.endsWith(".pdf") != true, "named by its content, not the file: ${doc.displayName}")
 
         val (verifier, _) = newWallet()
         verifier.taiwan.startVerifier("文件查驗", diw.wallet.core.status.RiskLevel.LOW, diw.wallet.core.profile.bonds.BondsCredentialSource.ANY)
