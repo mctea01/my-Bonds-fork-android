@@ -50,12 +50,14 @@ Android 的 YubiKey 與其他安全金鑰：
 | `core/commonMain/.../document/pgp/OpenPgpPackets.kt` | `OpenPgpPackets` | 純 Kotlin：由卡片公開金鑰重建 v4 公開金鑰封包並比對卡上指紋（C5）、MPI、v4 簽章封包、ASCII armor 與 CRC-24 |
 | `core/commonMain/.../document/pgp/OpenPgpCardSigner.kt` | `OpenPgpTapSigner` | `DocumentSigner`（X.509 格式）與 `signDetached`（OpenPGP 分離式簽章）；每次簽章前 VERIFY PW1，簽完以公開金鑰檢查簽章值 |
 | `core/commonMain/.../document/pgp/OpenPgp.kt` | `OpenPgp`、`OpenPgpTrust`、`OpenPgpTrustedKey`、`OpenPgpReport` | App 需要的 OpenPGP 運算：解析公開金鑰、取出金鑰封包、合併、加密、以會話金鑰解密、取出簽章訊息的內容；信任等級與報告模型 |
-| `core/commonMain/.../document/pgp/` | `PgpReader`、`PgpKey`、`PgpSig`、`PgpAlgorithms`、`PgpCert`、`PgpMessages`、`OpenPgpInspection` | 純 Kotlin（所有平台）：封包、金鑰與簽章（v3、v4、v6）、憑證的綁定、撤銷與到期、armor、解壓、加解密與查驗；`DocumentInspector` 的 `DocumentFormat.OPENPGP` 與 `SignatureFormat.OPENPGP`。2026-12-18 起取代 Bouncy Castle `bcpg`，細節見 [p6-ios.md](p6-ios.md) 第 6 節 |
+| `core/commonMain/.../document/pgp/PgpEngine.kt`、`OpenPgpInspection.kt` | `PgpEngine`、`PgpEngines`、`PgpFacts`、`OpenPgpInspection` | 引擎介面與共用規則：引擎只回報事實（金鑰、綁定與撤銷是否成立、到期、旗標、簽章是否成立），信任等級、可用金鑰與報告由共用程式決定；`DocumentInspector` 的 `DocumentFormat.OPENPGP` 與 `SignatureFormat.OPENPGP` |
+| `native/diw-zk-ffi/src/pgp.rs`；`NativePgpEngine`（JVM、Android）、`IosNativePgpEngine`（iOS） | rPGP 0.22.1 | 主要引擎：封包、v3／v4／v6 金鑰與簽章、憑證合併、SEIPD v1／v2 與 LibrePGP AEAD 解密、加密（自行組封包以保留檔名） |
+| `core/jvmCommonMain/.../document/pgp/BcPgpEngine.kt` | Bouncy Castle `bcpg` | JVM 與 Android 沒有原生程式庫時的引擎，也接手 rPGP 回報不支援的部分（見下） |
 | `app/commonMain/.../OpenPgpModel.kt` | `OpenPgpModel` | 公開金鑰清單與信任（儲存表 `DiwOpenPgpKeys`）、卡片自簽憑證（`DiwOpenPgpCardCerts`）、讀卡、WKD 與 keys.openpgp.org 查詢 |
 | `app/commonMain/.../FilesModel.kt` | `SignerChoice.OpenPgp`、`SignForm.OPENPGP_DETACHED` | 以卡簽署（.asc 與 X.509 格式）、以卡解密、取出簽章訊息內容、加密給收件人 |
 | `app/commonMain/.../ui/OpenPgpScreens.kt` | 簽署者選擇、卡片資訊、公開金鑰清單、文件頁 OpenPGP 區塊、加密對話框 | |
 
-不依賴 bcpg（2026-12-18 起；之前查驗、加密與解密用 bcpg）：卡片 APDU、簽章封包、查驗、加密與解密都是 commonMain 純 Kotlin，涵蓋 v3／v4／v6、ZIP／ZLIB／BZip2 壓縮、SEIPD v1／v2 與 LibrePGP AEAD；bcpg 只留在測試做比對。
+引擎（2026-12-19 起，使用者決定密碼學元件改用有人維護的專案）：原生程式庫載入後用 rPGP，rPGP 對某個憑證、簽章或收件人回報不支援時改問 bcpg（`PgpEngines.Chain`），完整性錯誤不重試。rPGP 0.22.1 不支援的有：brainpool 曲線的 ECDSA、P-384 搭配短於 24 位元組的雜湊與 P-521 搭配短於 33 位元組的雜湊（ecdsa crate 的限制）、加密給 ElGamal 金鑰、GnuPG 以 EAX 做的 AEAD 封包。iOS 沒有 bcpg，這幾項在 iOS 會顯示為無法驗證或無法加密。卡片 APDU、簽章封包與 ECDH 會話金鑰的 KDF 仍是 commonMain 共用程式，AES Key Wrap 走密碼學鏈（RustCrypto aes-kw，再退回 Bouncy Castle）。之前（2026-12-18）的自寫純 Kotlin 實作已移除。
 
 ## 5. 讀卡流程（不需 PIN）
 
@@ -140,7 +142,7 @@ OpenPGP 沒有 X.509 信任根。錢包不計算完整的 Web of Trust，而是�
 
 清單規則：
 
-- 以主金鑰指紋為鍵；同一把金鑰再次匯入時與已存的憑證合併（`OpenPgp.merge`，Bouncy Castle `PGPPublicKeyRing.join`），新的撤銷或到期會加入，少了撤銷的舊版或刪減版也拿不掉已存的撤銷；保留使用者的信任。
+- 以主金鑰指紋為鍵；同一把金鑰再次匯入時與已存的憑證合併（`OpenPgp.merge`），新的撤銷或到期會加入，少了撤銷的舊版或刪減版也拿不掉已存的撤銷（rPGP 的合併，沒有原生程式庫時用 bcpg `PGPPublicKeyRing.join`）；保留使用者的信任。
 - 子金鑰必須有有效的綁定簽章才能簽章或加密。唯一的例外是錢包實際從持有人卡片讀到的金鑰（項目的 `cardKeys`，交給查驗與加密），因為由卡片建立的公開金鑰沒有綁定簽章。這樣把可信主金鑰的簽章全部刪掉、再附上別人的子金鑰的偽造憑證，簽章會判定金鑰無效，也不能拿來加密。
 - 已有「不信任」的金鑰不會因重新匯入或查詢而變成可信。
 - 只含卡片金鑰（沒有使用者 ID 與綁定簽章）的項目，在匯入涵蓋這些金鑰的完整公開金鑰時被取代，並沿用原本的信任；卡片讀取不會覆蓋已有的完整公開金鑰。
@@ -155,8 +157,8 @@ OpenPGP 沒有 X.509 信任根。錢包不計算完整的 Web of Trust，而是�
 
 ## 10. 加密與解密
 
-- 加密：選擇清單內一或多把有加密能力、未撤銷、不是「不信任」的金鑰（預設勾選自己的卡），以 AES-256、SEIPD v1（MDC）加密（收件人有 v6 金鑰時改用 SEIPD v2 OCB 與 v6 PKESK），literal data 帶原檔名，輸出 `原檔名.asc`（armor）或 `原檔名.gpg`，存為新檔。收件人有未核對的金鑰時以紅字提醒。
-- 解密：讀卡比對收件人（PKESK v3 金鑰 ID 或 v6 指紋），不是寄給這張卡時在送出 PIN 前停止。RSA（1）：PSO:DECIPHER 送 `00`＋密文，卡片回傳去填充的會話資料（演算法、金鑰、檢查碼）。ECDH（18，NIST、brainpool 與 Curve25519）：送 `A6 { 7F49 { 86 臨時公開金鑰 } }` 取共享秘密，依 RFC 6637 以 KDF 與 AES Key Wrap 解出會話金鑰。v6 的 X25519（25）金鑰目前沒有 OpenPGP 卡支援，不實作。會話金鑰交給 `PgpMessages` 解密並檢查完整性（SEIPD v1 的 MDC，SEIPD v2 與 LibrePGP AEAD 封包的 EAX、OCB、GCM 標籤）；沒有完整性保護的舊式 SED 一律拒絕，MDC 不符就不保存。解出的檔案以 literal data 的檔名（清理後）存為新檔並檢查，內含的簽章另存為 `.asc` 分離式簽章與內容配對。
+- 加密：選擇清單內一或多把有加密能力、未撤銷、不是「不信任」的金鑰（預設勾選自己的卡），以 AES-256、SEIPD v1（MDC）加密（rPGP 的 MessageBuilder 會清空檔名，所以以 rPGP 的封包 API 自行組成）（收件人有 v6 金鑰時改用 SEIPD v2 OCB 與 v6 PKESK），literal data 帶原檔名，輸出 `原檔名.asc`（armor）或 `原檔名.gpg`，存為新檔。收件人有未核對的金鑰時以紅字提醒。
+- 解密：讀卡比對收件人（PKESK v3 金鑰 ID 或 v6 指紋），不是寄給這張卡時在送出 PIN 前停止。RSA（1）：PSO:DECIPHER 送 `00`＋密文，卡片回傳去填充的會話資料（演算法、金鑰、檢查碼）。ECDH（18，NIST、brainpool 與 Curve25519）：送 `A6 { 7F49 { 86 臨時公開金鑰 } }` 取共享秘密，依 RFC 6637 以 KDF 與 AES Key Wrap 解出會話金鑰。v6 的 X25519（25）金鑰目前沒有 OpenPGP 卡支援，不實作。會話金鑰交給 OpenPGP 引擎解密並檢查完整性（SEIPD v1 的 MDC，SEIPD v2 與 LibrePGP AEAD 封包的 EAX、OCB、GCM 標籤）；沒有完整性保護的舊式 SED 一律拒絕，MDC 不符就不保存。解出的檔案以 literal data 的檔名（清理後）存為新檔並檢查，內含的簽章另存為 `.asc` 分離式簽章與內容配對。
 - 簽章訊息（gpg --sign）與未簽章的 literal data：文件頁「取出內容另存」，簽章同樣另存為 `.asc`。
 
 ## 11. 介面
@@ -169,6 +171,6 @@ OpenPGP 沒有 X.509 信任根。錢包不計算完整的 Web of Trust，而是�
 
 - `test-servers` 的模擬 OpenPGP 卡（`CardChannel` 實作，以軟體金鑰回應 APDU，含 RSA-2048、P-256、Ed25519、Curve25519、KDF-DO、61XX 分段）：讀卡、指紋比對、PIN 錯誤次數、簽章、解密。
 - 產生的 `.asc` 以 bcpg 與系統 `gpg --verify` 驗證（CI 有 gpg 時執行，沒有時略過該斷言）。
-- `PortableOpenPgpTest`：共用實作與 Bouncy Castle、GnuPG 交叉比對金鑰、簽章、加密與解密（見 p6-ios.md 第 6 節）。
+- `PortableOpenPgpTest`：每項測試分別以 bcpg 單獨與「rPGP 加 bcpg 退回」（App 實際用法）執行，和 Bouncy Castle、GnuPG 交叉比對金鑰、簽章、加密（含檔名）與解密；另一項確認 rPGP 單獨就能處理上述不支援以外的所有金鑰。CI 帶原生程式庫，本機可用 `DIW_ZK_NATIVE_LIBRARY` 指向自建的程式庫。
 - `gpg` 產生的分離式、明文、內含簽章與加密訊息由 `DocumentInspector` 檢查與以模擬卡解密。
 - 實機驗收（使用者）：YubiKey 5 NFC 以手機 NFC 與 USB、桌面 PC/SC 各簽一次 `.asc` 並以 GnuPG 驗證；以 GnuPG 加密給卡片後在錢包解密；有持卡人憑證與沒有時各簽一份 PAdES。

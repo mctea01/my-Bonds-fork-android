@@ -40,7 +40,10 @@ interface CryptoBackend {
     /** The uncompressed secp256k1 key that made [signature] (r, s, v) over [hash]; an empty array when none does. */
     fun secp256k1Recover(hash: ByteArray, signature: ByteArray): ByteArray? = null
 
-    /** [cipher] AES or DESede, [mode] CBC (with [iv]) or ECB, without padding. */
+    /**
+     * [cipher] AES or DESede, [mode] CBC (with [iv]) or ECB, without padding; or AES with [mode] KW, AES Key Wrap
+     * (RFC 3394), where [encrypt] wraps and an unwrap whose integrity check fails throws or answers null.
+     */
     fun blockCipher(cipher: String, mode: String, encrypt: Boolean, key: ByteArray, iv: ByteArray?, data: ByteArray): ByteArray? = null
 }
 

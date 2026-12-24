@@ -1,6 +1,10 @@
 package diw.testservers.pgp
 
 import diw.wallet.core.document.pgp.OpenPgp
+import diw.wallet.core.document.pgp.PgpEngine
+import diw.wallet.core.document.pgp.PgpEngines
+import diw.wallet.core.zk.native.NativePgpEngine
+import diw.wallet.core.zk.native.ZkNative
 import org.bouncycastle.bcpg.CompressionAlgorithmTags
 import org.bouncycastle.bcpg.HashAlgorithmTags
 import org.bouncycastle.bcpg.PublicKeyAlgorithmTags
@@ -54,10 +58,32 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
- * The common OpenPGP code (packets, keys, signatures, encryption and decryption) checked against Bouncy Castle for
- * every key type it supports, and against GnuPG when gpg is installed.
+ * The OpenPGP engines (rPGP in the native library, Bouncy Castle's bcpg on the JVM) behind the common OpenPGP code
+ * (keys, signatures, encryption and decryption) checked against Bouncy Castle for every key type the wallet supports,
+ * and against GnuPG when gpg is installed. Every test runs on bcpg alone and, when the library is built (CI builds it;
+ * a local run with DIW_ZK_NATIVE=skip has none unless DIW_ZK_NATIVE_LIBRARY names one), on rPGP with bcpg behind it
+ * for what rPGP reports as unsupported, as the wallet runs on Android and the desktop.
  */
 class PortableOpenPgpTest {
+    private val engines: List<PgpEngine> by lazy {
+        val wanted = System.getProperty("diw.zkNative") == "require" || System.getenv("DIW_ZK_NATIVE_LIBRARY") != null ||
+            ZkNative::class.java.getResource("/zk/native") != null
+        if (wanted) assertTrue(ZkNative.ensureLoaded(), "the Rust library does not load: ${ZkNative.loadFailure}")
+        val platform = assertNotNull(PgpEngines.platformEngine())
+        listOfNotNull(PgpEngines.Chain(NativePgpEngine, platform).takeIf { wanted }, platform)
+    }
+
+    /** Runs [block] once with each engine alone; a failure names the engine. */
+    private fun onEachEngine(block: (String) -> Unit) {
+        for (e in engines) PgpEngines.withOnly(e) {
+            try {
+                block(e.name)
+            } catch (t: Throwable) {
+                throw AssertionError("engine ${e.name}: ${t.message}", t)
+            }
+        }
+    }
+
     private val bc = BouncyCastleProvider()
     private val random = SecureRandom()
     private val created = Date((System.currentTimeMillis() / 1000 - 3600) * 1000)
@@ -123,7 +149,7 @@ class PortableOpenPgpTest {
     private fun hex(b: ByteArray) = OpenPgp.hex(b)
 
     @Test
-    fun certificatesMatchBouncyCastle() {
+    fun certificatesMatchBouncyCastle() = onEachEngine { engine ->
         for (r in rings) {
             val encoded = r.pub.encoded
             val (info, binary) = OpenPgp.certificates(encoded).single()
@@ -173,7 +199,7 @@ class PortableOpenPgpTest {
     }
 
     @Test
-    fun signaturesVerifyAsBouncyCastleMadeThem() {
+    fun signaturesVerifyAsBouncyCastleMadeThem() = onEachEngine { engine ->
         val hashes = listOf(HashAlgorithmTags.SHA1, HashAlgorithmTags.SHA224, HashAlgorithmTags.SHA256, HashAlgorithmTags.SHA384, HashAlgorithmTags.SHA512)
         for (r in rings) {
             val primary = r.pub.publicKey
@@ -210,7 +236,7 @@ class PortableOpenPgpTest {
         return packet[bodyStart].toInt()
     }
 
-    private fun bcDecrypt(message: ByteArray, sec: PGPSecretKeyRing): ByteArray {
+    private fun bcDecrypt(message: ByteArray, sec: PGPSecretKeyRing, name: String? = null): ByteArray {
         val f = BcPGPObjectFactory(PGPUtil.getDecoderStream(ByteArrayInputStream(message)))
         var o = f.nextObject()
         while (o is PGPMarker) o = f.nextObject()
@@ -222,18 +248,19 @@ class PortableOpenPgpTest {
         if (inner is PGPCompressedData) inner = BcPGPObjectFactory(inner.dataStream).nextObject()
         // A read loop: readBytes() sizes its buffer by available(), which Bouncy Castle overstates for SEIPD v2.
         val data = ByteArrayOutputStream().also { (inner as PGPLiteralData).inputStream.copyTo(it) }.toByteArray()
+        if (name != null) assertEquals(name, (inner as PGPLiteralData).fileName)
         if (enc.isIntegrityProtected && !enc.isAEAD) assertTrue(enc.verify())
         return data
     }
 
     @Test
-    fun encryptionDecryptsWithBouncyCastle() {
+    fun encryptionDecryptsWithBouncyCastle() = onEachEngine { engine ->
         for (r in rings) {
             for (armor in listOf(false, true)) {
                 for (data in listOf(ByteArray(0), content, ByteArray(200_000) { (it * 7).toByte() })) {
                     val message = OpenPgp.encrypt(data, "文件.txt", listOf(r.pub.encoded), armor)
                     val back = try {
-                        bcDecrypt(message, r.sec)
+                        bcDecrypt(message, r.sec, "文件.txt")
                     } catch (e: Throwable) {
                         throw AssertionError("${r.name} ${data.size} armor $armor: $e")
                     }
@@ -249,6 +276,31 @@ class PortableOpenPgpTest {
         val mixed = OpenPgp.encrypt(content, "a.txt", listOf(rings.last().pub.encoded, rings[0].pub.encoded), false)
         assertContentEquals(content, bcDecrypt(mixed, rings.last().sec))
         assertContentEquals(content, bcDecrypt(mixed, rings[0].sec))
+    }
+
+    /**
+     * rPGP alone handles every key here except its known gaps (brainpool ECDSA, P-521 signatures over SHA-256, ElGamal
+     * encryption), so the chain only falls back to bcpg for those.
+     */
+    @Test
+    fun rpgpAloneCoversAllButItsKnownGaps() {
+        if (engines.size < 2) return
+        PgpEngines.withOnly(NativePgpEngine) {
+            for (r in rings) {
+                val brainpool = r.name.startsWith("brainpool")
+                val p521 = r.name == "P-521"
+                val elgamal = r.pub.publicKeys.asSequence().any { it.algorithm == PublicKeyAlgorithmTags.ELGAMAL_ENCRYPT }
+                assertEquals(!brainpool && !p521, NativePgpEngine.certificates(r.pub.encoded).single().complete, r.name)
+                if (!brainpool) {
+                    val (pub, sig) = sign(r, content, HashAlgorithmTags.SHA512, PGPSignature.BINARY_DOCUMENT)
+                    assertEquals(true, NativePgpEngine.verifyKeyBody(pub.publicKeyPacket.encodedContents, content, sig), r.name)
+                }
+                if (!brainpool && !p521 && !elgamal) {
+                    val message = OpenPgp.encrypt(content, "文件.txt", listOf(r.pub.encoded), false)
+                    assertContentEquals(content, bcDecrypt(message, r.sec, "文件.txt"), r.name)
+                }
+            }
+        }
     }
 
     /** Bouncy Castle encrypts; its session key (recovered with the secret key) decrypts in the common code. */
@@ -279,7 +331,7 @@ class PortableOpenPgpTest {
     }
 
     @Test
-    fun decryptsWhatBouncyCastleEncrypts() {
+    fun decryptsWhatBouncyCastleEncrypts() = onEachEngine { engine ->
         val r = rings[2]
         val data = ByteArray(300_000) { (it % 251).toByte() }
         for (sym in listOf(SymmetricKeyAlgorithmTags.AES_128, SymmetricKeyAlgorithmTags.AES_192, SymmetricKeyAlgorithmTags.AES_256, SymmetricKeyAlgorithmTags.TRIPLE_DES)) {
@@ -311,7 +363,7 @@ class PortableOpenPgpTest {
     }
 
     @Test
-    fun mergeKeepsEverySignatureAsBouncyCastleJoins() {
+    fun mergeKeepsEverySignatureAsBouncyCastleJoins() = onEachEngine { engine ->
         val r = rings[0]
         val primary = r.sec.secretKey
         val gen = PGPSignatureGenerator(JcaPGPContentSignerBuilder(primary.publicKey.algorithm, HashAlgorithmTags.SHA256).setProvider(bc), primary.publicKey)
@@ -349,8 +401,8 @@ class PortableOpenPgpTest {
     }
 
     @Test
-    fun gnupgKeysMessagesAndSignatures() {
-        val home = gpgHome() ?: return
+    fun gnupgKeysMessagesAndSignatures() = onEachEngine { engine ->
+        val home = gpgHome() ?: return@onEachEngine
         try {
             val specs = listOf("rsa3072" to "rsa3072", "ed25519" to "cv25519", "nistp384" to "nistp384", "brainpoolP256r1" to "brainpoolP256r1")
             val input = File(home, "in.txt").apply { writeBytes(content) }
@@ -402,7 +454,7 @@ class PortableOpenPgpTest {
     }
 
     @Test
-    fun degenerateDsaKeysVerifyNothing() {
+    fun degenerateDsaKeysVerifyNothing() = onEachEngine { engine ->
         // With g = 1 or y = 1 (or y = p - 1), r = s = 1 would verify for any data; Bouncy Castle refuses such keys.
         val params = (KeyPairGenerator.getInstance("DSA").apply { initialize(2048) }.generateKeyPair().public as java.security.interfaces.DSAPublicKey).params
         fun mpi(v: BigInteger): ByteArray {

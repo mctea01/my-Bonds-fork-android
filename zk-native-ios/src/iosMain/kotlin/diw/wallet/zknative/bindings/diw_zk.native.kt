@@ -1550,6 +1550,26 @@ internal val UniffiVTableCallbackInterfaceZkTlsRevealChooserUniffiByValue.`uniff
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 internal object UniffiLib {
     init {
             uniffiCallbackInterfaceZkProgress.register(this)
@@ -2103,6 +2123,98 @@ internal object UniffiLib {
         uniffiCallStatus: UniffiRustCallStatus,
     ): RustBufferByValue = diw_zk.cinterop.uniffi_diw_zk_fn_func_oprf_public_key_hash(
         `pkJson`,
+        uniffiCallStatus,
+    )
+    fun uniffi_diw_zk_fn_func_pgp_certificates(
+        `data`: RustBufferByValue,
+        uniffiCallStatus: UniffiRustCallStatus,
+    ): RustBufferByValue = diw_zk.cinterop.uniffi_diw_zk_fn_func_pgp_certificates(
+        `data`,
+        uniffiCallStatus,
+    )
+    fun uniffi_diw_zk_fn_func_pgp_certifications(
+        `certificate`: RustBufferByValue,
+        `issuer`: RustBufferByValue,
+        uniffiCallStatus: UniffiRustCallStatus,
+    ): RustBufferByValue = diw_zk.cinterop.uniffi_diw_zk_fn_func_pgp_certifications(
+        `certificate`,
+        `issuer`,
+        uniffiCallStatus,
+    )
+    fun uniffi_diw_zk_fn_func_pgp_decrypt(
+        `message`: RustBufferByValue,
+        `algorithm`: Byte,
+        `key`: RustBufferByValue,
+        uniffiCallStatus: UniffiRustCallStatus,
+    ): RustBufferByValue = diw_zk.cinterop.uniffi_diw_zk_fn_func_pgp_decrypt(
+        `message`,
+        `algorithm`,
+        `key`,
+        uniffiCallStatus,
+    )
+    fun uniffi_diw_zk_fn_func_pgp_encrypt(
+        `data`: RustBufferByValue,
+        `fileName`: RustBufferByValue,
+        `recipients`: RustBufferByValue,
+        uniffiCallStatus: UniffiRustCallStatus,
+    ): RustBufferByValue = diw_zk.cinterop.uniffi_diw_zk_fn_func_pgp_encrypt(
+        `data`,
+        `fileName`,
+        `recipients`,
+        uniffiCallStatus,
+    )
+    fun uniffi_diw_zk_fn_func_pgp_first_packet(
+        `data`: RustBufferByValue,
+        uniffiCallStatus: UniffiRustCallStatus,
+    ): RustBufferByValue = diw_zk.cinterop.uniffi_diw_zk_fn_func_pgp_first_packet(
+        `data`,
+        uniffiCallStatus,
+    )
+    fun uniffi_diw_zk_fn_func_pgp_literal(
+        `message`: RustBufferByValue,
+        uniffiCallStatus: UniffiRustCallStatus,
+    ): RustBufferByValue = diw_zk.cinterop.uniffi_diw_zk_fn_func_pgp_literal(
+        `message`,
+        uniffiCallStatus,
+    )
+    fun uniffi_diw_zk_fn_func_pgp_merge(
+        `old`: RustBufferByValue,
+        `update`: RustBufferByValue,
+        uniffiCallStatus: UniffiRustCallStatus,
+    ): RustBufferByValue = diw_zk.cinterop.uniffi_diw_zk_fn_func_pgp_merge(
+        `old`,
+        `update`,
+        uniffiCallStatus,
+    )
+    fun uniffi_diw_zk_fn_func_pgp_read(
+        `data`: RustBufferByValue,
+        uniffiCallStatus: UniffiRustCallStatus,
+    ): RustBufferByValue = diw_zk.cinterop.uniffi_diw_zk_fn_func_pgp_read(
+        `data`,
+        uniffiCallStatus,
+    )
+    fun uniffi_diw_zk_fn_func_pgp_verify(
+        `certificate`: RustBufferByValue,
+        `fingerprint`: RustBufferByValue,
+        `signature`: RustBufferByValue,
+        `content`: RustBufferByValue,
+        uniffiCallStatus: UniffiRustCallStatus,
+    ): RustBufferByValue = diw_zk.cinterop.uniffi_diw_zk_fn_func_pgp_verify(
+        `certificate`,
+        `fingerprint`,
+        `signature`,
+        `content`,
+        uniffiCallStatus,
+    )
+    fun uniffi_diw_zk_fn_func_pgp_verify_key_body(
+        `keyBody`: RustBufferByValue,
+        `data`: RustBufferByValue,
+        `signature`: RustBufferByValue,
+        uniffiCallStatus: UniffiRustCallStatus,
+    ): RustBufferByValue = diw_zk.cinterop.uniffi_diw_zk_fn_func_pgp_verify_key_body(
+        `keyBody`,
+        `data`,
+        `signature`,
         uniffiCallStatus,
     )
     fun uniffi_diw_zk_fn_func_prove_jwt(
@@ -2817,6 +2929,36 @@ internal object UniffiLib {
     fun uniffi_diw_zk_checksum_func_oprf_public_key_hash(
     ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_oprf_public_key_hash(
     )
+    fun uniffi_diw_zk_checksum_func_pgp_certificates(
+    ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_pgp_certificates(
+    )
+    fun uniffi_diw_zk_checksum_func_pgp_certifications(
+    ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_pgp_certifications(
+    )
+    fun uniffi_diw_zk_checksum_func_pgp_decrypt(
+    ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_pgp_decrypt(
+    )
+    fun uniffi_diw_zk_checksum_func_pgp_encrypt(
+    ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_pgp_encrypt(
+    )
+    fun uniffi_diw_zk_checksum_func_pgp_first_packet(
+    ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_pgp_first_packet(
+    )
+    fun uniffi_diw_zk_checksum_func_pgp_literal(
+    ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_pgp_literal(
+    )
+    fun uniffi_diw_zk_checksum_func_pgp_merge(
+    ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_pgp_merge(
+    )
+    fun uniffi_diw_zk_checksum_func_pgp_read(
+    ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_pgp_read(
+    )
+    fun uniffi_diw_zk_checksum_func_pgp_verify(
+    ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_pgp_verify(
+    )
+    fun uniffi_diw_zk_checksum_func_pgp_verify_key_body(
+    ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_pgp_verify_key_body(
+    )
     fun uniffi_diw_zk_checksum_func_prove_jwt(
     ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_prove_jwt(
     )
@@ -3093,6 +3235,27 @@ public object FfiConverterULong: FfiConverter<ULong, Long> {
 
     override fun write(value: ULong, buf: ByteBuffer) {
         buf.putLong(value.toLong())
+    }
+}
+
+
+public object FfiConverterLong: FfiConverter<Long, Long> {
+    override fun lift(value: Long): Long {
+        return value
+    }
+
+    override fun read(buf: ByteBuffer): Long {
+        return buf.getLong()
+    }
+
+    override fun lower(value: Long): Long {
+        return value
+    }
+
+    override fun allocationSize(value: Long): ULong = 8UL
+
+    override fun write(value: Long, buf: ByteBuffer) {
+        buf.putLong(value)
     }
 }
 
@@ -3642,6 +3805,287 @@ public object FfiConverterTypeOpenAcPublicSignals: FfiConverterRustBuffer<OpenAc
     override fun write(value: OpenAcPublicSignals, buf: ByteBuffer) {
         FfiConverterSequenceString.write(value.`prepare`, buf)
         FfiConverterSequenceString.write(value.`show`, buf)
+    }
+}
+
+
+
+
+public object FfiConverterTypePgpCertFacts: FfiConverterRustBuffer<PgpCertFacts> {
+    override fun read(buf: ByteBuffer): PgpCertFacts {
+        return PgpCertFacts(
+            FfiConverterSequenceTypePgpKeyFacts.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterByteArray.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PgpCertFacts): ULong = (
+            FfiConverterSequenceTypePgpKeyFacts.allocationSize(value.`keys`) +
+            FfiConverterSequenceString.allocationSize(value.`userIds`) +
+            FfiConverterBoolean.allocationSize(value.`hadSecret`) +
+            FfiConverterByteArray.allocationSize(value.`encoded`) +
+            FfiConverterBoolean.allocationSize(value.`complete`)
+    )
+
+    override fun write(value: PgpCertFacts, buf: ByteBuffer) {
+        FfiConverterSequenceTypePgpKeyFacts.write(value.`keys`, buf)
+        FfiConverterSequenceString.write(value.`userIds`, buf)
+        FfiConverterBoolean.write(value.`hadSecret`, buf)
+        FfiConverterByteArray.write(value.`encoded`, buf)
+        FfiConverterBoolean.write(value.`complete`, buf)
+    }
+}
+
+
+
+
+public object FfiConverterTypePgpCertificationFacts: FfiConverterRustBuffer<PgpCertificationFacts> {
+    override fun read(buf: ByteBuffer): PgpCertificationFacts {
+        return PgpCertificationFacts(
+            FfiConverterUInt.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PgpCertificationFacts): ULong = (
+            FfiConverterUInt.allocationSize(value.`userIndex`) +
+            FfiConverterUByte.allocationSize(value.`sigType`) +
+            FfiConverterLong.allocationSize(value.`created`) +
+            FfiConverterLong.allocationSize(value.`expiration`)
+    )
+
+    override fun write(value: PgpCertificationFacts, buf: ByteBuffer) {
+        FfiConverterUInt.write(value.`userIndex`, buf)
+        FfiConverterUByte.write(value.`sigType`, buf)
+        FfiConverterLong.write(value.`created`, buf)
+        FfiConverterLong.write(value.`expiration`, buf)
+    }
+}
+
+
+
+
+public object FfiConverterTypePgpFileFacts: FfiConverterRustBuffer<PgpFileFacts> {
+    override fun read(buf: ByteBuffer): PgpFileFacts {
+        return PgpFileFacts(
+            FfiConverterSequenceTypePgpSigFacts.read(buf),
+            FfiConverterSequenceTypePgpCertFacts.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterOptionalByteArray.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterSequenceTypePgpRecipientFacts.read(buf),
+            FfiConverterUByte.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PgpFileFacts): ULong = (
+            FfiConverterSequenceTypePgpSigFacts.allocationSize(value.`signatures`) +
+            FfiConverterSequenceTypePgpCertFacts.allocationSize(value.`certificates`) +
+            FfiConverterBoolean.allocationSize(value.`secret`) +
+            FfiConverterOptionalByteArray.allocationSize(value.`literal`) +
+            FfiConverterOptionalString.allocationSize(value.`literalName`) +
+            FfiConverterBoolean.allocationSize(value.`onePass`) +
+            FfiConverterBoolean.allocationSize(value.`encrypted`) +
+            FfiConverterSequenceTypePgpRecipientFacts.allocationSize(value.`recipients`) +
+            FfiConverterUByte.allocationSize(value.`protection`)
+    )
+
+    override fun write(value: PgpFileFacts, buf: ByteBuffer) {
+        FfiConverterSequenceTypePgpSigFacts.write(value.`signatures`, buf)
+        FfiConverterSequenceTypePgpCertFacts.write(value.`certificates`, buf)
+        FfiConverterBoolean.write(value.`secret`, buf)
+        FfiConverterOptionalByteArray.write(value.`literal`, buf)
+        FfiConverterOptionalString.write(value.`literalName`, buf)
+        FfiConverterBoolean.write(value.`onePass`, buf)
+        FfiConverterBoolean.write(value.`encrypted`, buf)
+        FfiConverterSequenceTypePgpRecipientFacts.write(value.`recipients`, buf)
+        FfiConverterUByte.write(value.`protection`, buf)
+    }
+}
+
+
+
+
+public object FfiConverterTypePgpKeyFacts: FfiConverterRustBuffer<PgpKeyFacts> {
+    override fun read(buf: ByteBuffer): PgpKeyFacts {
+        return PgpKeyFacts(
+            FfiConverterByteArray.read(buf),
+            FfiConverterByteArray.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterByteArray.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterOptionalUByte.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PgpKeyFacts): ULong = (
+            FfiConverterByteArray.allocationSize(value.`fingerprint`) +
+            FfiConverterByteArray.allocationSize(value.`keyId`) +
+            FfiConverterUByte.allocationSize(value.`version`) +
+            FfiConverterByteArray.allocationSize(value.`body`) +
+            FfiConverterUByte.allocationSize(value.`algorithm`) +
+            FfiConverterUInt.allocationSize(value.`bits`) +
+            FfiConverterOptionalString.allocationSize(value.`curve`) +
+            FfiConverterLong.allocationSize(value.`created`) +
+            FfiConverterLong.allocationSize(value.`validSeconds`) +
+            FfiConverterBoolean.allocationSize(value.`primary`) +
+            FfiConverterBoolean.allocationSize(value.`bound`) +
+            FfiConverterUInt.allocationSize(value.`flags`) +
+            FfiConverterBoolean.allocationSize(value.`revoked`) +
+            FfiConverterLong.allocationSize(value.`revokedAt`) +
+            FfiConverterOptionalUByte.allocationSize(value.`revocationReason`)
+    )
+
+    override fun write(value: PgpKeyFacts, buf: ByteBuffer) {
+        FfiConverterByteArray.write(value.`fingerprint`, buf)
+        FfiConverterByteArray.write(value.`keyId`, buf)
+        FfiConverterUByte.write(value.`version`, buf)
+        FfiConverterByteArray.write(value.`body`, buf)
+        FfiConverterUByte.write(value.`algorithm`, buf)
+        FfiConverterUInt.write(value.`bits`, buf)
+        FfiConverterOptionalString.write(value.`curve`, buf)
+        FfiConverterLong.write(value.`created`, buf)
+        FfiConverterLong.write(value.`validSeconds`, buf)
+        FfiConverterBoolean.write(value.`primary`, buf)
+        FfiConverterBoolean.write(value.`bound`, buf)
+        FfiConverterUInt.write(value.`flags`, buf)
+        FfiConverterBoolean.write(value.`revoked`, buf)
+        FfiConverterLong.write(value.`revokedAt`, buf)
+        FfiConverterOptionalUByte.write(value.`revocationReason`, buf)
+    }
+}
+
+
+
+
+public object FfiConverterTypePgpPlainFacts: FfiConverterRustBuffer<PgpPlainFacts> {
+    override fun read(buf: ByteBuffer): PgpPlainFacts {
+        return PgpPlainFacts(
+            FfiConverterOptionalString.read(buf),
+            FfiConverterByteArray.read(buf),
+            FfiConverterOptionalByteArray.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PgpPlainFacts): ULong = (
+            FfiConverterOptionalString.allocationSize(value.`fileName`) +
+            FfiConverterByteArray.allocationSize(value.`data`) +
+            FfiConverterOptionalByteArray.allocationSize(value.`signatures`)
+    )
+
+    override fun write(value: PgpPlainFacts, buf: ByteBuffer) {
+        FfiConverterOptionalString.write(value.`fileName`, buf)
+        FfiConverterByteArray.write(value.`data`, buf)
+        FfiConverterOptionalByteArray.write(value.`signatures`, buf)
+    }
+}
+
+
+
+
+public object FfiConverterTypePgpRecipientFacts: FfiConverterRustBuffer<PgpRecipientFacts> {
+    override fun read(buf: ByteBuffer): PgpRecipientFacts {
+        return PgpRecipientFacts(
+            FfiConverterByteArray.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterUByte.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PgpRecipientFacts): ULong = (
+            FfiConverterByteArray.allocationSize(value.`key`) +
+            FfiConverterUByte.allocationSize(value.`algorithm`) +
+            FfiConverterBoolean.allocationSize(value.`passphrase`) +
+            FfiConverterUByte.allocationSize(value.`skeskVersion`)
+    )
+
+    override fun write(value: PgpRecipientFacts, buf: ByteBuffer) {
+        FfiConverterByteArray.write(value.`key`, buf)
+        FfiConverterUByte.write(value.`algorithm`, buf)
+        FfiConverterBoolean.write(value.`passphrase`, buf)
+        FfiConverterUByte.write(value.`skeskVersion`, buf)
+    }
+}
+
+
+
+
+public object FfiConverterTypePgpRecipientKey: FfiConverterRustBuffer<PgpRecipientKey> {
+    override fun read(buf: ByteBuffer): PgpRecipientKey {
+        return PgpRecipientKey(
+            FfiConverterByteArray.read(buf),
+            FfiConverterByteArray.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PgpRecipientKey): ULong = (
+            FfiConverterByteArray.allocationSize(value.`certificate`) +
+            FfiConverterByteArray.allocationSize(value.`fingerprint`)
+    )
+
+    override fun write(value: PgpRecipientKey, buf: ByteBuffer) {
+        FfiConverterByteArray.write(value.`certificate`, buf)
+        FfiConverterByteArray.write(value.`fingerprint`, buf)
+    }
+}
+
+
+
+
+public object FfiConverterTypePgpSigFacts: FfiConverterRustBuffer<PgpSigFacts> {
+    override fun read(buf: ByteBuffer): PgpSigFacts {
+        return PgpSigFacts(
+            FfiConverterByteArray.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterSequenceByteArray.read(buf),
+            FfiConverterSequenceByteArray.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PgpSigFacts): ULong = (
+            FfiConverterByteArray.allocationSize(value.`packet`) +
+            FfiConverterUByte.allocationSize(value.`version`) +
+            FfiConverterUByte.allocationSize(value.`sigType`) +
+            FfiConverterLong.allocationSize(value.`created`) +
+            FfiConverterLong.allocationSize(value.`expiration`) +
+            FfiConverterUByte.allocationSize(value.`hashAlgorithm`) +
+            FfiConverterUByte.allocationSize(value.`keyAlgorithm`) +
+            FfiConverterSequenceByteArray.allocationSize(value.`issuerFingerprints`) +
+            FfiConverterSequenceByteArray.allocationSize(value.`issuerKeyIds`)
+    )
+
+    override fun write(value: PgpSigFacts, buf: ByteBuffer) {
+        FfiConverterByteArray.write(value.`packet`, buf)
+        FfiConverterUByte.write(value.`version`, buf)
+        FfiConverterUByte.write(value.`sigType`, buf)
+        FfiConverterLong.write(value.`created`, buf)
+        FfiConverterLong.write(value.`expiration`, buf)
+        FfiConverterUByte.write(value.`hashAlgorithm`, buf)
+        FfiConverterUByte.write(value.`keyAlgorithm`, buf)
+        FfiConverterSequenceByteArray.write(value.`issuerFingerprints`, buf)
+        FfiConverterSequenceByteArray.write(value.`issuerKeyIds`, buf)
     }
 }
 
@@ -4760,6 +5204,64 @@ public object FfiConverterTypeZkTlsRevealChooser : FfiConverterCallbackInterface
 
 
 
+public object FfiConverterOptionalUByte: FfiConverterRustBuffer<kotlin.UByte?> {
+    override fun read(buf: ByteBuffer): kotlin.UByte? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterUByte.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.UByte?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterUByte.allocationSize(value)
+        }
+    }
+
+    override fun write(value: kotlin.UByte?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterUByte.write(value, buf)
+        }
+    }
+}
+
+
+
+
+public object FfiConverterOptionalBoolean: FfiConverterRustBuffer<kotlin.Boolean?> {
+    override fun read(buf: ByteBuffer): kotlin.Boolean? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterBoolean.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.Boolean?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterBoolean.allocationSize(value)
+        }
+    }
+
+    override fun write(value: kotlin.Boolean?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterBoolean.write(value, buf)
+        }
+    }
+}
+
+
+
+
 public object FfiConverterOptionalString: FfiConverterRustBuffer<kotlin.String?> {
     override fun read(buf: ByteBuffer): kotlin.String? {
         if (buf.get().toInt() == 0) {
@@ -4811,6 +5313,64 @@ public object FfiConverterOptionalByteArray: FfiConverterRustBuffer<kotlin.ByteA
         } else {
             buf.put(1)
             FfiConverterByteArray.write(value, buf)
+        }
+    }
+}
+
+
+
+
+public object FfiConverterOptionalTypePgpPlainFacts: FfiConverterRustBuffer<PgpPlainFacts?> {
+    override fun read(buf: ByteBuffer): PgpPlainFacts? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypePgpPlainFacts.read(buf)
+    }
+
+    override fun allocationSize(value: PgpPlainFacts?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypePgpPlainFacts.allocationSize(value)
+        }
+    }
+
+    override fun write(value: PgpPlainFacts?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypePgpPlainFacts.write(value, buf)
+        }
+    }
+}
+
+
+
+
+public object FfiConverterOptionalSequenceTypePgpCertificationFacts: FfiConverterRustBuffer<List<PgpCertificationFacts>?> {
+    override fun read(buf: ByteBuffer): List<PgpCertificationFacts>? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterSequenceTypePgpCertificationFacts.read(buf)
+    }
+
+    override fun allocationSize(value: List<PgpCertificationFacts>?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterSequenceTypePgpCertificationFacts.allocationSize(value)
+        }
+    }
+
+    override fun write(value: List<PgpCertificationFacts>?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterSequenceTypePgpCertificationFacts.write(value, buf)
         }
     }
 }
@@ -4911,6 +5471,156 @@ public object FfiConverterSequenceByteArray: FfiConverterRustBuffer<List<kotlin.
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterByteArray.write(it, buf)
+        }
+    }
+}
+
+
+
+
+public object FfiConverterSequenceTypePgpCertFacts: FfiConverterRustBuffer<List<PgpCertFacts>> {
+    override fun read(buf: ByteBuffer): List<PgpCertFacts> {
+        val len = buf.getInt()
+        return List<PgpCertFacts>(len) {
+            FfiConverterTypePgpCertFacts.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<PgpCertFacts>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.sumOf { FfiConverterTypePgpCertFacts.allocationSize(it) }
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<PgpCertFacts>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypePgpCertFacts.write(it, buf)
+        }
+    }
+}
+
+
+
+
+public object FfiConverterSequenceTypePgpCertificationFacts: FfiConverterRustBuffer<List<PgpCertificationFacts>> {
+    override fun read(buf: ByteBuffer): List<PgpCertificationFacts> {
+        val len = buf.getInt()
+        return List<PgpCertificationFacts>(len) {
+            FfiConverterTypePgpCertificationFacts.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<PgpCertificationFacts>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.sumOf { FfiConverterTypePgpCertificationFacts.allocationSize(it) }
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<PgpCertificationFacts>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypePgpCertificationFacts.write(it, buf)
+        }
+    }
+}
+
+
+
+
+public object FfiConverterSequenceTypePgpKeyFacts: FfiConverterRustBuffer<List<PgpKeyFacts>> {
+    override fun read(buf: ByteBuffer): List<PgpKeyFacts> {
+        val len = buf.getInt()
+        return List<PgpKeyFacts>(len) {
+            FfiConverterTypePgpKeyFacts.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<PgpKeyFacts>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.sumOf { FfiConverterTypePgpKeyFacts.allocationSize(it) }
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<PgpKeyFacts>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypePgpKeyFacts.write(it, buf)
+        }
+    }
+}
+
+
+
+
+public object FfiConverterSequenceTypePgpRecipientFacts: FfiConverterRustBuffer<List<PgpRecipientFacts>> {
+    override fun read(buf: ByteBuffer): List<PgpRecipientFacts> {
+        val len = buf.getInt()
+        return List<PgpRecipientFacts>(len) {
+            FfiConverterTypePgpRecipientFacts.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<PgpRecipientFacts>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.sumOf { FfiConverterTypePgpRecipientFacts.allocationSize(it) }
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<PgpRecipientFacts>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypePgpRecipientFacts.write(it, buf)
+        }
+    }
+}
+
+
+
+
+public object FfiConverterSequenceTypePgpRecipientKey: FfiConverterRustBuffer<List<PgpRecipientKey>> {
+    override fun read(buf: ByteBuffer): List<PgpRecipientKey> {
+        val len = buf.getInt()
+        return List<PgpRecipientKey>(len) {
+            FfiConverterTypePgpRecipientKey.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<PgpRecipientKey>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.sumOf { FfiConverterTypePgpRecipientKey.allocationSize(it) }
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<PgpRecipientKey>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypePgpRecipientKey.write(it, buf)
+        }
+    }
+}
+
+
+
+
+public object FfiConverterSequenceTypePgpSigFacts: FfiConverterRustBuffer<List<PgpSigFacts>> {
+    override fun read(buf: ByteBuffer): List<PgpSigFacts> {
+        val len = buf.getInt()
+        return List<PgpSigFacts>(len) {
+            FfiConverterTypePgpSigFacts.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<PgpSigFacts>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.sumOf { FfiConverterTypePgpSigFacts.allocationSize(it) }
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<PgpSigFacts>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypePgpSigFacts.write(it, buf)
         }
     }
 }
@@ -5478,7 +6188,8 @@ public actual fun `createAgeShowInput`(`documentsPath`: kotlin.String, `nonce`: 
 
 /**
  * A block cipher without padding: `cipher` AES (16, 24 or 32 byte key) or DESede (16 or 24 byte key), `mode` CBC
- * (with `iv`) or ECB; `data` is a whole number of blocks.
+ * (with `iv`) or ECB; `data` is a whole number of blocks. Mode KW is AES Key Wrap (RFC 3394, default IV): `encrypt`
+ * wraps, otherwise `data` is unwrapped and its integrity check must pass.
  */
 @Throws(ZkException::class)
 public actual fun `cryptoBlockCipher`(`cipher`: kotlin.String, `mode`: kotlin.String, `encrypt`: kotlin.Boolean, `key`: kotlin.ByteArray, `iv`: kotlin.ByteArray?, `data`: kotlin.ByteArray): kotlin.ByteArray {
@@ -5718,6 +6429,147 @@ public actual fun `oprfPublicKeyHash`(`pkJson`: kotlin.String): kotlin.String {
     return FfiConverterString.lift(uniffiRustCallWithError(ZkExceptionErrorHandler) { uniffiRustCallStatus ->
         UniffiLib.uniffi_diw_zk_fn_func_oprf_public_key_hash(
             FfiConverterString.lower(`pkJson`),
+            uniffiRustCallStatus,
+        )
+    })
+}
+
+/**
+ * The certificates in one block (armored or binary), each with its binary public part.
+ */
+public actual fun `pgpCertificates`(`data`: kotlin.ByteArray): List<PgpCertFacts> {
+    return FfiConverterSequenceTypePgpCertFacts.lift(uniffiRustCall { uniffiRustCallStatus ->
+        UniffiLib.uniffi_diw_zk_fn_func_pgp_certificates(
+            FfiConverterByteArray.lower(`data`),
+            uniffiRustCallStatus,
+        )
+    })
+}
+
+/**
+ * The certifications and certification revocations of `certificate`'s user IDs by the primary key of `issuer`
+ * that verify; none when one of them cannot be checked here.
+ */
+public actual fun `pgpCertifications`(`certificate`: kotlin.ByteArray, `issuer`: kotlin.ByteArray): List<PgpCertificationFacts>? {
+    return FfiConverterOptionalSequenceTypePgpCertificationFacts.lift(uniffiRustCall { uniffiRustCallStatus ->
+        UniffiLib.uniffi_diw_zk_fn_func_pgp_certifications(
+            FfiConverterByteArray.lower(`certificate`),
+            FfiConverterByteArray.lower(`issuer`),
+            uniffiRustCallStatus,
+        )
+    })
+}
+
+/**
+ * Decrypts `message` with a session key a card recovered (`algorithm`, 0 for AES-256, and `key`). SEIPD v1 must
+ * pass its MDC, SEIPD v2 and GnuPG's AEAD packet their tags; SED without integrity is refused.
+ */
+@Throws(ZkException::class)
+public actual fun `pgpDecrypt`(`message`: kotlin.ByteArray, `algorithm`: kotlin.UByte, `key`: kotlin.ByteArray): PgpPlainFacts {
+    return FfiConverterTypePgpPlainFacts.lift(uniffiRustCallWithError(ZkExceptionErrorHandler) { uniffiRustCallStatus ->
+        UniffiLib.uniffi_diw_zk_fn_func_pgp_decrypt(
+            FfiConverterByteArray.lower(`message`),
+            FfiConverterUByte.lower(`algorithm`),
+            FfiConverterByteArray.lower(`key`),
+            uniffiRustCallStatus,
+        )
+    })
+}
+
+/**
+ * Encrypts `data` to `recipients` with AES-256: SEIPD v1 with an MDC, or SEIPD v2 with OCB when any recipient key is
+ * v6 (RFC 9580 5.1 forbids v3 PKESKs for v6 keys). `file_name` goes in the literal data, cut to 255 octets on a
+ * character boundary. The result is binary.
+ */
+@Throws(ZkException::class)
+public actual fun `pgpEncrypt`(`data`: kotlin.ByteArray, `fileName`: kotlin.String, `recipients`: List<PgpRecipientKey>): kotlin.ByteArray {
+    return FfiConverterByteArray.lift(uniffiRustCallWithError(ZkExceptionErrorHandler) { uniffiRustCallStatus ->
+        UniffiLib.uniffi_diw_zk_fn_func_pgp_encrypt(
+            FfiConverterByteArray.lower(`data`),
+            FfiConverterString.lower(`fileName`),
+            FfiConverterSequenceTypePgpRecipientKey.lower(`recipients`),
+            uniffiRustCallStatus,
+        )
+    })
+}
+
+/**
+ * The tag of the first packet of binary data when that packet parses.
+ */
+public actual fun `pgpFirstPacket`(`data`: kotlin.ByteArray): kotlin.UByte? {
+    return FfiConverterOptionalUByte.lift(uniffiRustCall { uniffiRustCallStatus ->
+        UniffiLib.uniffi_diw_zk_fn_func_pgp_first_packet(
+            FfiConverterByteArray.lower(`data`),
+            uniffiRustCallStatus,
+        )
+    })
+}
+
+/**
+ * The literal data of an unencrypted message (plain or signed), or none when it has none.
+ */
+public actual fun `pgpLiteral`(`message`: kotlin.ByteArray): PgpPlainFacts? {
+    return FfiConverterOptionalTypePgpPlainFacts.lift(uniffiRustCall { uniffiRustCallStatus ->
+        UniffiLib.uniffi_diw_zk_fn_func_pgp_literal(
+            FfiConverterByteArray.lower(`message`),
+            uniffiRustCallStatus,
+        )
+    })
+}
+
+/**
+ * `old` and `update` (certificates of the same primary key) joined: every user ID, subkey and signature of both, so
+ * that a newer copy that leaves out a revocation cannot remove it.
+ */
+@Throws(ZkException::class)
+public actual fun `pgpMerge`(`old`: kotlin.ByteArray, `update`: kotlin.ByteArray): kotlin.ByteArray {
+    return FfiConverterByteArray.lift(uniffiRustCallWithError(ZkExceptionErrorHandler) { uniffiRustCallStatus ->
+        UniffiLib.uniffi_diw_zk_fn_func_pgp_merge(
+            FfiConverterByteArray.lower(`old`),
+            FfiConverterByteArray.lower(`update`),
+            uniffiRustCallStatus,
+        )
+    })
+}
+
+/**
+ * Walks one block: signatures, literal data (through compression), certificates, encrypted messages.
+ */
+public actual fun `pgpRead`(`data`: kotlin.ByteArray): PgpFileFacts {
+    return FfiConverterTypePgpFileFacts.lift(uniffiRustCall { uniffiRustCallStatus ->
+        UniffiLib.uniffi_diw_zk_fn_func_pgp_read(
+            FfiConverterByteArray.lower(`data`),
+            uniffiRustCallStatus,
+        )
+    })
+}
+
+/**
+ * Whether the signature (first signature packet of `signature`, armored or binary) by the key `fingerprint` of
+ * `certificate` verifies over `content`; none for an algorithm or version the crate does not offer.
+ */
+public actual fun `pgpVerify`(`certificate`: kotlin.ByteArray, `fingerprint`: kotlin.ByteArray, `signature`: kotlin.ByteArray, `content`: kotlin.ByteArray): kotlin.Boolean? {
+    return FfiConverterOptionalBoolean.lift(uniffiRustCall { uniffiRustCallStatus ->
+        UniffiLib.uniffi_diw_zk_fn_func_pgp_verify(
+            FfiConverterByteArray.lower(`certificate`),
+            FfiConverterByteArray.lower(`fingerprint`),
+            FfiConverterByteArray.lower(`signature`),
+            FfiConverterByteArray.lower(`content`),
+            uniffiRustCallStatus,
+        )
+    })
+}
+
+/**
+ * Whether `signature` verifies over `data` with the key packet body `key_body` (a key read from a card); none when
+ * rPGP cannot check it.
+ */
+public actual fun `pgpVerifyKeyBody`(`keyBody`: kotlin.ByteArray, `data`: kotlin.ByteArray, `signature`: kotlin.ByteArray): kotlin.Boolean? {
+    return FfiConverterOptionalBoolean.lift(uniffiRustCall { uniffiRustCallStatus ->
+        UniffiLib.uniffi_diw_zk_fn_func_pgp_verify_key_body(
+            FfiConverterByteArray.lower(`keyBody`),
+            FfiConverterByteArray.lower(`data`),
+            FfiConverterByteArray.lower(`signature`),
             uniffiRustCallStatus,
         )
     })

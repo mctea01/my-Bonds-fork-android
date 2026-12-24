@@ -33,6 +33,7 @@ mod facematch;
 mod image;
 mod openac;
 mod oprf;
+mod pgp;
 mod zkpassport;
 mod zkpdf;
 mod zktls;

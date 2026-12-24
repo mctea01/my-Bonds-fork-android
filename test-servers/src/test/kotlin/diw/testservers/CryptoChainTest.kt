@@ -137,6 +137,15 @@ class CryptoChainTest {
             check("DESede ${size * 8}/CBC encrypt", expected) { it.blockCipher("DESede", "CBC", true, key, iv, data) }
             check("DESede ${size * 8}/CBC decrypt", data) { it.blockCipher("DESede", "CBC", false, key, iv, expected) }
         }
+        // AES Key Wrap (RFC 3394), as OpenPGP ECDH session keys use: compared with the JDK's AESWrap.
+        for (size in listOf(16, 24, 32)) {
+            val kek = random.nextBytes(size)
+            val data = random.nextBytes(40)
+            val expected = Cipher.getInstance("AESWrap").run { init(Cipher.WRAP_MODE, SecretKeySpec(kek, "AES")); wrap(SecretKeySpec(data, "RAW")) }
+            check("AES-${size * 8}/KW wrap", expected) { it.blockCipher("AES", "KW", true, kek, null, data) }
+            check("AES-${size * 8}/KW unwrap", data) { it.blockCipher("AES", "KW", false, kek, null, expected) }
+            for (b in backends) assertEquals(null, ask(b) { it.blockCipher("AES", "KW", false, kek, null, flip(expected, 3)) }, "${b.name}: KW integrity")
+        }
     }
 
     private fun unsigned(v: BigInteger): ByteArray = org.bouncycastle.util.BigIntegers.asUnsignedByteArray(v)

@@ -31,7 +31,9 @@ libraries and third-party/components.json (see third-party/README.md).
 - Compose Multiplatform (JetBrains; runtime, foundation, material3, ui,
   components-resources, navigation, lifecycle, savedstate) and the AndroidX
   libraries it builds on - Apache License 2.0
-- Bouncy Castle (bcprov, bcpkix, bcutil) - MIT-style Bouncy Castle License
+- Bouncy Castle (bcprov, bcpkix, bcutil, bcpg; bcpg is the OpenPGP engine
+  on the JVM and Android when the native library is not loaded, and for
+  what rPGP does not offer) - MIT-style Bouncy Castle License
 - cryptography-kotlin (dev.whyoleg.cryptography: core, JDK provider on the
   JVM and Android, Apple provider on iOS; the crypto chain's library step)
   - Apache License 2.0
@@ -164,10 +166,22 @@ Bindings and common crates
   Apache License 2.0 or MIT
 - RustCrypto rsa, p384, p521, bp256, bp384, sm2, sm3, md-5, ecdsa,
   primeorder, primefield, crypto-bigint, crypto-primes, signature,
-  aes, des, cbc, ecb, cipher (the crypto chain's native step,
+  aes, des, cbc, ecb, aes-kw, cipher (the crypto chain's native step,
   diw-zk-ffi/src/crypto.rs) - MIT or Apache License 2.0
 - ed25519-dalek and curve25519-dalek (Ed25519 verification) - BSD 3-Clause
   License
+- rPGP (pgp 0.22.1, the OpenPGP engine, diw-zk-ffi/src/pgp.rs) and the
+  crates it links: RustCrypto dsa, aes-kw, ocb3, eax, aes-gcm, cfb-mode,
+  ctr, cmac, hkdf, hmac, argon2, blake2, camellia, cast5, blowfish, idea,
+  twofish, ripemd, sha1-checked, pkcs1, pkcs8, sec1, spki, der; nom,
+  num-bigint-dig, buffer-redux, snafu, derive_builder, bitfields, crc,
+  bzip2, flate2 - MIT or Apache License 2.0 (nom, bitfields, getset, libm,
+  spin: MIT; byteorder: Unlicense or MIT)
+- x25519-dalek and cx448 (X25519 and X448/Ed448 for OpenPGP) - BSD 3-Clause
+  License
+- zlib-rs (DEFLATE and ZLIB for OpenPGP compressed data) - Zlib License
+- libbz2-rs-sys (BZip2 for OpenPGP compressed data, a Rust port of bzip2) -
+  bzip2-1.0.6 License (BSD-style)
 
 Age proof (OpenAC)
 

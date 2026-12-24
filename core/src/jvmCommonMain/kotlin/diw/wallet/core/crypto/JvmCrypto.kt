@@ -201,6 +201,12 @@ object JvmCrypto : CryptoBackend {
             else -> return null
         }
         val m = mode.uppercase()
+        if (m == "KW") {
+            if (algorithm != "AES") return null
+            val engine = org.bouncycastle.crypto.engines.RFC3394WrapEngine(org.bouncycastle.crypto.engines.AESEngine.newInstance())
+            engine.init(encrypt, org.bouncycastle.crypto.params.KeyParameter(k))
+            return if (encrypt) engine.wrap(data, 0, data.size) else engine.unwrap(data, 0, data.size)
+        }
         if (m != "CBC" && m != "ECB") return null
         val c = Cipher.getInstance("$algorithm/$m/NoPadding")
         val op = if (encrypt) Cipher.ENCRYPT_MODE else Cipher.DECRYPT_MODE

@@ -109,6 +109,8 @@ public object NoPointer
 
 
 
+
+
 public interface ZkCancelTokenInterface {
     
     public fun `cancel`()
@@ -310,6 +312,348 @@ public data class OpenAcPublicSignals (
     var `prepare`: List<kotlin.String>, 
     var `show`: List<kotlin.String>
 ) {
+    public companion object
+}
+
+
+
+/**
+ * A transferable public key: its keys, user IDs and the binary public certificate.
+ */
+
+public data class PgpCertFacts (
+    var `keys`: List<PgpKeyFacts>, 
+    var `userIds`: List<kotlin.String>, 
+    var `hadSecret`: kotlin.Boolean, 
+    var `encoded`: kotlin.ByteArray, 
+    /**
+     * Every self-signature could be checked; false when one needs what rPGP does not offer.
+     */
+    var `complete`: kotlin.Boolean
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || this::class != other::class) return false
+
+        other as PgpCertFacts
+        if (`keys` != other.`keys`) return false
+        if (`userIds` != other.`userIds`) return false
+        if (`hadSecret` != other.`hadSecret`) return false
+        if (!`encoded`.contentEquals(other.`encoded`)) return false
+        if (`complete` != other.`complete`) return false
+
+        return true
+    }
+    override fun hashCode(): Int {
+        var result = `keys`.hashCode()
+        result = 31 * result + `userIds`.hashCode()
+        result = 31 * result + `hadSecret`.hashCode()
+        result = 31 * result + `encoded`.contentHashCode()
+        result = 31 * result + `complete`.hashCode()
+        return result
+    }
+    public companion object
+}
+
+
+
+/**
+ * A certification of one of a certificate's user IDs (index among the user ID packets) by another key that
+ * verifies: a certification (0x10 to 0x13) or a certification revocation (0x30).
+ */
+
+public data class PgpCertificationFacts (
+    var `userIndex`: kotlin.UInt, 
+    var `sigType`: kotlin.UByte, 
+    var `created`: kotlin.Long, 
+    var `expiration`: kotlin.Long
+) {
+    public companion object
+}
+
+
+
+/**
+ * What one block of OpenPGP data holds. `protection`: 0 none found, 1 SED (no integrity), 2 SEIPD v1,
+ * 3 SEIPD v2, 4 GnuPG AEAD.
+ */
+
+public data class PgpFileFacts (
+    var `signatures`: List<PgpSigFacts>, 
+    var `certificates`: List<PgpCertFacts>, 
+    var `secret`: kotlin.Boolean, 
+    var `literal`: kotlin.ByteArray?, 
+    var `literalName`: kotlin.String?, 
+    var `onePass`: kotlin.Boolean, 
+    var `encrypted`: kotlin.Boolean, 
+    var `recipients`: List<PgpRecipientFacts>, 
+    var `protection`: kotlin.UByte
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || this::class != other::class) return false
+
+        other as PgpFileFacts
+        if (`signatures` != other.`signatures`) return false
+        if (`certificates` != other.`certificates`) return false
+        if (`secret` != other.`secret`) return false
+        if (`literal` != null) {
+            if (other.`literal` == null) return false
+            if (!`literal`.contentEquals(other.`literal`)) return false
+        }
+        if (`literalName` != other.`literalName`) return false
+        if (`onePass` != other.`onePass`) return false
+        if (`encrypted` != other.`encrypted`) return false
+        if (`recipients` != other.`recipients`) return false
+        if (`protection` != other.`protection`) return false
+
+        return true
+    }
+    override fun hashCode(): Int {
+        var result = `signatures`.hashCode()
+        result = 31 * result + `certificates`.hashCode()
+        result = 31 * result + `secret`.hashCode()
+        result = 31 * result + (`literal`?.contentHashCode() ?: 0)
+        result = 31 * result + (`literalName`?.hashCode() ?: 0)
+        result = 31 * result + `onePass`.hashCode()
+        result = 31 * result + `encrypted`.hashCode()
+        result = 31 * result + `recipients`.hashCode()
+        result = 31 * result + `protection`.hashCode()
+        return result
+    }
+    public companion object
+}
+
+
+
+/**
+ * One key of a certificate. Times are epoch seconds.
+ */
+
+public data class PgpKeyFacts (
+    var `fingerprint`: kotlin.ByteArray, 
+    var `keyId`: kotlin.ByteArray, 
+    var `version`: kotlin.UByte, 
+    /**
+     * The public key packet body.
+     */
+    var `body`: kotlin.ByteArray, 
+    var `algorithm`: kotlin.UByte, 
+    /**
+     * Size of RSA, DSA and ElGamal keys.
+     */
+    var `bits`: kotlin.UInt, 
+    /**
+     * Curve OID (dotted) of ECDSA, ECDH and legacy EdDSA keys.
+     */
+    var `curve`: kotlin.String?, 
+    var `created`: kotlin.Long, 
+    /**
+     * Seconds the key is valid after its creation, 0 for no limit.
+     */
+    var `validSeconds`: kotlin.Long, 
+    var `primary`: kotlin.Boolean, 
+    /**
+     * The primary key, or a subkey with a binding signature that verifies.
+     */
+    var `bound`: kotlin.Boolean, 
+    /**
+     * Key flags (first two octets) of the primary key's self-signatures or of the subkey's binding; 0 when none.
+     */
+    var `flags`: kotlin.UInt, 
+    /**
+     * A revocation that verifies: its creation time and reason code (none when it gives no reason).
+     */
+    var `revoked`: kotlin.Boolean, 
+    var `revokedAt`: kotlin.Long, 
+    var `revocationReason`: kotlin.UByte?
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || this::class != other::class) return false
+
+        other as PgpKeyFacts
+        if (!`fingerprint`.contentEquals(other.`fingerprint`)) return false
+        if (!`keyId`.contentEquals(other.`keyId`)) return false
+        if (`version` != other.`version`) return false
+        if (!`body`.contentEquals(other.`body`)) return false
+        if (`algorithm` != other.`algorithm`) return false
+        if (`bits` != other.`bits`) return false
+        if (`curve` != other.`curve`) return false
+        if (`created` != other.`created`) return false
+        if (`validSeconds` != other.`validSeconds`) return false
+        if (`primary` != other.`primary`) return false
+        if (`bound` != other.`bound`) return false
+        if (`flags` != other.`flags`) return false
+        if (`revoked` != other.`revoked`) return false
+        if (`revokedAt` != other.`revokedAt`) return false
+        if (`revocationReason` != other.`revocationReason`) return false
+
+        return true
+    }
+    override fun hashCode(): Int {
+        var result = `fingerprint`.contentHashCode()
+        result = 31 * result + `keyId`.contentHashCode()
+        result = 31 * result + `version`.hashCode()
+        result = 31 * result + `body`.contentHashCode()
+        result = 31 * result + `algorithm`.hashCode()
+        result = 31 * result + `bits`.hashCode()
+        result = 31 * result + (`curve`?.hashCode() ?: 0)
+        result = 31 * result + `created`.hashCode()
+        result = 31 * result + `validSeconds`.hashCode()
+        result = 31 * result + `primary`.hashCode()
+        result = 31 * result + `bound`.hashCode()
+        result = 31 * result + `flags`.hashCode()
+        result = 31 * result + `revoked`.hashCode()
+        result = 31 * result + `revokedAt`.hashCode()
+        result = 31 * result + (`revocationReason`?.hashCode() ?: 0)
+        return result
+    }
+    public companion object
+}
+
+
+
+/**
+ * The content of a message: literal data and the signatures that were inside, as a detached signature.
+ */
+
+public data class PgpPlainFacts (
+    var `fileName`: kotlin.String?, 
+    var `data`: kotlin.ByteArray, 
+    var `signatures`: kotlin.ByteArray?
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || this::class != other::class) return false
+
+        other as PgpPlainFacts
+        if (`fileName` != other.`fileName`) return false
+        if (!`data`.contentEquals(other.`data`)) return false
+        if (`signatures` != null) {
+            if (other.`signatures` == null) return false
+            if (!`signatures`.contentEquals(other.`signatures`)) return false
+        }
+
+        return true
+    }
+    override fun hashCode(): Int {
+        var result = (`fileName`?.hashCode() ?: 0)
+        result = 31 * result + `data`.contentHashCode()
+        result = 31 * result + (`signatures`?.contentHashCode() ?: 0)
+        return result
+    }
+    public companion object
+}
+
+
+
+/**
+ * A recipient of an encrypted message: a key (key ID or fingerprint, zeros when hidden) or a passphrase.
+ */
+
+public data class PgpRecipientFacts (
+    var `key`: kotlin.ByteArray, 
+    var `algorithm`: kotlin.UByte, 
+    var `passphrase`: kotlin.Boolean, 
+    var `skeskVersion`: kotlin.UByte
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || this::class != other::class) return false
+
+        other as PgpRecipientFacts
+        if (!`key`.contentEquals(other.`key`)) return false
+        if (`algorithm` != other.`algorithm`) return false
+        if (`passphrase` != other.`passphrase`) return false
+        if (`skeskVersion` != other.`skeskVersion`) return false
+
+        return true
+    }
+    override fun hashCode(): Int {
+        var result = `key`.contentHashCode()
+        result = 31 * result + `algorithm`.hashCode()
+        result = 31 * result + `passphrase`.hashCode()
+        result = 31 * result + `skeskVersion`.hashCode()
+        return result
+    }
+    public companion object
+}
+
+
+
+/**
+ * A key to encrypt to: the certificate and the fingerprint of the chosen key in it.
+ */
+
+public data class PgpRecipientKey (
+    var `certificate`: kotlin.ByteArray, 
+    var `fingerprint`: kotlin.ByteArray
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || this::class != other::class) return false
+
+        other as PgpRecipientKey
+        if (!`certificate`.contentEquals(other.`certificate`)) return false
+        if (!`fingerprint`.contentEquals(other.`fingerprint`)) return false
+
+        return true
+    }
+    override fun hashCode(): Int {
+        var result = `certificate`.contentHashCode()
+        result = 31 * result + `fingerprint`.contentHashCode()
+        return result
+    }
+    public companion object
+}
+
+
+
+/**
+ * A signature packet and the fields the wallet shows or matches keys with. Expiration 0 is none.
+ */
+
+public data class PgpSigFacts (
+    var `packet`: kotlin.ByteArray, 
+    var `version`: kotlin.UByte, 
+    var `sigType`: kotlin.UByte, 
+    var `created`: kotlin.Long, 
+    var `expiration`: kotlin.Long, 
+    var `hashAlgorithm`: kotlin.UByte, 
+    var `keyAlgorithm`: kotlin.UByte, 
+    var `issuerFingerprints`: List<kotlin.ByteArray>, 
+    var `issuerKeyIds`: List<kotlin.ByteArray>
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || this::class != other::class) return false
+
+        other as PgpSigFacts
+        if (!`packet`.contentEquals(other.`packet`)) return false
+        if (`version` != other.`version`) return false
+        if (`sigType` != other.`sigType`) return false
+        if (`created` != other.`created`) return false
+        if (`expiration` != other.`expiration`) return false
+        if (`hashAlgorithm` != other.`hashAlgorithm`) return false
+        if (`keyAlgorithm` != other.`keyAlgorithm`) return false
+        if (`issuerFingerprints` != other.`issuerFingerprints`) return false
+        if (`issuerKeyIds` != other.`issuerKeyIds`) return false
+
+        return true
+    }
+    override fun hashCode(): Int {
+        var result = `packet`.contentHashCode()
+        result = 31 * result + `version`.hashCode()
+        result = 31 * result + `sigType`.hashCode()
+        result = 31 * result + `created`.hashCode()
+        result = 31 * result + `expiration`.hashCode()
+        result = 31 * result + `hashAlgorithm`.hashCode()
+        result = 31 * result + `keyAlgorithm`.hashCode()
+        result = 31 * result + `issuerFingerprints`.hashCode()
+        result = 31 * result + `issuerKeyIds`.hashCode()
+        return result
+    }
     public companion object
 }
 
@@ -1052,6 +1396,26 @@ public interface ZkTlsRevealChooser {
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 /**
  * Proof for a blind signature. The committed messages (the holder_secret) stay hidden.
  */
@@ -1130,7 +1494,8 @@ public expect fun `createAgeShowInput`(`documentsPath`: kotlin.String, `nonce`: 
 
 /**
  * A block cipher without padding: `cipher` AES (16, 24 or 32 byte key) or DESede (16 or 24 byte key), `mode` CBC
- * (with `iv`) or ECB; `data` is a whole number of blocks.
+ * (with `iv`) or ECB; `data` is a whole number of blocks. Mode KW is AES Key Wrap (RFC 3394, default IV): `encrypt`
+ * wraps, otherwise `data` is unwrapped and its integrity check must pass.
  */
 @Throws(ZkException::class)
 public expect fun `cryptoBlockCipher`(`cipher`: kotlin.String, `mode`: kotlin.String, `encrypt`: kotlin.Boolean, `key`: kotlin.ByteArray, `iv`: kotlin.ByteArray?, `data`: kotlin.ByteArray): kotlin.ByteArray
@@ -1228,6 +1593,66 @@ public expect fun `oprfPublicKey`(`secret`: kotlin.String): kotlin.String
  */
 @Throws(ZkException::class)
 public expect fun `oprfPublicKeyHash`(`pkJson`: kotlin.String): kotlin.String
+
+/**
+ * The certificates in one block (armored or binary), each with its binary public part.
+ */
+public expect fun `pgpCertificates`(`data`: kotlin.ByteArray): List<PgpCertFacts>
+
+/**
+ * The certifications and certification revocations of `certificate`'s user IDs by the primary key of `issuer`
+ * that verify; none when one of them cannot be checked here.
+ */
+public expect fun `pgpCertifications`(`certificate`: kotlin.ByteArray, `issuer`: kotlin.ByteArray): List<PgpCertificationFacts>?
+
+/**
+ * Decrypts `message` with a session key a card recovered (`algorithm`, 0 for AES-256, and `key`). SEIPD v1 must
+ * pass its MDC, SEIPD v2 and GnuPG's AEAD packet their tags; SED without integrity is refused.
+ */
+@Throws(ZkException::class)
+public expect fun `pgpDecrypt`(`message`: kotlin.ByteArray, `algorithm`: kotlin.UByte, `key`: kotlin.ByteArray): PgpPlainFacts
+
+/**
+ * Encrypts `data` to `recipients` with AES-256: SEIPD v1 with an MDC, or SEIPD v2 with OCB when any recipient key is
+ * v6 (RFC 9580 5.1 forbids v3 PKESKs for v6 keys). `file_name` goes in the literal data, cut to 255 octets on a
+ * character boundary. The result is binary.
+ */
+@Throws(ZkException::class)
+public expect fun `pgpEncrypt`(`data`: kotlin.ByteArray, `fileName`: kotlin.String, `recipients`: List<PgpRecipientKey>): kotlin.ByteArray
+
+/**
+ * The tag of the first packet of binary data when that packet parses.
+ */
+public expect fun `pgpFirstPacket`(`data`: kotlin.ByteArray): kotlin.UByte?
+
+/**
+ * The literal data of an unencrypted message (plain or signed), or none when it has none.
+ */
+public expect fun `pgpLiteral`(`message`: kotlin.ByteArray): PgpPlainFacts?
+
+/**
+ * `old` and `update` (certificates of the same primary key) joined: every user ID, subkey and signature of both, so
+ * that a newer copy that leaves out a revocation cannot remove it.
+ */
+@Throws(ZkException::class)
+public expect fun `pgpMerge`(`old`: kotlin.ByteArray, `update`: kotlin.ByteArray): kotlin.ByteArray
+
+/**
+ * Walks one block: signatures, literal data (through compression), certificates, encrypted messages.
+ */
+public expect fun `pgpRead`(`data`: kotlin.ByteArray): PgpFileFacts
+
+/**
+ * Whether the signature (first signature packet of `signature`, armored or binary) by the key `fingerprint` of
+ * `certificate` verifies over `content`; none for an algorithm or version the crate does not offer.
+ */
+public expect fun `pgpVerify`(`certificate`: kotlin.ByteArray, `fingerprint`: kotlin.ByteArray, `signature`: kotlin.ByteArray, `content`: kotlin.ByteArray): kotlin.Boolean?
+
+/**
+ * Whether `signature` verifies over `data` with the key packet body `key_body` (a key read from a card); none when
+ * rPGP cannot check it.
+ */
+public expect fun `pgpVerifyKeyBody`(`keyBody`: kotlin.ByteArray, `data`: kotlin.ByteArray, `signature`: kotlin.ByteArray): kotlin.Boolean?
 
 @Throws(ZkException::class)
 public expect fun `proveJwt`(`documentsPath`: kotlin.String, `cancel`: ZkCancelToken): OpenAcProofResult

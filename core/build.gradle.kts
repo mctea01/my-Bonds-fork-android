@@ -130,6 +130,8 @@ kotlin {
             implementation(libs.cryptography.provider.jdk)
             implementation(libs.bcprov)
             implementation(libs.bcpkix)
+            // OpenPGP when the native library (rPGP) is not loaded.
+            implementation(libs.bcpg)
             implementation(libs.zxing.core)
         }
         androidMain.dependencies {

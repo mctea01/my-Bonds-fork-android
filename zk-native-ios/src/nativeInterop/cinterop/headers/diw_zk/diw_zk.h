@@ -293,6 +293,26 @@ RustBuffer uniffi_diw_zk_fn_func_oprf_public_key(RustBuffer secret, UniffiRustCa
 );
 RustBuffer uniffi_diw_zk_fn_func_oprf_public_key_hash(RustBuffer pkJson, UniffiRustCallStatus *_Nonnull out_status
 );
+RustBuffer uniffi_diw_zk_fn_func_pgp_certificates(RustBuffer data, UniffiRustCallStatus *_Nonnull out_status
+);
+RustBuffer uniffi_diw_zk_fn_func_pgp_certifications(RustBuffer certificate, RustBuffer issuer, UniffiRustCallStatus *_Nonnull out_status
+);
+RustBuffer uniffi_diw_zk_fn_func_pgp_decrypt(RustBuffer message, int8_t algorithm, RustBuffer key, UniffiRustCallStatus *_Nonnull out_status
+);
+RustBuffer uniffi_diw_zk_fn_func_pgp_encrypt(RustBuffer data, RustBuffer fileName, RustBuffer recipients, UniffiRustCallStatus *_Nonnull out_status
+);
+RustBuffer uniffi_diw_zk_fn_func_pgp_first_packet(RustBuffer data, UniffiRustCallStatus *_Nonnull out_status
+);
+RustBuffer uniffi_diw_zk_fn_func_pgp_literal(RustBuffer message, UniffiRustCallStatus *_Nonnull out_status
+);
+RustBuffer uniffi_diw_zk_fn_func_pgp_merge(RustBuffer old, RustBuffer update, UniffiRustCallStatus *_Nonnull out_status
+);
+RustBuffer uniffi_diw_zk_fn_func_pgp_read(RustBuffer data, UniffiRustCallStatus *_Nonnull out_status
+);
+RustBuffer uniffi_diw_zk_fn_func_pgp_verify(RustBuffer certificate, RustBuffer fingerprint, RustBuffer signature, RustBuffer content, UniffiRustCallStatus *_Nonnull out_status
+);
+RustBuffer uniffi_diw_zk_fn_func_pgp_verify_key_body(RustBuffer keyBody, RustBuffer data, RustBuffer signature, UniffiRustCallStatus *_Nonnull out_status
+);
 RustBuffer uniffi_diw_zk_fn_func_prove_jwt(RustBuffer documentsPath, void * cancel, UniffiRustCallStatus *_Nonnull out_status
 );
 RustBuffer uniffi_diw_zk_fn_func_prove_show(RustBuffer documentsPath, void * cancel, UniffiRustCallStatus *_Nonnull out_status
@@ -561,6 +581,36 @@ int16_t uniffi_diw_zk_checksum_func_oprf_public_key(void
     
 );
 int16_t uniffi_diw_zk_checksum_func_oprf_public_key_hash(void
+    
+);
+int16_t uniffi_diw_zk_checksum_func_pgp_certificates(void
+    
+);
+int16_t uniffi_diw_zk_checksum_func_pgp_certifications(void
+    
+);
+int16_t uniffi_diw_zk_checksum_func_pgp_decrypt(void
+    
+);
+int16_t uniffi_diw_zk_checksum_func_pgp_encrypt(void
+    
+);
+int16_t uniffi_diw_zk_checksum_func_pgp_first_packet(void
+    
+);
+int16_t uniffi_diw_zk_checksum_func_pgp_literal(void
+    
+);
+int16_t uniffi_diw_zk_checksum_func_pgp_merge(void
+    
+);
+int16_t uniffi_diw_zk_checksum_func_pgp_read(void
+    
+);
+int16_t uniffi_diw_zk_checksum_func_pgp_verify(void
+    
+);
+int16_t uniffi_diw_zk_checksum_func_pgp_verify_key_body(void
     
 );
 int16_t uniffi_diw_zk_checksum_func_prove_jwt(void

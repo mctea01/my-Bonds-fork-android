@@ -288,7 +288,8 @@ pub fn crypto_secp256k1_recover(hash: Vec<u8>, signature: Vec<u8>) -> Result<Opt
 }
 
 /// A block cipher without padding: `cipher` AES (16, 24 or 32 byte key) or DESede (16 or 24 byte key), `mode` CBC
-/// (with `iv`) or ECB; `data` is a whole number of blocks.
+/// (with `iv`) or ECB; `data` is a whole number of blocks. Mode KW is AES Key Wrap (RFC 3394, default IV): `encrypt`
+/// wraps, otherwise `data` is unwrapped and its integrity check must pass.
 #[uniffi::export]
 pub fn crypto_block_cipher(
     cipher: String,
@@ -327,6 +328,12 @@ pub fn crypto_block_cipher(
             }
         }};
     }
+    if normalize(&mode) == "KW" {
+        if normalize(&cipher) != "AES" {
+            return Err(unsupported("cipher"));
+        }
+        return key_wrap(encrypt, &key, &data);
+    }
     match (normalize(&cipher).as_str(), key.len()) {
         ("AES", 16) => run!(Aes128, 16),
         ("AES", 24) => run!(Aes192, 16),
@@ -337,12 +344,50 @@ pub fn crypto_block_cipher(
     }
 }
 
+fn key_wrap(wrap: bool, key: &[u8], data: &[u8]) -> Result<Vec<u8>, ZkError> {
+    use aes_kw::cipher::KeyInit;
+    if data.len() % 8 != 0 || data.len() < if wrap { 16 } else { 24 } {
+        return Err(invalid("block_size"));
+    }
+    let mut out = vec![0u8; if wrap { data.len() + 8 } else { data.len() - 8 }];
+    macro_rules! kw {
+        ($k:ty) => {{
+            let kw = <$k>::new_from_slice(key).map_err(|_| invalid("key"))?;
+            if wrap {
+                kw.wrap_key(data, &mut out).map_err(|_| invalid("data"))?;
+            } else {
+                kw.unwrap_key(data, &mut out).map_err(|_| invalid("integrity"))?;
+            }
+        }};
+    }
+    match key.len() {
+        16 => kw!(aes_kw::KwAes128),
+        24 => kw!(aes_kw::KwAes192),
+        32 => kw!(aes_kw::KwAes256),
+        _ => return Err(invalid("key")),
+    }
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn hex(s: &str) -> Vec<u8> {
         (0..s.len()).step_by(2).map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap()).collect()
+    }
+
+    #[test]
+    fn aes_key_wrap_matches_rfc3394() {
+        // RFC 3394 4.1: 128-bit key data with a 128-bit KEK.
+        let kek = hex("000102030405060708090A0B0C0D0E0F");
+        let data = hex("00112233445566778899AABBCCDDEEFF");
+        let wrapped = hex("1FA68B0A8112B447AEF34BD8FB5A7B829D3E862371D2CFE5");
+        assert_eq!(crypto_block_cipher("AES".into(), "KW".into(), true, kek.clone(), None, data.clone()).unwrap(), wrapped);
+        assert_eq!(crypto_block_cipher("AES".into(), "KW".into(), false, kek.clone(), None, wrapped.clone()).unwrap(), data);
+        let mut bad = wrapped;
+        bad[5] ^= 1;
+        assert!(crypto_block_cipher("AES".into(), "KW".into(), false, kek, None, bad).is_err());
     }
 
     #[test]

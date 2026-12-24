@@ -14,7 +14,7 @@ default = []
 bindgen = ["uniffi/cli"]
 zkpdf = ["dep:zkpdf-prover", "zkpdf-prover/bb", "dep:zkpassport-verify", "dep:zkpassport-ffi", "dep:zkpassport-core", "dep:serde_json", "dep:hex", "dep:base64", "dep:libloading", "oprf"]
 # The project OPRF (zkPassport 5.5): light, no Barretenberg; zkPassport proving turns it on.
-oprf = ["dep:taceo-oprf-core", "dep:taceo-poseidon2", "dep:ark-babyjubjub", "dep:ark-ec", "dep:ark-ff", "dep:num-bigint", "dep:rand", "dep:serde_json"]
+oprf = ["dep:taceo-oprf-core", "dep:taceo-poseidon2", "dep:ark-babyjubjub", "dep:ark-ec", "dep:ark-ff", "dep:num-bigint", "dep:serde_json"]
 tlsn = ["dep:zktls"]
 # Both OpenAC age profiles: zkID v6 (openac-age-v2) and the Bonds-compatible zkID v5 (openac-age-v1).
 openac = ["dep:openac-age", "dep:openac-age-v1"]
@@ -42,7 +42,8 @@ ark-babyjubjub = { package = "taceo-ark-babyjubjub", version = "0.6", optional =
 ark-ec = { version = "0.6", optional = true }
 ark-ff = { version = "0.6", optional = true }
 num-bigint = { version = "0.4", optional = true }
-rand = { version = "0.8", optional = true }
+rand = "0.8"
+zeroize = "1"
 # JPEG 2000 chip photos (Apache-2.0 OR MIT, pure Rust); always built, it needs no proof backend.
 hayro-jpeg2000 = { version = "=0.5.0", default-features = false, features = ["std", "simd"] }
 # BBS for bbs-2023, always built: see ../vendor/zkryptium/README.md for the W3C pseudonym patch.
@@ -70,6 +71,10 @@ aes = { version = "=0.9.3", default-features = false }
 des = { version = "=0.9.0", default-features = false }
 cbc = { version = "=0.2.1", default-features = false, features = ["alloc", "block-padding", "zeroize"] }
 ecb = { version = "=0.2.1", default-features = false, features = ["alloc", "block-padding", "zeroize"] }
+aes-kw = { version = "=0.3.1", default-features = false, features = ["zeroize"] }
+# OpenPGP (rPGP, Apache-2.0 OR MIT): packets, signatures, decryption and encryption; bzip2 through the pure-Rust
+# libbz2-rs-sys. Keys and messages are only parsed and verified here, the trust decisions stay in Kotlin.
+pgp = { version = "=0.22.1", default-features = false, features = ["bzip2"] }
 
 [dev-dependencies]
 serde_json = "1"

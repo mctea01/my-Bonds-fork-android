@@ -944,6 +944,26 @@ internal open class UniffiVTableCallbackInterfaceZkTlsRevealChooser(
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 // For large crates we prevent `MethodTooLargeException` (see #2340)
 // N.B. the name of the extension is very misleading, since it is 
 // rather `InterfaceTooLargeException`, caused by too many methods 
@@ -1030,6 +1050,26 @@ fun uniffi_diw_zk_checksum_func_oprf_finalize(
 fun uniffi_diw_zk_checksum_func_oprf_public_key(
 ): Short
 fun uniffi_diw_zk_checksum_func_oprf_public_key_hash(
+): Short
+fun uniffi_diw_zk_checksum_func_pgp_certificates(
+): Short
+fun uniffi_diw_zk_checksum_func_pgp_certifications(
+): Short
+fun uniffi_diw_zk_checksum_func_pgp_decrypt(
+): Short
+fun uniffi_diw_zk_checksum_func_pgp_encrypt(
+): Short
+fun uniffi_diw_zk_checksum_func_pgp_first_packet(
+): Short
+fun uniffi_diw_zk_checksum_func_pgp_literal(
+): Short
+fun uniffi_diw_zk_checksum_func_pgp_merge(
+): Short
+fun uniffi_diw_zk_checksum_func_pgp_read(
+): Short
+fun uniffi_diw_zk_checksum_func_pgp_verify(
+): Short
+fun uniffi_diw_zk_checksum_func_pgp_verify_key_body(
 ): Short
 fun uniffi_diw_zk_checksum_func_prove_jwt(
 ): Short
@@ -1251,6 +1291,26 @@ fun uniffi_diw_zk_fn_func_oprf_finalize(`requestJson`: RustBuffer.ByValue,uniffi
 fun uniffi_diw_zk_fn_func_oprf_public_key(`secret`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 fun uniffi_diw_zk_fn_func_oprf_public_key_hash(`pkJson`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_diw_zk_fn_func_pgp_certificates(`data`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_diw_zk_fn_func_pgp_certifications(`certificate`: RustBuffer.ByValue,`issuer`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_diw_zk_fn_func_pgp_decrypt(`message`: RustBuffer.ByValue,`algorithm`: Byte,`key`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_diw_zk_fn_func_pgp_encrypt(`data`: RustBuffer.ByValue,`fileName`: RustBuffer.ByValue,`recipients`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_diw_zk_fn_func_pgp_first_packet(`data`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_diw_zk_fn_func_pgp_literal(`message`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_diw_zk_fn_func_pgp_merge(`old`: RustBuffer.ByValue,`update`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_diw_zk_fn_func_pgp_read(`data`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_diw_zk_fn_func_pgp_verify(`certificate`: RustBuffer.ByValue,`fingerprint`: RustBuffer.ByValue,`signature`: RustBuffer.ByValue,`content`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_diw_zk_fn_func_pgp_verify_key_body(`keyBody`: RustBuffer.ByValue,`data`: RustBuffer.ByValue,`signature`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 fun uniffi_diw_zk_fn_func_prove_jwt(`documentsPath`: RustBuffer.ByValue,`cancel`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
@@ -1483,7 +1543,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_diw_zk_checksum_func_create_age_show_input() != 60068.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_diw_zk_checksum_func_crypto_block_cipher() != 59543.toShort()) {
+    if (lib.uniffi_diw_zk_checksum_func_crypto_block_cipher() != 40512.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_diw_zk_checksum_func_crypto_digest() != 38897.toShort()) {
@@ -1532,6 +1592,36 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_diw_zk_checksum_func_oprf_public_key_hash() != 27221.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_pgp_certificates() != 5313.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_pgp_certifications() != 15386.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_pgp_decrypt() != 11801.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_pgp_encrypt() != 23366.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_pgp_first_packet() != 40579.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_pgp_literal() != 45789.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_pgp_merge() != 26393.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_pgp_read() != 58364.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_pgp_verify() != 39503.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_pgp_verify_key_body() != 21540.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_diw_zk_checksum_func_prove_jwt() != 60252.toShort()) {
@@ -1875,6 +1965,29 @@ public object FfiConverterULong: FfiConverter<ULong, Long> {
 
     override fun write(value: ULong, buf: ByteBuffer) {
         buf.putLong(value.toLong())
+    }
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterLong: FfiConverter<Long, Long> {
+    override fun lift(value: Long): Long {
+        return value
+    }
+
+    override fun read(buf: ByteBuffer): Long {
+        return buf.getLong()
+    }
+
+    override fun lower(value: Long): Long {
+        return value
+    }
+
+    override fun allocationSize(value: Long) = 8UL
+
+    override fun write(value: Long, buf: ByteBuffer) {
+        buf.putLong(value)
     }
 }
 
@@ -2703,6 +2816,452 @@ public object FfiConverterTypeOpenAcPublicSignals: FfiConverterRustBuffer<OpenAc
     override fun write(value: OpenAcPublicSignals, buf: ByteBuffer) {
             FfiConverterSequenceString.write(value.`prepare`, buf)
             FfiConverterSequenceString.write(value.`show`, buf)
+    }
+}
+
+
+
+/**
+ * A transferable public key: its keys, user IDs and the binary public certificate.
+ */
+data class PgpCertFacts (
+    var `keys`: List<PgpKeyFacts>, 
+    var `userIds`: List<kotlin.String>, 
+    var `hadSecret`: kotlin.Boolean, 
+    var `encoded`: kotlin.ByteArray, 
+    /**
+     * Every self-signature could be checked; false when one needs what rPGP does not offer.
+     */
+    var `complete`: kotlin.Boolean
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePgpCertFacts: FfiConverterRustBuffer<PgpCertFacts> {
+    override fun read(buf: ByteBuffer): PgpCertFacts {
+        return PgpCertFacts(
+            FfiConverterSequenceTypePgpKeyFacts.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterByteArray.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PgpCertFacts) = (
+            FfiConverterSequenceTypePgpKeyFacts.allocationSize(value.`keys`) +
+            FfiConverterSequenceString.allocationSize(value.`userIds`) +
+            FfiConverterBoolean.allocationSize(value.`hadSecret`) +
+            FfiConverterByteArray.allocationSize(value.`encoded`) +
+            FfiConverterBoolean.allocationSize(value.`complete`)
+    )
+
+    override fun write(value: PgpCertFacts, buf: ByteBuffer) {
+            FfiConverterSequenceTypePgpKeyFacts.write(value.`keys`, buf)
+            FfiConverterSequenceString.write(value.`userIds`, buf)
+            FfiConverterBoolean.write(value.`hadSecret`, buf)
+            FfiConverterByteArray.write(value.`encoded`, buf)
+            FfiConverterBoolean.write(value.`complete`, buf)
+    }
+}
+
+
+
+/**
+ * A certification of one of a certificate's user IDs (index among the user ID packets) by another key that
+ * verifies: a certification (0x10 to 0x13) or a certification revocation (0x30).
+ */
+data class PgpCertificationFacts (
+    var `userIndex`: kotlin.UInt, 
+    var `sigType`: kotlin.UByte, 
+    var `created`: kotlin.Long, 
+    var `expiration`: kotlin.Long
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePgpCertificationFacts: FfiConverterRustBuffer<PgpCertificationFacts> {
+    override fun read(buf: ByteBuffer): PgpCertificationFacts {
+        return PgpCertificationFacts(
+            FfiConverterUInt.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PgpCertificationFacts) = (
+            FfiConverterUInt.allocationSize(value.`userIndex`) +
+            FfiConverterUByte.allocationSize(value.`sigType`) +
+            FfiConverterLong.allocationSize(value.`created`) +
+            FfiConverterLong.allocationSize(value.`expiration`)
+    )
+
+    override fun write(value: PgpCertificationFacts, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`userIndex`, buf)
+            FfiConverterUByte.write(value.`sigType`, buf)
+            FfiConverterLong.write(value.`created`, buf)
+            FfiConverterLong.write(value.`expiration`, buf)
+    }
+}
+
+
+
+/**
+ * What one block of OpenPGP data holds. `protection`: 0 none found, 1 SED (no integrity), 2 SEIPD v1,
+ * 3 SEIPD v2, 4 GnuPG AEAD.
+ */
+data class PgpFileFacts (
+    var `signatures`: List<PgpSigFacts>, 
+    var `certificates`: List<PgpCertFacts>, 
+    var `secret`: kotlin.Boolean, 
+    var `literal`: kotlin.ByteArray?, 
+    var `literalName`: kotlin.String?, 
+    var `onePass`: kotlin.Boolean, 
+    var `encrypted`: kotlin.Boolean, 
+    var `recipients`: List<PgpRecipientFacts>, 
+    var `protection`: kotlin.UByte
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePgpFileFacts: FfiConverterRustBuffer<PgpFileFacts> {
+    override fun read(buf: ByteBuffer): PgpFileFacts {
+        return PgpFileFacts(
+            FfiConverterSequenceTypePgpSigFacts.read(buf),
+            FfiConverterSequenceTypePgpCertFacts.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterOptionalByteArray.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterSequenceTypePgpRecipientFacts.read(buf),
+            FfiConverterUByte.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PgpFileFacts) = (
+            FfiConverterSequenceTypePgpSigFacts.allocationSize(value.`signatures`) +
+            FfiConverterSequenceTypePgpCertFacts.allocationSize(value.`certificates`) +
+            FfiConverterBoolean.allocationSize(value.`secret`) +
+            FfiConverterOptionalByteArray.allocationSize(value.`literal`) +
+            FfiConverterOptionalString.allocationSize(value.`literalName`) +
+            FfiConverterBoolean.allocationSize(value.`onePass`) +
+            FfiConverterBoolean.allocationSize(value.`encrypted`) +
+            FfiConverterSequenceTypePgpRecipientFacts.allocationSize(value.`recipients`) +
+            FfiConverterUByte.allocationSize(value.`protection`)
+    )
+
+    override fun write(value: PgpFileFacts, buf: ByteBuffer) {
+            FfiConverterSequenceTypePgpSigFacts.write(value.`signatures`, buf)
+            FfiConverterSequenceTypePgpCertFacts.write(value.`certificates`, buf)
+            FfiConverterBoolean.write(value.`secret`, buf)
+            FfiConverterOptionalByteArray.write(value.`literal`, buf)
+            FfiConverterOptionalString.write(value.`literalName`, buf)
+            FfiConverterBoolean.write(value.`onePass`, buf)
+            FfiConverterBoolean.write(value.`encrypted`, buf)
+            FfiConverterSequenceTypePgpRecipientFacts.write(value.`recipients`, buf)
+            FfiConverterUByte.write(value.`protection`, buf)
+    }
+}
+
+
+
+/**
+ * One key of a certificate. Times are epoch seconds.
+ */
+data class PgpKeyFacts (
+    var `fingerprint`: kotlin.ByteArray, 
+    var `keyId`: kotlin.ByteArray, 
+    var `version`: kotlin.UByte, 
+    /**
+     * The public key packet body.
+     */
+    var `body`: kotlin.ByteArray, 
+    var `algorithm`: kotlin.UByte, 
+    /**
+     * Size of RSA, DSA and ElGamal keys.
+     */
+    var `bits`: kotlin.UInt, 
+    /**
+     * Curve OID (dotted) of ECDSA, ECDH and legacy EdDSA keys.
+     */
+    var `curve`: kotlin.String?, 
+    var `created`: kotlin.Long, 
+    /**
+     * Seconds the key is valid after its creation, 0 for no limit.
+     */
+    var `validSeconds`: kotlin.Long, 
+    var `primary`: kotlin.Boolean, 
+    /**
+     * The primary key, or a subkey with a binding signature that verifies.
+     */
+    var `bound`: kotlin.Boolean, 
+    /**
+     * Key flags (first two octets) of the primary key's self-signatures or of the subkey's binding; 0 when none.
+     */
+    var `flags`: kotlin.UInt, 
+    /**
+     * A revocation that verifies: its creation time and reason code (none when it gives no reason).
+     */
+    var `revoked`: kotlin.Boolean, 
+    var `revokedAt`: kotlin.Long, 
+    var `revocationReason`: kotlin.UByte?
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePgpKeyFacts: FfiConverterRustBuffer<PgpKeyFacts> {
+    override fun read(buf: ByteBuffer): PgpKeyFacts {
+        return PgpKeyFacts(
+            FfiConverterByteArray.read(buf),
+            FfiConverterByteArray.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterByteArray.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterOptionalUByte.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PgpKeyFacts) = (
+            FfiConverterByteArray.allocationSize(value.`fingerprint`) +
+            FfiConverterByteArray.allocationSize(value.`keyId`) +
+            FfiConverterUByte.allocationSize(value.`version`) +
+            FfiConverterByteArray.allocationSize(value.`body`) +
+            FfiConverterUByte.allocationSize(value.`algorithm`) +
+            FfiConverterUInt.allocationSize(value.`bits`) +
+            FfiConverterOptionalString.allocationSize(value.`curve`) +
+            FfiConverterLong.allocationSize(value.`created`) +
+            FfiConverterLong.allocationSize(value.`validSeconds`) +
+            FfiConverterBoolean.allocationSize(value.`primary`) +
+            FfiConverterBoolean.allocationSize(value.`bound`) +
+            FfiConverterUInt.allocationSize(value.`flags`) +
+            FfiConverterBoolean.allocationSize(value.`revoked`) +
+            FfiConverterLong.allocationSize(value.`revokedAt`) +
+            FfiConverterOptionalUByte.allocationSize(value.`revocationReason`)
+    )
+
+    override fun write(value: PgpKeyFacts, buf: ByteBuffer) {
+            FfiConverterByteArray.write(value.`fingerprint`, buf)
+            FfiConverterByteArray.write(value.`keyId`, buf)
+            FfiConverterUByte.write(value.`version`, buf)
+            FfiConverterByteArray.write(value.`body`, buf)
+            FfiConverterUByte.write(value.`algorithm`, buf)
+            FfiConverterUInt.write(value.`bits`, buf)
+            FfiConverterOptionalString.write(value.`curve`, buf)
+            FfiConverterLong.write(value.`created`, buf)
+            FfiConverterLong.write(value.`validSeconds`, buf)
+            FfiConverterBoolean.write(value.`primary`, buf)
+            FfiConverterBoolean.write(value.`bound`, buf)
+            FfiConverterUInt.write(value.`flags`, buf)
+            FfiConverterBoolean.write(value.`revoked`, buf)
+            FfiConverterLong.write(value.`revokedAt`, buf)
+            FfiConverterOptionalUByte.write(value.`revocationReason`, buf)
+    }
+}
+
+
+
+/**
+ * The content of a message: literal data and the signatures that were inside, as a detached signature.
+ */
+data class PgpPlainFacts (
+    var `fileName`: kotlin.String?, 
+    var `data`: kotlin.ByteArray, 
+    var `signatures`: kotlin.ByteArray?
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePgpPlainFacts: FfiConverterRustBuffer<PgpPlainFacts> {
+    override fun read(buf: ByteBuffer): PgpPlainFacts {
+        return PgpPlainFacts(
+            FfiConverterOptionalString.read(buf),
+            FfiConverterByteArray.read(buf),
+            FfiConverterOptionalByteArray.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PgpPlainFacts) = (
+            FfiConverterOptionalString.allocationSize(value.`fileName`) +
+            FfiConverterByteArray.allocationSize(value.`data`) +
+            FfiConverterOptionalByteArray.allocationSize(value.`signatures`)
+    )
+
+    override fun write(value: PgpPlainFacts, buf: ByteBuffer) {
+            FfiConverterOptionalString.write(value.`fileName`, buf)
+            FfiConverterByteArray.write(value.`data`, buf)
+            FfiConverterOptionalByteArray.write(value.`signatures`, buf)
+    }
+}
+
+
+
+/**
+ * A recipient of an encrypted message: a key (key ID or fingerprint, zeros when hidden) or a passphrase.
+ */
+data class PgpRecipientFacts (
+    var `key`: kotlin.ByteArray, 
+    var `algorithm`: kotlin.UByte, 
+    var `passphrase`: kotlin.Boolean, 
+    var `skeskVersion`: kotlin.UByte
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePgpRecipientFacts: FfiConverterRustBuffer<PgpRecipientFacts> {
+    override fun read(buf: ByteBuffer): PgpRecipientFacts {
+        return PgpRecipientFacts(
+            FfiConverterByteArray.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterUByte.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PgpRecipientFacts) = (
+            FfiConverterByteArray.allocationSize(value.`key`) +
+            FfiConverterUByte.allocationSize(value.`algorithm`) +
+            FfiConverterBoolean.allocationSize(value.`passphrase`) +
+            FfiConverterUByte.allocationSize(value.`skeskVersion`)
+    )
+
+    override fun write(value: PgpRecipientFacts, buf: ByteBuffer) {
+            FfiConverterByteArray.write(value.`key`, buf)
+            FfiConverterUByte.write(value.`algorithm`, buf)
+            FfiConverterBoolean.write(value.`passphrase`, buf)
+            FfiConverterUByte.write(value.`skeskVersion`, buf)
+    }
+}
+
+
+
+/**
+ * A key to encrypt to: the certificate and the fingerprint of the chosen key in it.
+ */
+data class PgpRecipientKey (
+    var `certificate`: kotlin.ByteArray, 
+    var `fingerprint`: kotlin.ByteArray
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePgpRecipientKey: FfiConverterRustBuffer<PgpRecipientKey> {
+    override fun read(buf: ByteBuffer): PgpRecipientKey {
+        return PgpRecipientKey(
+            FfiConverterByteArray.read(buf),
+            FfiConverterByteArray.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PgpRecipientKey) = (
+            FfiConverterByteArray.allocationSize(value.`certificate`) +
+            FfiConverterByteArray.allocationSize(value.`fingerprint`)
+    )
+
+    override fun write(value: PgpRecipientKey, buf: ByteBuffer) {
+            FfiConverterByteArray.write(value.`certificate`, buf)
+            FfiConverterByteArray.write(value.`fingerprint`, buf)
+    }
+}
+
+
+
+/**
+ * A signature packet and the fields the wallet shows or matches keys with. Expiration 0 is none.
+ */
+data class PgpSigFacts (
+    var `packet`: kotlin.ByteArray, 
+    var `version`: kotlin.UByte, 
+    var `sigType`: kotlin.UByte, 
+    var `created`: kotlin.Long, 
+    var `expiration`: kotlin.Long, 
+    var `hashAlgorithm`: kotlin.UByte, 
+    var `keyAlgorithm`: kotlin.UByte, 
+    var `issuerFingerprints`: List<kotlin.ByteArray>, 
+    var `issuerKeyIds`: List<kotlin.ByteArray>
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePgpSigFacts: FfiConverterRustBuffer<PgpSigFacts> {
+    override fun read(buf: ByteBuffer): PgpSigFacts {
+        return PgpSigFacts(
+            FfiConverterByteArray.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterSequenceByteArray.read(buf),
+            FfiConverterSequenceByteArray.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PgpSigFacts) = (
+            FfiConverterByteArray.allocationSize(value.`packet`) +
+            FfiConverterUByte.allocationSize(value.`version`) +
+            FfiConverterUByte.allocationSize(value.`sigType`) +
+            FfiConverterLong.allocationSize(value.`created`) +
+            FfiConverterLong.allocationSize(value.`expiration`) +
+            FfiConverterUByte.allocationSize(value.`hashAlgorithm`) +
+            FfiConverterUByte.allocationSize(value.`keyAlgorithm`) +
+            FfiConverterSequenceByteArray.allocationSize(value.`issuerFingerprints`) +
+            FfiConverterSequenceByteArray.allocationSize(value.`issuerKeyIds`)
+    )
+
+    override fun write(value: PgpSigFacts, buf: ByteBuffer) {
+            FfiConverterByteArray.write(value.`packet`, buf)
+            FfiConverterUByte.write(value.`version`, buf)
+            FfiConverterUByte.write(value.`sigType`, buf)
+            FfiConverterLong.write(value.`created`, buf)
+            FfiConverterLong.write(value.`expiration`, buf)
+            FfiConverterUByte.write(value.`hashAlgorithm`, buf)
+            FfiConverterUByte.write(value.`keyAlgorithm`, buf)
+            FfiConverterSequenceByteArray.write(value.`issuerFingerprints`, buf)
+            FfiConverterSequenceByteArray.write(value.`issuerKeyIds`, buf)
     }
 }
 
@@ -4148,6 +4707,70 @@ public object FfiConverterTypeZkTlsRevealChooser: FfiConverterCallbackInterface<
 /**
  * @suppress
  */
+public object FfiConverterOptionalUByte: FfiConverterRustBuffer<kotlin.UByte?> {
+    override fun read(buf: ByteBuffer): kotlin.UByte? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterUByte.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.UByte?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterUByte.allocationSize(value)
+        }
+    }
+
+    override fun write(value: kotlin.UByte?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterUByte.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalBoolean: FfiConverterRustBuffer<kotlin.Boolean?> {
+    override fun read(buf: ByteBuffer): kotlin.Boolean? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterBoolean.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.Boolean?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterBoolean.allocationSize(value)
+        }
+    }
+
+    override fun write(value: kotlin.Boolean?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterBoolean.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalString: FfiConverterRustBuffer<kotlin.String?> {
     override fun read(buf: ByteBuffer): kotlin.String? {
         if (buf.get().toInt() == 0) {
@@ -4202,6 +4825,70 @@ public object FfiConverterOptionalByteArray: FfiConverterRustBuffer<kotlin.ByteA
         } else {
             buf.put(1)
             FfiConverterByteArray.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypePgpPlainFacts: FfiConverterRustBuffer<PgpPlainFacts?> {
+    override fun read(buf: ByteBuffer): PgpPlainFacts? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypePgpPlainFacts.read(buf)
+    }
+
+    override fun allocationSize(value: PgpPlainFacts?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypePgpPlainFacts.allocationSize(value)
+        }
+    }
+
+    override fun write(value: PgpPlainFacts?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypePgpPlainFacts.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalSequenceTypePgpCertificationFacts: FfiConverterRustBuffer<List<PgpCertificationFacts>?> {
+    override fun read(buf: ByteBuffer): List<PgpCertificationFacts>? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterSequenceTypePgpCertificationFacts.read(buf)
+    }
+
+    override fun allocationSize(value: List<PgpCertificationFacts>?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterSequenceTypePgpCertificationFacts.allocationSize(value)
+        }
+    }
+
+    override fun write(value: List<PgpCertificationFacts>?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterSequenceTypePgpCertificationFacts.write(value, buf)
         }
     }
 }
@@ -4314,6 +5001,174 @@ public object FfiConverterSequenceByteArray: FfiConverterRustBuffer<List<kotlin.
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterByteArray.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypePgpCertFacts: FfiConverterRustBuffer<List<PgpCertFacts>> {
+    override fun read(buf: ByteBuffer): List<PgpCertFacts> {
+        val len = buf.getInt()
+        return List<PgpCertFacts>(len) {
+            FfiConverterTypePgpCertFacts.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<PgpCertFacts>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypePgpCertFacts.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<PgpCertFacts>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypePgpCertFacts.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypePgpCertificationFacts: FfiConverterRustBuffer<List<PgpCertificationFacts>> {
+    override fun read(buf: ByteBuffer): List<PgpCertificationFacts> {
+        val len = buf.getInt()
+        return List<PgpCertificationFacts>(len) {
+            FfiConverterTypePgpCertificationFacts.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<PgpCertificationFacts>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypePgpCertificationFacts.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<PgpCertificationFacts>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypePgpCertificationFacts.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypePgpKeyFacts: FfiConverterRustBuffer<List<PgpKeyFacts>> {
+    override fun read(buf: ByteBuffer): List<PgpKeyFacts> {
+        val len = buf.getInt()
+        return List<PgpKeyFacts>(len) {
+            FfiConverterTypePgpKeyFacts.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<PgpKeyFacts>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypePgpKeyFacts.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<PgpKeyFacts>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypePgpKeyFacts.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypePgpRecipientFacts: FfiConverterRustBuffer<List<PgpRecipientFacts>> {
+    override fun read(buf: ByteBuffer): List<PgpRecipientFacts> {
+        val len = buf.getInt()
+        return List<PgpRecipientFacts>(len) {
+            FfiConverterTypePgpRecipientFacts.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<PgpRecipientFacts>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypePgpRecipientFacts.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<PgpRecipientFacts>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypePgpRecipientFacts.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypePgpRecipientKey: FfiConverterRustBuffer<List<PgpRecipientKey>> {
+    override fun read(buf: ByteBuffer): List<PgpRecipientKey> {
+        val len = buf.getInt()
+        return List<PgpRecipientKey>(len) {
+            FfiConverterTypePgpRecipientKey.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<PgpRecipientKey>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypePgpRecipientKey.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<PgpRecipientKey>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypePgpRecipientKey.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypePgpSigFacts: FfiConverterRustBuffer<List<PgpSigFacts>> {
+    override fun read(buf: ByteBuffer): List<PgpSigFacts> {
+        val len = buf.getInt()
+        return List<PgpSigFacts>(len) {
+            FfiConverterTypePgpSigFacts.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<PgpSigFacts>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypePgpSigFacts.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<PgpSigFacts>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypePgpSigFacts.write(it, buf)
         }
     }
 }
@@ -4835,7 +5690,8 @@ public object FfiConverterSequenceTypeZkTlsCommitment: FfiConverterRustBuffer<Li
 
         /**
          * A block cipher without padding: `cipher` AES (16, 24 or 32 byte key) or DESede (16 or 24 byte key), `mode` CBC
-         * (with `iv`) or ECB; `data` is a whole number of blocks.
+         * (with `iv`) or ECB; `data` is a whole number of blocks. Mode KW is AES Key Wrap (RFC 3394, default IV): `encrypt`
+         * wraps, otherwise `data` is unwrapped and its integrity check must pass.
          */
     @Throws(ZkException::class) fun `cryptoBlockCipher`(`cipher`: kotlin.String, `mode`: kotlin.String, `encrypt`: kotlin.Boolean, `key`: kotlin.ByteArray, `iv`: kotlin.ByteArray?, `data`: kotlin.ByteArray): kotlin.ByteArray {
             return FfiConverterByteArray.lift(
@@ -5048,6 +5904,136 @@ public object FfiConverterSequenceTypeZkTlsCommitment: FfiConverterRustBuffer<Li
     uniffiRustCallWithError(ZkException) { _status ->
     UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_oprf_public_key_hash(
         FfiConverterString.lower(`pkJson`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * The certificates in one block (armored or binary), each with its binary public part.
+         */ fun `pgpCertificates`(`data`: kotlin.ByteArray): List<PgpCertFacts> {
+            return FfiConverterSequenceTypePgpCertFacts.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_pgp_certificates(
+        FfiConverterByteArray.lower(`data`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * The certifications and certification revocations of `certificate`'s user IDs by the primary key of `issuer`
+         * that verify; none when one of them cannot be checked here.
+         */ fun `pgpCertifications`(`certificate`: kotlin.ByteArray, `issuer`: kotlin.ByteArray): List<PgpCertificationFacts>? {
+            return FfiConverterOptionalSequenceTypePgpCertificationFacts.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_pgp_certifications(
+        FfiConverterByteArray.lower(`certificate`),FfiConverterByteArray.lower(`issuer`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Decrypts `message` with a session key a card recovered (`algorithm`, 0 for AES-256, and `key`). SEIPD v1 must
+         * pass its MDC, SEIPD v2 and GnuPG's AEAD packet their tags; SED without integrity is refused.
+         */
+    @Throws(ZkException::class) fun `pgpDecrypt`(`message`: kotlin.ByteArray, `algorithm`: kotlin.UByte, `key`: kotlin.ByteArray): PgpPlainFacts {
+            return FfiConverterTypePgpPlainFacts.lift(
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_pgp_decrypt(
+        FfiConverterByteArray.lower(`message`),FfiConverterUByte.lower(`algorithm`),FfiConverterByteArray.lower(`key`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Encrypts `data` to `recipients` with AES-256: SEIPD v1 with an MDC, or SEIPD v2 with OCB when any recipient key is
+         * v6 (RFC 9580 5.1 forbids v3 PKESKs for v6 keys). `file_name` goes in the literal data, cut to 255 octets on a
+         * character boundary. The result is binary.
+         */
+    @Throws(ZkException::class) fun `pgpEncrypt`(`data`: kotlin.ByteArray, `fileName`: kotlin.String, `recipients`: List<PgpRecipientKey>): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_pgp_encrypt(
+        FfiConverterByteArray.lower(`data`),FfiConverterString.lower(`fileName`),FfiConverterSequenceTypePgpRecipientKey.lower(`recipients`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * The tag of the first packet of binary data when that packet parses.
+         */ fun `pgpFirstPacket`(`data`: kotlin.ByteArray): kotlin.UByte? {
+            return FfiConverterOptionalUByte.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_pgp_first_packet(
+        FfiConverterByteArray.lower(`data`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * The literal data of an unencrypted message (plain or signed), or none when it has none.
+         */ fun `pgpLiteral`(`message`: kotlin.ByteArray): PgpPlainFacts? {
+            return FfiConverterOptionalTypePgpPlainFacts.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_pgp_literal(
+        FfiConverterByteArray.lower(`message`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * `old` and `update` (certificates of the same primary key) joined: every user ID, subkey and signature of both, so
+         * that a newer copy that leaves out a revocation cannot remove it.
+         */
+    @Throws(ZkException::class) fun `pgpMerge`(`old`: kotlin.ByteArray, `update`: kotlin.ByteArray): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_pgp_merge(
+        FfiConverterByteArray.lower(`old`),FfiConverterByteArray.lower(`update`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Walks one block: signatures, literal data (through compression), certificates, encrypted messages.
+         */ fun `pgpRead`(`data`: kotlin.ByteArray): PgpFileFacts {
+            return FfiConverterTypePgpFileFacts.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_pgp_read(
+        FfiConverterByteArray.lower(`data`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Whether the signature (first signature packet of `signature`, armored or binary) by the key `fingerprint` of
+         * `certificate` verifies over `content`; none for an algorithm or version the crate does not offer.
+         */ fun `pgpVerify`(`certificate`: kotlin.ByteArray, `fingerprint`: kotlin.ByteArray, `signature`: kotlin.ByteArray, `content`: kotlin.ByteArray): kotlin.Boolean? {
+            return FfiConverterOptionalBoolean.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_pgp_verify(
+        FfiConverterByteArray.lower(`certificate`),FfiConverterByteArray.lower(`fingerprint`),FfiConverterByteArray.lower(`signature`),FfiConverterByteArray.lower(`content`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Whether `signature` verifies over `data` with the key packet body `key_body` (a key read from a card); none when
+         * rPGP cannot check it.
+         */ fun `pgpVerifyKeyBody`(`keyBody`: kotlin.ByteArray, `data`: kotlin.ByteArray, `signature`: kotlin.ByteArray): kotlin.Boolean? {
+            return FfiConverterOptionalBoolean.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_pgp_verify_key_body(
+        FfiConverterByteArray.lower(`keyBody`),FfiConverterByteArray.lower(`data`),FfiConverterByteArray.lower(`signature`),_status)
 }
     )
     }
