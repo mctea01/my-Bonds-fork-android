@@ -5366,7 +5366,9 @@
     <string name="zk_part_assets_text">회로 파일 %2$d개 중 %1$d개 다운로드됨 · 검증 페이지 및 문서 템플릿</string>
     <string name="zk_part_passport_text">도메인 및 체인 노드, 얼굴 대조, 오프라인 검증 및 응답</string>
     <string name="zk_part_hosts">서버 및 자체 호스트 증명기</string>
-    <string name="zk_part_hosts_text">운영 서버: %1$s · 자체 호스트 증명기: %2$s</string>
+    <string name="zk_part_hosts_text">운영 서버: %1$s · 자체 호스트 증명기: %2$s · Play Integrity: %3$s</string>
+    <string name="zk_integrity_state_own">별도 서비스</string>
+    <string name="zk_integrity_state_server">운영 서버 사용</string>
     <string name="zk_part_measurements_text">%1$d개 항목, 보고용으로 복사할 수 있음</string>
     <string name="twdiw_unsupported_note">디지털발전부가 구현 세부 사항을 공개하지 않은 시스템 업데이트로 인해, 디지털발전부가 제공하는 자격 증명과 검증은 현재 지원되지 않습니다. 일부 흐름을 모방해 보았지만 시스템이 이를 받아들이지 않습니다. 필요한 경우 공식 앱만 사용할 수 있습니다.</string>
     <string name="core_c2pa_action_ingredients">작업 %1$s의 구성 요소 참조가 올바르지 않습니다</string>

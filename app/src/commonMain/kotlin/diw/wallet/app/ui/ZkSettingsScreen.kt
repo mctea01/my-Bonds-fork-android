@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import diw.wallet.app.ServerStrings
 import diw.wallet.app.Screen
 import diw.wallet.app.WalletModel
+import diw.wallet.app.WalletSettings
 import org.jetbrains.compose.resources.StringResource
 import diw.wallet.app.ZkJobPhase
 import diw.wallet.app.ZkMeasurement
@@ -126,7 +127,7 @@ fun ZkSettingsHub(model: WalletModel) {
     val notSet = stringResource(Res.string.state_not_set)
     ActionRow(
         WalletIcons.Link, stringResource(ZkPart.HOSTS.title),
-        stringResource(Res.string.zk_part_hosts_text, if (settings.zkVerifierUrl.isNotEmpty()) configured else notSet, if (settings.zkProverUrl.isNotEmpty()) configured else notSet),
+        stringResource(Res.string.zk_part_hosts_text, if (settings.zkVerifierUrl.isNotEmpty()) configured else notSet, if (settings.zkProverUrl.isNotEmpty()) configured else notSet, integrityState(settings)),
     ) { model.screen.value = Screen.ZkSettings(ZkPart.HOSTS) }
     ActionRow(WalletIcons.Info, stringResource(ZkPart.MEASUREMENTS.title), stringResource(Res.string.zk_part_measurements_text, measurements.size)) {
         model.screen.value = Screen.ZkSettings(ZkPart.MEASUREMENTS)
@@ -674,3 +675,11 @@ internal fun compositionTitle(id: String): String = when (id) {
 
 /** A SHA-256 hex in groups of four for comparing by eye. */
 private fun fingerprint(hex: String): String = hex.uppercase().chunked(4).joinToString(" ")
+
+/** Where Play Integrity tokens are opened: the separate service, the production server, or nowhere yet. */
+@Composable
+internal fun integrityState(settings: WalletSettings): String = when {
+    settings.playIntegrityUrl.isNotEmpty() -> stringResource(Res.string.zk_integrity_state_own)
+    settings.zkVerifierUrl.isNotEmpty() -> stringResource(Res.string.zk_integrity_state_server)
+    else -> stringResource(Res.string.state_not_set)
+}

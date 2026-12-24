@@ -5367,7 +5367,9 @@
     <string name="zk_part_assets_text">回路ファイル %2$d 個中 %1$d 個をダウンロード済み・検証ページと文書テンプレート</string>
     <string name="zk_part_passport_text">検証ドメインとチェーンノード、顔照合、オフライン検証と応答</string>
     <string name="zk_part_hosts">サーバーとセルフホストの証明サーバー</string>
-    <string name="zk_part_hosts_text">本番サーバー：%1$s・セルフホストの証明サーバー：%2$s</string>
+    <string name="zk_part_hosts_text">本番サーバー：%1$s・セルフホストの証明サーバー：%2$s・Play Integrity：%3$s</string>
+    <string name="zk_integrity_state_own">専用サービス</string>
+    <string name="zk_integrity_state_server">本番サーバーを使用</string>
     <string name="zk_part_measurements_text">%1$d 件の記録。コピーして報告できます</string>
     <string name="twdiw_unsupported_note">デジタル発展部のシステム更新について実装の詳細が公開されていないため、同部が提供するクレデンシャルと検証は現在サポートされていません。一部の動作を模倣してみましたが、システムに受け入れられませんでした。必要な場合は公式アプリのみ利用できます。</string>
     <string name="core_c2pa_action_ingredients">アクション %1$s の素材参照が正しくありません</string>

@@ -5380,7 +5380,9 @@
     <string name="zk_part_assets_text">%1$d of %2$d circuit files downloaded · check pages and document templates</string>
     <string name="zk_part_passport_text">Domain and chain nodes, face match, offline checks and answers</string>
     <string name="zk_part_hosts">Server and self-hosted prover</string>
-    <string name="zk_part_hosts_text">Production server: %1$s · self-hosted prover: %2$s</string>
+    <string name="zk_part_hosts_text">Production server: %1$s · self-hosted prover: %2$s · Play Integrity: %3$s</string>
+    <string name="zk_integrity_state_own">own service</string>
+    <string name="zk_integrity_state_server">production server</string>
     <string name="zk_part_measurements_text">%1$d entries, can be copied for a report</string>
     <string name="twdiw_unsupported_note">Because of a system update by the Ministry of Digital Affairs whose implementation details were not published, credentials and verification provided by the Ministry are not supported at present. Parts of the flow were emulated, but the system does not accept them; if you need them, only the official app can be used.</string>
     <string name="core_c2pa_action_ingredients">The ingredient references of action %1$s are not correct</string>

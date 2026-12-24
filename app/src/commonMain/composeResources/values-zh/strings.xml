@@ -5380,7 +5380,9 @@
     <string name="zk_part_assets_text">已下載 %1$d / %2$d 個電路檔・查驗頁與文件版型</string>
     <string name="zk_part_passport_text">查驗網域與鏈上節點、人臉比對、離線查驗與回應</string>
     <string name="zk_part_hosts">服務端與自架主機</string>
-    <string name="zk_part_hosts_text">正式服務端：%1$s・自架主機：%2$s</string>
+    <string name="zk_part_hosts_text">正式服務端：%1$s・自架主機：%2$s・Play Integrity：%3$s</string>
+    <string name="zk_integrity_state_own">獨立服務</string>
+    <string name="zk_integrity_state_server">沿用正式服務端</string>
     <string name="zk_part_measurements_text">%1$d 筆紀錄，可複製回報</string>
     <string name="twdiw_unsupported_note">由於數發部的系統更新而未公開實作細節，由數發部提供的憑證及驗證目前不支持使用。雖然有嘗試模擬部分內容，但不被系統接受；若有相關需求，仍僅能使用官方 App。</string>
     <string name="core_c2pa_action_ingredients">動作 %1$s 的成分參照不正確</string>
