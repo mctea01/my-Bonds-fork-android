@@ -72,9 +72,11 @@ object VerifierCatalog {
     }
 
     private fun identity(): Type {
-        val preset = setOf(IdentityBundle.NAME, IdentityBundle.FULL_NAME, IdentityBundle.BIRTH_DATE, IdentityBundle.NATIONAL_ID_NUMBER)
+        val preset = setOf(IdentityBundle.NAME_NATIVE, IdentityBundle.NAME_LATIN, IdentityBundle.BIRTH_DATE, IdentityBundle.NATIONAL_ID_NUMBER)
+        // Claims only the first version wrote; the current one keeps names and places of birth by script.
+        val firstVersionOnly = setOf(IdentityBundle.NAME, IdentityBundle.FULL_NAME, IdentityBundle.ENGLISH_NAME, IdentityBundle.PLACE_OF_BIRTH)
         return Type("identity-bundle", "dc+sd-jwt", IdentityBundle.VCT, ct("core_catalog_identity"),
-            IdentityBundle.labels.map { (name, text) -> Field(listOf(name), text, preset = name in preset) })
+            IdentityBundle.labels.filterKeys { it !in firstVersionOnly }.map { (name, text) -> Field(listOf(name), text, preset = name in preset) })
     }
 
     /**
