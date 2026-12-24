@@ -210,6 +210,7 @@ private fun WalletAppContent(
                                 Screen.Reader -> ReaderScreen(model)
                                 Screen.OnlineVerify -> OnlineVerifyScreen(model)
                                 Screen.VerifierProfiles -> VerifierProfilesScreen(model)
+                                is Screen.BondsVerify -> BondsVerifyScreen(model, s.age, canScanFrames = scanQrStream != null)
                                 Screen.KeyViewer -> KeyViewerScreen(model)
                                 is Screen.FileDetail -> FileDetailScreen(model, s)
                                 is Screen.FileSign -> FileSignScreen(model, s)
@@ -279,6 +280,7 @@ private fun titleFor(s: Screen, tab: HomeTab) = when (s) {
     Screen.Reader -> stringResource(Res.string.screen_reader)
     Screen.OnlineVerify -> stringResource(Res.string.screen_online_verify)
     Screen.VerifierProfiles -> stringResource(Res.string.screen_verifier_profiles)
+    is Screen.BondsVerify -> if (s.age) stringResource(Res.string.age_verify_title) else stringResource(Res.string.verify_bonds_challenge)
     Screen.KeyViewer -> stringResource(Res.string.screen_key_viewer)
     is Screen.FileDetail -> stringResource(Res.string.screen_file_detail)
     is Screen.FileSign -> stringResource(Res.string.screen_file_sign)
@@ -482,13 +484,14 @@ fun DocumentScreen(model: WalletModel, screen: Screen.DocumentDetail, scan: Scan
                     modifier = Modifier.widthIn(max = 240.dp).aspectRatio(picture.width.toFloat() / picture.height.coerceAtLeast(1)).clip(RoundedCornerShape(8.dp)))
             } else LabelValue(k, v)
         }
+        // Presenting comes right after the data, before the evidence and the technical information below it.
+        if (record?.pendingTransactionId == null) PresentThisDocument(model, doc, scan)
         source?.let { LabelValue(stringResource(Res.string.credential_source_document), it, small = true) }
         if (webSource.isNotEmpty()) {
             SectionTitle(stringResource(Res.string.credential_query_source))
             webSource.forEach { (k, v) -> LabelValue(k, v) }
         }
-        if (evidence.isNotEmpty()) EvidenceRows(evidence)
-        if (record?.pendingTransactionId == null) PresentThisDocument(model, doc, scan)
+        if (evidence.isNotEmpty()) EvidenceRows(evidence, key = "evidence-$id")
         SectionTitle(stringResource(Res.string.credential_info))
         record?.let {
             LabelValue(stringResource(Res.string.credential_format), CredentialDetails.formatName(it))

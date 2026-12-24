@@ -2276,7 +2276,7 @@
     <string name="flow_change_credential">更改凭证（另有 %1$s 张符合）</string>
     <string name="flow_change_credential_text">这一项只会出示一张证件，点击其他证件即可更换。</string>
     <string name="flow_checking_request">验证请求中</string>
-    <string name="flow_counter_service">临柜服务：%1$s，出示后会显示取货条码</string>
+    <string name="flow_counter_service">授权服务：%1$s，出示后会显示授权码</string>
     <string name="flow_credential_count">共 %1$s 份可用凭证</string>
     <string name="flow_dc_requested_by">由 %1$s 经 Digital Credentials API 要求存入钱包</string>
     <string name="flow_failed">无法完成</string>
@@ -2928,10 +2928,10 @@
     <string name="oc_desktop_note">电脑版以系统浏览器显示。页面暂存在电脑上，关闭 App 时删除。</string>
     <string name="oc_offline_note">页面不含程序，也不会连接。</string>
     <string name="oc_open_browser">在浏览器打开</string>
-    <string name="offline_barcode">取货条码</string>
-    <string name="offline_barcode_broken">条码图像无法显示</string>
-    <string name="offline_barcode_expired">条码已过期，请重新出示</string>
-    <string name="offline_barcode_note">条码由服务方系统产生并加密，钱包只负责证明您持有这张凭证。</string>
+    <string name="offline_barcode">授权码</string>
+    <string name="offline_barcode_broken">授权码图像无法显示</string>
+    <string name="offline_barcode_expired">授权码已过期，请重新出示</string>
+    <string name="offline_barcode_note">授权码由服务方系统产生并加密，钱包只负责证明您持有这张凭证。</string>
     <string name="offline_bound">出示内容以本机的持有者密钥签章，绑定查验方的挑战与用途，无法转用于其他查验。</string>
     <string name="offline_challenge_match">签章与这次的挑战相符。</string>
     <string name="offline_challenge_time">挑战创建时间：%1$s</string>
@@ -3306,7 +3306,7 @@
     <string name="risk_ack">我了解风险，并自行承担后果</string>
     <string name="risk_examples_high">身分核对、金融、门禁与病历</string>
     <string name="risk_examples_low">会员、出席、优惠</string>
-    <string name="risk_examples_medium">政府服务、临柜取货、年龄确认</string>
+    <string name="risk_examples_medium">政府服务、临柜或门禁出示、年龄确认</string>
     <string name="risk_high">高风险</string>
     <string name="risk_low">低风险</string>
     <string name="risk_medium">中风险</string>
@@ -4021,9 +4021,9 @@
     <string name="tw_check_ended">查验已结束</string>
     <string name="tw_check_unreachable">无法连接查验 %1$s，请稍后再试</string>
     <string name="tw_checking_status">查询证件状态</string>
-    <string name="tw_creating_pickup">向 %1$s 创建取货交易</string>
+    <string name="tw_creating_pickup">向 %1$s 创建出示请求</string>
     <string name="tw_delivery_address">送达地址：</string>
-    <string name="tw_getting_pickup_code">取得取货条码</string>
+    <string name="tw_getting_pickup_code">取得授权码</string>
     <string name="tw_holder">出示者</string>
     <string name="tw_holder_did">出示者 %1$s</string>
     <string name="tw_issuer_did">发行端 %1$s</string>
@@ -4072,12 +4072,12 @@
     <string name="unlock_wrong_pin">PIN 错误</string>
     <string name="use_age_proof">年龄证明（零知识）</string>
     <string name="use_age_proof_text">扫描查验方的年龄查验 QR Code（Bonds 网页查验或本钱包），只证明年满指定年龄，不交出生日</string>
-    <string name="use_counter">临柜出示</string>
-    <string name="use_counter_barcode">出示证件后显示条码</string>
+    <string name="use_counter">数位凭证皮夹授权</string>
+    <string name="use_counter_barcode">出示凭证后显示授权码</string>
     <string name="use_counter_need_credential">先加入证件才能出示</string>
-    <string name="use_counter_none">目前没有临柜服务。</string>
-    <string name="use_counter_services">临柜服务</string>
-    <string name="use_counter_text">出示证件后，由服务方系统产生条码，给店员或机台扫描。</string>
+    <string name="use_counter_none">目前没有授权服务。</string>
+    <string name="use_counter_services">授权服务</string>
+    <string name="use_counter_text">向下列服务出示凭证后，由服务方系统产生条码或 QR Code，给店员、门禁或机台扫描；分组与官方 App 相同。</string>
     <string name="use_no_camera">这个设备没有相机，可以读取 QR Code 的截屏或照片，或在下方粘贴链接。</string>
     <string name="use_no_credentials">还没有证件时只能领卡，加入证件后才能出示。</string>
     <string name="use_paste">粘贴链接</string>
@@ -5891,4 +5891,14 @@
     <string name="core_dc_signer">文档签署者</string>
     <string name="core_dc_source">文档来源</string>
     <string name="core_dc_title">文档标题</string>
+    <string name="use_counter_quick">快速授权列表</string>
+    <string name="use_counter_trial">试营运授权列表</string>
+    <string name="use_counter_other">其他授权</string>
+    <string name="use_in_person">当面出示</string>
+    <string name="ov_rules_and_route">查验规则与发送方式</string>
+    <string name="ov_need_level">至少要接受一种保证层级才能开始。</string>
+    <string name="ov_no_route">没有可用的发送方式：请在设置填入服务端地址，或连上局域网。</string>
+    <string name="result_checks">检查项目</string>
+    <string name="verify_bonds_challenge_row">显示一次性查验挑战，对方以 Bonds App 或本钱包扫描后出示</string>
+    <string name="verify_bonds_age_row">只确认对方年满指定年龄，可经蓝牙、动态 QR Code、区网或服务端</string>
 </resources>

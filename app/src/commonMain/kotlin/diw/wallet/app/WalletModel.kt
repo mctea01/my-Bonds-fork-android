@@ -334,6 +334,8 @@ sealed class Screen {
     data object Reader : Screen()
     /** Online verification as an OpenID4VP verifier, through the user's server or the local network. */
     data object OnlineVerify : Screen()
+    /** Setting up a Bonds-compatible check from the verify tab: the offline challenge, or the age check ([age]). */
+    data class BondsVerify(val age: Boolean) : Screen()
     /** Who this wallet says it is when it verifies: verifier profiles with their evidence and mandates. */
     data object VerifierProfiles : Screen()
     /** Reads any signing key and shows its certificate, opened from the certificates, keys and trust settings. */
@@ -916,6 +918,7 @@ class WalletModel(val platform: PlatformServices) {
                 verifier.close()
                 showTab(HomeTab.VERIFY)
             }
+            is Screen.BondsVerify -> showTab(HomeTab.VERIFY)
             Screen.VerifierProfiles -> {
                 if (verifier.editing.value != null) verifier.editing.value = null
                 else screen.previousOrNull()?.let { screen.value = it } ?: showTab(HomeTab.VERIFY)
