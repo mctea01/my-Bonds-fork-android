@@ -192,8 +192,9 @@ internal class LdCompaction(private val p: LdProcessor) {
                             if (cv is JsonPrimitive && cv.isString) {
                                 mapKey = cv.content
                                 m.remove(containerKey)
-                            } else if (cv is JsonArray && cv.isNotEmpty()) {
-                                mapKey = (cv[0] as? JsonPrimitive)?.content
+                            } else if (cv is JsonArray && cv.isNotEmpty() && (cv[0] as? JsonPrimitive)?.isString == true) {
+                                // Only a string becomes the key (as jsonld.js); otherwise every value stays and @none is used.
+                                mapKey = (cv[0] as JsonPrimitive).content
                                 m.remove(containerKey)
                                 if (cv.size == 2) m[containerKey] = cv[1] else if (cv.size > 2) m[containerKey] = JsonArray(cv.drop(1))
                             }

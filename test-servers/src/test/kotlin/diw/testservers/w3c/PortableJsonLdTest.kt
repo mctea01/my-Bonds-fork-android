@@ -164,6 +164,9 @@ class PortableJsonLdTest {
             """{"@context":{"@base":"https://example.org/a?old=1","@vocab":"https://example.org/v#","link":{"@type":"@id"}},
                "@id":"https://example.org/a#new","link":["https://example.org/a:b","https://example.org/x/c:d","https://example.org/a?old=1#g",
                "https://example.org/a?new=2","https://example.org/a"]}""",
+            // Index map keys come only from strings; numbers and nodes stay values under @none.
+            """{"@context":{"@vocab":"https://ex.org/","p":{"@container":"@index","@index":"slot"}},
+               "p":[{"slot":[1,2],"q":"x"},{"slot":[{"@id":"https://ex.org/n"},"k"],"q":"y"},{"slot":["s",3],"q":"z"}]}""",
             """{"@context":{"@base":"https://example.org/","@vocab":"https://example.org/v#","link":{"@type":"@id"}},
                "@id":"https://example.org/a:b","link":["https://example.org/c:d/e","https://example.org/#f","https://example.org/?q"]}""",
         )
