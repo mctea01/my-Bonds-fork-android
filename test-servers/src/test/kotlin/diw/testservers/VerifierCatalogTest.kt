@@ -37,7 +37,10 @@ class VerifierCatalogTest {
         assertEquals(TravelDocumentFields.VCT, travel.type)
         // The holder chooses the claims of a passport-derived credential, so none is promised.
         assertTrue(travel.fields.none { it.always } && travel.fields.any { it.path == listOf(TravelDocumentFields.CLAIM_SOD) })
-        assertTrue(type("identity-bundle").fields.any { it.path == listOf(IdentityBundle.NATIONAL_ID_NUMBER) && it.preset })
+        val identity = type("identity-bundle")
+        assertEquals(IdentityBundle.VCT, identity.type)
+        assertTrue(identity.fields.filter { it.preset }.map { it.path.single() }.containsAll(listOf(IdentityBundle.NAME_NATIVE, IdentityBundle.NAME_LATIN, IdentityBundle.NATIONAL_ID_NUMBER)))
+        assertTrue(identity.fields.none { it.path.single() == IdentityBundle.FULL_NAME }, "first-version claims are not offered")
         val document = type("document-derived")
         assertTrue(document.freeClaims)
         assertTrue(document.fields.first { it.path == listOf(DerivedCredentials.CLAIM_TITLE) }.preset)
