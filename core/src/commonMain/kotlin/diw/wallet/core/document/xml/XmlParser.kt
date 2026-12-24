@@ -1,14 +1,28 @@
 package diw.wallet.core.document.xml
 
 import diw.wallet.core.util.TextCharsets
+import kotlin.concurrent.Volatile
 
 /**
- * A non-validating, namespace-aware XML 1.0 parser in pure Kotlin (XML 1.0 Fifth Edition, Namespaces in XML 1.0),
- * giving the same tree as a DOM parser that expands entity references and never reads anything outside the
- * document: the internal DTD subset is read for general and parameter entities and for attribute defaults and
- * types, external DTDs and external entities are never loaded (a reference to one is left empty), and at most
- * [MAX_ENTITY_EXPANSIONS] entity references adding at most [MAX_EXPANDED_CHARS] characters are expanded, as the JDK
- * parser allows.
+ * An XML parser outside Kotlin: libxml2 in the native library once it is loaded. [events] reads a UTF-8 document
+ * (its encoding declaration ignored) and returns its content as the event stream [XmlEvents] reads; it throws
+ * [XmlParseException] for a document that is not well-formed, and answers null when it cannot run (the library
+ * failed to link), so the Kotlin parser takes over.
+ */
+fun interface XmlEngine {
+    fun events(utf8: ByteArray): ByteArray?
+}
+
+/**
+ * Namespace-aware XML 1.0 parsing (XML 1.0 Fifth Edition, Namespaces in XML 1.0) that gives the same tree as a DOM
+ * parser that expands entity references and never reads anything outside the document: the internal DTD subset is
+ * read for general and parameter entities and for attribute defaults and types, external DTDs and external entities
+ * are never loaded (a reference to one is left empty).
+ *
+ * The bytes are always decoded here ([decode]); the text is then parsed by libxml2 in the native library when it is
+ * loaded ([native], entity amplification within libxml2's limits), otherwise by the non-validating parser in pure
+ * Kotlin below, which expands at most [MAX_ENTITY_EXPANSIONS] entity references adding at most [MAX_EXPANDED_CHARS]
+ * characters, as the JDK parser allows.
  */
 object XmlParser {
     const val MAX_ENTITY_EXPANSIONS = 64_000
@@ -16,8 +30,21 @@ object XmlParser {
     /** The most characters entity expansions may add in all, as the JDK's total entity size limit. */
     const val MAX_EXPANDED_CHARS = 50_000_000L
 
+    /**
+     * The deepest element nesting accepted, by both parsers: libxml2's limit for building a tree. The tree is walked
+     * recursively (canonicalization, text content), so a document nested deeper is refused while parsing.
+     */
+    const val MAX_DEPTH = 256
+
+    /** The deepest entity nesting the Kotlin parser accepts, as libxml2. */
+    const val MAX_ENTITY_DEPTH = 20
+
+    /** libxml2 in the native library, set when it loads. */
+    @Volatile
+    var native: XmlEngine? = null
+
     /** The document in [bytes]; throws [XmlParseException] when it is not well-formed namespace-aware XML. */
-    fun parse(bytes: ByteArray): DomDocument = Parser(decode(bytes)).document()
+    fun parse(bytes: ByteArray): DomDocument = parseDecoded(decode(bytes))
 
     fun parseOrNull(bytes: ByteArray): DomDocument? = try {
         parse(bytes)
@@ -26,7 +53,18 @@ object XmlParser {
     }
 
     /** A document already decoded to text (line ends not yet normalized). */
-    fun parseText(text: String): DomDocument = Parser(normalizeLineEnds(text.removePrefix("\uFEFF"))).document()
+    fun parseText(text: String): DomDocument = parseDecoded(normalizeLineEnds(text.removePrefix("\uFEFF")))
+
+    /** The Kotlin parser alone (also for tests that compare it with libxml2). */
+    fun parseInKotlin(bytes: ByteArray): DomDocument = Parser(decode(bytes)).document()
+
+    /** [bytes] decoded here and parsed by [engine] alone; null when the engine cannot run. */
+    fun parseWith(engine: XmlEngine, bytes: ByteArray): DomDocument? = engine.events(decode(bytes).encodeToByteArray())?.let(XmlEvents::build)
+
+    private fun parseDecoded(text: String): DomDocument {
+        native?.events(text.encodeToByteArray())?.let { return XmlEvents.build(it) }
+        return Parser(text).document()
+    }
 
     /**
      * The text of [bytes]: UTF-8 or UTF-16 by byte order mark or by the first characters, otherwise the encoding
@@ -103,6 +141,7 @@ object XmlParser {
         var expansions = 0
         var expandedChars = 0L
         val open = HashSet<String>()
+        var depth = 0
     }
 
     private class Parser(val s: String, val dtd: Dtd = Dtd(), val inEntity: Boolean = false) {
@@ -319,6 +358,7 @@ object XmlParser {
                             // resolved to nothing.
                         } else {
                             countExpansion(n, e.value.length)
+                            if (dtd.open.size >= MAX_ENTITY_DEPTH) fail("Entities nested deeper than $MAX_ENTITY_DEPTH")
                             dtd.open.add(n)
                             Parser(e.value, dtd, inEntity = true).internalSubset(terminated = false)
                             dtd.open.remove(n)
@@ -583,6 +623,7 @@ object XmlParser {
                         if (e.unparsed) fail("Unparsed entity &$ref; in an attribute value")
                         if (e.external) fail("External entity &$ref; in an attribute value")
                         countExpansion(ref, e.value!!.length)
+                        if (dtd.open.size >= MAX_ENTITY_DEPTH) fail("Entities nested deeper than $MAX_ENTITY_DEPTH")
                         dtd.open.add(ref)
                         appendAttributeValue(e.value!!, out)
                         dtd.open.remove(ref)
@@ -599,6 +640,15 @@ object XmlParser {
         // Elements and content (3, 2.4, 2.7).
 
         fun element(parent: DomParent, scope: Map<String, String>) {
+            if (++dtd.depth > MAX_DEPTH) fail("Elements nested deeper than $MAX_DEPTH")
+            try {
+                elementBody(parent, scope)
+            } finally {
+                dtd.depth--
+            }
+        }
+
+        fun elementBody(parent: DomParent, scope: Map<String, String>) {
             expect("<")
             val qname = name()
             val raw = ArrayList<Pair<String, String>>()
@@ -742,6 +792,7 @@ object XmlParser {
                     if (e.external) continue
                     countExpansion(ref, e.value!!.length)
                     flush()
+                    if (dtd.open.size >= MAX_ENTITY_DEPTH) fail("Entities nested deeper than $MAX_ENTITY_DEPTH")
                     dtd.open.add(ref)
                     Parser(e.value!!, dtd, inEntity = true).content(parent, scope)
                     dtd.open.remove(ref)

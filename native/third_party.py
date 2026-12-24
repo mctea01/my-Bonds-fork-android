@@ -64,13 +64,14 @@ def main():
         if m:
             wanted.add((m.group(1), m.group(2)))
     meta = json.loads(run(["cargo", "metadata", "--format-version", "1", "--locked", "--all-features", "--filter-platform", target]))
-    texts, crates = {}, []
+    texts, crates, own = {}, [], set()
     for pkg in meta["packages"]:
         if (pkg["name"], pkg["version"]) not in wanted:
             continue
         wanted.discard((pkg["name"], pkg["version"]))
         crate_dir = Path(pkg["manifest_path"]).parent
         if crate_dir.parent == NATIVE:
+            own.add(pkg["name"])
             continue  # this project's own crates
         files = []
         for f in license_files(crate_dir):
@@ -89,6 +90,10 @@ def main():
         })
     if wanted:
         sys.exit("third_party.py: not in cargo metadata: " + ", ".join(sorted(f"{n} {v}" for n, v in wanted)))
+    runtime = [r for r in a.runtime.split(",") if r]
+    # C libraries that this project's own crates compile in (native/<crate>) are listed by runtime.
+    if "diw-libxml2" in own and "libxml2" not in runtime:
+        runtime.append("libxml2")
     crates.sort(key=lambda c: (c["name"], c["version"]))
     out = {
         "format": 1,
@@ -96,7 +101,7 @@ def main():
         "package": a.package,
         "target": target,
         "features": [f for f in a.features.split(",") if f],
-        "runtime": [r for r in a.runtime.split(",") if r],
+        "runtime": runtime,
         "crates": crates,
         "texts": dict(sorted(texts.items())),
     }

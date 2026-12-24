@@ -563,6 +563,10 @@ class WalletModel(val platform: PlatformServices) {
     val openPgp = OpenPgpModel(this)
     val trustLists = TrustListsModel(this)
     val zk = ZkModel(scope, platform.zk)
+
+    // Load the native library in the background at start: once loaded, its crypto, OpenPGP, Brotli and XML engines
+    // go first (native, then Kotlin, then the JVM), not only after a zero-knowledge feature needed the library.
+    init { zk.probe() }
     val zkTemplates = ZkTemplatesModel(this)
 
     /** How this wallet checks a zkPDF bundle: the installed templates (test ones in the test environment) and the engine. */

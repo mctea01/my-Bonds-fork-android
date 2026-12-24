@@ -35,6 +35,7 @@ mod image;
 mod openac;
 mod oprf;
 mod pgp;
+mod xml;
 mod zkpassport;
 mod zkpdf;
 mod zktls;

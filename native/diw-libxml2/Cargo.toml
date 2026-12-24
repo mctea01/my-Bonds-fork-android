@@ -1,0 +1,13 @@
+[package]
+name = "diw-libxml2"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "libxml2 (MIT, vendored in ../vendor/libxml2) built as a static library, with a SAX bridge that returns the parsed tree as an event stream"
+links = "xml2"
+
+[dependencies]
+
+[build-dependencies]
+cc = "1"

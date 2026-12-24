@@ -36,6 +36,7 @@ object IosZkNative {
         CryptoChain.native = IosNativeCrypto
         PgpEngines.native = IosNativePgpEngine
         diw.wallet.core.util.brotli.Brotli.native = IosNativeBrotli
+        diw.wallet.core.document.xml.XmlParser.native = IosNativeXml
     }
 
     /** The library's version and features, or null when it does not answer. */

@@ -78,7 +78,7 @@ Kotlin 程式編成靜態 framework `DiwShared`，由 Xcode 的建置步驟呼�
 | 5 | 簽署端（CAdES、PAdES、ASiC-E、XAdES）與驗證資料收集 | 完成：`pki/DerWriter`（DER 編碼）、`document/sign/SigningCore`（CMS SignedData 與 CAdES 屬性、B-B 到 B-LTA、PAdES 增量簽署與延長、ASiC-E、CSC 回傳 CMS 的檢查、錢包自發憑證）、`ValidationCollector`（OCSP 請求、CRL、AIA 補鏈）與 `Asic`（ASiC 清單與容器檢查）都是共用程式；JVM 的 `DocumentSigning` 只剩轉接，Bouncy Castle 只用於 OFD、SM2 金鑰檔與 PKCS#12；iOS 可簽 PAdES、CAdES、ASiC-E、XAdES 各等級、收集撤銷資訊並檢查 ASiC 容器 |
 | 6 | OpenPGP | 完成：2026-12-18 先改為自寫的共用純 Kotlin；2026-12-19 依第 8 項改用 rPGP（原生，所有平台）並以 bcpg 退回（JVM、Android），自寫實作已刪除；iOS 可查驗 OpenPGP 檔、讀公開金鑰、加密與以卡解密 |
 | 7 | 原生程式庫：iOS 以 Gobley（`gobley-uniffi-bindgen` 0.3.7，與本專案同為 UniFFI 0.29.4）由同一份 Rust 介面產生 Kotlin/Native（cinterop）綁定 | 第一步完成：`native/generate-bindings.sh` 同時產生 JVM 與 iOS 綁定；iOS 綁定與轉接在 `zk-native-ios` 模組，`native/ios-staticlib.sh` 建 `aarch64-apple-ios`／`aarch64-apple-ios-sim` 靜態程式庫，Xcode 連結，Swift 啟動時呼叫 `IosZkNative.install()`；目前接上 BBS（bbs-2023）；2026-12-18 iOS workflow 在 macOS 建置與連結成功，iDroid 執行尚未驗證 |
-| 8 | 改用有人維護的專案（2026-12-19 使用者決定：自寫的密碼學元件無法及時處理 CVE）：順序為原生（Rust crate）、維護中的 Kotlin 套件、JVM | 第一步完成：雜湊、AES／3DES、RSA PKCS#1 v1.5／PSS、ECDSA、SM2、Ed25519、點解壓與 secp256k1 金鑰還原改走 `crypto/CryptoChain`（見下方「密碼學鏈」）；自寫的 `Hashes`（SHA-3、SM3、Keccak）、`Secp256k1` 已刪除，`Signatures` 只讀 DER 結構不再自己運算；第二步完成：OpenPGP 改 rPGP（bcpg 退回）；第三步完成：Brotli 改用原生 brotli-decompressor（Kotlin 解碼器退回）；其餘依序替換：XML 改 xmlutil、CMS／OCSP 評估 RustCrypto formats |
+| 8 | 改用有人維護的專案（2026-12-19 使用者決定：自寫的密碼學元件無法及時處理 CVE）：順序為原生（Rust crate）、維護中的 Kotlin 套件、JVM | 第一步完成：雜湊、AES／3DES、RSA PKCS#1 v1.5／PSS、ECDSA、SM2、Ed25519、點解壓與 secp256k1 金鑰還原改走 `crypto/CryptoChain`（見下方「密碼學鏈」）；自寫的 `Hashes`（SHA-3、SM3、Keccak）、`Secp256k1` 已刪除，`Signatures` 只讀 DER 結構不再自己運算；第二步完成：OpenPGP 改 rPGP（bcpg 退回）；第三步完成：Brotli 改用原生 brotli-decompressor（Kotlin 解碼器退回）；第四步完成：XML 解析改用原生 libxml2（使用者決定，自寫解析器退回）；第五步評估後保留 CMS 的 BER 讀取；第六步：cargo audit 與 Renovate 弱點警示 |
 
 第 1 項的驗章支援 RSA PKCS#1 v1.5、RSASSA-PSS、ECDSA（P-256、P-384、P-521、secp256k1、brainpoolP256r1／P384r1／P512r1）與 SM2（SM3，預設 ID），2026-12-19 起也支援 Ed25519（RFC 8419）；DSA 回報「不支援的演算法」（檢查結果為未檢查，不判為失敗）。運算由第 8 項的密碼學鏈執行。`test-servers` 的 `PortablePkiTest` 以 Bouncy Castle 產生的簽章、CMS（DER、BER、SKI、無簽署屬性）、時戳、OCSP 與 CRL 比對；文件檢查的既有測試（`DocumentInspectorTest`、`LongTermSigningTest`、`DocumentSigningTest`、C2PA、zkPDF、電子護照等）在 JVM 上改走純 Kotlin 版後全數通過。
 
@@ -108,13 +108,18 @@ Kotlin 程式編成靜態 framework `DiwShared`，由 Xcode 的建置步驟呼�
 
 第三步（Brotli）完成：原生程式庫載入後由 Dropbox 的 brotli-decompressor 6.4.2 解碼（`native/diw-zk-ffi/src/brotli.rs`，`NativeBrotli`／`IosNativeBrotli` 放上 `Brotli.native`），沒有程式庫時用 google/brotli 的 Kotlin 解碼器；原生解碼器拒絕大視窗串流、串流後的多餘位元組，並和 google/brotli 的 C 解碼器一樣拒絕不為零的填充位元（Kotlin 解碼器放行）。`PortableBrotliTest` 每項都對兩個解碼器各跑一次，原生解碼器的損壞串流結果須與 Kotlin 解碼器相同（填充位元除外），google/brotli 全部 45 個測試串流兩者皆通過。bzip2 只用在 OpenPGP，已隨 rPGP 改用 libbz2-rs-sys。
 
-XML（第四步）評估：xmlutil 0.91 的 `KtXmlReader` 會略過 DTD 的 ATTLIST，不補預設屬性也不認 ID 型別，而 C14N 要算入預設屬性、XAdES 以 ID 找被簽元素，換過去會改變含 DTD 文件的簽章結果；Rust 的 roxmltree、quick-xml 也不處理屬性預設值。2026-12-24 起請使用者決定是否保留自寫解析器（建議保留，它通過 W3C XML 測試集）。
+XML（第四步）評估：xmlutil 0.91 的 `KtXmlReader` 會略過 DTD 的 ATTLIST，不補預設屬性也不認 ID 型別，而 C14N 要算入預設屬性、XAdES 以 ID 找被簽元素，換過去會改變含 DTD 文件的簽章結果；Rust 的 roxmltree、quick-xml 也不處理屬性預設值。2026-12-24 使用者決定改用原生 libxml2：
+
+- 原始碼：libxml2 2.15.4 官方發行檔（download.gnome.org，SHA-256 98087fd181d9070724f3fbc65c7377db03038eb92bd882374daff44940138821）中解析器需要的檔案放在 `native/vendor/libxml2`，`native/diw-libxml2` 以 cc 編成靜態庫（只開執行緒，不含 HTTP、目錄、iconv、ICU、zlib、驗證、XPath、輸出），所以 Android、iOS、Linux（含 Zig 相容版）、macOS、Windows 都同一份建置。維護狀況：原維護者 2025-09 卸任，2026 年起由新維護者持續修正並發版（2.15.2 到 2.15.4）；README 仍寫著不建議處理不受信任的資料，所以這裡關掉所有外部載入並保留預設的實體放大限制。升級時換掉 vendor 目錄並更新 `diw-libxml2/build.rs` 的版本號。
+- 轉接：`diw-libxml2/csrc/diw_xml.c` 以 SAX2 讀取（XML_PARSE_NOENT、DTDATTR、NO_XXE、NONET、NO_SYS_CATALOG、IGNORE_ENC，另設拒絕一切的 resource loader），把內容寫成事件流，Kotlin 的 `XmlEvents` 依此建同一棵 `DomDocument`；位元組的解碼仍在 Kotlin（Big5、GB18030 等不需要 iconv）。JDK 也接受的命名空間錯誤（實體、記號、處理指令名稱含冒號，`:a` 這類名稱，不是合法 URI 的命名空間名稱）不當成錯誤，其餘命名空間錯誤與 Kotlin 解析器一樣拒絕。
+- 順序：`XmlParser.native` 在原生程式庫載入時設定，之後所有解析走 libxml2；載入失敗或程式庫無回應時用自寫解析器。App 啟動時就在背景載入原生程式庫（`WalletModel` 呼叫 `zk.probe()`），密碼學、OpenPGP、Brotli 與 XML 的原生引擎因此一開始就生效。
+- 比對：`PortableXmlTest` 兩個解析器都跑，W3C XML 測試集 2,017 個檔案與 JDK 結果相同；另有 4 個檔案 libxml2 依規格判定而 JDK 不同（E13、E18 的未宣告實體、ibm69n05、uri01），已註明。差異：libxml2 在實體展開超過輸入五倍（且超過 1 MB）時拒絕，自寫解析器與 JDK 允許到 5,000 萬字元。兩者的元素巢狀都限制 256 層、實體巢狀 20 層（樹以遞迴走訪，過深的文件在解析時就拒絕）。
 
 CMS／OCSP（第五步）評估：簽章運算已走密碼學鏈，剩下的是 ASN.1 結構讀取（`core/.../pki` 的 `Ber`、`Cms`、`Revocation`、`TimeStamps`）。維護中的選項都只收 DER：Multipaz 的 `org.multipaz.asn1` 遇到不定長度直接拒絕（"Indeterminate length not supported"），RustCrypto 的 `der`／`cms` crate 也只解 DER，而 PDF 與 .p7m 的 CMS 實際上常是 BER，所以保留自寫的 BER 讀取（Kotlin 有邊界檢查，`PortablePkiTest` 以 Bouncy Castle 交叉比對）。
 
 相依弱點檢查（第六步）：`native/.cargo/audit.toml` 是 `cargo audit` 的設定（在 `native/` 執行）。2026-12-24 的檢查修掉 rsa 0.9（Marvin）、curve25519-dalek 4、serde_json 1.0.154 與被撤回的 serde 1.0.229（rPGP 升到 0.23.1、釘選版本更新）；留下兩筆並寫明理由：crypto-bigint 0.5 只經 zkryptium 的 bls12_381_plus 與 TLSNotary 進來，tracing-subscriber 0.2 只是 ark-relations 的相依且沒有安裝 subscriber。使用者不要另加 CI 檢查（避免依賴更新混亂），所以不加 workflow：弱點由現有的 Renovate 追蹤，`renovate.json` 除了 GitHub 弱點警示（`vulnerabilityAlerts`）也開了 `osvVulnerabilityAlerts`，OSV 資料庫含 RustSec 公告，有修正版時開安全更新 PR；`cargo audit` 只在手動檢查時執行。
 
-尚未換掉的自寫元件：XML 解析改用 xmlutil（C14N 沒有維護中的 Kotlin 實作，仍自寫）；JSON-LD 沒有維護中的 Kotlin 多平台實作，JVM 可退回 Titanium。
+尚未換掉的自寫元件：C14N（沒有維護中的 Kotlin 實作；libxml2 的 c14n 需要它自己的樹，未採用）；JSON-LD 沒有維護中的 Kotlin 多平台實作，JVM 可退回 Titanium。
 
 Kotlin/Native 直接以 cinterop 使用 C 與 Objective-C（結構、指標、回呼；靜態程式庫連進執行檔），C++ 要包 `extern "C"`，Swift 要經 `@objc`；回呼不能捕捉閉包（用 `StableRef`），記憶體以 `memScoped` 管理。
 
