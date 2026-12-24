@@ -179,7 +179,8 @@ internal class LdCompaction(private val p: LdProcessor) {
                     val indexKey = itemDef?.index ?: Kw.INDEX
                     var mapKey: String? = null
                     if (Kw.LANGUAGE in container && itemObject != null && Kw.VALUE in itemObject) {
-                        if (compactedItem is JsonObject) compactedItem = compactedItem.getValue(Kw.VALUE)
+                        // The compacted value object uses the context's alias for @value, if it has one.
+                        if (compactedItem is JsonObject) compactedItem = compactedItem.getValue(compactIri(active, Kw.VALUE, vocab = true))
                         mapKey = (itemObject[Kw.LANGUAGE] as? JsonPrimitive)?.content
                     } else if (Kw.INDEX in container && indexKey == Kw.INDEX) {
                         mapKey = (itemObject?.get(Kw.INDEX) as? JsonPrimitive)?.content

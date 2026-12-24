@@ -79,8 +79,8 @@ class PortableJsonLdTest {
 
     @Test
     fun compactedIrisResolveBack() = runBlocking {
-        // Titanium and jsonld.js shorten these to references that resolve elsewhere ("a:b" reads as a scheme, "#new"
-        // keeps the base's query), so they are checked by expanding the compacted document again.
+        // Titanium gets these wrong (references that resolve elsewhere) or fails (an aliased @value in a language map),
+        // so they are checked by expanding the compacted document again.
         for (text in ROUND_TRIP) {
             val doc = Json.parseToJsonElement(text) as JsonObject
             val compacted = jsonLd.compact(doc, doc.getValue("@context"))
@@ -159,11 +159,14 @@ class PortableJsonLdTest {
     }
 
     companion object {
-        /** IRIs whose shortest relative form needs a guard: a first segment with a colon, a base with a query. */
+        /** Documents Titanium compacts wrongly or not at all: relative IRIs needing a guard, index and language maps. */
         private val ROUND_TRIP = listOf(
             """{"@context":{"@base":"https://example.org/a?old=1","@vocab":"https://example.org/v#","link":{"@type":"@id"}},
                "@id":"https://example.org/a#new","link":["https://example.org/a:b","https://example.org/x/c:d","https://example.org/a?old=1#g",
                "https://example.org/a?new=2","https://example.org/a"]}""",
+            // A language map read through an alias of @value (Titanium fails on it).
+            """{"@context":{"v":"@value","l":"@language","p":{"@id":"https://ex.org/p","@container":"@language"}},
+               "p":{"en":"hello","zh-Hant":["你好","哈囉"]}}""",
             // Index map keys come only from strings; numbers and nodes stay values under @none.
             """{"@context":{"@vocab":"https://ex.org/","p":{"@container":"@index","@index":"slot"}},
                "p":[{"slot":[1,2],"q":"x"},{"slot":[{"@id":"https://ex.org/n"},"k"],"q":"y"},{"slot":["s",3],"q":"z"}]}""",
