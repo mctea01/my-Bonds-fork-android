@@ -823,6 +823,17 @@
     <string name="core_borrowed_invalid">Signed with a temporary certificate (borrowed card); the confirmation has no valid signature, so it does not count</string>
     <string name="core_borrowed_unconfirmed">Signed with a temporary certificate (borrowed card) and not yet confirmed; the specification requires a confirmation signature with the person's own certificate before filing</string>
     <string name="core_borrowed_unknown">Signed with a temporary certificate (borrowed card); the confirmation signature covers files not in the wallet, so it cannot be confirmed</string>
+    <string name="core_catalog_document">Document-derived credential</string>
+    <string name="core_catalog_group_document">Every document</string>
+    <string name="core_catalog_group_entry_exit">Entry and exit record (Taiwan)</string>
+    <string name="core_catalog_group_household">Household registration record</string>
+    <string name="core_catalog_group_invoice">Mainland China e-invoice</string>
+    <string name="core_catalog_group_letter">Official document</string>
+    <string name="core_catalog_group_mainland">Mainland entry and exit, permit records</string>
+    <string name="core_catalog_group_opencerts">OpenCerts certificate</string>
+    <string name="core_catalog_group_student">CHSI student status report</string>
+    <string name="core_catalog_identity">Identity bundle</string>
+    <string name="core_catalog_travel">Passport-derived credential</string>
     <string name="core_c14n_unsupported">Unsupported canonicalization method %1$s</string>
     <string name="core_c2pa_allowed">allowed</string>
     <string name="core_c2pa_assertion_hash">The hash of assertion %1$s does not match the claim</string>

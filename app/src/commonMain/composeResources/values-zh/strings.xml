@@ -823,6 +823,17 @@
     <string name="core_borrowed_invalid">以臨時憑證（借卡）簽核，補簽追認沒有簽章或簽章不成立，不算完成追認</string>
     <string name="core_borrowed_unconfirmed">以臨時憑證（借卡）簽核，尚未補簽追認；規範要求歸檔前以本人的正式憑證補簽</string>
     <string name="core_borrowed_unknown">以臨時憑證（借卡）簽核，補簽追認的簽章涵蓋不在錢包內的檔案，無法確認</string>
+    <string name="core_catalog_document">文件衍生憑證</string>
+    <string name="core_catalog_group_document">每份文件都有</string>
+    <string name="core_catalog_group_entry_exit">入出國日期證明書</string>
+    <string name="core_catalog_group_household">戶籍資料</string>
+    <string name="core_catalog_group_invoice">中國大陸電子發票</string>
+    <string name="core_catalog_group_letter">公文</string>
+    <string name="core_catalog_group_mainland">大陸出入境與通行證記錄</string>
+    <string name="core_catalog_group_opencerts">OpenCerts 證書</string>
+    <string name="core_catalog_group_student">學信網學籍報告</string>
+    <string name="core_catalog_identity">彙整身分憑證</string>
+    <string name="core_catalog_travel">護照衍生憑證</string>
     <string name="core_c14n_unsupported">不支援的標準化方法 %1$s</string>
     <string name="core_c2pa_allowed">允許</string>
     <string name="core_c2pa_assertion_hash">宣告 %1$s 的雜湊與聲明不符</string>

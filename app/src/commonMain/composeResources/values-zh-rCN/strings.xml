@@ -823,6 +823,17 @@
     <string name="core_borrowed_invalid">以临时凭证（借卡）签核，补签追认没有签章或签章不成立，不算完成追认</string>
     <string name="core_borrowed_unconfirmed">以临时凭证（借卡）签核，尚未补签追认；规范要求归档前以本人的正式凭证补签</string>
     <string name="core_borrowed_unknown">以临时凭证（借卡）签核，补签追认的签章涵盖不在钱包内的文件，无法确认</string>
+    <string name="core_catalog_document">文件衍生凭证</string>
+    <string name="core_catalog_group_document">每份文件都有</string>
+    <string name="core_catalog_group_entry_exit">入出国日期证明书</string>
+    <string name="core_catalog_group_household">户籍资料</string>
+    <string name="core_catalog_group_invoice">中国大陆电子发票</string>
+    <string name="core_catalog_group_letter">公文</string>
+    <string name="core_catalog_group_mainland">大陆出入境与通行证记录</string>
+    <string name="core_catalog_group_opencerts">OpenCerts 证书</string>
+    <string name="core_catalog_group_student">学信网学籍报告</string>
+    <string name="core_catalog_identity">汇整身分凭证</string>
+    <string name="core_catalog_travel">护照衍生凭证</string>
     <string name="core_c14n_unsupported">不支持的标准化方法 %1$s</string>
     <string name="core_c2pa_allowed">允许</string>
     <string name="core_c2pa_assertion_hash">声明 %1$s 的哈希与声明不符</string>

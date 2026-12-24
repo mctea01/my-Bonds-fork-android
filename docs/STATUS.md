@@ -1,6 +1,6 @@
 # 專案現況
 
-最後更新：2026-12-24（彙整身分憑證的姓名與出生地改為本國文字與拉丁文字兩組多值欄位，衍生憑證、Photo ID 與護照檔案依證件種類、發照國與效期命名，不再用檔名）。變更細節看 git 紀錄與各列備註。
+最後更新：2026-12-24（在線查驗：錢包無法出示或在同意畫面返回時以 OpenID4VP 錯誤回應通知查驗方，查驗端 core 接受帶相符 state 的拒絕並結束會話；core 新增查驗端的憑證類型與欄位清單 VerifierCatalog 與簽章演算法自我檢查 CryptoSelfCheck；證件內容開啟「顯示詳細資訊」時列出各欄位的請求名稱）。變更細節看 git 紀錄與各列備註。
 
 這一頁是專案狀態的唯一來源：各階段、各功能目前做到哪裡、還缺什麼、哪些等實機驗證。其他文件不再各自寫「目前狀態」，需要時連到這裡。
 
@@ -69,7 +69,7 @@ P4 之後合併的工作：
 | OpenID Federation 1.0（查驗方與發證端） | 可用 | |
 | 狀態清單（Token Status List、Bitstring、StatusList2021、RevocationList2020、IdentifierList） | 可用 | |
 | 查驗分頁：離線挑戰、感應查驗、年齡、網站查驗、zkPassport | 可用 | |
-| 查驗端 core（`PresentationVerifier`）：mdoc、SD-JWT VC、W3C VC（JWT 與 Data Integrity、bbs-2023）、衍生憑證；數位憑證 API 請求（`DcApiRequests`：OpenID4VP 簽章與未簽章、ISO 18013-7 附錄 C）與回應 | 可用 | 服務端網頁查驗端（`verifier`）用它查驗全部證件；W3C JWT 憑證不讀狀態清單（有狀態清單時標示未檢查）；附錄 C 與數位憑證 API 的實機出示待驗收。沒有 `claims` 的查詢與 `vc+sd-jwt` 格式名稱不再讓 Multipaz 的 DCQL 解析拋例外（2026-12-19 修正，服務端曾以 HTTP 400 拒絕護照衍生憑證）；護照衍生憑證與 Photo ID 附上 DG1 與 SOD、被動驗證在查驗端重做到信任的 CSCA 且每個出示欄位都與晶片相符時，保證層級為「機關簽章文件衍生」；Bonds MyData 問答（戶籍、所得、勞保）檢查憑證回答的就是請求的 `bonds_rule`（`VerifierSession.bondsRule`）、一次性簽發金鑰、釘選的類型雜湊與來源文件欄位，屬「持有人衍生」。驗過的 zkPDF 段落證明與 zkPassport 證明以 `ZkBrowserProof` 附在結果中（拆好公開輸入、附金鑰或釘選的金鑰檔名，標明 Barretenberg 6.0.0 或 5.0.0），供查驗端在別處重做密碼學檢查；`ZkPdfNativeEngine(verifyWithoutCrs = true)` 只用驗證金鑰驗證 |
+| 查驗端 core（`PresentationVerifier`）：mdoc、SD-JWT VC、W3C VC（JWT 與 Data Integrity、bbs-2023）、衍生憑證；數位憑證 API 請求（`DcApiRequests`：OpenID4VP 簽章與未簽章、ISO 18013-7 附錄 C）與回應 | 可用 | 服務端網頁查驗端（`verifier`）用它查驗全部證件；W3C JWT 憑證不讀狀態清單（有狀態清單時標示未檢查）；附錄 C 與數位憑證 API 的實機出示待驗收。沒有 `claims` 的查詢與 `vc+sd-jwt` 格式名稱不再讓 Multipaz 的 DCQL 解析拋例外（2026-12-19 修正，服務端曾以 HTTP 400 拒絕護照衍生憑證）；護照衍生憑證與 Photo ID 附上 DG1 與 SOD、被動驗證在查驗端重做到信任的 CSCA 且每個出示欄位都與晶片相符時，保證層級為「機關簽章文件衍生」；Bonds MyData 問答（戶籍、所得、勞保）檢查憑證回答的就是請求的 `bonds_rule`（`VerifierSession.bondsRule`）、一次性簽發金鑰、釘選的類型雜湊與來源文件欄位，屬「持有人衍生」。驗過的 zkPDF 段落證明與 zkPassport 證明以 `ZkBrowserProof` 附在結果中（拆好公開輸入、附金鑰或釘選的金鑰檔名，標明 Barretenberg 6.0.0 或 5.0.0），供查驗端在別處重做密碼學檢查；`ZkPdfNativeEngine(verifyWithoutCrs = true)` 只用驗證金鑰驗證。`VerifierCatalog` 列出查驗頁可請求的憑證類型、欄位名稱與中文標示（2026-12-24）；錢包的錯誤回應（`access_denied` 等）在 `direct_post.jwt` 也以一般表單欄位送出，state 相符才當成持卡人的回答；`CryptoSelfCheck` 以自製的 SOD 與 RFC 3161 時戳檢查執行環境的簽章演算法（服務端原生執行檔曾缺 BouncyCastle 演算法，全部簽章驗證失敗）|
 | 查驗分頁：線上查驗（OpenID4VP，服務端轉送與區網直連）、近距離 QR + 藍牙查驗、以誰的身分查驗（錢包憑證、X.509、OpenPGP 卡） | 可用 | 服務端轉送需要服務端開啟 `oid4vp` 功能（`relay` 不含它），沒開時查驗頁標示原因並改用區網直連；X.509 身分簽署的 x5c 由錢包補齊中間憑證（使用者與內建中繼憑證、AIA），不含根憑證；X.509 金鑰只用於線上查驗；NFC 資料傳輸時持有端無法核對近距離聲明，標示「未核對」 |
 
 ### 3.2 相容 Profile
