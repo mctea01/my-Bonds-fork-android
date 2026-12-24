@@ -3,6 +3,7 @@ package diw.wallet.core.document.derived
 import diw.wallet.core.document.OpenCertInfo
 import diw.wallet.core.document.official.OfficialDocument
 import diw.wallet.core.document.official.OfficialEntry
+import diw.wallet.core.i18n.ct
 import diw.wallet.core.profile.bonds.HolderDerivedTypes
 import diw.wallet.core.profile.bonds.HolderHint
 import diw.wallet.core.profile.bonds.MyDataParsers
@@ -313,6 +314,30 @@ object DocumentFields {
 
     /** Claim name of the names a person had before, read from the notes of a household record. */
     const val FORMER_NAME = "formerName"
+
+    /**
+     * Content claims of the documents the wallet reads as a structure, by kind of document, as the parsers name and
+     * label them: what a verifier can ask a document-derived credential for besides its title and signer
+     * (VerifierCatalog). Other documents give their fields under the labels they print.
+     */
+    val knownClaims: List<Pair<String, List<Pair<String, String>>>> get() = listOf(
+        ct("core_catalog_group_household") to listOf("householdMemberCount" to "戶內人數", FORMER_NAME to "原姓名", "出生地" to "出生地"),
+        ct("core_catalog_group_entry_exit") to listOf("name" to "姓名", "englishName" to "英文姓名", "nationality" to "國籍", "gender" to "性別",
+            "idNumber" to "護照號碼或統一證號", "documentNumber" to "文件編號", "serialNumber" to "證明書序號", "period" to "查詢期間"),
+        ct("core_catalog_group_mainland") to listOf("name" to "姓名", "gender" to "性別", "nationality" to "國籍",
+            "travelPermitNumber" to "台灣居民來往大陸通行證號碼", "residencePermitNumber" to "台灣居民居住證號碼", "recordNumber" to "編號", "period" to "查詢期間"),
+        ct("core_catalog_group_student") to listOf("name" to "姓名", "englishName" to "英文姓名", "gender" to "性別", "studentId" to "學號",
+            "idNumber" to "證件號碼", "school" to "學校", "studentStatus" to "學籍狀態", "enrollmentMonth" to "入學年月", "college" to "學院",
+            "major" to "專業", "programme" to "學制", "certificateNumber" to "證明編號", "issuingOffice" to "出具單位", "verificationCode" to "驗證密鑰",
+            "verificationUrl" to "驗證網址"),
+        ct("core_catalog_group_invoice") to listOf("invoiceType" to "發票種類", "invoiceNumber" to "發票號碼", "invoiceCode" to "發票代碼",
+            "buyerName" to "購買方名稱", "buyerTaxId" to "購買方納稅人識別號", "sellerName" to "銷售方名稱", "sellerTaxId" to "銷售方納稅人識別號",
+            "amountExcludingTax" to "合計金額", "taxAmount" to "合計稅額", "totalAmount" to "價稅合計", "totalAmountInWords" to "價稅合計（大寫）",
+            "checkCode" to "校驗碼", "issuedBy" to "開票人"),
+        ct("core_catalog_group_letter") to letterFields.map { it.first to it.second } + listOf("letterNumber" to "發文字號",
+            "officialKind" to "公文類別", "officialSubject" to "主旨", "officialDecidedBy" to "決行者", "officialDecidedAt" to "決行時間"),
+        ct("core_catalog_group_opencerts") to (openCertNames.values.distinct() + ("documentIssuer" to "發證機構")),
+    )
 
     /** Words before 姓名 that make a note about a relative's name, not the person's. */
     private const val RELATIVES = "父母夫妻偶子女兄弟姊妹姐祖養养繼继長"

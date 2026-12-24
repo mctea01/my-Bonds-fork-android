@@ -217,6 +217,8 @@ class PresentationVerifier(
     suspend fun verifyDirectPost(form: Map<String, String>, session: VerifierSession): PresentationVerification {
         val notes = mutableListOf<String>()
         val payload: JsonObject = if (session.responseMode == "direct_post.jwt") {
+            // A wallet that will not answer may post its error response as plain form fields; it carries no data.
+            if (form["response"] == null && form["error"] != null) return walletError(JsonObject(form.mapValues { JsonPrimitive(it.value) }), session)
             val jwe = form["response"] ?: return PresentationVerification(emptyList(), "invalid_response", "missing response parameter")
             decrypt(jwe, session) ?: return PresentationVerification(emptyList(), "invalid_response", "response decryption failed")
         } else if (form.containsKey("response")) {
@@ -288,13 +290,25 @@ class PresentationVerifier(
         }
     }
 
+    /**
+     * A wallet's error response (OpenID4VP 1.0 section 8.5): the wallet will not answer. It must carry the request's
+     * state, so a party that only saw the request URI cannot end someone else's session.
+     */
+    private fun walletError(payload: JsonObject, session: VerifierSession): PresentationVerification {
+        if (session.state != null && payload.str("state") != session.state) {
+            return PresentationVerification(emptyList(), "invalid_response", "error response with a state that does not match the request",
+                listOf(Check("state", CheckStatus.FAIL, "state mismatch")))
+        }
+        return PresentationVerification(emptyList(), payload.str("error")!!, payload.str("error_description"))
+    }
+
     private suspend fun verifyPayload(
         payload: JsonObject,
         session: VerifierSession,
         transcript: DataItem,
         expectedAud: String,
     ): PresentationVerification {
-        payload.str("error")?.let { return PresentationVerification(emptyList(), it, payload.str("error_description")) }
+        if (payload.str("error") != null) return walletError(payload, session)
         val sessionChecks = mutableListOf<Check>()
         sessionChecks += if (session.state == payload.str("state")) Check("state", CheckStatus.PASS)
         else Check("state", CheckStatus.FAIL, "state mismatch")

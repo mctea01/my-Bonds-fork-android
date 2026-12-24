@@ -95,7 +95,7 @@ fun OfflineScreen(
         is OfflineUi.Unlisted -> ScreenColumn(spacing = 12.dp) {
             VerdictCard(Verdict.FAIL, stringResource(Res.string.offline_t4_title), listOf(s.message, stringResource(Res.string.offline_t4_text)))
             if (riskOverride(s.service.vpUid, stringResource(Res.string.action_continue_at_risk), stringResource(Res.string.offline_unlisted_title),
-                    listOf(stringResource(Res.string.offline_unlisted_text, s.service.name), stringResource(Res.string.offline_unlisted_risk)))) {
+                    listOf(stringResource(Res.string.offline_unlisted_text, model.taiwan.serviceName(s.service)), stringResource(Res.string.offline_unlisted_risk)))) {
                 Button(onClick = { model.taiwan.startPickup(s.service, allowUnlisted = true) }) { Text(stringResource(Res.string.offline_continue)) }
             }
             TextButton(onClick = { model.back() }) { Text(stringResource(Res.string.action_back)) }

@@ -220,7 +220,7 @@ fun PresentationScreen(model: WalletModel) {
                     req.origin?.let { add(stringResource(Res.string.flow_verifier_origin, it)) }
                     req.target?.let { add(stringResource(Res.string.flow_verifier_response, it)) }
                     if (req.specs.isNotEmpty()) add(stringResource(Res.string.flow_verifier_specs) + req.specs.joinToString(stringResource(Res.string.sep_list)))
-                    s.offline?.let { add(stringResource(Res.string.flow_counter_service, it.service.name)) }
+                    s.offline?.let { add(stringResource(Res.string.flow_counter_service, model.taiwan.serviceName(it.service))) }
                     addAll(req.warnings)
                 }
                 TrustCard(stringResource(Res.string.role_verifier), v.displayName, v.trust, extra)
