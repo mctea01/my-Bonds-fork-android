@@ -256,7 +256,8 @@ internal class LdCompaction(private val p: LdProcessor) {
         val activeVocab = active.vocab
         if (vocab && activeVocab != null && iri.startsWith(activeVocab) && iri.length > activeVocab.length) {
             val suffix = iri.substring(activeVocab.length)
-            if (suffix !in active.terms) return suffix
+            // A suffix with a colon reads as an absolute or compact IRI, so it is used only if it expands back.
+            if (suffix !in active.terms && (':' !in suffix || p.expandIri(active, suffix, vocab = true) == iri)) return suffix
         }
         var compactIri: String? = null
         for ((term, def) in active.terms) {

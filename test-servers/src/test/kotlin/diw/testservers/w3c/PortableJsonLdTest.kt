@@ -167,6 +167,8 @@ class PortableJsonLdTest {
             // A language map read through an alias of @value (Titanium fails on it).
             """{"@context":{"v":"@value","l":"@language","p":{"@id":"https://ex.org/p","@container":"@language"}},
                "p":{"en":"hello","zh-Hant":["你好","哈囉"]}}""",
+            // A @vocab suffix with a colon would read as an IRI or a compact IRI of another prefix.
+            """{"@context":{"@vocab":"https://ex.org/","x":"https://other.org/"},"https://ex.org/a:b":"v","https://ex.org/x:y":"w"}""",
             // Index map keys come only from strings; numbers and nodes stay values under @none.
             """{"@context":{"@vocab":"https://ex.org/","p":{"@container":"@index","@index":"slot"}},
                "p":[{"slot":[1,2],"q":"x"},{"slot":[{"@id":"https://ex.org/n"},"k"],"q":"y"},{"slot":["s",3],"q":"z"}]}""",
