@@ -50,6 +50,7 @@ import diw.wallet.core.zk.ZkPdfStatement
 import diw.wallet.core.zk.ZkProverHost
 import diw.wallet.core.zk.ZkResult
 import diw.wallet.core.zk.ZkTier
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 internal val ZkBackend.title: String
@@ -324,6 +325,9 @@ private fun ZkHostsPage(model: WalletModel) {
     HorizontalDivider()
     SectionTitle(stringResource(Res.string.zk_self_host))
     ProverSection(model)
+    HorizontalDivider()
+    SectionTitle(stringResource(Res.string.zk_integrity))
+    IntegritySection(model)
     if (info?.isDesktop == true) {
         HorizontalDivider()
         SectionTitle(stringResource(Res.string.zk_phone_requests))
@@ -524,6 +528,66 @@ private fun ProverSection(model: WalletModel) {
         ) { Text(if (checking) stringResource(Res.string.state_connecting) else stringResource(Res.string.zk_test_connection)) }
         if (settings.zkProverUrl.isNotEmpty()) {
             TextButton(onClick = { model.updateSettings { it.copy(zkProverUrl = "", zkProverToken = "") } }) { Text(stringResource(Res.string.action_remove)) }
+        }
+    }
+    result?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+}
+
+/**
+ * The Play Integrity service for zkPassport's platform integrity face matching: any diw-wallet-server with
+ * play-integrity, separate from the production server and from federation trust. Empty uses the production server.
+ */
+@Composable
+private fun IntegritySection(model: WalletModel) {
+    val settings by model.settingsFlow.collectAsState()
+    var url by remember(settings.playIntegrityUrl) { mutableStateOf(settings.playIntegrityUrl) }
+    var token by remember(settings.playIntegrityToken) { mutableStateOf(settings.playIntegrityToken) }
+    var result by remember(settings.playIntegrityUrl, settings.playIntegrityToken) { mutableStateOf<String?>(null) }
+    var checking by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val urlProblem = url.takeIf { it.isNotEmpty() }?.let { ZkProverHost.problem(it, model.platform::cleartextPermitted) }
+    Text(stringResource(Res.string.zk_integrity_text), style = MaterialTheme.typography.bodySmall)
+    OutlinedTextField(
+        value = url, onValueChange = { url = it.trim() }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+        label = { Text(if (model.platform.cleartextPermitted("192.168.0.1")) stringResource(Res.string.zk_prover_url_lan) else stringResource(Res.string.zk_prover_url)) },
+        isError = urlProblem != null, supportingText = urlProblem?.let { { Text(it) } },
+    )
+    if (url.isNotEmpty()) {
+        OutlinedTextField(
+            value = token, onValueChange = { token = it.trim() }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+            label = { Text(stringResource(Res.string.zk_integrity_token)) }, visualTransformation = PasswordVisualTransformation(),
+        )
+        Text(stringResource(Res.string.zk_prover_token_note), style = MaterialTheme.typography.bodySmall)
+    }
+    WrapRow() {
+        OutlinedButton(
+            onClick = { model.updateSettings { it.copy(playIntegrityUrl = url.trimEnd('/'), playIntegrityToken = if (url.isEmpty()) "" else token) } },
+            enabled = urlProblem == null && (url.trimEnd('/') != settings.playIntegrityUrl || token != settings.playIntegrityToken),
+        ) { Text(stringResource(Res.string.action_save)) }
+        OutlinedButton(
+            onClick = {
+                checking = true
+                scope.launch {
+                    result = try {
+                        val service = model.server.integrityBase()?.let { model.server.integrityService(it) }
+                        when {
+                            service == null -> model.text(Res.string.zk_integrity_none)
+                            service.public -> model.text(Res.string.zk_integrity_ok_public, service.app.appId)
+                            else -> model.text(Res.string.zk_integrity_ok_token, service.app.appId)
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        e.message ?: model.text(Res.string.zk_integrity_none)
+                    } finally {
+                        checking = false
+                    }
+                }
+            },
+            enabled = model.server.integrityBase() != null && !checking && url.trimEnd('/') == settings.playIntegrityUrl,
+        ) { Text(if (checking) stringResource(Res.string.state_connecting) else stringResource(Res.string.zk_test_connection)) }
+        if (settings.playIntegrityUrl.isNotEmpty()) {
+            TextButton(onClick = { model.updateSettings { it.copy(playIntegrityUrl = "", playIntegrityToken = "") } }) { Text(stringResource(Res.string.action_remove)) }
         }
     }
     result?.let { Text(it, style = MaterialTheme.typography.bodySmall) }

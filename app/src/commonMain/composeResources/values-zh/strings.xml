@@ -4171,6 +4171,12 @@
     <string name="zk_import_text">可匯入發布的 zk-templates.jwt，或 CI 產物的 ZIP 檔，簽章與版本檢查和線上更新相同。</string>
     <string name="zk_import_verify">匯入的證明會先在這台裝置驗證，不通過就不使用；驗證需要電路的驗證金鑰。</string>
     <string name="zk_installed">已安裝 %1$s / %2$s・佔用 %3$s</string>
+    <string name="zk_integrity">Play Integrity 服務</string>
+    <string name="zk_integrity_none">這台服務端未提供 Play Integrity</string>
+    <string name="zk_integrity_ok_public">這台服務端可解開 %1$s 的 Play Integrity 權杖，不需存取權杖</string>
+    <string name="zk_integrity_ok_token">這台服務端可解開 %1$s 的 Play Integrity 權杖，需要存取權杖</string>
+    <string name="zk_integrity_text">解開 zkPassport 人臉比對「平台完整性」等級需要的 Play Integrity 權杖（啟用 play-integrity 的 diw-wallet-server）。留空時使用上方的正式服務端。本 App 的權杖只有持有 App 擁有者解密金鑰的服務端能解開。這個網址只用在這裡，不會因此信任它做其他事，也不必在信任聯盟內。</string>
+    <string name="zk_integrity_token">存取權杖（公開服務端可留空）</string>
     <string name="zk_intro_1">零知識證明讓查驗方只看到要證明的結論（例如已滿 18 歲、文件由某機關簽署），看不到其他內容。證明在這台裝置產生，</string>
     <string name="zk_intro_2">私密內容不離開裝置；需要的電路檔較大，使用前才下載。</string>
     <string name="zk_job_desktop_import">%1$s，匯入電腦版證明</string>

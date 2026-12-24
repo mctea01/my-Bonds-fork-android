@@ -348,13 +348,13 @@ class ZkPassportFlow(private val model: WalletModel, private val ui: MutableStat
         }.distinctBy { it.toList() }
 
     /**
-     * [request] with the app and Play Integrity key hash this wallet's server publishes (5.5) when it takes zkPassport's
-     * Android circuits, read fresh at each request. Null when that is the only kind it takes and the server offers
-     * none; otherwise the kind is left out.
+     * [request] with the app and Play Integrity key hash this wallet's Play Integrity service publishes (5.5) when it
+     * takes zkPassport's Android circuits, read fresh at each request. Null when that is the only kind it takes and the
+     * service offers none; otherwise the kind is left out.
      */
     private suspend fun withPlatformApps(request: ZkPassportRequest): ZkPassportRequest? {
         val face = request.faceMatch?.takeIf { it.platform } ?: return request
-        val app = model.server.base()?.let { runCatching { model.server.playIntegrity(it) }.getOrNull() }
+        val app = model.server.integrityBase()?.let { runCatching { model.server.playIntegrity(it) }.getOrNull() }
         if (app == null && !face.keyAttestation && !face.selfDeclared) return null
         return request.copy(faceMatch = face.copy(platformApps = listOfNotNull(app), platform = app != null))
     }
@@ -513,7 +513,7 @@ class ZkPassportFlow(private val model: WalletModel, private val ui: MutableStat
         throw ZkPassportAnswerFailure(if (attestation != null) "facematch_integrity" else "facematch_attestation")
     }
 
-    /** A Play Integrity token for [attestation]'s signed statement, opened by this wallet's server; null without one. */
+    /** A Play Integrity token for [attestation]'s signed statement, opened by the Play Integrity service; null without one. */
     private suspend fun playIntegrity(
         holder: ZkPassportHolder,
         service: FaceMatchService,

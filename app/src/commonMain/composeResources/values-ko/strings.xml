@@ -4171,6 +4171,12 @@
     <string name="zk_import_text">배포된 zk-templates.jwt 또는 CI 아티팩트의 ZIP을 가져올 수 있습니다. 서명과 버전 확인은 온라인 업데이트와 같습니다.</string>
     <string name="zk_import_verify">가져온 증명은 먼저 이 기기에서 검증되며, 실패하면 사용되지 않습니다. 검증에는 회로의 검증 키가 필요합니다.</string>
     <string name="zk_installed">%1$s / %2$s 설치됨 - %3$s 사용</string>
+    <string name="zk_integrity">Play Integrity 서비스</string>
+    <string name="zk_integrity_none">이 서버는 Play Integrity를 제공하지 않습니다</string>
+    <string name="zk_integrity_ok_public">이 서버는 액세스 토큰 없이 %1$s의 Play Integrity 토큰을 열 수 있습니다</string>
+    <string name="zk_integrity_ok_token">이 서버는 액세스 토큰이 있으면 %1$s의 Play Integrity 토큰을 열 수 있습니다</string>
+    <string name="zk_integrity_text">zkPassport 얼굴 대조의 "플랫폼 무결성" 수준에 필요한 Play Integrity 토큰을 엽니다(play-integrity를 켠 diw-wallet-server). 비워 두면 위의 운영 서버를 사용합니다. 이 앱의 토큰은 앱 소유자의 복호화 키를 가진 서버만 열 수 있습니다. 이 주소는 여기에만 쓰이고 다른 용도로 신뢰되지 않으며, 신뢰 연합에 속할 필요도 없습니다.</string>
+    <string name="zk_integrity_token">액세스 토큰(공개 서버는 비워 둘 수 있음)</string>
     <string name="zk_intro_1">영지식 증명을 사용하면 검증자는 증명하려는 결론(예: 18세 이상, 기관이 서명한 문서)만 보고 그 외에는 아무것도 볼 수 없습니다. 증명은 이 기기에서 만들어지므로 </string>
     <string name="zk_intro_2">비공개 내용은 기기를 벗어나지 않습니다. 필요한 회로 파일은 용량이 커서 사용하기 전에만 다운로드합니다.</string>
     <string name="zk_job_desktop_import">%1$s, 데스크톱 증명 가져옴</string>

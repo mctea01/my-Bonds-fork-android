@@ -4172,6 +4172,12 @@
     <string name="zk_import_text">公開された zk-templates.jwt、または CI アーティファクトの ZIP をインポートできます。署名とバージョンの確認はオンライン更新と同じです。</string>
     <string name="zk_import_verify">インポートした証明はまずこのデバイスで検証され、失敗した場合は使用されません。検証には回路の検証鍵が必要です。</string>
     <string name="zk_installed">インストール済み %1$s / %2$s・使用量 %3$s</string>
+    <string name="zk_integrity">Play Integrity サービス</string>
+    <string name="zk_integrity_none">このサーバーは Play Integrity を提供していません</string>
+    <string name="zk_integrity_ok_public">このサーバーはアクセストークンなしで %1$s の Play Integrity トークンを開けます</string>
+    <string name="zk_integrity_ok_token">このサーバーはアクセストークンがあれば %1$s の Play Integrity トークンを開けます</string>
+    <string name="zk_integrity_text">zkPassport の顔照合「プラットフォーム完全性」レベルに必要な Play Integrity トークンを開きます（play-integrity を有効にした diw-wallet-server）。空欄の場合は上の本番サーバーを使います。このアプリのトークンを開けるのは、アプリ所有者の復号鍵を持つサーバーだけです。このアドレスはここでのみ使われ、ほかの用途で信頼されることはなく、トラストフェデレーションに属している必要もありません。</string>
+    <string name="zk_integrity_token">アクセストークン（公開サーバーは空欄可）</string>
     <string name="zk_intro_1">ゼロ知識証明では、検証者には証明する結論（例：18 歳以上である、文書がある機関によって署名されている）だけが見え、それ以外は見えません。証明はこのデバイスで作成されるため、</string>
     <string name="zk_intro_2">非公開の内容がデバイスから出ることはありません。必要な回路ファイルは大きいため、使用する前にのみダウンロードされます。</string>
     <string name="zk_job_desktop_import">%1$s、デスクトップ版の証明をインポート</string>

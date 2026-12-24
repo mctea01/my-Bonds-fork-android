@@ -4171,6 +4171,12 @@
     <string name="zk_import_text">You can import a released zk-templates.jwt or the ZIP of a CI artifact; signature and version checks are the same as the online update.</string>
     <string name="zk_import_verify">An imported proof is verified on this device first and is not used if it fails. Verifying needs the circuit's verification key.</string>
     <string name="zk_installed">Installed %1$s / %2$s - uses %3$s</string>
+    <string name="zk_integrity">Play Integrity service</string>
+    <string name="zk_integrity_none">This server offers no Play Integrity</string>
+    <string name="zk_integrity_ok_public">This server opens Play Integrity tokens for %1$s without an access token</string>
+    <string name="zk_integrity_ok_token">This server opens Play Integrity tokens for %1$s with an access token</string>
+    <string name="zk_integrity_text">Opens the Play Integrity tokens the platform integrity level of zkPassport face matching needs (diw-wallet-server with play-integrity). Empty uses the production server above. Only a server holding the app owner's decryption key can open this app's tokens. This address is used for nothing else and is not trusted for anything else, so it need not be in your federation.</string>
+    <string name="zk_integrity_token">Access token (empty for a public server)</string>
     <string name="zk_intro_1">A zero-knowledge proof lets the verifier see only the conclusion being proven (for example over 18, or a document signed by an agency) and nothing else. Proofs are made on this device, </string>
     <string name="zk_intro_2">so private content never leaves it; the circuit files they need are large and are downloaded only before use.</string>
     <string name="zk_job_desktop_import">%1$s, desktop proof imported</string>
