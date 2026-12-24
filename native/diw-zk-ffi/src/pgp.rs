@@ -28,7 +28,7 @@ use pgp::packet::{
 use pgp::ser::Serialize;
 use pgp::types::{EcdsaPublicParams, KeyDetails, PublicParams, Tag};
 use std::cell::Cell;
-use rand::RngCore;
+use rand10::Rng;
 use std::io::Read;
 use zeroize::Zeroizing;
 
@@ -240,11 +240,13 @@ fn checkable(sig: &Signature, key: &impl KeyDetails) -> bool {
         return false;
     };
     let size = config.hash_alg.digest_size().unwrap_or(0);
+    // rPGP applies RFC 9580 5.2.3.2: an ECDSA hash at least as long as the curve's field, 64 bytes for P-521. Older
+    // signatures with a shorter hash are left to the platform engine, and the wallet's weak-algorithm rules.
     match key.public_params() {
-        PublicParams::ECDSA(EcdsaPublicParams::P384 { .. }) => size >= 24,
-        PublicParams::ECDSA(EcdsaPublicParams::P521 { .. }) => size >= 33,
+        PublicParams::ECDSA(EcdsaPublicParams::P384 { .. } | EcdsaPublicParams::BrainpoolP384 { .. }) => size >= 48,
+        PublicParams::ECDSA(EcdsaPublicParams::P521 { .. }) => size >= 64,
         PublicParams::ECDSA(EcdsaPublicParams::Unsupported { .. }) => false,
-        PublicParams::ECDSA(_) => size >= 16,
+        PublicParams::ECDSA(_) => size >= 32,
         PublicParams::Unknown { .. } => false,
         _ => true,
     }
@@ -567,7 +569,7 @@ fn bits(params: &PublicParams) -> u32 {
 fn curve(params: &PublicParams) -> Option<String> {
     match params {
         PublicParams::ECDSA(p) => Some(p.curve().oid_str()),
-        PublicParams::ECDH(p) => Some(p.curve().oid_str()),
+        PublicParams::ECDH(p) => Some(p.curve_params.curve().oid_str()),
         PublicParams::EdDSALegacy(p) => Some(p.curve().oid_str()),
         _ => None,
     }
@@ -998,7 +1000,7 @@ pub fn pgp_encrypt(data: Vec<u8>, file_name: String, recipients: Vec<PgpRecipien
     };
     // Built from packets rather than with MessageBuilder, which leaves the literal data's file name empty.
     let sym = SymmetricKeyAlgorithm::AES256;
-    let mut rng = rand::thread_rng();
+    let mut rng = rand10::rng();
     let mut raw = Zeroizing::new(vec![0u8; sym.key_size()]);
     rng.fill_bytes(&mut raw);
     let session = RawSessionKey::from(&raw[..]);

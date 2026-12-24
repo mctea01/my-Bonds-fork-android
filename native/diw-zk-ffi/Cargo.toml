@@ -31,7 +31,7 @@ zkpassport-verify = { path = "../zkpassport-verify", optional = true }
 # zkPassport's own input generation and session driver (MIT), vendored from a reviewed revision.
 zkpassport-ffi = { path = "../vendor/zkpassport/zkpassport-ffi", optional = true }
 zkpassport-core = { path = "../vendor/zkpassport/zkpassport-core", optional = true }
-serde_json = { version = "=1.0.154", optional = true }
+serde_json = { version = "=1.0.157", optional = true }
 hex = { version = "0.4", optional = true }
 # Opens the optional Barretenberg 5 library (zkpassport-bb5) for zkPassport proofs of circuits before 0.22.0.
 libloading = { version = "=0.9.1", optional = true }
@@ -43,6 +43,8 @@ ark-ec = { version = "0.6", optional = true }
 ark-ff = { version = "0.6", optional = true }
 num-bigint = { version = "0.4", optional = true }
 rand = "0.8"
+# rPGP 0.23 takes rand 0.10 generators.
+rand10 = { package = "rand", version = "0.10", default-features = false, features = ["thread_rng"] }
 zeroize = "1"
 # JPEG 2000 chip photos (Apache-2.0 OR MIT, pure Rust); always built, it needs no proof backend.
 hayro-jpeg2000 = { version = "=0.5.0", default-features = false, features = ["std", "simd"] }
@@ -76,7 +78,7 @@ aes-kw = { version = "=0.3.1", default-features = false, features = ["zeroize"] 
 brotli-decompressor = { version = "=6.4.2", default-features = false, features = ["std"] }
 # OpenPGP (rPGP, Apache-2.0 OR MIT): packets, signatures, decryption and encryption; bzip2 through the pure-Rust
 # libbz2-rs-sys. Keys and messages are only parsed and verified here, the trust decisions stay in Kotlin.
-pgp = { version = "=0.22.1", default-features = false, features = ["bzip2"] }
+pgp = { version = "=0.23.1", default-features = false, features = ["bzip2"] }
 
 [dev-dependencies]
 serde_json = "1"

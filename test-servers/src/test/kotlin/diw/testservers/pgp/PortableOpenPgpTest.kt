@@ -279,23 +279,25 @@ class PortableOpenPgpTest {
     }
 
     /**
-     * rPGP alone handles every key here except its known gaps (brainpool ECDSA, P-521 signatures over SHA-256, ElGamal
-     * encryption), so the chain only falls back to bcpg for those.
+     * rPGP alone handles every key here except its known gaps (ECDSA over brainpoolP512r1, ECDSA signatures over a hash
+     * shorter than the curve's field, which RFC 9580 forbids and the rings below make with SHA-256 for P-384 and P-521,
+     * and ElGamal encryption), so the chain only falls back to bcpg for those.
      */
     @Test
     fun rpgpAloneCoversAllButItsKnownGaps() {
         if (engines.size < 2) return
         PgpEngines.withOnly(NativePgpEngine) {
             for (r in rings) {
-                val brainpool = r.name.startsWith("brainpool")
-                val p521 = r.name == "P-521"
+                val unsupportedCurve = r.name == "brainpoolP512r1"
+                val shortHash = r.name == "P-384" || r.name == "P-521"
                 val elgamal = r.pub.publicKeys.asSequence().any { it.algorithm == PublicKeyAlgorithmTags.ELGAMAL_ENCRYPT }
-                assertEquals(!brainpool && !p521, NativePgpEngine.certificates(r.pub.encoded).single().complete, r.name)
-                if (!brainpool) {
+                val complete = !unsupportedCurve && !shortHash
+                assertEquals(complete, NativePgpEngine.certificates(r.pub.encoded).single().complete, r.name)
+                if (!unsupportedCurve) {
                     val (pub, sig) = sign(r, content, HashAlgorithmTags.SHA512, PGPSignature.BINARY_DOCUMENT)
                     assertEquals(true, NativePgpEngine.verifyKeyBody(pub.publicKeyPacket.encodedContents, content, sig), r.name)
                 }
-                if (!brainpool && !p521 && !elgamal) {
+                if (complete && !elgamal) {
                     val message = OpenPgp.encrypt(content, "文件.txt", listOf(r.pub.encoded), false)
                     assertContentEquals(content, bcDecrypt(message, r.sec, "文件.txt"), r.name)
                 }

@@ -51,13 +51,13 @@ Android 的 YubiKey 與其他安全金鑰：
 | `core/commonMain/.../document/pgp/OpenPgpCardSigner.kt` | `OpenPgpTapSigner` | `DocumentSigner`（X.509 格式）與 `signDetached`（OpenPGP 分離式簽章）；每次簽章前 VERIFY PW1，簽完以公開金鑰檢查簽章值 |
 | `core/commonMain/.../document/pgp/OpenPgp.kt` | `OpenPgp`、`OpenPgpTrust`、`OpenPgpTrustedKey`、`OpenPgpReport` | App 需要的 OpenPGP 運算：解析公開金鑰、取出金鑰封包、合併、加密、以會話金鑰解密、取出簽章訊息的內容；信任等級與報告模型 |
 | `core/commonMain/.../document/pgp/PgpEngine.kt`、`OpenPgpInspection.kt` | `PgpEngine`、`PgpEngines`、`PgpFacts`、`OpenPgpInspection` | 引擎介面與共用規則：引擎只回報事實（金鑰、綁定與撤銷是否成立、到期、旗標、簽章是否成立），信任等級、可用金鑰與報告由共用程式決定；`DocumentInspector` 的 `DocumentFormat.OPENPGP` 與 `SignatureFormat.OPENPGP` |
-| `native/diw-zk-ffi/src/pgp.rs`；`NativePgpEngine`（JVM、Android）、`IosNativePgpEngine`（iOS） | rPGP 0.22.1 | 主要引擎：封包、v3／v4／v6 金鑰與簽章、憑證合併、SEIPD v1／v2 與 LibrePGP AEAD 解密、加密（自行組封包以保留檔名） |
+| `native/diw-zk-ffi/src/pgp.rs`；`NativePgpEngine`（JVM、Android）、`IosNativePgpEngine`（iOS） | rPGP 0.23.1 | 主要引擎：封包、v3／v4／v6 金鑰與簽章、憑證合併、SEIPD v1／v2 與 LibrePGP AEAD 解密、加密（自行組封包以保留檔名） |
 | `core/jvmCommonMain/.../document/pgp/BcPgpEngine.kt` | Bouncy Castle `bcpg` | JVM 與 Android 沒有原生程式庫時的引擎，也接手 rPGP 回報不支援的部分（見下） |
 | `app/commonMain/.../OpenPgpModel.kt` | `OpenPgpModel` | 公開金鑰清單與信任（儲存表 `DiwOpenPgpKeys`）、卡片自簽憑證（`DiwOpenPgpCardCerts`）、讀卡、WKD 與 keys.openpgp.org 查詢 |
 | `app/commonMain/.../FilesModel.kt` | `SignerChoice.OpenPgp`、`SignForm.OPENPGP_DETACHED` | 以卡簽署（.asc 與 X.509 格式）、以卡解密、取出簽章訊息內容、加密給收件人 |
 | `app/commonMain/.../ui/OpenPgpScreens.kt` | 簽署者選擇、卡片資訊、公開金鑰清單、文件頁 OpenPGP 區塊、加密對話框 | |
 
-引擎（2026-12-19 起，使用者決定密碼學元件改用有人維護的專案）：原生程式庫載入後用 rPGP，rPGP 對某個憑證、簽章或收件人回報不支援時改問 bcpg（`PgpEngines.Chain`），完整性錯誤不重試。rPGP 0.22.1 不支援的有：brainpool 曲線的 ECDSA、P-384 搭配短於 24 位元組的雜湊與 P-521 搭配短於 33 位元組的雜湊（ecdsa crate 的限制）、加密給 ElGamal 金鑰、GnuPG 以 EAX 做的 AEAD 封包。iOS 沒有 bcpg，這幾項在 iOS 會顯示為無法驗證或無法加密。卡片 APDU、簽章封包與 ECDH 會話金鑰的 KDF 仍是 commonMain 共用程式，AES Key Wrap 走密碼學鏈（RustCrypto aes-kw，再退回 Bouncy Castle）。之前（2026-12-18）的自寫純 Kotlin 實作已移除。
+引擎（2026-12-19 起，使用者決定密碼學元件改用有人維護的專案）：原生程式庫載入後用 rPGP，rPGP 對某個憑證、簽章或收件人回報不支援時改問 bcpg（`PgpEngines.Chain`），完整性錯誤不重試。rPGP 0.23.1 交給 bcpg 的有：brainpoolP512r1 的 ECDSA、雜湊短於曲線長度的 ECDSA 簽章（RFC 9580 5.2.3.2 禁止，P-521 至少 64 位元組；舊金鑰常見 SHA-1 或 SHA-256 配 P-384）、加密給 ElGamal 金鑰，以及 rPGP 讀不了的 GnuPG AEAD 封包。iOS 沒有 bcpg，這幾項在 iOS 會顯示為無法驗證或無法加密。卡片 APDU、簽章封包與 ECDH 會話金鑰的 KDF 仍是 commonMain 共用程式，AES Key Wrap 走密碼學鏈（RustCrypto aes-kw，再退回 Bouncy Castle）。之前（2026-12-18）的自寫純 Kotlin 實作已移除。
 
 ## 5. 讀卡流程（不需 PIN）
 

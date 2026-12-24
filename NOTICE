@@ -170,15 +170,14 @@ Bindings and common crates
   diw-zk-ffi/src/crypto.rs) - MIT or Apache License 2.0
 - ed25519-dalek and curve25519-dalek (Ed25519 verification) - BSD 3-Clause
   License
-- rPGP (pgp 0.22.1, the OpenPGP engine, diw-zk-ffi/src/pgp.rs) and the
-  crates it links: RustCrypto dsa, aes-kw, ocb3, eax, aes-gcm, cfb-mode,
-  ctr, cmac, hkdf, hmac, argon2, blake2, camellia, cast5, blowfish, idea,
-  twofish, ripemd, sha1-checked, pkcs1, pkcs8, sec1, spki, der; nom,
-  num-bigint-dig, buffer-redux, snafu, derive_builder, bitfields, crc,
-  bzip2, flate2 - MIT or Apache License 2.0 (nom, bitfields, getset, libm,
-  spin: MIT; byteorder: Unlicense or MIT)
-- x25519-dalek and cx448 (X25519 and X448/Ed448 for OpenPGP) - BSD 3-Clause
-  License
+- rPGP (pgp 0.23.1, the OpenPGP engine, diw-zk-ffi/src/pgp.rs) and the
+  crates it links: RustCrypto dsa, ed448, ed448-goldilocks, x448,
+  hash2curve, aes-kw, ocb3, eax, aes-gcm, cfb-mode, ctr, cmac, hkdf, hmac,
+  argon2, blake2, camellia, cast5, blowfish, idea, twofish, ripemd,
+  sha1-checked, pkcs8, sec1, spki, der; nom, buffer-redux, snafu,
+  derive_builder, bitfields, crc, bzip2, flate2, rand 0.10 - MIT or Apache
+  License 2.0 (nom, bitfields, getset: MIT; byteorder: Unlicense or MIT)
+- x25519-dalek (X25519 for OpenPGP) - BSD 3-Clause License
 - brotli-decompressor (Dropbox, Brotli decoding of C2PA data) with
   alloc-no-stdlib and alloc-stdlib - BSD 3-Clause License or MIT License
 - zlib-rs (DEFLATE and ZLIB for OpenPGP compressed data) - Zlib License
