@@ -2,7 +2,7 @@ package diw.wallet.core.util
 
 import diw.wallet.core.ios.IosText
 
-/** iOS: percent-decoding as UTF-8, and Latin-1 text read again as Big5 or GB 18030, as the JVM version does. */
+/** iOS: percent-decoding as UTF-8, and Latin-1 text read again in the legacy encodings (Big5, GB 18030, Shift_JIS, EUC-KR), as the JVM version does. */
 actual object FileNameRepair {
     private fun oddCharacters(s: String): Int = NameScoring.oddCharacters(s)
 
@@ -25,7 +25,7 @@ actual object FileNameRepair {
 
     private fun decode(bytes: ByteArray): String? =
         runCatching { bytes.decodeToString(throwOnInvalidSequence = true) }.getOrNull()
-            ?: listOfNotNull(IosText.decode(bytes, IosText.big5), IosText.decode(bytes, IosText.gb18030)).minByOrNull { oddCharacters(it) }
+            ?: NameScoring.best(IosText.legacyReadings(bytes))
 
     actual fun repair(name: String): String {
         var s = name

@@ -130,6 +130,9 @@ internal object LdIri {
             }
         }
         if (!iri.startsWith(root)) return iri
+        // The prefix must end the authority: "https://example.org.evil/b" or "https://example.org:8443/b" is not under
+        // "https://example.org/" (jsonld.js compares the strings only and would give "../.evil/b").
+        if (base.isNotEmpty() && iri.length > root.length && iri[root.length] !in "/?#") return iri
         val rel = parse(iri.substring(root.length))
         val baseSegments = ArrayDeque(removeDots(b.path).split('/'))
         val iriSegments = ArrayDeque(removeDots(rel.path).split('/'))

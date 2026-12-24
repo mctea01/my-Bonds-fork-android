@@ -6,7 +6,9 @@ import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned
 import platform.CoreFoundation.CFStringConvertEncodingToNSStringEncoding
 import platform.CoreFoundation.kCFStringEncodingBig5_HKSCS_1999
+import platform.CoreFoundation.kCFStringEncodingEUC_KR
 import platform.CoreFoundation.kCFStringEncodingGB_18030_2000
+import platform.CoreFoundation.kCFStringEncodingShiftJIS
 import platform.Foundation.NSString
 import platform.Foundation.NSStringEncoding
 import platform.Foundation.create
@@ -43,6 +45,18 @@ object IosText {
 
     /** GB 18030 (a superset of GBK and GB 2312). */
     val gb18030: NSStringEncoding by lazy { nsEncoding(kCFStringEncodingGB_18030_2000) }
+
+    /** Shift_JIS (Japanese). */
+    val shiftJis: NSStringEncoding by lazy { nsEncoding(kCFStringEncodingShiftJIS) }
+
+    /** EUC-KR (Korean). */
+    val eucKr: NSStringEncoding by lazy { nsEncoding(kCFStringEncodingEUC_KR) }
+
+    /** The legacy encodings tried for undeclared names, in the JVM's order (TextEncodings): Big5 first, as most files come from Taiwan. */
+    val legacy: List<NSStringEncoding> by lazy { listOf(big5, gb18030, shiftJis, eucKr) }
+
+    /** Every reading of [bytes] in the [legacy] encodings that is valid, in that order. */
+    fun legacyReadings(bytes: ByteArray): List<String> = legacy.mapNotNull { decode(bytes, it) }
 
     /** [bytes] in [encoding], or null when they are not valid in it. */
     @OptIn(kotlinx.cinterop.BetaInteropApi::class)

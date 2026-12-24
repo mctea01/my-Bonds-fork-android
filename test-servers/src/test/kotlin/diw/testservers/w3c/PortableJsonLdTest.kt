@@ -120,6 +120,9 @@ class PortableJsonLdTest {
     companion object {
         /** Shapes the fixtures lack: language maps, lists, nested graphs, @json, reverse properties, numbers. */
         private val INLINE = listOf(
+            // IRIs whose host or port only starts like the base stay absolute when compacted.
+            """{"@context":{"@base":"https://example.org/","@vocab":"https://example.org/v#","link":{"@type":"@id"}},
+               "@id":"https://example.org.evil/b","link":["https://example.org:8443/c","https://example.org/d/e","https://example.orgx"]}""",
             """{"@context":["https://www.w3.org/ns/credentials/v2",{"@vocab":"https://example.org/v#"}],"type":["VerifiableCredential"],
                "issuer":"did:example:1","credentialSubject":{"id":"did:example:2","name":{"@value":"王小明","@language":"zh-TW"},
                "scores":{"@list":[1,2.5,1e21,-0.0]},"data":{"@value":{"b":[1,{"a":true}],"a":null},"@type":"@json"},
