@@ -150,7 +150,13 @@ internal object LdIri {
         out.append(iriSegments.joinToString("/"))
         if (rel.query != null) out.append('?').append(rel.query)
         if (rel.fragment != null) out.append('#').append(rel.fragment)
-        return if (out.isEmpty()) "./" else out.toString()
+        // jsonld.js and Titanium can give a reference that resolves elsewhere: a first segment with a colon reads as a
+        // scheme ("a:b"), and "#f" or "" inherits the base's query. A colon is guarded with "./"; any other reference
+        // that does not resolve back to the IRI is left absolute.
+        val firstSegment = out.takeWhile { it != '/' && it != '?' && it != '#' }
+        if (':' in firstSegment) out.insert(0, "./")
+        val relative = if (out.isEmpty()) "./" else out.toString()
+        return if (resolve(base, relative) == resolve(base, iri)) relative else iri
     }
 
     private fun Char.isAsciiLetter(): Boolean = this in 'a'..'z' || this in 'A'..'Z'

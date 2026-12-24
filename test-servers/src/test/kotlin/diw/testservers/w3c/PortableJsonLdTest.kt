@@ -71,10 +71,21 @@ class PortableJsonLdTest {
             val context = doc.getValue("@context")
             assertTrue(
                 JsonLdCompare.same(Titanium.compact(doc, context), jsonLd.compact(doc, context)),
-                "$name: compaction differs",
+                "$name: compaction differs\n${Titanium.compact(doc, context)}\n${jsonLd.compact(doc, context)}",
             )
         }
         println("JSON-LD: ${docs.size} documents, $agreedFailures refused by both")
+    }
+
+    @Test
+    fun compactedIrisResolveBack() = runBlocking {
+        // Titanium and jsonld.js shorten these to references that resolve elsewhere ("a:b" reads as a scheme, "#new"
+        // keeps the base's query), so they are checked by expanding the compacted document again.
+        for (text in ROUND_TRIP) {
+            val doc = Json.parseToJsonElement(text) as JsonObject
+            val compacted = jsonLd.compact(doc, doc.getValue("@context"))
+            assertTrue(JsonLdCompare.same(jsonLd.expand(doc), jsonLd.expand(compacted)), "round trip changed IRIs\n$compacted")
+        }
     }
 
     private fun canonical(quads: List<Quad>): String = Rdfc10.canonicalize(quads).text()
@@ -118,6 +129,15 @@ class PortableJsonLdTest {
     }
 
     companion object {
+        /** IRIs whose shortest relative form needs a guard: a first segment with a colon, a base with a query. */
+        private val ROUND_TRIP = listOf(
+            """{"@context":{"@base":"https://example.org/a?old=1","@vocab":"https://example.org/v#","link":{"@type":"@id"}},
+               "@id":"https://example.org/a#new","link":["https://example.org/a:b","https://example.org/x/c:d","https://example.org/a?old=1#g",
+               "https://example.org/a?new=2","https://example.org/a"]}""",
+            """{"@context":{"@base":"https://example.org/","@vocab":"https://example.org/v#","link":{"@type":"@id"}},
+               "@id":"https://example.org/a:b","link":["https://example.org/c:d/e","https://example.org/#f","https://example.org/?q"]}""",
+        )
+
         /** Shapes the fixtures lack: language maps, lists, nested graphs, @json, reverse properties, numbers. */
         private val INLINE = listOf(
             // IRIs whose host or port only starts like the base stay absolute when compacted.
