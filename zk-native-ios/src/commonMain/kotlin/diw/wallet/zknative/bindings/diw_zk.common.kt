@@ -1486,6 +1486,14 @@ public expect fun `bbsSign`(`secretKeyBytes`: kotlin.ByteArray, `publicKeyBytes`
 
 public expect fun `bbsVerify`(`publicKeyBytes`: kotlin.ByteArray, `signature`: kotlin.ByteArray, `header`: kotlin.ByteArray, `messages`: List<kotlin.ByteArray>): kotlin.Boolean
 
+/**
+ * The bytes `data` decompresses to. Errors: `too_large` when the output would exceed `limit` bytes, otherwise
+ * `invalid: <detail>` for a stream that is malformed, truncated or followed by more bytes (as google/brotli's decoder
+ * refuses them). Large-window streams, which RFC 7932 does not define, are refused.
+ */
+@Throws(ZkException::class)
+public expect fun `brotliDecode`(`data`: kotlin.ByteArray, `limit`: kotlin.ULong): kotlin.ByteArray
+
 @Throws(ZkException::class)
 public expect fun `createAgePrepareInput`(`documentsPath`: kotlin.String, `sdJwt`: kotlin.String, `issuerKeyX`: kotlin.String, `issuerKeyY`: kotlin.String): AgePrepareInput
 
