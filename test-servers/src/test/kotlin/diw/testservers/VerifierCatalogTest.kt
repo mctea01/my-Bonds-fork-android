@@ -35,7 +35,8 @@ class VerifierCatalogTest {
         assertEquals("姓氏", mdl.fields.first { it.path == listOf("org.iso.18013.5.1", "family_name") }.label)
         val travel = type("travel-derived")
         assertEquals(TravelDocumentFields.VCT, travel.type)
-        assertTrue(travel.fields.first { it.path == listOf(TravelDocumentFields.CLAIM_SOD) }.always)
+        // The holder chooses the claims of a passport-derived credential, so none is promised.
+        assertTrue(travel.fields.none { it.always } && travel.fields.any { it.path == listOf(TravelDocumentFields.CLAIM_SOD) })
         assertTrue(type("identity-bundle").fields.any { it.path == listOf(IdentityBundle.NATIONAL_ID_NUMBER) && it.preset })
         val document = type("document-derived")
         assertTrue(document.freeClaims)

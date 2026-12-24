@@ -63,12 +63,12 @@ object VerifierCatalog {
         return Type(id, "dc+sd-jwt", json.vct, documentType.displayName + " (SD-JWT VC)", fields)
     }
 
+    // The holder picks the claims when deriving the credential, so none of them is sure to be there (no always).
     private fun travel(): Type = with(TravelDocumentFields) {
-        val always = setOf(DOCUMENT_CODE, ISSUING_STATE, DOCUMENT_NUMBER, BIRTH_DATE, EXPIRY_DATE, CLAIM_DG1, CLAIM_SOD)
         val names = listOf(DOCUMENT_CODE, ISSUING_STATE, SURNAME, GIVEN_NAMES, DOCUMENT_NUMBER, NATIONALITY, BIRTH_DATE, SEX, EXPIRY_DATE,
             PICTURE, CLAIM_DG1, CLAIM_DG2, CLAIM_SOD)
         Type("travel-derived", "dc+sd-jwt", VCT, ct("core_catalog_travel"),
-            names.map { Field(listOf(it), labels[it] ?: it, preset = true, always = it in always) })
+            names.map { Field(listOf(it), labels[it] ?: it, preset = true) })
     }
 
     private fun identity(): Type {
