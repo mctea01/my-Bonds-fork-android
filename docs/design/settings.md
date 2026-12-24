@@ -100,15 +100,16 @@ OpenPGP 金鑰、查驗方設定檔與 X.509 檢視也從這一頁進入。
 | 裝置與引擎 | 裝置等級、可用的證明引擎 | 唯讀；依記憶體與效能判斷，等級不足時出示會提供改在電腦版或自架主機產生 |
 | 電路與版型 | 電路下載與刪除、zkPDF 版型 | 下載與刪除都要確認 |
 | zkPassport | 網域、主網與 Sepolia RPC、驗證服務、人臉比對模型、語音提示、近距離回應、FaceMatch App 清單 | `zkPassportDomain` 空白時用正式服務端的主機；Sepolia 只在測試環境使用；`zkPassportVerifierApi`、`zkPassportFaceNet`、`zkPassportFaceVoice` 預設關，`zkPassportNearby` 預設開 |
-| 服務端與自架主機 | 正式服務端、存取權杖、伺服器政策、自架證明器、電腦版的手機請求 | 見下方說明 |
+| 服務端與自架主機 | 正式服務端、存取權杖、伺服器政策、自架證明器、Play Integrity 服務、電腦版的手機請求 | 見下方說明 |
 | 效能紀錄 | 每次證明的耗時 | 可以複製後回報 |
 
 服務端與自架主機的規則：
 
 - 正式服務端（`zkVerifierUrl`）必須是 HTTPS。第一次使用、或簽章根憑證（`serverRootSha256`）與查驗方 DID（`serverVerifierDid`）改變時，都要使用者再確認。
-- 權杖（`serverToken`、`zkProverToken`）只會送到各自的位址。
+- 權杖（`serverToken`、`zkProverToken`、`playIntegrityToken`）只會送到各自的位址。
 - 伺服器政策（`serverPolicy`）決定兩個錢包互查時用哪一台：預設 `prefer_own`（自己的優先），另有 `prefer_peer`（對方的優先）與 `own_only`（只用自己的）。
 - 自架證明器（`zkProverUrl`）產生的證明，一律先在本機驗證才使用。
+- Play Integrity 服務（`playIntegrityUrl`，預設空白）：空白時解開權杖與讀取金鑰雜湊都用正式服務端與 `serverToken`；填了就只用它與 `playIntegrityToken`（可空白，給公開模式的服務端），`serverToken` 不會送去。它不需要信任確認，也與信任聯盟無關，只用於 zkPassport 人臉比對的平台完整性等級；網址規則與自架證明器相同（HTTPS，私人網路才可 HTTP）。
 
 ### 2.6 外觀與語言
 
