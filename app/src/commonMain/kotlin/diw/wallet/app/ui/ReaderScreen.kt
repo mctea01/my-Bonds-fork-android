@@ -251,16 +251,7 @@ private fun DocumentResult(model: WalletModel, d: ReadDocument, risk: RiskLevel)
     val (verdict, title, caveats) = readVerdict(d, risk)
     VerdictCard(verdict, title, caveats)
     Text(d.title, style = MaterialTheme.typography.titleMedium)
-    TrustCard(stringResource(Res.string.role_issuer), d.issuer, d.issuerTrust)
-    if (d.chain.isNotEmpty()) {
-        LabelValue(stringResource(Res.string.reader_issuer_cert), d.chain.first().displaySubject(), small = true) {
-            model.screen.value = Screen.Certificate(d.chain, 0, Screen.Reader, TrustRole.ISSUER, d.docType)
-        }
-    }
-    val now = Clock.System.now()
-    LabelValue(stringResource(Res.string.reader_validity), localTime(d.validFrom) + stringResource(Res.string.range_to) + localTime(d.validUntil) + if (d.validUntil < now) stringResource(Res.string.reader_expired) else "", small = true)
-    LabelValue(stringResource(Res.string.reader_signed), localTime(d.signedAt), small = true)
-    specStatus(d.status)?.let { LabelValue(stringResource(Res.string.reader_status_value), it, small = true) }
+    // What was disclosed first; the issuer, the certificate, validity and status follow, folded.
     SectionTitle(stringResource(Res.string.reader_disclosed))
     d.claims.filter { it.picture != null }.forEach { c ->
         val image = remember(c) { c.picture?.let { model.platform.decodeImage(it) } }
@@ -275,5 +266,17 @@ private fun DocumentResult(model: WalletModel, d: ReadDocument, risk: RiskLevel)
     d.claims.filter { it.picture == null }.forEach { c -> LabelValue(c.label, c.value) }
     if (d.claims.isEmpty()) Text(stringResource(Res.string.reader_nothing_disclosed), style = MaterialTheme.typography.bodySmall)
     if (d.withheld.isNotEmpty()) Text(stringResource(Res.string.reader_not_given) + d.withheld.joinToString(stringResource(Res.string.sep_list)), style = MaterialTheme.typography.bodySmall)
-    EvidenceRows(d.evidence)
+    TrustCard(stringResource(Res.string.role_issuer), d.issuer, d.issuerTrust)
+    CollapsibleSection(stringResource(Res.string.credential_info), initiallyExpanded = verdict == Verdict.FAIL, key = "reader-info-" + d.docType + d.signedAt) {
+        if (d.chain.isNotEmpty()) {
+            LabelValue(stringResource(Res.string.reader_issuer_cert), d.chain.first().displaySubject(), small = true) {
+                model.screen.value = Screen.Certificate(d.chain, 0, Screen.Reader, TrustRole.ISSUER, d.docType)
+            }
+        }
+        val now = Clock.System.now()
+        LabelValue(stringResource(Res.string.reader_validity), localTime(d.validFrom) + stringResource(Res.string.range_to) + localTime(d.validUntil) + if (d.validUntil < now) stringResource(Res.string.reader_expired) else "", small = true)
+        LabelValue(stringResource(Res.string.reader_signed), localTime(d.signedAt), small = true)
+        specStatus(d.status)?.let { LabelValue(stringResource(Res.string.reader_status_value), it, small = true) }
+    }
+    EvidenceRows(d.evidence, key = "reader-evidence-" + d.docType + d.signedAt)
 }

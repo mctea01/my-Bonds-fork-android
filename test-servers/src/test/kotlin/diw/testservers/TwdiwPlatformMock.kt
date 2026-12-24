@@ -217,7 +217,13 @@ class TwdiwPlatformMock private constructor(
                 putJsonObject("data") {
                     putJsonArray("vpItems") {
                         addJsonObject {
-                            put("vpUid", VP_UID_PICKUP); put("name", "模擬超商取貨"); put("verifierModuleUrl", VERIFIER)
+                            put("vpUid", VP_UID_PICKUP); put("name", "模擬超商取貨"); put("nameEn", null as String?); put("verifierModuleUrl", VERIFIER)
+                            put("listKey", 1); put("isTest", false)
+                        }
+                        // A trial service as the official list has them (試營運授權列表), with an English name.
+                        addJsonObject {
+                            put("vpUid", VP_UID_TRIAL); put("name", "模擬數位門鎖"); put("nameEn", "Mock digital door lock"); put("verifierModuleUrl", VERIFIER)
+                            put("listKey", 2); put("isTest", true)
                         }
                     }
                 }
@@ -708,6 +714,7 @@ class TwdiwPlatformMock private constructor(
         const val LOGO_URL = "$ISSUER_ORIGIN/vc/api/logo/square/00000000"
         const val VP_UID_ONLINE = "00000000_mock_vp"
         const val VP_UID_PICKUP = "00000000_mock_pickup"
+        const val VP_UID_TRIAL = "00000000_mock_door_lock"
         const val VP_UID_MOICA = "00000000_mock_moica"
         const val CLIENT_ID = "moda_dw"
         const val PRE_AUTH_CODE = "pre-auth-0001"

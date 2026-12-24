@@ -329,9 +329,10 @@ private enum class AgeRoute(val label: org.jetbrains.compose.resources.StringRes
  * The animated QR route needs a camera that keeps scanning ([canScanFrames]).
  */
 @Composable
-internal fun BondsAgeVerifierSetup(model: WalletModel, canScanFrames: Boolean) {
+internal fun BondsAgeVerifierSetup(model: WalletModel, canScanFrames: Boolean, titled: Boolean = true) {
     var ageText by remember { mutableStateOf("18") }
-    var source by remember { mutableStateOf(BondsCredentialSource.TWDIW) }
+    val sources = bondsSources(model, BondsCredentialSource.TWDIW, BondsCredentialSource.SELF_ISSUED)
+    var source by remember { mutableStateOf(sources.first()) }
     val defaultPurpose = stringResource(Res.string.age_default_purpose)
     var purpose by remember { mutableStateOf(defaultPurpose) }
     val peer by model.server.peer.collectAsState()
@@ -346,7 +347,7 @@ internal fun BondsAgeVerifierSetup(model: WalletModel, canScanFrames: Boolean) {
     val age = ageText.toIntOrNull()?.takeIf { it in 1..120 }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(Res.string.age_verify_title), style = MaterialTheme.typography.titleMedium)
+            if (titled) Text(stringResource(Res.string.age_verify_title), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(Res.string.age_verify_text), style = MaterialTheme.typography.bodySmall)
             WrapRow() {
                 AgeRoute.entries.forEach { r ->
@@ -368,7 +369,7 @@ internal fun BondsAgeVerifierSetup(model: WalletModel, canScanFrames: Boolean) {
             OutlinedTextField(value = ageText, onValueChange = { t -> ageText = t.filter { it.isDigit() }.take(3) },
                 label = { Text(stringResource(Res.string.age_minimum)) }, singleLine = true, modifier = Modifier.width(140.dp), isError = age == null)
             WrapRow() {
-                listOf(BondsCredentialSource.TWDIW, BondsCredentialSource.SELF_ISSUED).forEach { s ->
+                sources.forEach { s ->
                     FilterChip(selected = source == s, onClick = { source = s }, label = { Text(bondsSourceLabel(s)) })
                 }
             }

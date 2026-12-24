@@ -44,6 +44,7 @@ import diw.wallet.core.document.sign.SignerKeyType
 import diw.wallet.core.document.sign.SignerSource
 import diw.wallet.core.profile.twdiw.TwdiwPlatform
 import diw.wallet.core.profile.twdiw.TwdiwServices
+import diw.wallet.core.profile.twdiw.TwdiwOfflineService
 import diw.wallet.core.profile.twdiw.TwdiwApplicationKey
 import diw.wallet.core.profile.twdiw.TwdiwTrustList
 import diw.wallet.core.profile.twdiw.TwdiwUserAgent
@@ -478,8 +479,17 @@ class TwdiwPlatformTest {
     fun offlinePickupBarcode() = runBlocking<Unit> {
         val s = setup()
         s.receive()
-        val service = s.services.offlineServices().single()
-        assertEquals(TwdiwPlatformMock.VP_UID_PICKUP, service.vpUid)
+        val services = s.services.offlineServices()
+        // The official app's groups: listKey 1 is the quick list, 2 the trial list; English names when given.
+        val service = services.single { it.vpUid == TwdiwPlatformMock.VP_UID_PICKUP }
+        assertEquals(TwdiwOfflineService.LIST_QUICK, service.listKey)
+        assertEquals(false, service.isTest)
+        assertEquals("模擬超商取貨", service.displayName(chinese = false))
+        val trial = services.single { it.vpUid == TwdiwPlatformMock.VP_UID_TRIAL }
+        assertEquals(TwdiwOfflineService.LIST_TRIAL, trial.listKey)
+        assertEquals(true, trial.isTest)
+        assertEquals("Mock digital door lock", trial.displayName(chinese = false))
+        assertEquals("模擬數位門鎖", trial.displayName(chinese = true))
         val session = s.services.startOffline(service)
         assertEquals("phone", session.fields.single().ename)
         val request = s.holder.resolveUri(session.entry.uri, TwdiwDialect.ENTRY_HINT)
@@ -593,6 +603,6 @@ class TwdiwPlatformTest {
         val hosted = services.offlineModuleDecision("52005408.wallet.gov.tw")
         assertEquals(TrustTier.T2, hosted.tier)
         assertEquals(TrustTier.T4, services.offlineModuleDecision("52005408.wallet.gov.tw.example.org").tier)
-        services.startOffline(services.offlineServices().single())
+        services.startOffline(services.offlineServices().first { it.vpUid == TwdiwPlatformMock.VP_UID_PICKUP })
     }
 }
