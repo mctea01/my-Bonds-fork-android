@@ -217,7 +217,8 @@ internal class LdProcessor(val options: LdOptions) {
                     if (remote.size > MAX_REMOTE) throw JsonLdError("context overflow")
                     remote.add(url)
                     val loaded = loadContext(url)
-                    result = process(result, loaded, url, remote.toMutableList(), validateScoped = validateScoped)
+                    // A property-scoped context may redefine protected terms whether it is inline or remote (as jsonld.js).
+                    result = process(result, loaded, url, remote.toMutableList(), overrideProtected = overrideProtected, validateScoped = validateScoped)
                     continue
                 }
                 is JsonArray -> throw JsonLdError("invalid local context")
@@ -312,6 +313,9 @@ internal class LdProcessor(val options: LdOptions) {
     ) {
         defined[term]?.let { if (it) return else throw JsonLdError("cyclic IRI mapping", term) }
         if (term.isEmpty()) throw JsonLdError("invalid term definition")
+        // Terms defined on the way (forward references) keep this context's base URL and flags, so member order does
+        // not change how a relative scoped context resolves.
+        val scope = TermScope(baseUrl, protectedDefault, overrideProtected, remote, validateScoped)
         defined[term] = false
         val value = local.getValue(term)
         if (term == Kw.TYPE) {
@@ -342,7 +346,7 @@ internal class LdProcessor(val options: LdOptions) {
         }
         v[Kw.TYPE]?.let { t ->
             if (t !is JsonPrimitive || !t.isString) throw JsonLdError("invalid type mapping", term)
-            val type = expandIri(active, t.content, vocab = true, local = local, defined = defined)
+            val type = expandIri(active, t.content, vocab = true, local = local, defined = defined, scope = scope)
                 ?: throw JsonLdError("invalid type mapping", term)
             if ((type == Kw.JSON || type == Kw.NONE) && options.json10) throw JsonLdError("invalid type mapping", term)
             if (type != Kw.ID && type != Kw.JSON && type != Kw.NONE && type != Kw.VOCAB && !LdIri.hasScheme(type)) {
@@ -358,7 +362,7 @@ internal class LdProcessor(val options: LdOptions) {
                 defined[term] = true
                 return
             }
-            val iri = expandIri(active, r.content, vocab = true, local = local, defined = defined)
+            val iri = expandIri(active, r.content, vocab = true, local = local, defined = defined, scope = scope)
             if (iri == null || ':' !in iri) throw JsonLdError("invalid IRI mapping", term)
             def.iri = iri
             v[Kw.CONTAINER]?.let { c ->
@@ -381,14 +385,14 @@ internal class LdProcessor(val options: LdOptions) {
                     defined[term] = true
                     return
                 }
-                val iri = expandIri(active, id.content, vocab = true, local = local, defined = defined)
+                val iri = expandIri(active, id.content, vocab = true, local = local, defined = defined, scope = scope)
                 if (iri == null || !(Kw.isKeyword(iri) || ':' in iri)) throw JsonLdError("invalid IRI mapping", term)
                 if (iri == Kw.CONTEXT) throw JsonLdError("invalid keyword alias", term)
                 def.iri = iri
                 val colon = term.indexOf(':', 1)
                 if ((colon > 0 && colon < term.length - 1) || '/' in term) {
                     defined[term] = true
-                    if (expandIri(active, term, vocab = true, local = local, defined = defined) != iri) throw JsonLdError("invalid IRI mapping", term)
+                    if (expandIri(active, term, vocab = true, local = local, defined = defined, scope = scope) != iri) throw JsonLdError("invalid IRI mapping", term)
                 }
                 if (':' !in term && '/' !in term && simple && (iri.last() in GEN_DELIMS || LdIri.isBlankNode(iri))) def.prefix = true
             }
@@ -504,6 +508,20 @@ internal class LdProcessor(val options: LdOptions) {
         return Kw.SET in set && set.size == 2
     }
 
+    /** The context processing arguments a term definition was started with, for the terms it defines on the way. */
+    class TermScope(
+        val baseUrl: String?,
+        val protectedDefault: Boolean,
+        val overrideProtected: Boolean,
+        val remote: MutableList<String>,
+        val validateScoped: Boolean,
+    )
+
+    private fun defineFrom(active: ActiveContext, local: JsonObject, term: String, defined: MutableMap<String, Boolean>, scope: TermScope?) {
+        if (scope == null) createTerm(active, local, term, defined)
+        else createTerm(active, local, term, defined, scope.baseUrl, scope.protectedDefault, scope.overrideProtected, scope.remote, scope.validateScoped)
+    }
+
     /** IRI expansion (API section 5.2); [local] and [defined] are given while a local context is processed. */
     fun expandIri(
         active: ActiveContext,
@@ -512,10 +530,11 @@ internal class LdProcessor(val options: LdOptions) {
         vocab: Boolean = false,
         local: JsonObject? = null,
         defined: MutableMap<String, Boolean>? = null,
+        scope: TermScope? = null,
     ): String? {
         if (value == null || Kw.isKeyword(value)) return value
         if (Kw.hasKeywordForm(value)) return null
-        if (local != null && defined != null && value in local && defined[value] != true) createTerm(active, local, value, defined)
+        if (local != null && defined != null && value in local && defined[value] != true) defineFrom(active, local, value, defined, scope)
         val def = active.terms[value]
         if (def != null && Kw.isKeyword(def.iri)) return def.iri
         if (vocab && value in active.terms) return def?.iri
@@ -524,7 +543,7 @@ internal class LdProcessor(val options: LdOptions) {
             val prefix = value.substring(0, colon)
             val suffix = value.substring(colon + 1)
             if (prefix == "_" || suffix.startsWith("//")) return value
-            if (local != null && defined != null && prefix in local && defined[prefix] != true) createTerm(active, local, prefix, defined)
+            if (local != null && defined != null && prefix in local && defined[prefix] != true) defineFrom(active, local, prefix, defined, scope)
             val pd = active.terms[prefix]
             if (pd?.iri != null && pd.prefix) return pd.iri + suffix
             if (LdIri.hasScheme(value)) return value

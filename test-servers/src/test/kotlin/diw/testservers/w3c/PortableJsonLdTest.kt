@@ -88,6 +88,31 @@ class PortableJsonLdTest {
         }
     }
 
+    @Test
+    fun remoteScopedContextsActLikeInlineOnes() = runBlocking {
+        val scoped = """{"@context":{"a":"https://ex.org/other"}}"""
+        // A property-scoped context redefines a protected term whether it is inline or loaded.
+        val outer = """{"@protected":true,"a":"https://ex.org/a","p":{"@id":"https://ex.org/p","@context":%s}}"""
+        val loader = LdContextLoader(extra = mapOf(
+            "https://ex.org/scoped" to scoped,
+            "https://ex.org/inner" to """{"@context":{"c":"https://ex.org/c"}}""",
+            "https://ex.org/ab" to """{"@context":{"a":"b","b":{"@id":"https://ex.org/b","@context":"inner"}}}""",
+            "https://ex.org/ba" to """{"@context":{"b":{"@id":"https://ex.org/b","@context":"inner"},"a":"b"}}""",
+        ))
+        val ld = JsonLd(loader)
+        fun doc(ctx: String, body: String) = Json.parseToJsonElement("""{"@context":$ctx,$body}""") as JsonObject
+        val inline = ld.expand(doc(outer.format("""{"a":"https://ex.org/other"}"""), """"p":{"a":"x"}"""))
+        val remote = ld.expand(doc(outer.format("\"https://ex.org/scoped\""), """"p":{"a":"x"}"""))
+        assertTrue(JsonLdCompare.same(inline, remote), "remote scoped context differs\n$inline\n$remote")
+        assertTrue("https://ex.org/other" in remote.toString(), remote.toString())
+        // A term referring to a later term with a relative scoped context resolves it against the remote context's URL
+        // in either member order.
+        val ab = ld.expand(doc("\"https://ex.org/ab\"", """"b":{"c":"v"}"""))
+        val ba = ld.expand(doc("\"https://ex.org/ba\"", """"b":{"c":"v"}"""))
+        assertTrue(JsonLdCompare.same(ab, ba), "member order changed the result\n$ab\n$ba")
+        assertTrue("https://ex.org/c" in ab.toString(), ab.toString())
+    }
+
     private fun canonical(quads: List<Quad>): String = Rdfc10.canonicalize(quads).text()
 
     /** Titanium with an explicit loader over the bundled contexts (no HTTP or file loader). */
