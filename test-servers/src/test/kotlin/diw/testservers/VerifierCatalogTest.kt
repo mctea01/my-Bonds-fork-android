@@ -1,0 +1,63 @@
+package diw.testservers
+
+import diw.wallet.core.document.derived.DerivedCredentials
+import diw.wallet.core.document.derived.IdentityBundle
+import diw.wallet.core.document.derived.TravelDocumentFields
+import diw.wallet.core.env.EnvironmentPolicy
+import diw.wallet.core.trust.TrustRegistry
+import diw.wallet.core.verifier.PresentationVerifier
+import diw.wallet.core.verifier.VerifierCatalog
+import diw.wallet.core.verifier.VerifierSession
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import org.multipaz.documenttype.DocumentTypeRepository
+import org.multipaz.storage.ephemeral.EphemeralStorage
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/** The claims verifier pages offer, and the error a wallet sends when it will not answer. */
+class VerifierCatalogTest {
+    private fun type(id: String) = VerifierCatalog.types().single { it.id == id }
+
+    @Test
+    fun everyTypeNamesItsClaimsWithLabels() {
+        val types = VerifierCatalog.types()
+        assertEquals(listOf("eudi-pid-sdjwt", "eudi-pid-mdoc", "mdl", "photo-id", "travel-derived", "document-derived", "identity-bundle"), types.map { it.id })
+        types.forEach { t ->
+            assertTrue(t.fields.isNotEmpty(), t.id)
+            assertTrue(t.fields.any { it.preset }, "${t.id} asks for something by default")
+            t.fields.forEach { assertTrue(it.label.isNotBlank() && it.path.isNotEmpty(), "${t.id} ${it.path}") }
+        }
+        val mdl = type("mdl")
+        assertEquals("org.iso.18013.5.1.mDL", mdl.type)
+        assertEquals("姓氏", mdl.fields.first { it.path == listOf("org.iso.18013.5.1", "family_name") }.label)
+        val travel = type("travel-derived")
+        assertEquals(TravelDocumentFields.VCT, travel.type)
+        assertTrue(travel.fields.first { it.path == listOf(TravelDocumentFields.CLAIM_SOD) }.always)
+        assertTrue(type("identity-bundle").fields.any { it.path == listOf(IdentityBundle.NATIONAL_ID_NUMBER) && it.preset })
+        val document = type("document-derived")
+        assertTrue(document.freeClaims)
+        assertTrue(document.fields.first { it.path == listOf(DerivedCredentials.CLAIM_TITLE) }.preset)
+        assertTrue(document.fields.any { it.path == listOf("studentId") && it.group != null })
+        // The JSON pages read carries every type.
+        assertEquals(types.size, VerifierCatalog.json().size)
+    }
+
+    private val verifier = PresentationVerifier(TrustRegistry(EphemeralStorage(), EnvironmentPolicy()), DocumentTypeRepository(), null)
+
+    private fun session(mode: String) = VerifierSession("nonce", "x509_san_dns:verifier.example", mode,
+        Json.parseToJsonElement("""{"credentials":[]}""").jsonObject, "https://verifier.example/response", state = "s-123")
+
+    @Test
+    fun aWalletThatWillNotAnswerEndsTheSessionEvenWithAnEncryptedResponseMode() = runBlocking {
+        listOf("direct_post", "direct_post.jwt").forEach { mode ->
+            val declined = verifier.verifyDirectPost(mapOf("error" to "access_denied", "state" to "s-123"), session(mode))
+            assertEquals("access_denied", declined.error, mode)
+            // An error that does not carry the request's state is not the holder's answer.
+            val forged = verifier.verifyDirectPost(mapOf("error" to "access_denied", "state" to "other"), session(mode))
+            assertEquals("invalid_response", forged.error, mode)
+        }
+    }
+}
