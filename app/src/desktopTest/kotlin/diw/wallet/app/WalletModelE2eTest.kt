@@ -812,16 +812,17 @@ class WalletModelE2eTest {
         m.proximity.open()
         assertEquals(Screen.Proximity, m.screen.value)
         val tag = LoopbackTag(assertNotNull(m.proximity.nfcEngagement(staticHandover = false)))
-        val nfc = org.multipaz.mdoc.connectionmethod.MdocConnectionMethodNfc(commandDataFieldMaxLength = 0xffff, responseDataFieldMaxLength = 0x10000)
-        val handover = assertNotNull(withTimeout(30.seconds) { org.multipaz.mdoc.nfc.mdocReaderNfcHandover(tag, listOf(nfc)) })
-        val method = handover.connectionMethods.single() as org.multipaz.mdoc.connectionmethod.MdocConnectionMethodNfc
+        val nfc = org.multipaz.mdoc.connectionmethod.MdocConnectionMethod.Nfc(commandDataFieldMaxLength = 0xffff, responseDataFieldMaxLength = 0x10000)
+        val handoverOnly = org.multipaz.mdoc.nfc.MdocReaderNfcHandoverOptions(engagementType = org.multipaz.mdoc.nfc.MdocReaderNfcEngagementType.NFC_CONNECTION_HANDOVER_ONLY)
+        val handover = assertNotNull(withTimeout(30.seconds) { org.multipaz.mdoc.nfc.mdocReaderNfcHandover(tag, listOf(nfc), handoverOnly) })
+        val method = handover.connectionMethods.single() as org.multipaz.mdoc.connectionmethod.MdocConnectionMethod.Nfc
 
         val eReaderKey = org.multipaz.crypto.Crypto.createEcPrivateKey(org.multipaz.crypto.EcCurve.P256)
         val reader = org.multipaz.mdoc.transport.NfcTransportMdocReader(org.multipaz.mdoc.role.MdocRole.MDOC_READER, org.multipaz.mdoc.transport.MdocTransportOptions(), method)
         reader.setTag(tag)
         // open() runs its I/O loop in the caller's scope, which therefore stays active until the reader is closed.
-        reader.open(eReaderKey.publicKey)
         val engagement = org.multipaz.mdoc.engagement.DeviceEngagement.fromDataItem(org.multipaz.cbor.Cbor.decode(handover.encodedDeviceEngagement.toByteArray()))
+        reader.open(engagement.eDeviceKeyBytes)
         val transcript = org.multipaz.cbor.buildCborArray {
             add(org.multipaz.cbor.Tagged(org.multipaz.cbor.Tagged.ENCODED_CBOR, org.multipaz.cbor.Bstr(handover.encodedDeviceEngagement.toByteArray())))
             add(org.multipaz.cbor.Tagged(org.multipaz.cbor.Tagged.ENCODED_CBOR, org.multipaz.cbor.Bstr(org.multipaz.cbor.Cbor.encode(eReaderKey.publicKey.toCoseKey().toDataItem()))))
@@ -880,7 +881,6 @@ class WalletModelE2eTest {
     private class LoopbackReader(private val tag: org.multipaz.nfc.NfcIsoTag) : org.multipaz.nfc.NfcTagReader {
         override val external = true
         override val dialogAlwaysShown = false
-        override val dialogNeverShown = true
         override suspend fun <T : Any> scan(
             message: String?,
             tagInteractionFunc: suspend (tag: org.multipaz.nfc.NfcIsoTag) -> T?,
@@ -1020,7 +1020,7 @@ class WalletModelE2eTest {
             reader.reader.start(NfcReaderOption("Loopback", external = true, reader = LoopbackReader(tag)),
                 ReaderRequest.AGE_OVER_18, diw.wallet.core.status.RiskLevel.MEDIUM, requireZk = true)
             val consent = withTimeout(30.seconds) { holder.proximity.state.first { it is ProximityUi.Consent || it is ProximityUi.Failed } }
-            assertTrue(consent is ProximityUi.Consent)
+            assertTrue(consent is ProximityUi.Consent, (consent as? ProximityUi.Failed)?.message + " / reader: " + reader.reader.state.value)
             holder.proximity.approve(consent)
             val result = withTimeout(180.seconds) { reader.reader.state.first { it is ReaderUi.Result || it is ReaderUi.Failed } }
             assertTrue(result is ReaderUi.Result)
@@ -1061,7 +1061,7 @@ class WalletModelE2eTest {
                 ReaderRequest.AGE_OVER_18, diw.wallet.core.status.RiskLevel.MEDIUM, requireZk = true)
             val state = withTimeout(30.seconds) { holder.proximity.state.first { it is ProximityUi.Consent || it is ProximityUi.Failed } }
             assertTrue(state is ProximityUi.Failed)
-            assertTrue(state.message.contains("Windows"))
+            assertTrue(state.message.contains("Windows"), state.message)
             assertFalse(reader.reader.state.value is ReaderUi.Result)
         } finally {
             tag.close(); reader.reader.close(); holder.proximity.close()

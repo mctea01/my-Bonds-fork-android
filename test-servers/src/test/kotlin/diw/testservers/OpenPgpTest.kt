@@ -179,7 +179,6 @@ class OpenPgpTest {
         fun reader() = object : org.multipaz.nfc.NfcTagReader {
             override val external = true
             override val dialogAlwaysShown = false
-            override val dialogNeverShown = true
             override suspend fun <T : Any> scan(
                 message: String?, tagInteractionFunc: suspend (tag: org.multipaz.nfc.NfcIsoTag) -> T?,
                 options: org.multipaz.nfc.NfcScanOptions, context: kotlin.coroutines.CoroutineContext,

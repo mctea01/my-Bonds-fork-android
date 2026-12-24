@@ -9,6 +9,7 @@ import org.multipaz.mdoc.zkp.*
 import org.multipaz.mdoc.zkp.longfellow.LongfellowZkSystem
 import org.multipaz.request.RequestedClaim
 import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
@@ -84,12 +85,13 @@ class LongfellowZk(platformName: String, nativeCheck: () -> String? = Longfellow
             proof
         }
 
-        override fun verifyProof(zkDocument: ZkDocument, zkSystemSpec: ZkSystemSpec, sessionTranscript: DataItem) = privateOperation {
+        override fun verifyProof(zkDocument: ZkDocument, zkSystemSpec: ZkSystemSpec, sessionTranscript: DataItem, atTime: Instant, maxTimestampDrift: Duration) = privateOperation {
             require(known(zkSystemSpec) && zkDocument.documentData.zkSystemSpecId == zkSystemSpec.id)
             require(zkDocument.documentData.deviceSigned.isEmpty())
-            // The proof establishes validity at its timestamp, which must also be fresh now.
-            require((Clock.System.now() - zkDocument.documentData.timestamp).absoluteValue <= 5.minutes)
-            delegate.verifyProof(zkDocument, zkSystemSpec, sessionTranscript)
+            // The proof establishes validity at its timestamp, which must also be fresh at the time checked.
+            val drift = minOf(maxTimestampDrift, 5.minutes)
+            require((atTime - zkDocument.documentData.timestamp).absoluteValue <= drift)
+            delegate.verifyProof(zkDocument, zkSystemSpec, sessionTranscript, atTime, drift)
         }
     }
 

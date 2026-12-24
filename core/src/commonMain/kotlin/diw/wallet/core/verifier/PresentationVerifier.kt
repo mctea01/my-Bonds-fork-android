@@ -31,6 +31,7 @@ import diw.wallet.core.util.bool
 import org.multipaz.util.toBase64Url
 import kotlinx.serialization.json.JsonElement
 import org.multipaz.sdjwt.SdJwtKb
+import org.multipaz.openid.dcql.DcqlQuery
 import diw.wallet.core.document.Check as DocumentCheck
 import diw.wallet.core.jose.Jws
 import diw.wallet.core.jose.PlatformCrypto
@@ -60,6 +61,7 @@ import org.multipaz.cbor.buildCborArray
 import org.multipaz.crypto.Algorithm
 import org.multipaz.crypto.AsymmetricKey
 import org.multipaz.crypto.Crypto
+import org.multipaz.crypto.JsonWebSignature
 import org.multipaz.crypto.EcPrivateKey
 import org.multipaz.crypto.JsonWebEncryption
 import org.multipaz.documenttype.DocumentTypeRepository
@@ -327,6 +329,9 @@ class PresentationVerifier(
         }
         val standard = JsonObject(vpToken.filterKeys { it !in didIssued && it !in ldp && it !in jwtVc })
         val presentations: List<VerifiedPresentation> = if (standard.isEmpty()) emptyList() else try {
+            // Multipaz checks the presented credentials against their own queries only; credential_sets and the
+            // credentials verified here are checked by this class.
+            val presentedQueries = multipazQueries.filter { it.str("id") in standard.keys }
             VerificationUtil.verifyOpenID4VPResponse(
                 now = now,
                 vpToken = standard,
@@ -335,6 +340,8 @@ class PresentationVerifier(
                 documentTypeRepository = documentTypeRepository,
                 zkSystemRepository = zkSystemRepository,
                 queryData = queryData,
+                expectedAudience = expectedAud,
+                dcqlQuery = DcqlQuery.fromJson(JsonObject(mapOf("credentials" to JsonArray(presentedQueries)))),
             )
         } catch (e: Exception) {
             return PresentationVerification(emptyList(), "invalid_presentation", "signature/binding verification failed: ${e.message}", sessionChecks)
@@ -481,6 +488,24 @@ class PresentationVerifier(
      * nonce, audience and age), the requested type and claims, the validity window, and for a document-derived
      * credential its evidence, including a zkPDF proof when the holder disclosed it.
      */
+    /**
+     * The key binding of an SD-JWT VC whose issuer signature is the holder's own X.509 or OpenPGP signature, already
+     * checked by [SelfIssuedSignature]: the KB-JWT type, its signature with the cnf key, sd_hash, nonce, audience and
+     * age (RFC 9901 section 7.3), then the disclosures. Multipaz requires an issuer key for the whole check.
+     */
+    private suspend fun ownKeyBinding(kb: SdJwtKb, token: String, nonce: String, expectedAud: String, now: Instant): JsonObject {
+        val cnf = kb.sdJwt.kbKey ?: throw IllegalStateException("no cnf key")
+        check(kb.jwtHeader.str("typ") == "kb+jwt") { "KB-JWT typ is not kb+jwt" }
+        JsonWebSignature.verify(token.substringAfterLast('~'), cnf)
+        val sdHash = Crypto.digest(kb.sdJwt.digestAlg, (token.substringBeforeLast('~') + "~").encodeToByteArray()).toBase64Url()
+        check(kb.jwtBody.str("sd_hash") == sdHash) { "sd_hash does not match" }
+        check(kb.jwtBody.str("nonce") == nonce) { "nonce does not match" }
+        check(kb.jwtBody.str("aud") == expectedAud) { "audience does not match" }
+        val iat = kb.jwtBody.long("iat") ?: throw IllegalStateException("no iat")
+        check(kotlin.math.abs(now.epochSeconds - iat) <= maxKbAge.inWholeSeconds) { "KB-JWT is too old" }
+        return kb.sdJwt.parseUnverifiedClaims()
+    }
+
     private suspend fun verifyDidIssued(
         id: String,
         token: String,
@@ -516,7 +541,8 @@ class PresentationVerifier(
             null
         } ?: return failed("issuer DID key cannot be resolved")
         val processed = try {
-            kb.verify(
+            if (issuerKey == null) ownKeyBinding(kb, token, nonce, expectedAud, now)
+            else kb.verify(
                 issuerKey = issuerKey,
                 checkNonce = { it == nonce },
                 checkAudience = { it == expectedAud },

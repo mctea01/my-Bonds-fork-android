@@ -39,6 +39,9 @@ import org.multipaz.asn1.OID
 import org.multipaz.cbor.Bstr
 import org.multipaz.cbor.Simple
 import org.multipaz.mdoc.request.DeviceRequest
+import org.multipaz.mdoc.request.DeviceRequestInfo
+import org.multipaz.mdoc.request.DocumentSet
+import org.multipaz.mdoc.request.UseCase
 import org.multipaz.util.fromBase64Url
 import org.multipaz.cbor.Cbor
 import org.multipaz.cbor.DataItem
@@ -53,9 +56,9 @@ import org.multipaz.crypto.EcPrivateKey
 import org.multipaz.crypto.X509Cert
 import org.multipaz.documenttype.DocumentAttributeType
 import org.multipaz.mdoc.connectionmethod.MdocConnectionMethod
-import org.multipaz.mdoc.connectionmethod.MdocConnectionMethodBle
-import org.multipaz.mdoc.connectionmethod.MdocConnectionMethodNfc
 import org.multipaz.mdoc.engagement.DeviceEngagement
+import org.multipaz.mdoc.nfc.MdocReaderNfcEngagementType
+import org.multipaz.mdoc.nfc.MdocReaderNfcHandoverOptions
 import org.multipaz.mdoc.nfc.MdocReaderNfcHandoverResult
 import org.multipaz.mdoc.nfc.mdocReaderNfcHandover
 import org.multipaz.mdoc.request.DeviceRequestGenerator
@@ -245,8 +248,8 @@ class ReaderModel(private val model: WalletModel) {
             val encoded = engagementOf(qr) ?: throw Unavailable(tr(Res.string.reader_qr_invalid))
             model.platform.proximityTransportUnavailableReason()?.let { throw Unavailable(it) }
             val engagement = DeviceEngagement.fromDataItem(Cbor.decode(encoded))
-            val methods = MdocConnectionMethod.disambiguate(engagement.connectionMethods, MdocRole.MDOC_READER)
-            val ble = methods.firstOrNull { it is MdocConnectionMethodBle } ?: throw Unavailable(tr(Res.string.reader_qr_no_ble))
+            val methods = engagement.connectionMethods
+            val ble = methods.firstOrNull { it is MdocConnectionMethod.Ble } ?: throw Unavailable(tr(Res.string.reader_qr_no_ble))
             val received = exchange(
                 transportFactory.createTransport(ble, MdocRole.MDOC_READER, transportOptions), encoded, Simple.NULL,
                 Crypto.createEcPrivateKey(EcCurve.P256), request, tr(Res.string.reader_via_qr), emptyList(), identity,
@@ -296,20 +299,21 @@ class ReaderModel(private val model: WalletModel) {
             val bluetooth = option.bluetooth && model.platform.proximityTransportUnavailableReason() == null
             val offered = buildList<MdocConnectionMethod> {
                 if (bluetooth) {
-                    add(MdocConnectionMethodBle(supportsPeripheralServerMode = false, supportsCentralClientMode = true, peripheralServerModeUuid = null, centralClientModeUuid = UUID.randomUUID()))
-                    add(MdocConnectionMethodBle(supportsPeripheralServerMode = true, supportsCentralClientMode = false, peripheralServerModeUuid = UUID.randomUUID(), centralClientModeUuid = null))
+                    add(MdocConnectionMethod.Ble.GattCentral(uuid = UUID.randomUUID()))
+                    add(MdocConnectionMethod.Ble.GattPeripheral(uuid = UUID.randomUUID()))
                 }
-                add(MdocConnectionMethodNfc(commandDataFieldMaxLength = 0xffff, responseDataFieldMaxLength = 0x10000))
+                add(MdocConnectionMethod.Nfc(commandDataFieldMaxLength = 0xffff, responseDataFieldMaxLength = 0x10000))
             }
             val eReaderKey = Crypto.createEcPrivateKey(EcCurve.P256)
             val tapped = option.reader.scan<Tapped>(
                 message = tr(Res.string.reader_tap_hold, where),
                 tagInteractionFunc = { tag ->
                     // Not an mdoc (a card, a locked phone that asks to be unlocked): keep waiting for the next tap.
-                    val handover = mdocReaderNfcHandover(tag, offered) ?: return@scan null
-                    val methods = MdocConnectionMethod.disambiguate(handover.connectionMethods, MdocRole.MDOC_READER)
-                    val nfc = methods.filterIsInstance<MdocConnectionMethodNfc>().firstOrNull()
-                    if (bluetooth && methods.any { it is MdocConnectionMethodBle } || nfc == null) {
+                    // ISO/IEC 18013-5:2021 connection handover; the reader does not start NFC Concurrent Channel Engagement.
+                    val handover = mdocReaderNfcHandover(tag, offered, HANDOVER_ONLY) ?: return@scan null
+                    val methods = handover.connectionMethods
+                    val nfc = methods.filterIsInstance<MdocConnectionMethod.Nfc>().firstOrNull()
+                    if (bluetooth && methods.any { it is MdocConnectionMethod.Ble } || nfc == null) {
                         tag.close()
                         Tapped.Bluetooth(handover.copy(connectionMethods = methods))
                     } else {
@@ -325,7 +329,7 @@ class ReaderModel(private val model: WalletModel) {
             val received = when (tapped) {
                 is Tapped.Done -> tapped.received
                 is Tapped.Bluetooth -> {
-                    val ble = tapped.handover.connectionMethods.firstOrNull { it is MdocConnectionMethodBle }
+                    val ble = tapped.handover.connectionMethods.firstOrNull { it is MdocConnectionMethod.Ble }
                     if (ble == null || !bluetooth) {
                         throw Unavailable(
                             if (option.bluetooth) tr(Res.string.reader_ble_off)
@@ -377,8 +381,9 @@ class ReaderModel(private val model: WalletModel) {
                 }
                 val zk = if (zkSpecs.isEmpty()) null else ZkRequest(systemSpecs = zkSpecs, zkRequired = true)
                 val asked = if (zk == null) items else mapOf(request.namespace to mapOf("age_over_18" to false))
-                Cbor.encode(DeviceRequest.Builder(transcript).addDocRequest(request.docType, asked, DocRequestInfo(zkRequest = zk, otherInfo = info), key).build().toDataItem())
-            } else if (zkSpecs.isNotEmpty()) Cbor.encode(buildDeviceRequest(transcript) {
+                Cbor.encode(DeviceRequest.Builder(transcript, if (zk == null) null else ONE_DOCUMENT)
+                    .addDocRequest(request.docType, asked, DocRequestInfo(zkRequest = zk, otherInfo = info), key).build().toDataItem())
+            } else if (zkSpecs.isNotEmpty()) Cbor.encode(buildDeviceRequest(transcript, ONE_DOCUMENT) {
                 addDocRequest(request.docType, mapOf(request.namespace to mapOf("age_over_18" to false)),
                     DocRequestInfo(zkRequest = ZkRequest(systemSpecs = zkSpecs, zkRequired = true)))
             }.toDataItem()) else DeviceRequestGenerator(encodedTranscript).addDocumentRequest(
@@ -397,7 +402,7 @@ class ReaderModel(private val model: WalletModel) {
                 runCatching { transport.close() }
             }
             try {
-                transport.open(engagement.eDeviceKey)
+                transport.open(engagement.eDeviceKeyBytes)
             } finally {
                 watchdog.cancel()
             }
@@ -412,7 +417,7 @@ class ReaderModel(private val model: WalletModel) {
                 )
             }
             if (transport !is NfcTransportMdocReader) {
-                runCatching { transport.sendMessage(SessionEncryption.encodeStatus(Constants.SESSION_DATA_STATUS_SESSION_TERMINATION)) }
+                runCatching { transport.sendMessage(session.encryptMessage(null, Constants.SESSION_DATA_STATUS_SESSION_TERMINATION)) }
             }
             return Received(plain, transcript, eReaderKey, via, zkSpecs)
         } finally {
@@ -562,6 +567,9 @@ class ReaderModel(private val model: WalletModel) {
         tr(Res.string.reader_note_start) + (via?.let { tr(Res.string.reader_via, it) } ?: "") + tr(Res.string.reader_note_end, request.title)
 
     companion object {
+        /** A ZK request is a second edition (version 1.1) DeviceRequest, which names its use case: the one document. */
+        private val ONE_DOCUMENT = DeviceRequestInfo.fromValues(listOf(UseCase(mandatory = true, documentSets = listOf(DocumentSet(listOf(0))), purposeHints = emptyMap())))
+        private val HANDOVER_ONLY = MdocReaderNfcHandoverOptions(engagementType = MdocReaderNfcEngagementType.NFC_CONNECTION_HANDOVER_ONLY)
         private val CONNECT_TIMEOUT = 1.minutes
         private val ANSWER_TIMEOUT = 3.minutes
         private val STATUS_TIMEOUT = 8.seconds

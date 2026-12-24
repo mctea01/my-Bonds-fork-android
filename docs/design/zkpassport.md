@@ -71,8 +71,9 @@ https://zkpassport.id/r?d=<網域>&t=<請求 ID>&c=<base64 查詢 JSON>&s=<base6
 
 查驗方與持有端經 bridge 中繼的 WebSocket 通訊，bridge 只轉送密文【確認：`rust/crates/zkpassport-bridge/src/lib.rs` 的協定註解與實作】：
 
-- secp256k1 ECDH，公鑰 33 bytes 壓縮格式；AES-256-GCM 的金鑰直接取共享點壓縮編碼的前 32 bytes，沒有 KDF。
-- GCM nonce 為 `sha256(bridge_id)[0..12]`，同一個工作階段的每一則訊息都用同一個 nonce。
+- secp256k1 ECDH，公鑰 33 bytes 壓縮格式。信封有兩版，由請求連結的 `bv` 決定，持有端在 handshake 以 `v` 告知（2026-12-24 起本錢包兩端都支援，產生的連結帶 `bv=2`，沒有 `v` 的 handshake 仍當第 1 版接受）：
+  - 第 1 版：AES-256-GCM 的金鑰直接取共享點壓縮編碼的前 32 bytes，沒有 KDF；nonce 為 `sha256(bridge_id)[0..12]`，同一個工作階段的每一則訊息都用同一個 nonce。
+  - 第 2 版（@obsidion/bridge 0.13）：每個方向各一把金鑰，HKDF-SHA256（ikm 為共享點的 X，salt 為建立者公鑰接持有端公鑰，info 為 `obsidion-bridge v2 creator-to-joiner` 或 `joiner-to-creator`）；每則訊息新的 nonce，格式 `0x02 ‖ nonce(12) ‖ 密文 ‖ tag`；附加資料為 `0x02 ‖ 方向 ‖ 外層 JSON-RPC id`，換 id 重送或反射回送都打不開。實作在 `ZkPassportBridgeChannel`，以 @obsidion/bridge 的 envelope-v2 測試向量檢查（`ZkPassportBridgeEnvelopeTest`）。
 - 訊息為 JSON-RPC：持有端送 `accept`／`reject`、每個子證明一則 `proof`（`proof`、`vkeyHash`、`version`、`name`、`total`）、最後 `done`（查詢結果），失敗送 `error`。內文 deflate 後 base64、分段。
 - bridge 在轉送時加上來源連線的 `Origin`；持有端以 `ooc` 參數可取得建立者連線的 origin。
 
@@ -207,7 +208,7 @@ Z3 進度（2026-11-07，core 與 App 流程完成，依聲明 v3 正式開放�
 
 手機端證明（2026-11-06 完成基礎，Z3、Z4-4、5.5 共用）：
 
-- 輸入產生與流程沿用 zkPassport 官方的 Rust 實作（`zkpassport-core` 與 `zkpassport-ffi` 的 sans-IO driver，MIT），收在 `native/vendor/zkpassport`（以 git 相依取得時，上游子模組的 SSH 網址會讓 Cargo 失敗，所以收進 repo；2026-12-03 同步到上游 `1aa9d00`，帶入 Aadhaar、tier-2、最新根與依鏈別選網路；`src/` 只改了公開鹽取模與 RSA 簽章補零兩處，見 `native/vendor/zkpassport/README.md`）。電路的選擇、順序與輸入都與官方 App 相同。
+- 輸入產生與流程沿用 zkPassport 官方的 Rust 實作（`zkpassport-core` 與 `zkpassport-ffi` 的 sans-IO driver，MIT），收在 `native/vendor/zkpassport`（以 git 相依取得時，上游子模組的 SSH 網址會讓 Cargo 失敗，所以收進 repo；2026-12-03 同步到上游 `1aa9d00`，帶入 Aadhaar、tier-2、最新根與依鏈別選網路；2026-12-24 同步到 `cd84d20`，帶入 Aztec 綁定請求、128 數值臉紋雜湊、名稱範圍上限、MRZ 年份判讀與橋接信封第 2 版；`src/` 只改了公開鹽取模與 RSA 簽章補零兩處，見 `native/vendor/zkpassport/README.md`）。電路的選擇、順序與輸入都與官方 App 相同。
 - `diw-zk-ffi` 匯出 `ZkPassportProofSession`（driver 的 next／provide）與 `zkpassport_prove`（執行電路並以 bb v6 證明，回傳公開輸入接證明的 hex 與 vkey；先做上一節的 vkey 雜湊核對，不符回 `circuit_vkey_mismatch`）。compare_age 在 x86_64 release 約 4 秒（含 vkey 計算）。
 - Kotlin `ZkPassportProver`（jvmCommonMain）：鏈上 `latestRoot` 取最新憑證根，憑證包要雜湊到該根，manifest 的電路根要在註冊表有效，之後下載電路逐一證明；註冊表檔案以網址快取（憑證包以根、manifest 以版本、電路以雜湊命名，不會過期），只接受 zkpassport.id 的 HTTPS 主機。bridge 的 `proof` 訊息補上 SDK 需要的 `vkeyHash` 與 `version`。鹽為每次新產生的 248 位元亂數。
 - 預設電路版本 `0.22.0`（2026-12-10 起改為內建 0.23.0 並動態選版本，見 5.9；第一個以 bb v6 產生 vkey 的版本，尚未發佈）；0.21.1 的電路在 vkey 核對就會停下，因為 bb v6 算出的 vkey 與發佈的不同（4.2）。使用者 2026-11-06 決定只用 bb v6、等 0.22.0，不加入 bb v5。

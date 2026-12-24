@@ -287,7 +287,6 @@ class OpenPgpCardSim(
     fun reader(): NfcTagReader = object : NfcTagReader {
         override val external = true
         override val dialogAlwaysShown = false
-        override val dialogNeverShown = true
         var taps = 0
         override suspend fun <T : Any> scan(
             message: String?,

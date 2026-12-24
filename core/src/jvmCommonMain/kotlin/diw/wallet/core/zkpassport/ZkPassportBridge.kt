@@ -12,6 +12,9 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import org.bouncycastle.asn1.sec.SECNamedCurves
+import org.bouncycastle.crypto.digests.SHA256Digest
+import org.bouncycastle.crypto.generators.HKDFBytesGenerator
+import org.bouncycastle.crypto.params.HKDFParameters
 import java.io.ByteArrayOutputStream
 import java.math.BigInteger
 import java.security.MessageDigest
@@ -24,22 +27,42 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * The encryption both ends of zkPassport's bridge share (@obsidion/bridge, protocol 1): AES-GCM under the first 32
- * bytes of the compressed secp256k1 ECDH point with one nonce per session (SHA-256 of the bridge id, 12 bytes), and
- * zlib-compressed JSON in 16 KB chunks. The fixed nonce is the bridge's own design (reported to its maintainers);
- * messages here never carry secrets of this wallet.
+ * The encryption both ends of zkPassport's bridge share (@obsidion/bridge 0.13), and zlib-compressed JSON in 16 KB
+ * chunks. Envelope version 1: AES-GCM under the first 32 bytes of the compressed secp256k1 ECDH point with one nonce
+ * per session (SHA-256 of the bridge id, 12 bytes). Envelope version 2 (the request link's `bv=2`): one key per
+ * direction, HKDF-SHA256 over the point's X with salt creator key then joiner key and info
+ * `obsidion-bridge v2 <direction>`, a fresh nonce per message (`0x02 || nonce || ciphertext || tag`), and the outer
+ * JSON-RPC id with the direction as associated data, so a frame can be neither replayed under another id nor
+ * reflected back to its sender.
  */
-class ZkPassportBridgeChannel(private val key: ByteArray, bridgeId: String, private val random: SecureRandom) {
-    private val nonce = MessageDigest.getInstance("SHA-256").digest(bridgeId.encodeToByteArray()).copyOf(12)
+class ZkPassportBridgeChannel private constructor(
+    val version: Int,
+    private val sendKey: ByteArray,
+    private val receiveKey: ByteArray,
+    private val sessionNonce: ByteArray?,
+    private val sendDirection: Byte,
+    private val receiveDirection: Byte,
+    private val random: SecureRandom,
+) {
     private val chunks = HashMap<String, Array<String?>>()
 
-    fun seal(input: ByteArray): ByteArray = aes(Cipher.ENCRYPT_MODE, input)
+    /** Seals [input] for the frame whose outer JSON-RPC id is [id]. */
+    fun seal(input: ByteArray, id: String): ByteArray {
+        if (version == 1) return aes(Cipher.ENCRYPT_MODE, sendKey, sessionNonce!!, null, input)
+        val nonce = ByteArray(12).also { random.nextBytes(it) }
+        return byteArrayOf(ENVELOPE_V2) + nonce + aes(Cipher.ENCRYPT_MODE, sendKey, nonce, aad(sendDirection, id), input)
+    }
 
-    fun open(input: ByteArray): ByteArray = aes(Cipher.DECRYPT_MODE, input)
+    /** Opens what the peer sealed for the frame whose outer JSON-RPC id is [id]. */
+    fun open(input: ByteArray, id: String): ByteArray {
+        if (version == 1) return aes(Cipher.DECRYPT_MODE, receiveKey, sessionNonce!!, null, input)
+        require(input.size >= 1 + 12 + 16 && input[0] == ENVELOPE_V2) { "not a version 2 envelope" }
+        return aes(Cipher.DECRYPT_MODE, receiveKey, input.copyOfRange(1, 13), aad(receiveDirection, id), input.copyOfRange(13, input.size))
+    }
 
     /** The message an `encryptedMessage` payload carries, once all its chunks are in; null otherwise. */
-    fun message(payload: String): ZkPassportBridgeProtocol.Event.Message? {
-        val plain = runCatching { open(Base64.getDecoder().decode(payload)).decodeToString() }.getOrNull() ?: return null
+    fun message(payload: String, id: String): ZkPassportBridgeProtocol.Event.Message? {
+        val plain = runCatching { open(Base64.getDecoder().decode(payload), id).decodeToString() }.getOrNull() ?: return null
         val inner = runCatching { Json.parseToJsonElement(plain).jsonObject }.getOrNull() ?: return null
         val method = (inner["method"] as? JsonPrimitive)?.contentOrNull ?: return null
         val chunk = inner["chunk"] as? JsonObject
@@ -87,7 +110,7 @@ class ZkPassportBridgeChannel(private val key: ByteArray, bridgeId: String, priv
         return messages.map { inner ->
             val id = ZkPassportBridgeProtocol.hex(ByteArray(16).also { random.nextBytes(it) })
             sent(id)
-            val payload = Base64.getEncoder().encodeToString(seal(inner.toString().encodeToByteArray()))
+            val payload = Base64.getEncoder().encodeToString(seal(inner.toString().encodeToByteArray(), id))
             buildJsonObject {
                 put("jsonrpc", "2.0")
                 put("id", id)
@@ -97,14 +120,63 @@ class ZkPassportBridgeChannel(private val key: ByteArray, bridgeId: String, priv
         }
     }
 
-    private fun aes(mode: Int, input: ByteArray): ByteArray = Cipher.getInstance("AES/GCM/NoPadding").run {
-        init(mode, SecretKeySpec(key, "AES"), GCMParameterSpec(128, nonce))
-        doFinal(input)
-    }
+    private fun aes(mode: Int, key: ByteArray, nonce: ByteArray, aad: ByteArray?, input: ByteArray): ByteArray =
+        Cipher.getInstance("AES/GCM/NoPadding").run {
+            init(mode, SecretKeySpec(key, "AES"), GCMParameterSpec(128, nonce))
+            aad?.let { updateAAD(it) }
+            doFinal(input)
+        }
 
     companion object {
         private const val CHUNK = 16 * 1024
         private const val MAX_CHUNKS = 256
+        private const val ENVELOPE_V2: Byte = 0x02
+        private const val CREATOR_TO_JOINER: Byte = 0x01
+        private const val JOINER_TO_CREATOR: Byte = 0x02
+
+        private fun aad(direction: Byte, id: String) = byteArrayOf(ENVELOPE_V2, direction) + id.encodeToByteArray()
+
+        /**
+         * The channel of envelope [version] (1 or 2) between this side's key [privateKey] (public key [ownPublic])
+         * and the peer's compressed key [remote]; [creator] is the side whose public key is the bridge id. Null for a
+         * key that is not on the curve or an unknown version.
+         */
+        fun create(
+            version: Int,
+            remote: ByteArray,
+            privateKey: BigInteger,
+            ownPublic: ByteArray,
+            creator: Boolean,
+            random: SecureRandom,
+        ): ZkPassportBridgeChannel? {
+            val point = runCatching { curve.curve.decodePoint(remote).multiply(privateKey).normalize() }.getOrNull() ?: return null
+            if (point.isInfinity) return null
+            val compressed = point.getEncoded(true)
+            val creatorKey = if (creator) ownPublic else remote
+            return when (version) {
+                1 -> {
+                    val key = compressed.copyOf(32)
+                    val nonce = MessageDigest.getInstance("SHA-256").digest(hex(creatorKey).encodeToByteArray()).copyOf(12)
+                    ZkPassportBridgeChannel(1, key, key, nonce, 0, 0, random)
+                }
+                2 -> {
+                    val x = compressed.copyOfRange(1, 33)
+                    val salt = if (creator) ownPublic + remote else remote + ownPublic
+                    fun derive(direction: String) = ByteArray(32).also {
+                        HKDFBytesGenerator(SHA256Digest()).apply {
+                            init(HKDFParameters(x, salt, "obsidion-bridge v2 $direction".encodeToByteArray()))
+                        }.generateBytes(it, 0, it.size)
+                    }
+                    val toJoiner = derive("creator-to-joiner")
+                    val toCreator = derive("joiner-to-creator")
+                    if (creator) ZkPassportBridgeChannel(2, toJoiner, toCreator, null, CREATOR_TO_JOINER, JOINER_TO_CREATOR, random)
+                    else ZkPassportBridgeChannel(2, toCreator, toJoiner, null, JOINER_TO_CREATOR, CREATOR_TO_JOINER, random)
+                }
+                else -> null
+            }
+        }
+
+        private fun hex(b: ByteArray) = ZkPassportBridgeProtocol.hex(b)
 
         private val curve = SECNamedCurves.getByName("secp256k1")
 
@@ -117,15 +189,12 @@ class ZkPassportBridgeChannel(private val key: ByteArray, bridgeId: String, priv
             return d to curve.g.multiply(d).normalize().getEncoded(true)
         }
 
-        /** The channel key: the first 32 bytes of the compressed ECDH point; null for a key that is not on the curve. */
-        fun sharedKey(remote: ByteArray, privateKey: BigInteger): ByteArray? =
-            runCatching { curve.curve.decodePoint(remote).multiply(privateKey).normalize().getEncoded(true).copyOf(32) }.getOrNull()
     }
 }
 
 /**
  * The creator side of zkPassport's bridge: a secp256k1 key whose compressed public key is the bridge id, ECDH with
- * the holder's key, then [ZkPassportBridgeChannel]. Pure frame-in, frames-out logic so it can be tested without a
+ * the holder's key, then [ZkPassportBridgeChannel] of the envelope version the holder's handshake announces (`v`). Pure frame-in, frames-out logic so it can be tested without a
  * network.
  */
 class ZkPassportBridgeProtocol(random: SecureRandom = SecureRandom()) {
@@ -165,19 +234,25 @@ class ZkPassportBridgeProtocol(random: SecureRandom = SecureRandom()) {
         lastMessageMillis = nowMillis
         val params = data["params"] as? JsonObject ?: return none
         return when (method) {
-            "handshake" -> handshake(params)
-            "encryptedMessage" -> emptyList<String>() to listOfNotNull(channel?.message(params["payload"].text() ?: return none))
+            "handshake" -> handshake(id, params)
+            "encryptedMessage" -> emptyList<String>() to listOfNotNull(channel?.message(params["payload"].text() ?: return none, id))
             else -> none
         }
     }
 
-    private fun handshake(params: JsonObject): Pair<List<String>, List<Event>> {
+    private fun handshake(id: String, params: JsonObject): Pair<List<String>, List<Event>> {
         val pub = params["pubkey"].text()?.let(::unhex) ?: return none
         if (remote != null && !remote.contentEquals(pub)) return none
-        val shared = ZkPassportBridgeChannel.sharedKey(pub, privateKey) ?: return none
-        val candidate = channel ?: ZkPassportBridgeChannel(shared, bridgeId, random)
+        // A handshake without a version is envelope version 1, as joiners that predate versions send it.
+        val version = when (val v = params["v"]) {
+            null, JsonNull -> 1
+            else -> (v as? JsonPrimitive)?.intOrNull?.takeIf { it == 1 || it == 2 } ?: return none
+        }
+        val candidate = channel?.takeIf { it.version == version }
+            ?: (if (channel == null) ZkPassportBridgeChannel.create(version, pub, privateKey, publicKey, creator = true, random) else null)
+            ?: return none
         val greeting = params["greeting"].text()?.let(::unhex) ?: return none
-        if (runCatching { candidate.open(greeting).decodeToString() }.getOrNull() != "hello") return none
+        if (runCatching { candidate.open(greeting, id).decodeToString() }.getOrNull() != "hello") return none
         val first = remote == null
         remote = pub
         channel = candidate

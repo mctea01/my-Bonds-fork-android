@@ -60,7 +60,7 @@ class StoredVerifierSession(
  * responses are verified with the same core verifier the wallet uses in verifier mode.
  */
 class VerifierService(
-    private val baseUrl: String,
+    val baseUrl: String,
     private val pki: TestPki,
     private val verifier: PresentationVerifier,
 ) {

@@ -2,7 +2,7 @@
 
 `zkpassport-core`, `zkpassport-ffi` and `zkpassport-bridge` from
 https://github.com/zkpassport/zkpassport-packages at revision
-`1aa9d007601433e1c0c63d1bde4f260cbae6bd39` (directory `rust/crates`, 2026-12-03).
+`cd84d20a69e60005fc91bfe8c3af28f1ef0a32ed` (directory `rust/crates`, 2026-12-23).
 
 They give the wallet zkPassport's own circuit input generation and its sans-IO
 session driver, so the circuits, their order and their inputs are the ones the
