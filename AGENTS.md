@@ -90,7 +90,7 @@
 7. **兜底實作。** 平台或 SDK 不支援時改用純軟體實作（軟體金鑰、純 Kotlin QR 編碼），模擬器、AOSP、桌面都要能用。
 8. **金鑰證明只確認金鑰有效，不檢查 RKP。**
 9. **CI release 產物必須經 R8 / ProGuard 最佳化**，不可只是 debug 建置。
-10. **介面以 EUDI Wallet 與 Bonds 的設計為準，不為發行端或 Profile 另開專區。** 首頁五個分頁：證件（所有證件同一清單，分組與篩選）、文件（上方「匯入文件」與「從網站取得」，下方文件清單；取件入口在 `Screen.DocumentSources`；文件內容頁依序為標題與判定、常用動作（簽署、時戳、衍生憑證、匯出）、公文容器、預覽、簽章、時戳、證件與證明，檔案資訊收合在下方）、使用（出示、臨櫃條碼、加入證件）、查驗（App 作為查驗方）、紀錄（只存欄位名稱，不存內容）；設定在右上齒輪，依用途分為十組（`SettingsSection`，依序：安全與隱私、證件與出示、文件與簽章、憑證金鑰與信任（`TRUST`，畫面名稱「憑證、金鑰與信任」：先列自己的金鑰與憑證，即簽署金鑰檢視、OpenPGP 金鑰、查驗方身分，再列 X.509 信任與 OpenPGP 信任；所有 X.509 與 OpenPGP 畫面都從這裡進入，內容在 `ui/KeysScreen`）、零知識證明（`ZK`，總覽再分五頁 `Screen.ZkSettings(ZkPart)`）、外觀與語言、互通、開發者與測試、法律聲明與同意、關於；各項預設、相依與測試開關記在 `docs/design/settings.md`，新增或移動設定時同一個 PR 更新它；關於頁的版本與 commit 由建置產生的 `AppBuild` 提供，關於頁的「第三方元件與授權」列出建置產生的完整清單與授權全文，並在 App 內顯示建置當下的 `NOTICE` 與 `LICENSE`，見 `third-party/README.md`），清單每列顯示目前的設定，點選進入該組的頁面（`Screen.SettingsPage`）；新增設定時放進對應的組並更新清單的摘要。能從多處進入的頁面，返回時用 `screen.previous(備援)` 回到實際的前一頁，不寫死某一頁（`ScreenState` 記錄路徑）。方言帶來的功能併入這些共同位置：卡片目錄在「從清單選擇」、臨櫃條碼在「使用」、信任清單在設定。
+10. **介面以 EUDI Wallet 與 Bonds 的設計為準，不為發行端或 Profile 另開專區。** 首頁五個分頁：證件（所有證件同一清單，分組與篩選）、文件（上方「匯入文件」與「從網站取得」，下方文件清單；取件入口在 `Screen.DocumentSources`；文件內容頁依序為標題與判定、常用動作（簽署、時戳、衍生憑證、匯出）、公文容器、預覽、簽章、時戳、證件與證明，檔案資訊收合在下方）、使用（出示、數位憑證皮夾授權、加入證件）、查驗（App 作為查驗方）、紀錄（只存欄位名稱，不存內容）；設定在右上齒輪，依用途分為十組（`SettingsSection`，依序：安全與隱私、證件與出示、文件與簽章、憑證金鑰與信任（`TRUST`，畫面名稱「憑證、金鑰與信任」：先列自己的金鑰與憑證，即簽署金鑰檢視、OpenPGP 金鑰、查驗方身分，再列 X.509 信任與 OpenPGP 信任；所有 X.509 與 OpenPGP 畫面都從這裡進入，內容在 `ui/KeysScreen`）、零知識證明（`ZK`，總覽再分五頁 `Screen.ZkSettings(ZkPart)`）、外觀與語言、互通、開發者與測試、法律聲明與同意、關於；各項預設、相依與測試開關記在 `docs/design/settings.md`，新增或移動設定時同一個 PR 更新它；關於頁的版本與 commit 由建置產生的 `AppBuild` 提供，關於頁的「第三方元件與授權」列出建置產生的完整清單與授權全文，並在 App 內顯示建置當下的 `NOTICE` 與 `LICENSE`，見 `third-party/README.md`），清單每列顯示目前的設定，點選進入該組的頁面（`Screen.SettingsPage`）；新增設定時放進對應的組並更新清單的摘要。能從多處進入的頁面，返回時用 `screen.previous(備援)` 回到實際的前一頁，不寫死某一頁（`ScreenState` 記錄路徑）。方言帶來的功能併入這些共同位置：卡片目錄在「從清單選擇」、授權服務在「使用」、信任清單在設定。
 11. **設計 token 沿用 Bonds**（`ui/UiKit.kt`）：互動主色取配色方案的 primary：預設跟隨系統（Material You 或桌面強調色），沒有系統配色的平台用 Bonds 靛色，也可選其他預設顏色（`ui/WalletTheme.kt`），預設顏色不可用綠、橙、紅；綠、橙、紅只用於判定，判定色不屬於配色方案、不隨主題改變（判定卡為 0.14 透明度色底、符號與文字三者並用，「部分」不可看起來像「通過」）；空狀態附直達動作；尚未實作的功能顯示為停用列並寫明原因，不隱藏；結果用畫面或判定卡呈現，警示對話框只用於確認有後果的動作。
 12. **狀態主動更新，信任錨點不限 TWDIW。** `StatusMonitor` 在開啟與回到 App 時，於背景查詢逾時的狀態（依證件風險，同時最多 3 張），結果存在儲存區供離線使用；查詢失敗保留前一次有意義的結果並註明；狀態或發行端信任改變時通知並寫入紀錄（`HistoryKind.STATUS`）。所持 TWDIW 卡片的發行端每 12 小時重新查驗信任清單與 Arbitrum 註冊，離線或鏈上無法查詢時不變更。使用者可匯入任何 X.509 根憑證（USER 環境）或自行信任 DID（`trust/UserDidTrust`），兩者都是 T2，不會顯示為官方；匯入的根憑證、中繼憑證、mdoc 簽署清單與信任的 DID 集中在「設定 > 憑證、金鑰與信任 > 自訂信任」（`Screen.CustomTrust`），信任錨點頁只列出全部錨點。
 
@@ -214,6 +214,7 @@
 - 每張 TWDIW 卡片綁定同一把錢包層級金鑰（`HolderIdentities.TWDIW`），才能一起出示。
 - TWDIW 出示：client_id 為 did:key，要求物件由該 DID 簽章；回應是一個 jwt_vp（header 帶 `jwk`，有效 30 天），`presentation_submission` 用 `jwt_vp` + `path_nested jwt_vc`，成功判斷為 `code == "0"`。官方查驗端的 `presentation_definition.purpose` 是 JSON 字串 `{client, scenario, purpose, terms_uri}`，由 `TwdiwPresentationDialect.consentTerms` 解析成 `ConsentTerms`，同意畫面顯示提供資料的對象、使用情境、用途與「「情境」知情同意書」連結（只接受 https，以瀏覽器開啟）；其他 Presentation Exchange 請求只顯示 `purpose` 原文。
 - 更改憑證：多張證件都能回答同一項時，同意畫面的「更改憑證」列出其他證件（`ExtendedPrepared.alternatives`，由 `ExtendedPresenter.replace` 換掉該項；OpenID4VP 1.0 走 Multipaz 時以 `CredentialQueryResult.select` 指定文件）。Presentation Exchange 的 `submission_requirements`（如官方的 pick max 1）可換到同一群組的其他 descriptor，替換後仍須通過 `PresentationExchange.satisfies`；已在其他項出示的證件不列入，DCQL `multiple` 的查詢不提供更換。
+- TWDIW 授權服務（`offline/vpList`，DWVP-05 離線授權碼）：每項有 `listKey`（1 快速授權列表、2 試營運授權列表）、`isTest` 與可選的 `nameEn`。「使用」分頁只依 `listKey` 分組，組名由值對應（平台不給組名），不認得的值列為「其他授權」；不可依名稱或 vpUid 寫死分組，服務會從試營運移入正式列表。`isTest` 只保存不用來分組或隱藏。畫面文字不寫「取貨」，服務不限超商。
 - TWDIW 主機的 gate 只接受 https 443 埠，測試時以 ktor `MockEngine` 模擬 `*.wallet.gov.tw`（見 `TwdiwPlatformMock`）。
 - wallet.gov.tw 的 Cloudflare 會擋 HTTP 函式庫預設 User-Agent，`TwdiwUserAgent` 只對 TWDIW 主機改寫 UA。
 - TWDIW 狀態清單（StatusList2021）由 key-2 簽章，金鑰只公布在 jku `https://issuer-vc.wallet.gov.tw/api/keys`；該端點各次回應的 key-2 不一致（上游問題），驗簽失敗時重抓金鑰集，最多 4 次。發行端已列名時 jku 主機屬於平台，綁定成立；未列名（如 demo 發行端）為 `TLS_ONLY`。
@@ -253,7 +254,7 @@
 - 服務停用時：`blockedIntegration` 擋下 TWDIW 入口與含 wallet.gov.tw 位址的連結（含百分比編碼與 JSON 跳脫）、openid-vc，改開 `Screen.IntegrationStatement`（同意後接著處理連結）；解析後才知道位址的請求以 `requireTwdiwAllowed` 檢查；`StatusMonitor` 不查詢該服務證件的狀態、不重新判定其發行端；MyData 保存的身分證統一編號不使用。
 - 未上線的服務（`Integration.available = false`，目前沒有）只發佈聲明，在設定頁只能預覽、不在 App 內詢問；功能上線時改為 true，使用者下次開啟會被詢問。
 - 法律文字只用兩種 Markdown 標記：`**粗體**` 與反引號（主機名稱等），App 以 `legalAnnotated` 顯示，其他字元照原樣；不要用表格、連結語法或巢狀清單。
-- 使用者發起的第一個 TWDIW 請求（TWDIW 連結、臨櫃服務）先經 `withTwdiwNotice` 顯示一次非官方相容提醒，看過的記在 `LegalConsent.notices`；背景查詢不等這個提醒。
+- 使用者發起的第一個 TWDIW 請求（TWDIW 連結、授權服務）先經 `withTwdiwNotice` 顯示一次非官方相容提醒，看過的記在 `LegalConsent.notices`；背景查詢不等這個提醒。
 - 一般文字用地域稱呼（臺灣地區、中國大陸），法規、機關與品牌照正式名稱寫。行動自然人憑證：發布版本不內建 SP（CI 不設 `DIW_MOICA_SP_*`），沒有 SP 時簽署畫面要明說。
 - 測試建立 `WalletModel` 後呼叫 `legal.acceptAll()`（同時略過一次性提醒），否則連結不會被處理。
 

@@ -133,11 +133,6 @@ private fun OnlineSetup(model: WalletModel) {
                 Text(stringResource(Res.string.ov_text), style = MaterialTheme.typography.bodyMedium)
             }
         }
-        ProfileChoice(model, profiles, profileId) { p ->
-            profileId = p?.id
-            if (p != null && purpose.isBlank()) purpose = p.purpose
-        }
-        profile?.let { pr -> SessionKeys(model, pr, keys) { keys = it } }
         SectionTitle(stringResource(Res.string.reader_requested_data))
         asks.forEach { a ->
             Row(Modifier.fillMaxWidth().clickable { ask = a }, verticalAlignment = Alignment.CenterVertically) {
@@ -152,42 +147,52 @@ private fun OnlineSetup(model: WalletModel) {
             modifier = Modifier.fillMaxWidth(),
         )
         if (profile == null) Text(stringResource(Res.string.ov_purpose_anonymous), style = MaterialTheme.typography.bodySmall)
-        SectionTitle(stringResource(Res.string.reader_purpose_risk))
-        RiskSelector(risk) { risk = it }
-        SectionTitle(stringResource(Res.string.ov_policy))
-        AssuranceLevel.entries.forEach { level ->
-            Row(Modifier.fillMaxWidth().clickable { accepted = if (level in accepted) accepted - level else accepted + level }, verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = level in accepted, onCheckedChange = { accepted = if (it) accepted + level else accepted - level })
-                Text(level.title, style = MaterialTheme.typography.bodyMedium)
+        ProfileChoice(model, profiles, profileId) { p ->
+            profileId = p?.id
+            if (p != null && purpose.isBlank()) purpose = p.purpose
+        }
+        profile?.let { pr -> SessionKeys(model, pr, keys) { keys = it } }
+        // The rules and the way the answer travels have defaults; they stay folded unless no way is available.
+        CollapsibleSection(stringResource(Res.string.ov_rules_and_route), initiallyExpanded = configured == null && !lan, key = "ov-rules") {
+            SectionTitle(stringResource(Res.string.reader_purpose_risk))
+            RiskSelector(risk) { risk = it }
+            SectionTitle(stringResource(Res.string.ov_policy))
+            AssuranceLevel.entries.forEach { level ->
+                Row(Modifier.fillMaxWidth().clickable { accepted = if (level in accepted) accepted - level else accepted + level }, verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = level in accepted, onCheckedChange = { accepted = if (it) accepted + level else accepted - level })
+                    Text(level.title, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Switch(checked = requireZk, onCheckedChange = { requireZk = it })
+                Text(stringResource(Res.string.ov_require_zk), style = MaterialTheme.typography.bodyMedium)
+            }
+            SectionTitle(stringResource(Res.string.ov_route))
+            Row(Modifier.fillMaxWidth().clickable(enabled = server != null) { route = OnlineRoute.SERVER }, verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(selected = route == OnlineRoute.SERVER, onClick = { route = OnlineRoute.SERVER }, enabled = server != null)
+                Column {
+                    Text(stringResource(Res.string.ov_route_server_title), style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        when {
+                            configured == null -> stringResource(Res.string.ov_no_server)
+                            mailbox == false -> stringResource(Res.string.ov_server_no_mailbox, configured)
+                            else -> stringResource(Res.string.ov_route_server_text, configured)
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (mailbox == false) MaterialTheme.colorScheme.error else androidx.compose.ui.graphics.Color.Unspecified,
+                    )
+                }
+            }
+            Row(Modifier.fillMaxWidth().clickable(enabled = lan) { route = OnlineRoute.LAN }, verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(selected = route == OnlineRoute.LAN, onClick = { route = OnlineRoute.LAN }, enabled = lan)
+                Column {
+                    Text(stringResource(Res.string.ov_route_lan_title), style = MaterialTheme.typography.bodyLarge)
+                    Text(if (lan) stringResource(Res.string.ov_route_lan_text) else stringResource(Res.string.ov_no_lan), style = MaterialTheme.typography.bodySmall)
+                }
             }
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Switch(checked = requireZk, onCheckedChange = { requireZk = it })
-            Text(stringResource(Res.string.ov_require_zk), style = MaterialTheme.typography.bodyMedium)
-        }
-        SectionTitle(stringResource(Res.string.ov_route))
-        Row(Modifier.fillMaxWidth().clickable(enabled = server != null) { route = OnlineRoute.SERVER }, verticalAlignment = Alignment.CenterVertically) {
-            RadioButton(selected = route == OnlineRoute.SERVER, onClick = { route = OnlineRoute.SERVER }, enabled = server != null)
-            Column {
-                Text(stringResource(Res.string.ov_route_server_title), style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    when {
-                        configured == null -> stringResource(Res.string.ov_no_server)
-                        mailbox == false -> stringResource(Res.string.ov_server_no_mailbox, configured)
-                        else -> stringResource(Res.string.ov_route_server_text, configured)
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (mailbox == false) MaterialTheme.colorScheme.error else androidx.compose.ui.graphics.Color.Unspecified,
-                )
-            }
-        }
-        Row(Modifier.fillMaxWidth().clickable(enabled = lan) { route = OnlineRoute.LAN }, verticalAlignment = Alignment.CenterVertically) {
-            RadioButton(selected = route == OnlineRoute.LAN, onClick = { route = OnlineRoute.LAN }, enabled = lan)
-            Column {
-                Text(stringResource(Res.string.ov_route_lan_title), style = MaterialTheme.typography.bodyLarge)
-                Text(if (lan) stringResource(Res.string.ov_route_lan_text) else stringResource(Res.string.ov_no_lan), style = MaterialTheme.typography.bodySmall)
-            }
-        }
+        if (accepted.isEmpty()) Text(stringResource(Res.string.ov_need_level), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        if (server == null && !lan) Text(stringResource(Res.string.ov_no_route), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         Button(
             onClick = { model.verifier.start(ask, profile, purpose, risk, VerificationPolicy(accepted, requireZk), route, keys) },
             enabled = accepted.isNotEmpty() && keys.complete(profile) && (route == OnlineRoute.SERVER && server != null || route == OnlineRoute.LAN && lan),
@@ -297,6 +302,10 @@ private fun OnlineResult(model: WalletModel, s: OnlineVerifyUi.Result) {
 private fun CredentialResult(c: OnlineCredential) {
     val v = c.verification
     Text(v.typeName, style = MaterialTheme.typography.titleMedium)
+    // What the holder disclosed comes first; who issued it, the rule, the status and every check follow.
+    SectionTitle(stringResource(Res.string.reader_disclosed))
+    v.claims.forEach { (k, value) -> DisclosedClaimView(k, k.substringAfterLast('.'), value) }
+    if (v.claims.isEmpty()) Text(stringResource(Res.string.reader_nothing_disclosed), style = MaterialTheme.typography.bodySmall)
     TrustCard(stringResource(Res.string.role_issuer), v.issuerTrust.anchorName ?: v.typeName, v.issuerTrust)
     LabelValue(stringResource(Res.string.ov_assurance), c.level?.title ?: stringResource(Res.string.ov_unjudged), small = true)
     val ruleColor = when (c.rule.status) {
@@ -312,12 +321,15 @@ private fun CredentialResult(c: OnlineCredential) {
     }
     Text(StatusTexts.summary(c.status) + stringResource(Res.string.sentence_end) + StatusTexts.explain(c.status.finding),
         style = MaterialTheme.typography.bodyMedium, color = statusColor)
-    SectionTitle(stringResource(Res.string.reader_disclosed))
-    v.claims.forEach { (k, value) -> DisclosedClaimView(k, k.substringAfterLast('.'), value) }
-    if (v.claims.isEmpty()) Text(stringResource(Res.string.reader_nothing_disclosed), style = MaterialTheme.typography.bodySmall)
-    (v.checks.filter { it.name != CredentialVerification.STATUS_CHECK } + v.evidence).forEach { k ->
-        Text(k.name + (if (k.detail.isNotEmpty()) stringResource(Res.string.sep_comma) + k.detail else ""), style = MaterialTheme.typography.bodySmall,
-            color = if (k.status == CheckStatus.FAIL) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+    val checks = v.checks.filter { it.name != CredentialVerification.STATUS_CHECK } + v.evidence
+    if (checks.isNotEmpty()) {
+        CollapsibleSection(stringResource(Res.string.result_checks), count = checks.size,
+            initiallyExpanded = checks.any { it.status == CheckStatus.FAIL }, key = "ov-checks-" + v.typeName) {
+            checks.forEach { k ->
+                Text(k.name + (if (k.detail.isNotEmpty()) stringResource(Res.string.sep_comma) + k.detail else ""), style = MaterialTheme.typography.bodySmall,
+                    color = if (k.status == CheckStatus.FAIL) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+            }
+        }
     }
 }
 
