@@ -112,7 +112,7 @@ fun IdentityBundleScreen(model: WalletModel) {
                         tier != null -> Text(stringResource(Res.string.bundle_tier_only, tier), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         else -> Text(stringResource(Res.string.bundle_unendorsed), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    if (c.source.claims.isNotEmpty()) Text(c.source.claims.joinToString(stringResource(Res.string.sep_list)) { DerivedCredentials.labelOf(it) }, style = MaterialTheme.typography.bodySmall)
+                    if (c.source.claims.isNotEmpty()) Text(c.source.claims.map { DerivedCredentials.labelOf(it) }.distinct().joinToString(stringResource(Res.string.sep_list)), style = MaterialTheme.typography.bodySmall)
                     if (c.status == IdentityBundle.LinkStatus.NEEDS_CONFIRMATION) {
                         TextButton(onClick = { confirmed = confirmed + c.source.id }) { Text(stringResource(Res.string.bundle_confirm)) }
                     }
@@ -122,25 +122,39 @@ fun IdentityBundleScreen(model: WalletModel) {
 
         SectionTitle(stringResource(Res.string.bundle_step_fields))
         if (merged.claims.isEmpty()) Text(stringResource(Res.string.bundle_no_fields), style = MaterialTheme.typography.bodySmall)
+        if (merged.claims.any { it.name in IdentityBundle.MULTI }) Text(stringResource(Res.string.bundle_multi_note), style = MaterialTheme.typography.bodySmall)
         merged.claims.forEach { c ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = c.name in chosen, onCheckedChange = { on -> chosen = if (on) chosen + c.name else chosen - c.name })
                 Column(Modifier.weight(1f)) {
                     Text(DerivedCredentials.labelOf(c), style = MaterialTheme.typography.bodyMedium)
-                    Text(c.value, style = MaterialTheme.typography.bodySmall)
-                    trust[c.name]?.let { t ->
+                    val values = IdentityBundle.valuesOf(c)
+                    val valueSources = trust[c.name]?.values.orEmpty()
+                    if (c.name in IdentityBundle.MULTI && valueSources.size == values.size) {
+                        // Each name or place with its script and the source it came from, the most trusted first.
+                        values.forEachIndexed { i, v ->
+                            val s = valueSources[i]
+                            Text(stringResource(Res.string.bundle_value_line, v, IdentityBundle.scriptOf(v).label), style = MaterialTheme.typography.bodySmall)
+                            Text(
+                                stringResource(Res.string.bundle_field_source, s.title, s.origin.label, s.trustTier ?: stringResource(Res.string.bundle_no_tier)),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (s.endorsed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    } else Text(c.value, style = MaterialTheme.typography.bodySmall)
+                    trust[c.name]?.takeIf { c.name !in IdentityBundle.MULTI || valueSources.size != values.size }?.let { t ->
                         Text(
                             stringResource(Res.string.bundle_field_source, t.source.title, t.origin.label, t.trustTier ?: stringResource(Res.string.bundle_no_tier)),
                             style = MaterialTheme.typography.labelSmall,
                             color = if (t.source.endorsed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        // Other sources that give the same value confirm the claim; its trust stays the source's above.
-                        if (t.alsoFrom.isNotEmpty()) {
-                            val noTier = stringResource(Res.string.bundle_no_tier)
-                            val items = t.alsoFrom.map { o -> stringResource(Res.string.bundle_also_item, o.title, o.trustTier ?: noTier) }
-                            Text(stringResource(Res.string.bundle_field_also, t.alsoFrom.size, items.joinToString(stringResource(Res.string.sep_list))),
-                                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
+                    }
+                    // Other sources that give the same value confirm the claim; its trust stays the source's above.
+                    trust[c.name]?.takeIf { it.alsoFrom.isNotEmpty() }?.let { t ->
+                        val noTier = stringResource(Res.string.bundle_no_tier)
+                        val items = t.alsoFrom.map { o -> stringResource(Res.string.bundle_also_item, o.title, o.trustTier ?: noTier) }
+                        Text(stringResource(Res.string.bundle_field_also, t.alsoFrom.size, items.joinToString(stringResource(Res.string.sep_list))),
+                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
