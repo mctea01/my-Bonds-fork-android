@@ -108,6 +108,10 @@ Kotlin 程式編成靜態 framework `DiwShared`，由 Xcode 的建置步驟呼�
 
 第三步（Brotli）完成：原生程式庫載入後由 Dropbox 的 brotli-decompressor 6.4.2 解碼（`native/diw-zk-ffi/src/brotli.rs`，`NativeBrotli`／`IosNativeBrotli` 放上 `Brotli.native`），沒有程式庫時用 google/brotli 的 Kotlin 解碼器；原生解碼器拒絕大視窗串流、串流後的多餘位元組，並和 google/brotli 的 C 解碼器一樣拒絕不為零的填充位元（Kotlin 解碼器放行）。`PortableBrotliTest` 每項都對兩個解碼器各跑一次，原生解碼器的損壞串流結果須與 Kotlin 解碼器相同（填充位元除外），google/brotli 全部 45 個測試串流兩者皆通過。bzip2 只用在 OpenPGP，已隨 rPGP 改用 libbz2-rs-sys。
 
+XML（第四步）評估：xmlutil 0.91 的 `KtXmlReader` 會略過 DTD 的 ATTLIST，不補預設屬性也不認 ID 型別，而 C14N 要算入預設屬性、XAdES 以 ID 找被簽元素，換過去會改變含 DTD 文件的簽章結果；Rust 的 roxmltree、quick-xml 也不處理屬性預設值。2026-12-24 起請使用者決定是否保留自寫解析器（建議保留，它通過 W3C XML 測試集）。
+
+CMS／OCSP（第五步）評估：簽章運算已走密碼學鏈，剩下的是 ASN.1 結構讀取（`core/.../pki` 的 `Ber`、`Cms`、`Revocation`、`TimeStamps`）。維護中的選項都只收 DER：Multipaz 的 `org.multipaz.asn1` 遇到不定長度直接拒絕（"Indeterminate length not supported"），RustCrypto 的 `der`／`cms` crate 也只解 DER，而 PDF 與 .p7m 的 CMS 實際上常是 BER，所以保留自寫的 BER 讀取（Kotlin 有邊界檢查，`PortablePkiTest` 以 Bouncy Castle 交叉比對）。
+
 相依弱點檢查（第六步）：`native/.cargo/audit.toml` 是 `cargo audit` 的設定（在 `native/` 執行）。2026-12-24 的檢查修掉 rsa 0.9（Marvin）、curve25519-dalek 4、serde_json 1.0.154 與被撤回的 serde 1.0.229（rPGP 升到 0.23.1、釘選版本更新）；留下兩筆並寫明理由：crypto-bigint 0.5 只經 zkryptium 的 bls12_381_plus 與 TLSNotary 進來，tracing-subscriber 0.2 只是 ark-relations 的相依且沒有安裝 subscriber。CI 每日與 Cargo.lock 變更時執行的 workflow 草稿在專案檔案 `diw-wallet/ci/dependency-audit.yml`，需使用者貼到 `.github/workflows/`。
 
 尚未換掉的自寫元件：XML 解析改用 xmlutil（C14N 沒有維護中的 Kotlin 實作，仍自寫）；JSON-LD 沒有維護中的 Kotlin 多平台實作，JVM 可退回 Titanium。
