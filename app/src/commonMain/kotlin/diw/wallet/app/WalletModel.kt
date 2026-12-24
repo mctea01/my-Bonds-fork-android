@@ -258,6 +258,8 @@ data class WalletSettings(
      * SHA-256 (hex) of its signing certificates, separated by spaces.
      */
     val zkPassportFaceApps: String = "",
+    /** The version of the names given to the credentials the wallet derives ([FilesModel.renameDerived]); not a setting. */
+    val derivedNames: Int = 0,
 )
 
 /**
@@ -665,6 +667,7 @@ class WalletModel(val platform: PlatformServices) {
         documents.value = documentStore.listDocuments()
         files.reconcileDerived(documents.value.map { it.identifier }.toSet())
         ready.value = true
+        scope.launch { runCatching { files.renameDerived() } }
         // Nothing is fetched before the holder has accepted the terms and decided on every statement.
         scope.launch {
             legal.awaitComplete()

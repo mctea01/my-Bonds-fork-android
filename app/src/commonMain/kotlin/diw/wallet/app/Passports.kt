@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import diw.wallet.app.res.Res
 import diw.wallet.app.res.*
 import diw.wallet.core.document.card.NfcCardChannel
+import diw.wallet.core.document.derived.DerivedNames
 import diw.wallet.core.document.mrtd.AccessSecret
 import diw.wallet.core.document.mrtd.DocumentDetails
 import diw.wallet.core.document.mrtd.Lds
@@ -16,6 +17,7 @@ import diw.wallet.core.document.mrtd.Mrz
 import diw.wallet.core.document.mrtd.PersonalDetails
 import diw.wallet.core.document.mrtd.describe
 import diw.wallet.core.document.sign.SigningException
+import kotlin.time.Clock
 
 /**
  * What the file screen shows of a travel document read from its chip: the zone with every given name, the full name
@@ -52,10 +54,13 @@ object Passports {
         )
     }
 
-    /** The file name: the document type and holder name from the zone, never the document number. */
+    /**
+     * The file name: the document's kind, issuing state and expiry ([DerivedNames.travelDocument], so a renewed
+     * passport is told from the old one) and the holder name from the zone, never the document number.
+     */
     fun fileName(dump: MrtdDump): String {
-        val mrz = dump.file(LdsFile.DG1)?.let { Lds.dg1(it) }
-        val kind = if (mrz?.documentCode?.startsWith("P") != false) tr(Res.string.mrtd_kind_passport) else tr(Res.string.mrtd_kind_travel_document)
+        val mrz = dump.file(LdsFile.DG1)?.let { runCatching { Lds.dg1(it) }.getOrNull() }
+        val kind = mrz?.let { DerivedNames.travelDocument(it, Clock.System.now().toString().take(4).toInt()) } ?: tr(Res.string.mrtd_kind_passport)
         val name = mrz?.let { listOf(it.primaryIdentifier, it.secondaryIdentifier).filter { s -> s.isNotEmpty() }.joinToString(" ") }.orEmpty()
         return listOf(kind, name).filter { it.isNotEmpty() }.joinToString(" ") + "." + MrtdDump.FILE_EXTENSION
     }

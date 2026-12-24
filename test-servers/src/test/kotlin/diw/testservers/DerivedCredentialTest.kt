@@ -9,6 +9,7 @@ import diw.wallet.core.document.derived.DerivedClaim
 import diw.wallet.core.profile.bonds.HolderHint
 import diw.wallet.core.profile.bonds.MyDataParsers
 import diw.wallet.core.document.derived.DerivedCredentials
+import diw.wallet.core.document.derived.DerivedNames
 import diw.wallet.core.document.derived.DerivedDocument
 import diw.testservers.fixtures.PdfComposer
 import diw.wallet.core.document.sign.DocumentSigner
@@ -231,7 +232,7 @@ class DerivedCredentialTest {
             IdentityBundle.CredentialClaim(listOf("birth_date"), "1964-08-12"), IdentityBundle.CredentialClaim(listOf("nationalities"), "DE"),
         ), "VALID", "T2", 0))
         val merged = IdentityBundle.merge(emptyList(), IdentityBundle.link(person, listOf(pid)))
-        val names = setOf(IdentityBundle.FULL_NAME, IdentityBundle.NATIONALITY)
+        val names = setOf(IdentityBundle.NAME_LATIN, IdentityBundle.NATIONALITY)
         val evidence = assertNotNull(IdentityBundle.evidence(person, merged, names, Instant.parse("2026-12-19T00:00:00Z")))
         val credentialKey = Crypto.createEcPrivateKey(EcCurve.P256)
         val compact = DerivedCredentials.sdJwtVc(key(), credentialKey.publicKey, null, listOf(evidence),
@@ -242,10 +243,10 @@ class DerivedCredentialTest {
         val r = BondsOfflineVerifier(resolver, documentTrust = trust, moicaCa = testCa).verify(jws, req)
         assertEquals(IdentityBundle.VCT, r.credentialType)
         assertEquals("DE", r.claims[IdentityBundle.NATIONALITY])
-        assertTrue(IdentityBundle.FULL_NAME !in r.claims && r.claims.keys.none { it.startsWith("document") })
+        assertTrue(IdentityBundle.NAME_LATIN !in r.claims && r.claims.keys.none { it.startsWith("document") })
         assertTrue(r.evidence.all { it.type == IdentityBundle.EVIDENCE })
         assertTrue(r.evidence.any { "國籍" in it.title && "已有憑證" in it.detail && "T2" in it.detail }, r.evidence.toString())
-        assertTrue(r.evidence.none { "全名" in it.title }, "an undisclosed claim's source is not shown")
+        assertTrue(r.evidence.none { "拉丁文字" in it.title }, "an undisclosed claim's source is not shown")
     }
 
     @Test
@@ -388,7 +389,8 @@ class DerivedCredentialTest {
         assertTrue(!unchecked.endorsed && !unchecked.strong)
         val permitChip = assertNotNull(IdentityBundle.fromChip("c", "台胞證", "cc", permit(), null, currentYear = 2026))
         assertEquals("12345678", permitChip.claims.first { it.name == IdentityBundle.TRAVEL_PERMIT_NUMBER }.value)
-        assertEquals("测试人员", permitChip.claims.first { it.name == IdentityBundle.NAME }.value)
+        assertEquals("测试人员", permitChip.claims.first { it.name == IdentityBundle.NAME_NATIVE }.value)
+        assertEquals("WANG XIAO MING", permitChip.claims.first { it.name == IdentityBundle.NAME_LATIN }.value, "the zone gives the Latin name")
         val link = assertNotNull(IdentityBundle.fromText("l", "關聯查詢", "dd", permitLink, null))
         assertTrue(IdentityBundle.nameKeys("测试人").all { it in link.names }, "a structured source links by name too")
         val mainland = assertNotNull(IdentityBundle.fromText("m", "出入境記錄", "ee", record("12345678", "1995年06月20日"), null))
@@ -414,19 +416,25 @@ class DerivedCredentialTest {
 
         val merged = IdentityBundle.merge(emptyList(), linked.values.toList())
         val values = merged.claims.associate { it.name to it.value }
-        assertEquals("測試人員", values[IdentityBundle.NAME], "the national ID card comes first")
+        // Names in Han characters are all kept, the national ID card's first: simplified and traditional
+        // characters, and a shorter name a record prints, are other spellings, not a conflict.
+        val native = IdentityBundle.valuesOf(merged.claims.first { it.name == IdentityBundle.NAME_NATIVE })
+        assertEquals(listOf("測試人員", "测试人员", "测试人"), native)
+        assertEquals(listOf("n", "c", "l"), merged.valueSources.getValue(IdentityBundle.NAME_NATIVE).map { it.id })
+        assertEquals(listOf("WANG HSIAO MING", "WANG XIAO MING"), IdentityBundle.valuesOf(merged.claims.first { it.name == IdentityBundle.NAME_LATIN }))
         assertEquals("臺北市測試路1號", values[IdentityBundle.HOUSEHOLD_ADDRESS])
         assertEquals("12345678", values[IdentityBundle.TRAVEL_PERMIT_NUMBER])
         assertEquals("830000199506200000", values[IdentityBundle.RESIDENCE_PERMIT_NUMBER])
         assertEquals("2030-01-15", values[IdentityBundle.TRAVEL_PERMIT_EXPIRY])
         assertEquals("300000001", values[IdentityBundle.PASSPORT_NUMBER])
         assertEquals("n", merged.sourceOf.getValue(IdentityBundle.HOUSEHOLD_ADDRESS).id)
-        assertTrue(merged.conflicts.any { it.name == IdentityBundle.NAME && it.other == "测试人员" })
+        assertTrue(merged.conflicts.none { it.name in IdentityBundle.MULTI }, merged.conflicts.toString())
         assertTrue(merged.claims.none { it.name in setOf("w", "x") })
         // Every claim comes from a source and carries that source's trust.
         val fields = IdentityBundle.fieldTrust(merged).associateBy { it.name }
         assertEquals(merged.claims.size, fields.size)
-        assertEquals("T2", fields.getValue(IdentityBundle.NAME).trustTier)
+        assertEquals("T2", fields.getValue(IdentityBundle.NAME_NATIVE).trustTier)
+        assertEquals(3, fields.getValue(IdentityBundle.NAME_NATIVE).values.size)
         assertEquals(null, fields.getValue(IdentityBundle.PASSPORT_NUMBER).trustTier)
         // Several sources giving the same value are all listed; the value and trust stay the first source's.
         assertEquals("n", fields.getValue(IdentityBundle.NATIONAL_ID_NUMBER).source.id)
@@ -444,7 +452,7 @@ class DerivedCredentialTest {
         assertTrue(idShown.any { "寫法相同，確認：身分證統一編號" in it.detail }, idShown.toString())
 
         val now = Instant.parse("2026-12-17T00:00:00Z")
-        val names = setOf(IdentityBundle.NAME, IdentityBundle.PASSPORT_NUMBER, IdentityBundle.TRAVEL_PERMIT_NUMBER, IdentityBundle.RESIDENCE_PERMIT_NUMBER)
+        val names = setOf(IdentityBundle.NAME_NATIVE, IdentityBundle.PASSPORT_NUMBER, IdentityBundle.TRAVEL_PERMIT_NUMBER, IdentityBundle.RESIDENCE_PERMIT_NUMBER)
         val evidence = assertNotNull(IdentityBundle.evidence(person, merged, names, now))
         val listed = (evidence["sources"] as JsonArray).map { (it as kotlinx.serialization.json.JsonObject)["kind"].toString().trim('"') }
         // The record only confirms the travel permit number, so it is listed after the sources that give claims.
@@ -453,8 +461,11 @@ class DerivedCredentialTest {
         assertEquals(listOf("cc"), (association["linkedThrough"] as JsonArray).map { it.toString().trim('"') })
         val fieldList = (evidence["fields"] as JsonArray).map { it as kotlinx.serialization.json.JsonObject }
         assertEquals(names, fieldList.map { it["name"].toString().trim('"') }.toSet())
-        assertEquals("T2", fieldList.first { it["name"].toString().trim('"') == IdentityBundle.NAME }["trustTier"].toString().trim('"'))
-        assertEquals("SIGNED_FILE", fieldList.first { it["name"].toString().trim('"') == IdentityBundle.NAME }["origin"].toString().trim('"'))
+        val nameField = fieldList.first { it["name"].toString().trim('"') == IdentityBundle.NAME_NATIVE }
+        assertEquals("SIGNED_FILE", nameField["origin"].toString().trim('"'))
+        // Each value names its source; the claim is only as trusted as its weakest value, here an unsigned chip.
+        assertEquals(listOf("bb", "cc", "dd"), (nameField["values"] as JsonArray).map { (it as kotlinx.serialization.json.JsonObject)["source"].toString().trim('"') })
+        assertTrue("trustTier" !in nameField, nameField.toString())
         assertTrue("12345678" !in evidence.toString() && "A123456789" !in evidence.toString() && "300000001" !in evidence.toString(), "numbers never go into the evidence")
         assertEquals("none", evidence["weakestTier"].toString().trim('"'))
 
@@ -469,8 +480,8 @@ class DerivedCredentialTest {
         // The association gives the residence permit (not disclosed) and confirms the travel permit number.
         assertTrue("寫法相同，確認：台灣居民來往大陸通行證號碼" in shown[3].detail && "居住證" !in shown[3].detail, shown[3].detail)
         assertTrue("寫法相同，確認：台灣居民來往大陸通行證號碼" in shown[4].detail, shown[4].detail)
-        val nameShown = DerivedEvidence.verify(credential, null, own = false, disclosed = mapOf(IdentityBundle.NAME to JsonPrimitive("測試人員")))
-        assertTrue(nameShown.any { "姓名" in it.title && "已簽署檔案" in it.detail && "T2" in it.detail }, nameShown.toString())
+        val nameShown = DerivedEvidence.verify(credential, null, own = false, disclosed = mapOf(IdentityBundle.NAME_NATIVE to JsonArray(native.map { JsonPrimitive(it) })))
+        assertTrue(nameShown.any { "姓名（本國文字）" in it.title && "共 3 個寫法" in it.detail && "第 1 個來自身分證自發卡（自然人憑證簽署）（已簽署檔案，T2）" in it.detail }, nameShown.toString())
     }
 
     @Test
@@ -483,7 +494,8 @@ class DerivedCredentialTest {
 
         val person = IdentityBundle.person(listOf("Anna Maria Eriksson"), "1974-08-12", listOf("L898902C3"))
         val passport = assertNotNull(IdentityBundle.fromChip("p", "Passport", "aa", foreignPassport(), null, currentYear = 2026))
-        assertEquals("ERIKSSON ANNA MARIA", passport.claims.first { it.name == IdentityBundle.FULL_NAME }.value)
+        assertEquals("ERIKSSON ANNA MARIA", passport.claims.first { it.name == IdentityBundle.NAME_LATIN }.value)
+        assertTrue(passport.claims.none { it.name == IdentityBundle.NAME_NATIVE }, "a name in Latin letters only has no native claim")
         // A residence document that is not signed, linked by the passport number it states.
         val residence = assertNotNull(IdentityBundle.fromClaims("r", "Residence", "bb", listOf(
             claim("Name", "Anna Maria Eriksson"), claim("Date of birth", "12.08.1974"),
@@ -512,12 +524,14 @@ class DerivedCredentialTest {
         assertTrue("u" !in links)
 
         val merged = IdentityBundle.merge(emptyList(), links.values.toList())
-        assertEquals("s", merged.sourceOf.getValue(IdentityBundle.NAME).id, "the signed document comes first")
-        assertEquals("ERIKSSON, Anna Maria", merged.claims.first { it.name == IdentityBundle.NAME }.value)
-        assertTrue(merged.conflicts.any { it.name == IdentityBundle.NAME && it.otherSource.id == "r" })
+        assertEquals("s", merged.sourceOf.getValue(IdentityBundle.NAME_LATIN).id, "the signed document comes first")
+        // The zone's SURNAME GIVEN order and the residence document's Given Surname are one name, written once.
+        assertEquals(listOf("ERIKSSON, Anna Maria"), IdentityBundle.valuesOf(merged.claims.first { it.name == IdentityBundle.NAME_LATIN }))
+        assertTrue(merged.alsoFrom.getValue(IdentityBundle.NAME_LATIN).any { it.id == "r" })
+        assertTrue(merged.conflicts.isEmpty(), merged.conflicts.toString())
         assertTrue(merged.sources.none { it.source.id == "o" })
 
-        val evidence = assertNotNull(IdentityBundle.evidence(person, merged, setOf(IdentityBundle.NAME, IdentityBundle.OTHER_ID_NUMBER), Instant.parse("2026-12-17T00:00:00Z")))
+        val evidence = assertNotNull(IdentityBundle.evidence(person, merged, setOf(IdentityBundle.NAME_LATIN, IdentityBundle.OTHER_ID_NUMBER), Instant.parse("2026-12-17T00:00:00Z")))
         assertTrue("L898902C3" !in evidence.toString() && "740812-1234" !in evidence.toString())
         assertEquals("T2", evidence["weakestTier"].toString().trim('"'), "only the signed document gives a kept claim")
 
@@ -550,7 +564,7 @@ class DerivedCredentialTest {
         assertEquals(IdentityBundle.Origin.CREDENTIAL, pid.origin)
         assertTrue(pid.endorsed)
         val values = pid.claims.associate { it.name to it.value }
-        assertEquals("Erika Mustermann", values[IdentityBundle.FULL_NAME])
+        assertEquals("Erika Mustermann", values[IdentityBundle.NAME_LATIN])
         assertEquals("1964-08-12", values[IdentityBundle.BIRTH_DATE])
         assertEquals("T22000129", values[IdentityBundle.OTHER_ID_NUMBER])
         // The Bonds national ID card's claim names, held as a credential.
@@ -566,7 +580,7 @@ class DerivedCredentialTest {
             IdentityBundle.CredentialClaim(listOf("given_name"), "小明"), IdentityBundle.CredentialClaim(listOf("family_name"), "王"),
             IdentityBundle.CredentialClaim(listOf("birth_date"), "1995-06-20"),
         ), "VALID", "T2", 0))
-        assertEquals("王小明", chinese.claims.first { it.name == IdentityBundle.NAME }.value)
+        assertEquals("王小明", chinese.claims.first { it.name == IdentityBundle.NAME_NATIVE }.value)
         // A name nested in another object (a parent's) or a W3C credential's own title is not the holder's.
         val nested = assertNotNull(IdentityBundle.fromCredential("cred:w3c", "W3C", "ee", listOf(
             IdentityBundle.CredentialClaim(listOf("vc", "name"), "國民身分證"),
@@ -576,7 +590,7 @@ class DerivedCredentialTest {
             IdentityBundle.CredentialClaim(listOf("vc", "credentialSubject", "parent", "idNumber"), "A100000001", "身分證統一編號"),
             IdentityBundle.CredentialClaim(listOf("vc", "credentialSubject", "idNumber"), "A223456781", "身分證統一編號"),
         ), "VALID", "T2", 0))
-        assertEquals(listOf("林美華"), nested.claims.filter { it.name == IdentityBundle.NAME }.map { it.value })
+        assertEquals(listOf("林美華"), nested.claims.filter { it.name == IdentityBundle.NAME_NATIVE }.map { it.value })
         assertEquals(listOf("A223456781"), nested.claims.filter { it.name == IdentityBundle.NATIONAL_ID_NUMBER }.map { it.value })
         assertTrue("A100000001" !in nested.numbers)
         val parentOnly = IdentityBundle.fromCredential("cred:p", "W3C", "ff", listOf(
@@ -591,13 +605,13 @@ class DerivedCredentialTest {
             IdentityBundle.CredentialClaim(listOf(ns, "given_name_national_character"), "Anna"),
             IdentityBundle.CredentialClaim(listOf(ns, "birth_date"), "1990-03-04"),
         ), "VALID", "T2", 0))
-        assertEquals("Anna Müller", mdl.claims.first { it.name == IdentityBundle.FULL_NAME }.value)
+        assertEquals("Anna Müller", mdl.claims.first { it.name == IdentityBundle.NAME_LATIN }.value)
         val twMdl = assertNotNull(IdentityBundle.fromCredential("cred:mdl2", "mDL", "hh", listOf(
             IdentityBundle.CredentialClaim(listOf(ns, "family_name_national_character"), "王"),
             IdentityBundle.CredentialClaim(listOf(ns, "given_name_national_character"), "小明"),
             IdentityBundle.CredentialClaim(listOf(ns, "birth_date"), "1995-06-20"),
         ), "VALID", "T2", 0))
-        assertEquals("王小明", twMdl.claims.first { it.name == IdentityBundle.NAME }.value)
+        assertEquals("王小明", twMdl.claims.first { it.name == IdentityBundle.NAME_NATIVE }.value)
         // A revoked or expired credential counts at T4.
         val revoked = assertNotNull(IdentityBundle.fromCredential("cred:old", "PID", "cc", listOf(
             IdentityBundle.CredentialClaim(listOf("given_name"), "Erika"), IdentityBundle.CredentialClaim(listOf("family_name"), "Mustermann"),
@@ -610,7 +624,7 @@ class DerivedCredentialTest {
         assertEquals(IdentityBundle.VIA_NAME, links.getValue("cred:pid").via, "a trusted credential links by name and birth date")
         assertTrue("cred:old" !in links, "a revoked credential is no trusted source")
         val merged = IdentityBundle.merge(emptyList(), links.values.toList())
-        val evidence = assertNotNull(IdentityBundle.evidence(person, merged, setOf(IdentityBundle.FULL_NAME), Instant.parse("2026-12-17T00:00:00Z")))
+        val evidence = assertNotNull(IdentityBundle.evidence(person, merged, setOf(IdentityBundle.NAME_LATIN), Instant.parse("2026-12-17T00:00:00Z")))
         val field = (evidence["fields"] as JsonArray).single() as kotlinx.serialization.json.JsonObject
         assertEquals("CREDENTIAL", field["origin"].toString().trim('"'))
         assertEquals("T2", field["trustTier"].toString().trim('"'))
@@ -641,9 +655,78 @@ class DerivedCredentialTest {
         val household = BondsHolderDerivedTest.HOUSEHOLD_BLOCKS
         val own = assertNotNull(IdentityBundle.fromText("h", "戶籍資料", "aa", household, null, listOf(HolderHint("B223456789", "測試持有人"))))
         assertEquals(setOf("B223456789"), own.numbers)
-        assertEquals("測試持有人", own.claims.first { it.name == IdentityBundle.NAME }.value)
+        assertEquals("測試持有人", own.claims.first { it.name == IdentityBundle.NAME_NATIVE }.value)
         assertEquals(null, IdentityBundle.fromText("h", "戶籍資料", "aa", household, null), "no holder to match, no source")
         assertEquals(null, IdentityBundle.fromText("h", "戶籍資料", "aa", household, null, listOf(HolderHint("C123456789", "他人"))))
+    }
+
+    @Test
+    fun identityBundleKeepsEveryScript() {
+        // A passport (made up) whose DG11 gives the name in Han characters, other names in Latin letters (SURNAME,
+        // GIVEN as DG11 writes it) and in Cyrillic, and the place of birth in Latin letters; the zone gives the romanised name.
+        val doc = c("300000002")
+        val birth = c("950620")
+        val expiry = c("350101")
+        val optional = c("<".repeat(14))
+        val line2 = doc + "TWN" + birth + "F" + expiry + optional
+        val others = BerTlv.encode(0x02, byteArrayOf(2)) + BerTlv.encode(0x5F0F, "TEST<<JACK".encodeToByteArray()) + BerTlv.encode(0x5F0F, "Тест Джек".encodeToByteArray())
+        val dg11 = BerTlv.encode(0x5F0E, "測試<<人員".encodeToByteArray()) + BerTlv.encode(0xA0, others) + BerTlv.encode(0x5F11, "TAIPEI CITY".encodeToByteArray())
+        val passport = assertNotNull(IdentityBundle.fromChip("p", "Passport", "aa",
+            chip("P<TWNCESHI<<REN<YUAN".padEnd(44, '<') + line2 + Mrz.checkDigit(doc + birth + expiry + optional), dg11), null, currentYear = 2026))
+        val byName = passport.claims.groupBy({ it.name }, { it.value })
+        assertEquals(listOf("測試人員", "Тест Джек"), byName[IdentityBundle.NAME_NATIVE])
+        assertEquals(listOf("TEST, JACK", "CESHI REN YUAN"), byName[IdentityBundle.NAME_LATIN])
+        assertEquals(listOf("TAIPEI CITY"), byName[IdentityBundle.PLACE_OF_BIRTH_LATIN])
+        // A household record in Chinese and a letter in Korean, both linked by the passport number they state.
+        val household = assertNotNull(IdentityBundle.fromClaims("h", "戶籍資料", "bb", listOf(
+            claim("姓名", "測試人員"), claim("出生日期", "1995-06-20"), claim("出生地", "臺北市"), claim("護照號碼", "300000002"),
+        ), null))
+        val letter = assertNotNull(IdentityBundle.fromClaims("k", "Letter", "cc", listOf(
+            claim("Name", "테스트"), claim("Date of birth", "1995-06-20"), claim("Passport No.", "300000002"),
+        ), null))
+        val person = IdentityBundle.person(listOf("測試人員", "CESHI REN YUAN"), "1995-06-20", listOf("300000002"))
+        val merged = IdentityBundle.merge(emptyList(), IdentityBundle.link(person, listOf(passport, household, letter)))
+        fun values(name: String) = IdentityBundle.valuesOf(merged.claims.first { it.name == name })
+        // Nothing is dropped: each script keeps its spellings, the chip's first, and the place of birth in Han
+        // characters and in Latin letters are no conflict.
+        assertEquals(listOf("測試人員", "Тест Джек", "테스트"), values(IdentityBundle.NAME_NATIVE))
+        assertEquals(listOf("TEST, JACK", "CESHI REN YUAN"), values(IdentityBundle.NAME_LATIN))
+        assertEquals(listOf("臺北市"), values(IdentityBundle.PLACE_OF_BIRTH_NATIVE))
+        assertEquals(listOf("TAIPEI CITY"), values(IdentityBundle.PLACE_OF_BIRTH_LATIN))
+        assertTrue(merged.conflicts.isEmpty(), merged.conflicts.toString())
+        assertEquals(listOf("h"), merged.alsoFrom.getValue(IdentityBundle.NAME_NATIVE).map { it.id }, "the household record gives the chip's Han name again")
+        assertTrue(merged.claims.first { it.name == IdentityBundle.NAME_NATIVE }.element is JsonArray, "the credential carries an array")
+        assertEquals(IdentityBundle.Script.HAN, IdentityBundle.scriptOf("測試人員"))
+        assertEquals(IdentityBundle.Script.CYRILLIC, IdentityBundle.scriptOf("Тест Джек"))
+        assertEquals(IdentityBundle.Script.HANGUL, IdentityBundle.scriptOf("테스트"))
+        assertEquals(IdentityBundle.Script.KANA, IdentityBundle.scriptOf("山田 たろう"))
+        assertTrue(IdentityBundle.isLatin("Anna Müller") && !IdentityBundle.isLatin("測試"))
+        assertEquals(IdentityBundle.valueKey("台北市"), IdentityBundle.valueKey("臺北市"))
+        assertEquals(IdentityBundle.valueKey("WANG, HSIAO-MING"), IdentityBundle.valueKey("Hsiao Ming Wang"))
+        // The multi-value fields keep the risk of the fields they replace, also when asked by array element.
+        assertEquals(diw.wallet.core.status.RiskLevel.MEDIUM, diw.wallet.core.credential.ClaimSensitivity.of(listOf(IdentityBundle.NAME_NATIVE, "0")))
+        assertEquals(diw.wallet.core.status.RiskLevel.MEDIUM, diw.wallet.core.credential.ClaimSensitivity.of(IdentityBundle.NAME_LATIN))
+        assertEquals(diw.wallet.core.status.RiskLevel.HIGH, diw.wallet.core.credential.ClaimSensitivity.of(IdentityBundle.PLACE_OF_BIRTH_NATIVE))
+        assertEquals(diw.wallet.core.status.RiskLevel.HIGH, diw.wallet.core.credential.ClaimSensitivity.of(IdentityBundle.PLACE_OF_BIRTH_LATIN))
+        // The evidence names the source of every value.
+        val evidence = assertNotNull(IdentityBundle.evidence(person, merged, setOf(IdentityBundle.NAME_NATIVE, IdentityBundle.PLACE_OF_BIRTH_NATIVE), Instant.parse("2026-12-24T00:00:00Z")))
+        val field = (evidence["fields"] as JsonArray).map { it as kotlinx.serialization.json.JsonObject }.first { it["name"].toString().trim('"') == IdentityBundle.NAME_NATIVE }
+        assertEquals(listOf("aa", "aa", "cc"), (field["values"] as JsonArray).map { (it as kotlinx.serialization.json.JsonObject)["source"].toString().trim('"') })
+        assertTrue("300000002" !in evidence.toString())
+    }
+
+    @Test
+    fun derivedCredentialsAreNamedByTheirDocument() {
+        // Travel documents by kind, issuing state and expiry, never by file name or number.
+        assertEquals("電子護照（TWN，效期至 2035-01-01）", DerivedNames.travelDocument(passport(), 2026))
+        assertEquals("台灣居民來往大陸通行證（CHN，效期至 2030-01-15）", DerivedNames.travelDocument(permit(), 2026))
+        // Two records from the same office differ by the period they cover.
+        assertEquals("中國大陸出入境記錄（2020-01-01 至 2030-04-01）", DerivedNames.document(record("12345678", "1995年06月20日"), null, null, null, null))
+        assertTrue(DerivedNames.document(permitLink, null, null, null, null).startsWith("通行證與居住證關聯查詢結果"))
+        // A MyData item keeps its item name with its period.
+        assertEquals("綜合所得稅各類所得資料（113 年度）", DerivedNames.document(null, null, "MyData・綜合所得稅各類所得資料", "113 年度", 0))
+        // Nothing to go by: the generic name with the day the file was added.
+        assertEquals("文件衍生憑證（2026-12-24）", DerivedNames.document(null, null, null, null, Instant.parse("2026-12-24T01:00:00Z").epochSeconds))
     }
 
     /**
@@ -685,10 +768,10 @@ class DerivedCredentialTest {
         assertEquals(listOf("A100000001", "B200000001", "A123456789", "B223456789"), layout.blocks.map { it.member.idNumber })
         val own = assertNotNull(IdentityBundle.fromText("h", "戶籍資料", "aa", personalPages, null, holders))
         val values = own.claims.associate { it.name to it.value }
-        assertEquals("測試持有人", values[IdentityBundle.NAME])
+        assertEquals("測試持有人", values[IdentityBundle.NAME_NATIVE])
         assertEquals("2007-02-16", values[IdentityBundle.BIRTH_DATE])
         assertEquals("A123456789", values[IdentityBundle.NATIONAL_ID_NUMBER])
-        assertEquals("臺北市", values[IdentityBundle.PLACE_OF_BIRTH])
+        assertEquals("臺北市", values[IdentityBundle.PLACE_OF_BIRTH_NATIVE])
         assertTrue(IdentityBundle.OTHER_ID_NUMBER !in values, "the parents' numbers are not the holder's")
         assertTrue(IdentityBundle.FORMER_NAME !in values, "the mother's former name is not the holder's")
         assertEquals(setOf("A123456789"), own.numbers)
@@ -697,6 +780,6 @@ class DerivedCredentialTest {
         assertEquals("測試舊名", mother.claims.first { it.name == IdentityBundle.FORMER_NAME }.value)
         assertTrue(IdentityBundle.nameKeys("測試舊名").all { it in mother.names }, "a document under a former name still links")
         val father = assertNotNull(IdentityBundle.fromText("h", "戶籍資料", "aa", personalPages, null, listOf(HolderHint("A100000001", null))))
-        assertEquals("臺北市", father.claims.first { it.name == IdentityBundle.PLACE_OF_BIRTH }.value)
+        assertEquals("臺北市", father.claims.first { it.name == IdentityBundle.PLACE_OF_BIRTH_NATIVE }.value)
     }
 }
