@@ -4188,6 +4188,12 @@
     <string name="zk_import_text">You can import a released zk-templates.jwt or the ZIP of a CI artifact; signature and version checks are the same as the online update.</string>
     <string name="zk_import_verify">An imported proof is verified on this device first and is not used if it fails. Verifying needs the circuit's verification key.</string>
     <string name="zk_installed">Installed %1$s / %2$s - uses %3$s</string>
+    <string name="zk_integrity">Play Integrity service</string>
+    <string name="zk_integrity_none">This server offers no Play Integrity</string>
+    <string name="zk_integrity_ok_public">This server opens Play Integrity tokens for %1$s without an access token</string>
+    <string name="zk_integrity_ok_token">This server opens Play Integrity tokens for %1$s with an access token</string>
+    <string name="zk_integrity_text">Opens the Play Integrity tokens the platform integrity level of zkPassport face matching needs (diw-wallet-server with play-integrity). Empty uses the production server above. Only a server holding the app owner's decryption key can open this app's tokens. This address is used for nothing else and is not trusted for anything else, so it need not be in your federation.</string>
+    <string name="zk_integrity_token">Access token (empty for a public server)</string>
     <string name="zk_intro_1">A zero-knowledge proof lets the verifier see only the conclusion being proven (for example over 18, or a document signed by an agency) and nothing else. Proofs are made on this device, </string>
     <string name="zk_intro_2">so private content never leaves it; the circuit files they need are large and are downloaded only before use.</string>
     <string name="zk_job_desktop_import">%1$s, desktop proof imported</string>
@@ -5376,7 +5382,9 @@
     <string name="zk_part_assets_text">%1$d of %2$d circuit files downloaded · check pages and document templates</string>
     <string name="zk_part_passport_text">Domain and chain nodes, face match, offline checks and answers</string>
     <string name="zk_part_hosts">Server and self-hosted prover</string>
-    <string name="zk_part_hosts_text">Production server: %1$s · self-hosted prover: %2$s</string>
+    <string name="zk_part_hosts_text">Production server: %1$s · self-hosted prover: %2$s · Play Integrity: %3$s</string>
+    <string name="zk_integrity_state_own">own service</string>
+    <string name="zk_integrity_state_server">production server</string>
     <string name="zk_part_measurements_text">%1$d entries, can be copied for a report</string>
     <string name="twdiw_unsupported_note">Because of a system update by the Ministry of Digital Affairs whose implementation details were not published, credentials and verification provided by the Ministry are not supported at present. Parts of the flow were emulated, but the system does not accept them; if you need them, only the official app can be used.</string>
     <string name="core_c2pa_action_ingredients">The ingredient references of action %1$s are not correct</string>

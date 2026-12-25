@@ -141,6 +141,7 @@ fun SettingsScreen(model: WalletModel) {
                     Res.string.zk_part_hosts_text,
                     if (s.zkVerifierUrl.isNotEmpty()) stringResource(Res.string.state_set) else stringResource(Res.string.state_not_set),
                     if (s.zkProverUrl.isNotEmpty()) stringResource(Res.string.state_set) else stringResource(Res.string.state_not_set),
+                    integrityState(s),
                 )
                 SettingsSection.INTEROP -> stringResource(Res.string.settings_twdiw_prefix) + onOff(model.legal.enabled(Integration.TWDIW)) +
                     stringResource(Res.string.settings_msvid_prefix) + onOff(model.legal.enabled(Integration.MS_VERIFIED_ID)) +

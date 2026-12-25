@@ -4177,6 +4177,12 @@
     <string name="zk_import_text">배포된 zk-templates.jwt 또는 CI 아티팩트의 ZIP을 가져올 수 있습니다. 서명과 버전 확인은 온라인 업데이트와 같습니다.</string>
     <string name="zk_import_verify">가져온 증명은 먼저 이 기기에서 검증되며, 실패하면 사용되지 않습니다. 검증에는 회로의 검증 키가 필요합니다.</string>
     <string name="zk_installed">%1$s / %2$s 설치됨 - %3$s 사용</string>
+    <string name="zk_integrity">Play Integrity 서비스</string>
+    <string name="zk_integrity_none">이 서버는 Play Integrity를 제공하지 않습니다</string>
+    <string name="zk_integrity_ok_public">이 서버는 액세스 토큰 없이 %1$s의 Play Integrity 토큰을 열 수 있습니다</string>
+    <string name="zk_integrity_ok_token">이 서버는 액세스 토큰이 있으면 %1$s의 Play Integrity 토큰을 열 수 있습니다</string>
+    <string name="zk_integrity_text">zkPassport 얼굴 대조의 "플랫폼 무결성" 수준에 필요한 Play Integrity 토큰을 엽니다(play-integrity를 켠 diw-wallet-server). 비워 두면 위의 운영 서버를 사용합니다. 이 앱의 토큰은 앱 소유자의 복호화 키를 가진 서버만 열 수 있습니다. 이 주소는 여기에만 쓰이고 다른 용도로 신뢰되지 않으며, 신뢰 연합에 속할 필요도 없습니다.</string>
+    <string name="zk_integrity_token">액세스 토큰(공개 서버는 비워 둘 수 있음)</string>
     <string name="zk_intro_1">영지식 증명을 사용하면 검증자는 증명하려는 결론(예: 18세 이상, 기관이 서명한 문서)만 보고 그 외에는 아무것도 볼 수 없습니다. 증명은 이 기기에서 만들어지므로 </string>
     <string name="zk_intro_2">비공개 내용은 기기를 벗어나지 않습니다. 필요한 회로 파일은 용량이 커서 사용하기 전에만 다운로드합니다.</string>
     <string name="zk_job_desktop_import">%1$s, 데스크톱 증명 가져옴</string>
@@ -5362,7 +5368,9 @@
     <string name="zk_part_assets_text">회로 파일 %2$d개 중 %1$d개 다운로드됨 · 검증 페이지 및 문서 템플릿</string>
     <string name="zk_part_passport_text">도메인 및 체인 노드, 얼굴 대조, 오프라인 검증 및 응답</string>
     <string name="zk_part_hosts">서버 및 자체 호스트 증명기</string>
-    <string name="zk_part_hosts_text">운영 서버: %1$s · 자체 호스트 증명기: %2$s</string>
+    <string name="zk_part_hosts_text">운영 서버: %1$s · 자체 호스트 증명기: %2$s · Play Integrity: %3$s</string>
+    <string name="zk_integrity_state_own">별도 서비스</string>
+    <string name="zk_integrity_state_server">운영 서버 사용</string>
     <string name="zk_part_measurements_text">%1$d개 항목, 보고용으로 복사할 수 있음</string>
     <string name="twdiw_unsupported_note">디지털발전부가 구현 세부 사항을 공개하지 않은 시스템 업데이트로 인해, 디지털발전부가 제공하는 자격 증명과 검증은 현재 지원되지 않습니다. 일부 흐름을 모방해 보았지만 시스템이 이를 받아들이지 않습니다. 필요한 경우 공식 앱만 사용할 수 있습니다.</string>
     <string name="core_c2pa_action_ingredients">작업 %1$s의 구성 요소 참조가 올바르지 않습니다</string>

@@ -1608,6 +1608,61 @@ class WalletModelE2eTest {
         assertEquals(tr(Res.string.msg_user_cancelled), m.describe(org.multipaz.prompt.PromptDismissedException()))
     }
 
+    /**
+     * The Play Integrity service is its own setting: empty uses the production server and its token; set, its own
+     * token (or none, for a public server) goes only to it, and the production server's token never leaves for it.
+     */
+    @Test
+    fun playIntegrityServiceIsSeparateFromTheServer() = runBlocking<Unit> {
+        val own = "diw.example.org"
+        val shared = "integrity.example.net"
+        val seen = java.util.Collections.synchronizedList(ArrayList<Pair<String, String?>>())
+        val engine = io.ktor.client.engine.mock.MockEngine { request ->
+            val json = io.ktor.http.headersOf(HttpHeaders.ContentType, "application/json")
+            seen.add(request.url.host + request.url.encodedPath to request.headers[HttpHeaders.Authorization])
+            when (request.url.encodedPath) {
+                "/info" -> respond(buildJsonObject {
+                    putJsonArray("features") { add("play-integrity") }
+                    put("playIntegrity", buildJsonObject {
+                        put("appId", "diw.wallet.app")
+                        put("keyHash", "0x" + "ab".repeat(32))
+                        if (request.url.host == shared) put("public", true)
+                    })
+                }.toString(), io.ktor.http.HttpStatusCode.OK, json)
+                "/integrity/v1/config" -> respond("""{"cloud_project":"123456789012","package_name":"diw.wallet.app"}""", io.ktor.http.HttpStatusCode.OK, json)
+                "/integrity/v1/decode" -> respond(buildJsonObject {
+                    put("payload", java.util.Base64.getEncoder().encodeToString("{}".encodeToByteArray()))
+                    put("signature", java.util.Base64.getEncoder().encodeToString(ByteArray(64)))
+                    put("key", java.util.Base64.getEncoder().encodeToString(ByteArray(64)))
+                }.toString(), io.ktor.http.HttpStatusCode.OK, json)
+                else -> respond("not found", io.ktor.http.HttpStatusCode.NotFound)
+            }
+        }
+        val p = TestPlatform(EphemeralStorage(), client = { HttpClient(engine) { followRedirects = false } })
+        val m = WalletModel(p)
+        p.model = m
+        m.init()
+        m.updateSettings { it.copy(zkVerifierUrl = "https://$own", serverToken = "token-for-the-host-0123") }.join()
+        assertEquals("https://$own", m.server.integrityBase())
+        assertEquals(false, m.server.integrityService("https://$own")!!.public)
+        val projects = ArrayList<Long>()
+        assertNotNull(m.server.integrity { projects.add(it); "jwe" })
+        assertEquals(listOf(123456789012L), projects)
+        assertTrue(seen.filter { it.first.startsWith("$own/integrity") }.all { it.second == "Bearer token-for-the-host-0123" })
+
+        seen.clear()
+        m.updateSettings { it.copy(playIntegrityUrl = "https://$shared") }.join()
+        assertEquals("https://$shared", m.server.integrityBase())
+        assertEquals(true, m.server.integrityService("https://$shared")!!.public)
+        assertNotNull(m.server.integrity { "jwe" })
+        assertTrue(seen.isNotEmpty() && seen.all { it.first.startsWith(shared) && it.second == null }, seen.toString())
+
+        seen.clear()
+        m.updateSettings { it.copy(playIntegrityToken = "token-for-the-shared-host") }.join()
+        assertNotNull(m.server.integrity { "jwe" })
+        assertTrue(seen.all { it.second == "Bearer token-for-the-shared-host" }, seen.toString())
+    }
+
     @Test
     fun productionServerTokenAndTrust() = runBlocking<Unit> {
         val host = "diw.example.org"

@@ -170,6 +170,14 @@ data class WalletSettings(
     /** Access token of [zkProverUrl], sent only to that address (settings are stored encrypted). */
     val zkProverToken: String = "",
     /**
+     * Server that opens Play Integrity tokens for zkPassport's Android FaceMatch circuits (diw-wallet-server
+     * play-integrity); empty uses [zkVerifierUrl]. Used for nothing else and not trusted for anything else, so it is
+     * independent of the federation and of [serverRootSha256].
+     */
+    val playIntegrityUrl: String = "",
+    /** Access token of [playIntegrityUrl], sent only to that address; empty for a server in public mode. */
+    val playIntegrityToken: String = "",
+    /**
      * Which server a check between two wallets runs through when both have one ([ServerPolicy] id): this wallet's own
      * first, the other party's first, or only its own.
      */
