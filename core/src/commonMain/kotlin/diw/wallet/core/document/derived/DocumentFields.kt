@@ -321,23 +321,30 @@ object DocumentFields {
      * (VerifierCatalog). Other documents give their fields under the labels they print.
      */
     val knownClaims: List<Pair<String, List<Pair<String, String>>>> get() = listOf(
-        ct("core_catalog_group_household") to listOf("householdMemberCount" to "戶內人數", FORMER_NAME to "原姓名", "出生地" to "出生地"),
-        ct("core_catalog_group_entry_exit") to listOf("name" to "姓名", "englishName" to "英文姓名", "nationality" to "國籍", "gender" to "性別",
-            "idNumber" to "護照號碼或統一證號", "documentNumber" to "文件編號", "serialNumber" to "證明書序號", "period" to "查詢期間"),
-        ct("core_catalog_group_mainland") to listOf("name" to "姓名", "gender" to "性別", "nationality" to "國籍",
-            "travelPermitNumber" to "台灣居民來往大陸通行證號碼", "residencePermitNumber" to "台灣居民居住證號碼", "recordNumber" to "編號", "period" to "查詢期間"),
-        ct("core_catalog_group_student") to listOf("name" to "姓名", "englishName" to "英文姓名", "gender" to "性別", "studentId" to "學號",
-            "idNumber" to "證件號碼", "school" to "學校", "studentStatus" to "學籍狀態", "enrollmentMonth" to "入學年月", "college" to "學院",
-            "major" to "專業", "programme" to "學制", "certificateNumber" to "證明編號", "issuingOffice" to "出具單位", "verificationCode" to "驗證密鑰",
-            "verificationUrl" to "驗證網址"),
-        ct("core_catalog_group_invoice") to listOf("invoiceType" to "發票種類", "invoiceNumber" to "發票號碼", "invoiceCode" to "發票代碼",
-            "buyerName" to "購買方名稱", "buyerTaxId" to "購買方納稅人識別號", "sellerName" to "銷售方名稱", "sellerTaxId" to "銷售方納稅人識別號",
-            "amountExcludingTax" to "合計金額", "taxAmount" to "合計稅額", "totalAmount" to "價稅合計", "totalAmountInWords" to "價稅合計（大寫）",
-            "checkCode" to "校驗碼", "issuedBy" to "開票人"),
-        ct("core_catalog_group_letter") to letterFields.map { it.first to it.second } + listOf("letterNumber" to "發文字號",
-            "officialKind" to "公文類別", "officialSubject" to "主旨", "officialDecidedBy" to "決行者", "officialDecidedAt" to "決行時間"),
-        ct("core_catalog_group_opencerts") to (openCertNames.values.distinct() + ("documentIssuer" to "發證機構")),
+        ct("core_catalog_group_household") to fields("householdMemberCount" to "household_members", FORMER_NAME to "former_name", "出生地" to "place_of_birth"),
+        ct("core_catalog_group_entry_exit") to fields("name" to "name", "englishName" to "english_name", "nationality" to "nationality", "gender" to "gender",
+            "idNumber" to "passport_or_uid", "documentNumber" to "document_reference", "serialNumber" to "certificate_serial", "period" to "query_period"),
+        ct("core_catalog_group_mainland") to fields("name" to "name", "gender" to "gender", "nationality" to "nationality",
+            "travelPermitNumber" to "travel_permit", "residencePermitNumber" to "residence_permit", "recordNumber" to "record_number", "period" to "query_period"),
+        ct("core_catalog_group_student") to fields("name" to "name", "englishName" to "english_name", "gender" to "gender", "studentId" to "student_id",
+            "idNumber" to "id_document_number", "school" to "school", "studentStatus" to "student_status", "enrollmentMonth" to "enrolment_month", "college" to "college",
+            "major" to "major", "programme" to "study_length", "certificateNumber" to "certificate_number", "issuingOffice" to "issuing_office",
+            "verificationCode" to "verification_code", "verificationUrl" to "verification_url"),
+        ct("core_catalog_group_invoice") to fields("invoiceType" to "invoice_type", "invoiceNumber" to "invoice_number", "invoiceCode" to "invoice_code",
+            "buyerName" to "buyer_name", "buyerTaxId" to "buyer_tax_id", "sellerName" to "seller_name", "sellerTaxId" to "seller_tax_id",
+            "amountExcludingTax" to "amount_net", "taxAmount" to "amount_tax", "totalAmount" to "amount_gross", "totalAmountInWords" to "amount_words",
+            "checkCode" to "check_code", "issuedBy" to "invoice_issued_by"),
+        ct("core_catalog_group_letter") to fields("letterSender" to "letter_sender", "letterRecipient" to "letter_recipient", "letterDate" to "letter_date",
+            "letterSubject" to "letter_subject", "letterNumber" to "letter_number", "officialKind" to "official_kind", "officialSubject" to "letter_subject",
+            "officialDecidedBy" to "official_decided_by", "officialDecidedAt" to "official_decided_at"),
+        ct("core_catalog_group_opencerts") to fields("recipientName" to "cert_recipient", "documentId" to "cert_number", "issuedOn" to "cert_issued_on",
+            "expiresOn" to "cert_expires_on", "description" to "cert_description", "admissionDate" to "cert_admission", "graduationDate" to "cert_graduation",
+            "attainmentDate" to "cert_attainment", "validFrom" to "cert_valid_from", "recipientStudentId" to "student_id", "recipientNric" to "cert_recipient_id",
+            "recipientEmail" to "cert_recipient_email", "recipientCourse" to "cert_course", "recipientProgramme" to "cert_programme", "documentIssuer" to "cert_issuer"),
     )
+
+    /** Claim names with their text in the language shown (the credentials themselves keep the document's language). */
+    private fun fields(vararg claims: Pair<String, String>): List<Pair<String, String>> = claims.map { (name, key) -> name to ct("core_field_$key") }
 
     /** Words before 姓名 that make a note about a relative's name, not the person's. */
     private const val RELATIVES = "父母夫妻偶子女兄弟姊妹姐祖養养繼继長"

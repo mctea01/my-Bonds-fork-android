@@ -67,10 +67,10 @@ sealed interface ZkResult<out T> {
     data object Cancelled : ZkResult<Nothing>
 }
 
-/** Backend error details are deliberately not echoed: they may contain private input. */
+/** Backend error details are deliberately not echoed: they may contain private input. Read each time, in the language shown. */
 object ZkErrors {
-    val invalidInput = ZkResult.Failed(ct("core_zkr_bad_input"), false)
-    val unsupported = ZkResult.Failed(ct("core_zkr_unsupported"), false)
-    val resources = ZkResult.Failed(ct("core_zkr_resources"), true)
-    val internal = ZkResult.Failed(ct("core_zkr_failed"), true)
+    val invalidInput get() = ZkResult.Failed(ct("core_zkr_bad_input"), false)
+    val unsupported get() = ZkResult.Failed(ct("core_zkr_unsupported"), false)
+    val resources get() = ZkResult.Failed(ct("core_zkr_resources"), true)
+    val internal get() = ZkResult.Failed(ct("core_zkr_failed"), true)
 }
