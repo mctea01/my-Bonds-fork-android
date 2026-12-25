@@ -207,6 +207,12 @@ class PortableJsonLdTest {
     companion object {
         /** Documents Titanium compacts wrongly or not at all: relative IRIs needing a guard, index and language maps. */
         private val ROUND_TRIP = listOf(
+            // An @id map whose term's scoped context redefines the prefix: the key is read with the outer context.
+            """{"@context":{"x":"https://ex.org/","p":{"@id":"https://ex.org/p","@container":"@id","@context":{"x":"https://other.org/"}}},
+               "p":{"https://other.org/I":{"https://ex.org/name":"n"}}}""",
+            // A suffix starting with "//" would read as an IRI with an authority, not a compact IRI.
+            """{"@context":{"x":{"@id":"https://example.org/","@prefix":true},"p":{"@id":"https://ex.org/p","@type":"@id"}},
+               "p":["https://example.org///target","https://example.org/plain"]}""",
             """{"@context":{"@base":"https://example.org/a?old=1","@vocab":"https://example.org/v#","link":{"@type":"@id"}},
                "@id":"https://example.org/a#new","link":["https://example.org/a:b","https://example.org/x/c:d","https://example.org/a?old=1#g",
                "https://example.org/a?new=2","https://example.org/a"]}""",

@@ -212,7 +212,10 @@ internal class LdCompaction(private val p: LdProcessor) {
                     } else if (Kw.ID in container) {
                         val ci = compactedItem
                         if (ci is JsonObject && containerKey in ci) {
-                            mapKey = (ci.getValue(containerKey) as? JsonPrimitive)?.content
+                            // Expansion reads the key with the outer context, so the item's @id is compacted again with
+                            // it rather than taken from the term's scoped context.
+                            val id = (itemObject?.get(Kw.ID) as? JsonPrimitive)?.content
+                            mapKey = id?.let { compactIri(active, it) } ?: (ci.getValue(containerKey) as? JsonPrimitive)?.content
                             compactedItem = JsonObject(LinkedHashMap(ci).apply { remove(containerKey) })
                         }
                     } else {
@@ -292,6 +295,8 @@ internal class LdCompaction(private val p: LdProcessor) {
         for ((term, def) in active.terms) {
             val mapping = def.iri ?: continue
             if (mapping == iri || !iri.startsWith(mapping) || !def.prefix) continue
+            // "x://..." would read as an IRI with an authority and not expand the prefix.
+            if (iri.startsWith("//", mapping.length)) continue
             val candidate = term + ":" + iri.substring(mapping.length)
             val shorter = compactIri == null || candidate.length < compactIri.length ||
                 (candidate.length == compactIri.length && candidate < compactIri)
