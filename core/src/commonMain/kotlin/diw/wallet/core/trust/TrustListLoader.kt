@@ -1,7 +1,6 @@
 package diw.wallet.core.trust
 
 import diw.wallet.core.i18n.ct
-import diw.wallet.core.document.Bc
 import diw.wallet.core.document.XmlDsig
 import diw.wallet.core.document.XmlParsing
 import diw.wallet.core.document.pdf.PdfArray
@@ -22,14 +21,13 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.io.bytestring.ByteString
-import org.bouncycastle.cert.X509CertificateHolder
-import org.bouncycastle.cms.CMSProcessableByteArray
-import org.bouncycastle.cms.CMSSignedData
-import org.bouncycastle.cms.jcajce.JcaSimpleSignerInfoVerifierBuilder
 import org.multipaz.crypto.X509Cert
 import diw.wallet.core.document.xml.DomElement
+import diw.wallet.core.pki.Cert
+import diw.wallet.core.pki.CmsSignedData
+import diw.wallet.core.pki.CmsSigner
 import diw.wallet.core.pki.Names
-import java.util.Base64
+import kotlin.io.encoding.Base64
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -178,28 +176,28 @@ class TrustListLoader(
             val file = PdfFile(pdf)
             val field = PdfSignatures(file).fields().firstOrNull { it.contents.isNotEmpty() } ?: throw TrustListException(ct("core_aatl_unsigned"))
             if (field.signedLength != pdf.size.toLong()) throw TrustListException(ct("core_aatl_changed"))
-            val cms = runCatching { CMSSignedData(CMSProcessableByteArray(field.signedData(pdf)), field.contents.trimDer()) }
-                .getOrElse { throw TrustListException(ct("core_aatl_sig_bad"), it) }
-            val certs = cms.certificates.getMatches(null).map { it as X509CertificateHolder }
-            val info = cms.signerInfos.signers.firstOrNull() ?: throw TrustListException(ct("core_aatl_no_signer"))
-            val signer = certs.firstOrNull { info.sid.match(it) } ?: throw TrustListException(ct("core_aatl_no_cert"))
-            val intact = runCatching { info.verify(JcaSimpleSignerInfoVerifierBuilder().setProvider(Bc.provider).build(signer)) }.getOrDefault(false)
+            // /Contents is padded with zeros after the signature; only its first object is read.
+            val cms = runCatching { CmsSignedData.parse(field.contents) }.getOrElse { throw TrustListException(ct("core_aatl_sig_bad"), it) }
+            val certs = cms.certificates.mapNotNull { Cert.orNull(it) }
+            val info = cms.signers.firstOrNull() ?: throw TrustListException(ct("core_aatl_no_signer"))
+            val signer = certs.firstOrNull { info.matches(it) } ?: throw TrustListException(ct("core_aatl_no_cert"))
+            val intact = runCatching { info.verify(signer, field.signedData(pdf)) == CmsSigner.Outcome.VALID }.getOrDefault(false)
             if (!intact) throw TrustListException(ct("core_aatl_sig_mismatch"))
             val settings = embeddedFile(file, "SecuritySettings.xml") ?: throw TrustListException(ct("core_aatl_no_settings"))
             val services = parseAatl(settings)
             // The pinned root may come from the signature or from the list itself: only its fingerprint decides.
-            val roots = (certs.map { it.encoded } + services.map { it.der }).filter { TrustLists.pin(it) in rootPins }
+            val roots = (certs.map { it.der } + services.map { it.der }).filter { TrustLists.pin(it) in rootPins }
                 .map { X509Cert(ByteString(it)) }
             val chain = arrayListOf(signer)
             while (chain.size < 8) {
                 val cur = chain.last()
-                if (cur.subject == cur.issuer) break
-                chain.add(certs.firstOrNull { it !in chain && it.subject == cur.issuer } ?: break)
+                if (Names.equal(cur.subject, cur.issuer)) break
+                chain.add(certs.firstOrNull { it !in chain && Names.equal(it.subject, cur.issuer) } ?: break)
             }
-            val anchor = Pkix.anchorOf(chain.map { X509Cert(ByteString(it.encoded)) }, roots, at)
+            val anchor = Pkix.anchorOf(chain.map { X509Cert(ByteString(it.der)) }, roots, at)
                 ?: throw TrustListException(ct("core_aatl_not_adobe"))
             check(TrustLists.pin(anchor.encoded.toByteArray()) in rootPins)
-            return services to (Bc.cn(signer) ?: signer.subject.toString())
+            return services to (Names.cn(signer.subject) ?: Names.text(signer.subject))
         }
 
         /** The trusted identities of AATL SecuritySettings.xml, for document signatures and time stamps. */
@@ -207,16 +205,16 @@ class TrustListLoader(
             val doc = XmlParsing.parse(xml)
             return XmlParsing.descendants(doc, null, "Identity").mapNotNull { id ->
                 val b64 = XmlParsing.text(XmlParsing.child(id, null, "Certificate")) ?: return@mapNotNull null
-                val der = runCatching { Base64.getMimeDecoder().decode(b64) }.getOrNull() ?: return@mapNotNull null
-                val h = Bc.holder(der) ?: return@mapNotNull null
+                val der = base64(b64) ?: return@mapNotNull null
+                val h = Cert.orNull(der) ?: return@mapNotNull null
                 val policies = XmlParsing.descendants(id, null, "CertificatePolicies").flatMap { cp ->
                     XmlParsing.descendants(cp, null, "OID").mapNotNull { XmlParsing.text(it)?.takeIf { s -> s.isNotEmpty() } }
                 }
                 ListedService(
                     certificate = TrustLists.encodeCertificate(der),
-                    name = Bc.cn(h) ?: h.subject.toString(),
-                    provider = Bc.org(h),
-                    country = Bc.country(h),
+                    name = Names.cn(h.subject) ?: Names.text(h.subject),
+                    provider = Names.first(h.subject, "2.5.4.10"),
+                    country = Names.first(h.subject, "2.5.4.6"),
                     roles = setOf(TrustRole.DOCUMENT.id, TrustRole.TSA.id),
                     policies = policies,
                 )
@@ -235,9 +233,7 @@ class TrustListLoader(
                 val url = XmlParsing.text(XmlParsing.child(p, TSL, "TSLLocation")) ?: continue
                 val territory = XmlParsing.descendants(p, null, "SchemeTerritory").firstOrNull()?.let { XmlParsing.text(it) } ?: continue
                 val mime = XmlParsing.descendants(p, null, "MimeType").firstOrNull()?.let { XmlParsing.text(it) }
-                val certs = XmlParsing.descendants(p, TSL, "X509Certificate").mapNotNull { e ->
-                    runCatching { Base64.getMimeDecoder().decode(e.textContent.trim()) }.getOrNull()
-                }
+                val certs = XmlParsing.descendants(p, TSL, "X509Certificate").mapNotNull { e -> base64(e.textContent) }
                 if (territory == "EU") { selfPins = certs.map { TrustLists.pin(it) }; continue }
                 if (mime != TSL_MIME) continue
                 pointers.add(Pointer(territory, url, certs.map { TrustLists.pin(it) }.toSet()))
@@ -284,8 +280,8 @@ class TrustListLoader(
             val name = name(XmlParsing.child(info, TSL, "ServiceName")) ?: provider ?: type
             val identity = XmlParsing.child(info, TSL, "ServiceDigitalIdentity") ?: return null
             return XmlParsing.descendants(identity, TSL, "X509Certificate").mapNotNull { e ->
-                val der = runCatching { Base64.getMimeDecoder().decode(e.textContent.trim()) }.getOrNull() ?: return@mapNotNull null
-                if (Bc.holder(der) == null) return@mapNotNull null
+                val der = base64(e.textContent) ?: return@mapNotNull null
+                if (Cert.orNull(der) == null) return@mapNotNull null
                 ListedService(
                     certificate = TrustLists.encodeCertificate(der), name = name, provider = provider, country = territory,
                     roles = setOf(role.id), qualified = true, granted = granted,
@@ -336,10 +332,9 @@ class TrustListLoader(
             return walk(names, 0)
         }
 
-        /** /Contents is padded with zeros after the DER signature. */
-        private fun ByteArray.trimDer(): ByteArray = runCatching {
-            val parsed = org.bouncycastle.asn1.ASN1InputStream(this).use { it.readObject() }
-            parsed.encoded
-        }.getOrDefault(this)
+        private val MIME = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL)
+
+        /** Base64 text as in XML (line breaks and other whitespace ignored), or null. */
+        private fun base64(text: String): ByteArray? = runCatching { MIME.decode(text.filterNot { it.isWhitespace() }) }.getOrNull()
     }
 }

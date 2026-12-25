@@ -41,13 +41,13 @@ Kotlin 程式編成靜態 framework `DiwShared`，由 Xcode 的建置步驟呼�
 | 功能 | 原因 | 移植方向 |
 |---|---|---|
 | PKCS#12 裡的 Ed25519、ML-DSA 金鑰，SM4 加密的 PKCS#12 | 共用的 PKCS#12 讀取只收 RSA、P-256／P-384／P-521 與 SM2 金鑰，以及 PBES2（AES、3DES）與 PKCS #12 舊式加密（3DES、RC2、RC4）；JVM 與 Android 遇到這些檔案退回 KeyStore 與 Bouncy Castle | 需要時在密碼學鏈加 Ed25519、ML-DSA 簽署與 SM4 |
-| AATL、EUTL 下載 | XML 簽章驗證已是共用程式，下載與 AATL 的 PDF 簽章仍在 JVM 版 | 把 `TrustListLoader` 搬到共用程式 |
+| AATL、EUTL 下載（2026-12-25 加入，未經 iDroid 或實機驗證） | `TrustListLoader` 已是共用程式（AATL 的 PDF 簽章改用共用的 CMS 驗章），以真實的 Adobe AATL 與歐盟清單驗證過；iOS 也在 App 開著時於到期後更新 | 實機測試 |
 | bbs-2023 | 已接上 iOS 靜態程式庫的 BBS（第 6 節第 7 項），2026-12-18 iOS workflow 已在 macOS 建置靜態程式庫並連結成功，iDroid 執行尚未驗證 | iDroid 執行 bbs-2023 |
 | 零知識證明（zkPDF、zkTLS、年齡證明、zkPassport 證明、Longfellow） | iOS 靜態程式庫只含預設功能（BBS、JPEG 2000）；證明後端（Barretenberg、TLSNotary、OpenAC）尚未建 iOS 版 | `native/ios-staticlib.sh` 加證明功能，並把 core 的 `ZkNative` 用法搬到共用介面 |
 | 電子護照晶片讀取、NFC、自然人憑證卡 | 需要 CoreNFC 與其 entitlement | CoreNFC（只限有付費開發者帳號的簽章） |
 | 區網的 Bonds 連線；ISO 18013-5 的 NFC 啟動 | 區網連線尚未實作 iOS 版；NFC 需要 CoreNFC（見上一列） | 以 Network framework 移植區網連線 |
 | BLE（2026-12-25 加入，未經 iDroid 或實機驗證） | Bonds 藍牙連線的持有端與查驗端以 CoreBluetooth 實作（`IosBondsLink`、`IosBondsLinkCentral`）；ISO 18013-5 以 QR Code 啟動後走 Multipaz 的 CoreBluetooth 傳輸；持有端只在 App 位於前景時廣播 | 實機測試；iDroid 的藍牙支援沒有文件 |
-| 相機掃描 QR Code 與機讀區 | 尚未接相機 | Multipaz compose 相機；目前可從圖片讀 QR Code |
+| 相機掃描 QR Code 與機讀區（2026-12-25 加入，未經 iDroid 或實機驗證） | 掃描畫面與 Android 共用；相機與 QR Code 偵測用 Multipaz compose（AVFoundation），機讀區用系統的 Vision 文字辨識，都在本機處理 | 實機測試；iDroid 的相機支援沒有文件 |
 | C2PA 的外部資料下載 | 安全下載（DNS 固定、位址限制）只有 JVM 版 | 以 ktor-network 移植；brob 與 `br` 內容編碼已改用共用的 Brotli 解碼 |
 | Digital Credentials API、人臉比對 | iOS 的對應 API 不同 | 待評估 |
 

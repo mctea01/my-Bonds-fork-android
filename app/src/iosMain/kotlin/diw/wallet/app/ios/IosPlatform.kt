@@ -86,9 +86,6 @@ class IosPlatform : PlatformServices {
     /** ISO/IEC 18013-5 over Bluetooth uses Multipaz's CoreBluetooth transports; this only checks that Bluetooth is usable. */
     override suspend fun proximityTransportUnavailableReason(): String? = IosBluetooth.centralReason()
 
-    /** The AATL and EUTL readers need the JVM XML signature stack, which the iOS version does not have yet. */
-    override val refreshTrustListsInBackground: Boolean get() = false
-
     private val dataDir: NSURL by lazy {
         val base = NSFileManager.defaultManager.URLsForDirectory(NSApplicationSupportDirectory, NSUserDomainMask).first() as NSURL
         base.URLByAppendingPathComponent("DIW-MY-WALLET")!!.also { NSFileManager.defaultManager.createDirectoryAtURL(it, true, null, null) }
