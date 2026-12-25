@@ -18,6 +18,8 @@ import diw.wallet.core.zk.ffi.ZkFfi
 import diw.wallet.core.zk.ffi.nativeInfo
 import diw.wallet.core.zkpassport.NativeZkPassportVerifier
 import diw.wallet.core.zkpassport.ZkPassportVerifier
+import diw.wallet.core.profile.bonds.BondsLanLink
+import diw.wallet.core.zktls.KtorZkTlsLan
 import diw.wallet.core.zktls.NativeZkTlsEngine
 import diw.wallet.core.zktls.ZkTlsEngine
 import io.ktor.client.HttpClient
@@ -28,13 +30,14 @@ import kotlinx.coroutines.withContext
 /**
  * The zero-knowledge environment where the Rust library is linked into the app and reached through the common
  * interface (iOS, and a Kotlin/Native computer build): asset store, OpenAC age proofs and their checks, zkPDF, and
- * zkTLS over the relay and verifier servers (no local network connections yet), and zkPassport requests checked
- * on this device. Answering zkPassport requests with proofs made here still runs only in the JVM environment.
+ * zkTLS over the relay, verifier servers and, with [lan], straight over the local network, and zkPassport requests
+ * checked on this device. Answering zkPassport requests with proofs made here still runs only in the JVM environment.
  */
 class NativeZkEnvironment(
     private val dataDirectory: String,
     private val http: HttpClient,
     private val info: () -> ZkPlatformInfo,
+    private val lan: BondsLanLink? = null,
 ) : ZkEnvironment, AutoCloseable {
     private val opened = lazy { runCatching { FileZkAssetStore.bundled(zkDir(ZkFiles.path(dataDirectory, "zk-assets")), http) }.getOrNull() }
     private val store: FileZkAssetStore? by opened
@@ -86,7 +89,8 @@ class NativeZkEnvironment(
     }
 
     override val tls: ZkTlsEngine by lazy {
-        NativeZkTlsEngine(http, { emptyList() }, { it }, null) {
+        // Local network connections through ktor-network sockets when the platform lists its network cards ([lan]).
+        NativeZkTlsEngine(http, { lan?.localAddresses() ?: emptyList() }, { lan?.preferred(it) ?: it }, lan?.let { KtorZkTlsLan() }) {
             (loadNative() as? ZkResult.Ok)?.value?.backends?.contains(ZkBackend.TLSN) == true
         }
     }
