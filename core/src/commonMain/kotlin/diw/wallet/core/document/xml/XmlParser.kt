@@ -357,11 +357,13 @@ object XmlParser {
                             // and later declarations are processed: what the JDK parser does with external entities
                             // resolved to nothing.
                         } else {
-                            countExpansion(n, e.value.length)
+                            // Parameter and general entities have separate names: keys of parameter entities
+                            // start with % so that &e; inside %e; is not taken for recursion.
+                            countExpansion("%$n", e.value.length)
                             if (dtd.open.size >= MAX_ENTITY_DEPTH) fail("Entities nested deeper than $MAX_ENTITY_DEPTH")
-                            dtd.open.add(n)
+                            dtd.open.add("%$n")
                             Parser(e.value, dtd, inEntity = true).internalSubset(terminated = false)
-                            dtd.open.remove(n)
+                            dtd.open.remove("%$n")
                         }
                     }
                     peek("<!ENTITY") -> entityDecl()
@@ -587,7 +589,7 @@ object XmlParser {
         }
 
         fun countExpansion(n: String, size: Int) {
-            if (n in dtd.open) fail("Recursive entity reference &$n;")
+            if (n in dtd.open) fail(if (n.startsWith("%")) "Recursive entity reference $n;" else "Recursive entity reference &$n;")
             if (++dtd.expansions > MAX_ENTITY_EXPANSIONS) fail("Too many entity expansions")
             dtd.expandedChars += size
             if (dtd.expandedChars > MAX_EXPANDED_CHARS) fail("Entity expansions too large")

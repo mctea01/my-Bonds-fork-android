@@ -62,6 +62,8 @@ class PortableXmlTest {
         "<!DOCTYPE r [<!ENTITY e \"<a x='1'>t&amp;<b/></a>\"><!ENTITY f \"&e;&e;\">]><r xml:lang=\"zh\" xml:space=\"preserve\">&f;<c xml:lang=\"en\" xml:id=\"i\" xml:base=\"http://x/\"><d/></c></r>",
         "\uFEFF<?xml version=\"1.0\" encoding=\"UTF-8\"?><!DOCTYPE 函 SYSTEM \"104_2_utf8.dtd\"><函><發文機關 代碼=\"A01\">數位發展部</發文機關><主旨>測試\t與 &lt;特殊&gt; 字元</主旨></函>",
         "<!DOCTYPE r [<!ENTITY % p \"<!ENTITY q 'from-pe'>\">%p;]><r a=\"&q;\">&q;</r>",
+        // A general and a parameter entity of the same name are different entities, so this is no recursion.
+        "<!DOCTYPE r [<!ENTITY e \"v\"><!ENTITY % e \"<!ATTLIST r a CDATA '&e;'>\">%e;]><r/>",
         "<r><a xmlns:p=\"urn:p\" p:x=\"1\" xmlns=\"urn:d\"><p:b xmlns:q=\"urn:q\" q:y=\"2\"/></a><!--c--><?t d?></r>",
         "<a:b:c xmlns:a=\"urn:a\"/>", "<r a:=\"1\"/>", "<?a:b c?><r/>",
         // Not well-formed: both must refuse.
