@@ -34,6 +34,9 @@ interface CryptoBackend {
     /** Ed25519 (RFC 8032). */
     fun ed25519Verify(publicKey: ByteArray, message: ByteArray, signature: ByteArray): Boolean? = null
 
+    /** ML-DSA (FIPS 204), pure with an empty context; [level] is the parameter set, 44, 65 or 87. */
+    fun mlDsaVerify(level: Int, publicKey: ByteArray, message: ByteArray, signature: ByteArray): Boolean? = null
+
     /** The uncompressed SEC 1 form of [point]. */
     fun ecUncompress(curve: String, point: ByteArray): ByteArray? = null
 
@@ -140,6 +143,9 @@ object CryptoChain {
 
     fun ed25519Verify(publicKey: ByteArray, message: ByteArray, signature: ByteArray): Boolean? =
         first { it.ed25519Verify(publicKey, message, signature) }
+
+    fun mlDsaVerify(level: Int, publicKey: ByteArray, message: ByteArray, signature: ByteArray): Boolean? =
+        if (level !in setOf(44, 65, 87)) null else first { it.mlDsaVerify(level, publicKey, message, signature) }
 
     fun ecUncompress(curve: String, point: ByteArray): ByteArray? =
         if (point.firstOrNull()?.toInt() == 4) point else first { it.ecUncompress(curve, point) }

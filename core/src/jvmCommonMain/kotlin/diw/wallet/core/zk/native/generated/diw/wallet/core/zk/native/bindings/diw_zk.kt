@@ -968,6 +968,8 @@ internal open class UniffiVTableCallbackInterfaceZkTlsRevealChooser(
 
 
 
+
+
 // For large crates we prevent `MethodTooLargeException` (see #2340)
 // N.B. the name of the extension is very misleading, since it is 
 // rather `InterfaceTooLargeException`, caused by too many methods 
@@ -1032,6 +1034,8 @@ fun uniffi_diw_zk_checksum_func_crypto_ec_uncompress(
 fun uniffi_diw_zk_checksum_func_crypto_ecdsa_verify(
 ): Short
 fun uniffi_diw_zk_checksum_func_crypto_ed25519_verify(
+): Short
+fun uniffi_diw_zk_checksum_func_crypto_ml_dsa_verify(
 ): Short
 fun uniffi_diw_zk_checksum_func_crypto_rsa_pkcs1_verify(
 ): Short
@@ -1277,6 +1281,8 @@ fun uniffi_diw_zk_fn_func_crypto_ec_uncompress(`curve`: RustBuffer.ByValue,`poin
 fun uniffi_diw_zk_fn_func_crypto_ecdsa_verify(`curve`: RustBuffer.ByValue,`point`: RustBuffer.ByValue,`hash`: RustBuffer.ByValue,`signature`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): Byte
 fun uniffi_diw_zk_fn_func_crypto_ed25519_verify(`publicKey`: RustBuffer.ByValue,`message`: RustBuffer.ByValue,`signature`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Byte
+fun uniffi_diw_zk_fn_func_crypto_ml_dsa_verify(`level`: Int,`publicKey`: RustBuffer.ByValue,`message`: RustBuffer.ByValue,`signature`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): Byte
 fun uniffi_diw_zk_fn_func_crypto_rsa_pkcs1_verify(`modulus`: RustBuffer.ByValue,`exponent`: RustBuffer.ByValue,`digest`: RustBuffer.ByValue,`hash`: RustBuffer.ByValue,`signature`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): Byte
@@ -1571,6 +1577,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_diw_zk_checksum_func_crypto_ed25519_verify() != 28154.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_crypto_ml_dsa_verify() != 62918.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_diw_zk_checksum_func_crypto_rsa_pkcs1_verify() != 23492.toShort()) {
@@ -5785,6 +5794,20 @@ public object FfiConverterSequenceTypeZkTlsCommitment: FfiConverterRustBuffer<Li
     uniffiRustCallWithError(ZkException) { _status ->
     UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_crypto_ed25519_verify(
         FfiConverterByteArray.lower(`publicKey`),FfiConverterByteArray.lower(`message`),FfiConverterByteArray.lower(`signature`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * ML-DSA (FIPS 204), pure with an empty context, for parameter set `level` 44, 65 or 87. A key or signature of the
+         * wrong length for the set is a signature that does not verify.
+         */
+    @Throws(ZkException::class) fun `cryptoMlDsaVerify`(`level`: kotlin.UInt, `publicKey`: kotlin.ByteArray, `message`: kotlin.ByteArray, `signature`: kotlin.ByteArray): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_crypto_ml_dsa_verify(
+        FfiConverterUInt.lower(`level`),FfiConverterByteArray.lower(`publicKey`),FfiConverterByteArray.lower(`message`),FfiConverterByteArray.lower(`signature`),_status)
 }
     )
     }

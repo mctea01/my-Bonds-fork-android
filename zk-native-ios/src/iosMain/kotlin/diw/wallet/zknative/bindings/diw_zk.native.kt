@@ -1574,6 +1574,8 @@ internal val UniffiVTableCallbackInterfaceZkTlsRevealChooserUniffiByValue.`uniff
 
 
 
+
+
 internal object UniffiLib {
     init {
             uniffiCallbackInterfaceZkProgress.register(this)
@@ -2019,6 +2021,19 @@ internal object UniffiLib {
         `signature`: RustBufferByValue,
         uniffiCallStatus: UniffiRustCallStatus,
     ): Byte = diw_zk.cinterop.uniffi_diw_zk_fn_func_crypto_ed25519_verify(
+        `publicKey`,
+        `message`,
+        `signature`,
+        uniffiCallStatus,
+    )
+    fun uniffi_diw_zk_fn_func_crypto_ml_dsa_verify(
+        `level`: Int,
+        `publicKey`: RustBufferByValue,
+        `message`: RustBufferByValue,
+        `signature`: RustBufferByValue,
+        uniffiCallStatus: UniffiRustCallStatus,
+    ): Byte = diw_zk.cinterop.uniffi_diw_zk_fn_func_crypto_ml_dsa_verify(
+        `level`,
         `publicKey`,
         `message`,
         `signature`,
@@ -2915,6 +2930,9 @@ internal object UniffiLib {
     )
     fun uniffi_diw_zk_checksum_func_crypto_ed25519_verify(
     ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_crypto_ed25519_verify(
+    )
+    fun uniffi_diw_zk_checksum_func_crypto_ml_dsa_verify(
+    ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_crypto_ml_dsa_verify(
     )
     fun uniffi_diw_zk_checksum_func_crypto_rsa_pkcs1_verify(
     ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_crypto_rsa_pkcs1_verify(
@@ -6301,6 +6319,23 @@ public actual fun `cryptoEcdsaVerify`(`curve`: kotlin.String, `point`: kotlin.By
 public actual fun `cryptoEd25519Verify`(`publicKey`: kotlin.ByteArray, `message`: kotlin.ByteArray, `signature`: kotlin.ByteArray): kotlin.Boolean {
     return FfiConverterBoolean.lift(uniffiRustCallWithError(ZkExceptionErrorHandler) { uniffiRustCallStatus ->
         UniffiLib.uniffi_diw_zk_fn_func_crypto_ed25519_verify(
+            FfiConverterByteArray.lower(`publicKey`),
+            FfiConverterByteArray.lower(`message`),
+            FfiConverterByteArray.lower(`signature`),
+            uniffiRustCallStatus,
+        )
+    })
+}
+
+/**
+ * ML-DSA (FIPS 204), pure with an empty context, for parameter set `level` 44, 65 or 87. A key or signature of the
+ * wrong length for the set is a signature that does not verify.
+ */
+@Throws(ZkException::class)
+public actual fun `cryptoMlDsaVerify`(`level`: kotlin.UInt, `publicKey`: kotlin.ByteArray, `message`: kotlin.ByteArray, `signature`: kotlin.ByteArray): kotlin.Boolean {
+    return FfiConverterBoolean.lift(uniffiRustCallWithError(ZkExceptionErrorHandler) { uniffiRustCallStatus ->
+        UniffiLib.uniffi_diw_zk_fn_func_crypto_ml_dsa_verify(
+            FfiConverterUInt.lower(`level`),
             FfiConverterByteArray.lower(`publicKey`),
             FfiConverterByteArray.lower(`message`),
             FfiConverterByteArray.lower(`signature`),

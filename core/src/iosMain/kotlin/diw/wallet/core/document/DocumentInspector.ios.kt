@@ -1,6 +1,8 @@
 package diw.wallet.core.document
 
+import diw.wallet.core.document.c2pa.C2paContainers
 import diw.wallet.core.document.c2pa.C2paFetch
+import diw.wallet.core.document.c2pa.C2paManifests
 import diw.wallet.core.document.ofd.OfdStamp
 import diw.wallet.core.document.pgp.OpenPgpInspection
 import diw.wallet.core.i18n.ct
@@ -11,8 +13,9 @@ import kotlin.time.Instant
  * iOS: PDF signatures (PAdES, PDF PKCS#7, document time stamps), CMS files (.p7s, .p7m) and RFC 3161 tokens are
  * checked by the common code ([SignedFileInspection], [CmsCore]) as on the other platforms, and so are XML signatures
  * (XMLDSig, XAdES, the signing points of official approval files), ASiC-E and ASiC-S containers and OpenPGP files
- * ([OpenPgpInspection]). OFD and C2PA signatures are not checked on iOS yet: such a file is still recognised and kept,
- * and its report says plainly that its signatures were not checked on this device.
+ * ([OpenPgpInspection]), and the content credentials of C2PA and CAWG ([C2paInspection]). OFD signatures are not
+ * checked on iOS yet: such a file is still recognised and kept, and its report says plainly that its signatures were
+ * not checked on this device.
  */
 actual object DocumentInspector {
     actual suspend fun inspect(
@@ -32,18 +35,26 @@ actual object DocumentInspector {
         )
         val format = sniff(bytes, fileName)
         val core = CmsCore(PkiCore(trust))
+        val mediaType = fileName?.let(C2paContainers::mediaTypeFor)
         return try {
-            when (format) {
+            val report = when (format) {
                 DocumentFormat.PDF -> SignedFileInspection.pdf(bytes, base, core, now)
                 DocumentFormat.CMS_SIGNED -> if (CmsSignedData.orNull(bytes) == null) unsupported(bytes, base, format)
                 else SignedFileInspection.cms(bytes, detachedContent, fileName, base, core, now) { sniff(it, null) }
                 DocumentFormat.TIMESTAMP -> SignedFileInspection.timestampFile(bytes, detachedContent, base, core)
                 DocumentFormat.XML -> SignedFileInspection.xml(bytes, fileName, base, core, now, related)
-                DocumentFormat.IMAGE, DocumentFormat.TEXT, DocumentFormat.JSON -> base.copy(format = format)
+                DocumentFormat.IMAGE -> C2paInspection.contentCredentials(bytes, base.copy(format = format), core.pki, core, trust, now, external = externalData, mediaType = mediaType)
+                DocumentFormat.TEXT, DocumentFormat.JSON, DocumentFormat.OTHER ->
+                    if (C2paManifests.isSidecar(bytes)) C2paInspection.contentCredentials(bytes, base.copy(format = format), core.pki, core, trust, now, detachedContent, externalData, mediaType)
+                    else base.copy(format = format)
                 DocumentFormat.ASIC_E, DocumentFormat.ZIP -> container(bytes, base, core, now) ?: unsupported(bytes, base, format)
                 DocumentFormat.OPENPGP -> OpenPgpInspection.inspect(bytes, detachedContent, base, trust, now)
                 else -> unsupported(bytes, base, format)
             }
+            // Other containers of C2PA (PDF, ZIP and Office files, SVG, audio and video), as on the JVM.
+            if (report.c2pa == null && format != DocumentFormat.IMAGE && C2paContainers.detect(bytes) != null) {
+                C2paInspection.contentCredentials(bytes, report, core.pki, core, trust, now, external = externalData, mediaType = mediaType)
+            } else report
         } catch (e: Exception) {
             base.copy(format = format, problems = listOf(ct("core_file_unreadable") + (e.message ?: e::class.simpleName)))
         }

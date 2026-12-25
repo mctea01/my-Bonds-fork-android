@@ -7,6 +7,7 @@ import diw.wallet.zknative.bindings.cryptoDigest
 import diw.wallet.zknative.bindings.cryptoEcUncompress
 import diw.wallet.zknative.bindings.cryptoEcdsaVerify
 import diw.wallet.zknative.bindings.cryptoEd25519Verify
+import diw.wallet.zknative.bindings.cryptoMlDsaVerify
 import diw.wallet.zknative.bindings.cryptoRsaPkcs1Verify
 import diw.wallet.zknative.bindings.cryptoRsaPssVerify
 import diw.wallet.zknative.bindings.cryptoSecp256k1Recover
@@ -40,6 +41,9 @@ internal object IosNativeCrypto : CryptoBackend {
 
     override fun ed25519Verify(publicKey: ByteArray, message: ByteArray, signature: ByteArray): Boolean? =
         call { cryptoEd25519Verify(publicKey, message, signature) }
+
+    override fun mlDsaVerify(level: Int, publicKey: ByteArray, message: ByteArray, signature: ByteArray): Boolean? =
+        call { cryptoMlDsaVerify(level.toUInt(), publicKey, message, signature) }
 
     override fun ecUncompress(curve: String, point: ByteArray): ByteArray? = call { cryptoEcUncompress(curve, point) }
 

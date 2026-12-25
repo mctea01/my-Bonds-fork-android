@@ -270,6 +270,8 @@ int8_t uniffi_diw_zk_fn_func_crypto_ecdsa_verify(RustBuffer curve, RustBuffer po
 );
 int8_t uniffi_diw_zk_fn_func_crypto_ed25519_verify(RustBuffer publicKey, RustBuffer message, RustBuffer signature, UniffiRustCallStatus *_Nonnull out_status
 );
+int8_t uniffi_diw_zk_fn_func_crypto_ml_dsa_verify(int32_t level, RustBuffer publicKey, RustBuffer message, RustBuffer signature, UniffiRustCallStatus *_Nonnull out_status
+);
 int8_t uniffi_diw_zk_fn_func_crypto_rsa_pkcs1_verify(RustBuffer modulus, RustBuffer exponent, RustBuffer digest, RustBuffer hash, RustBuffer signature, UniffiRustCallStatus *_Nonnull out_status
 );
 int8_t uniffi_diw_zk_fn_func_crypto_rsa_pss_verify(RustBuffer modulus, RustBuffer exponent, RustBuffer digest, RustBuffer mgfDigest, int32_t saltLength, RustBuffer hash, RustBuffer signature, UniffiRustCallStatus *_Nonnull out_status
@@ -552,6 +554,9 @@ int16_t uniffi_diw_zk_checksum_func_crypto_ecdsa_verify(void
     
 );
 int16_t uniffi_diw_zk_checksum_func_crypto_ed25519_verify(void
+    
+);
+int16_t uniffi_diw_zk_checksum_func_crypto_ml_dsa_verify(void
     
 );
 int16_t uniffi_diw_zk_checksum_func_crypto_rsa_pkcs1_verify(void

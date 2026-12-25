@@ -244,6 +244,27 @@ pub fn crypto_ed25519_verify(public_key: Vec<u8>, message: Vec<u8>, signature: V
     Ok(key.verify_strict(&message, &sig).is_ok())
 }
 
+/// ML-DSA (FIPS 204), pure with an empty context, for parameter set `level` 44, 65 or 87. A key or signature of the
+/// wrong length for the set is a signature that does not verify.
+#[uniffi::export]
+pub fn crypto_ml_dsa_verify(level: u32, public_key: Vec<u8>, message: Vec<u8>, signature: Vec<u8>) -> Result<bool, ZkError> {
+    fn run<P: ml_dsa::MlDsaParams>(public_key: &[u8], message: &[u8], signature: &[u8]) -> bool {
+        let Ok(enc) = ml_dsa::EncodedVerifyingKey::<P>::try_from(public_key) else {
+            return false;
+        };
+        let Ok(sig) = ml_dsa::Signature::<P>::try_from(signature) else {
+            return false;
+        };
+        ml_dsa::VerifyingKey::<P>::decode(&enc).verify_with_context(message, &[], &sig)
+    }
+    Ok(match level {
+        44 => run::<ml_dsa::MlDsa44>(&public_key, &message, &signature),
+        65 => run::<ml_dsa::MlDsa65>(&public_key, &message, &signature),
+        87 => run::<ml_dsa::MlDsa87>(&public_key, &message, &signature),
+        _ => return Err(unsupported("ml_dsa_level")),
+    })
+}
+
 /// The uncompressed SEC 1 form of a point on a named curve (OID as in [crypto_ecdsa_verify]).
 #[uniffi::export]
 pub fn crypto_ec_uncompress(curve: String, point: Vec<u8>) -> Result<Vec<u8>, ZkError> {

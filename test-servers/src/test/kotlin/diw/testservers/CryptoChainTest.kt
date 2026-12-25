@@ -271,6 +271,24 @@ class CryptoChainTest {
     }
 
     @Test
+    fun mlDsaMatchesBouncyCastle() {
+        val bc = BouncyCastleProvider()
+        for (level in listOf(44, 65, 87)) {
+            val keys = KeyPairGenerator.getInstance("ML-DSA-$level", bc).generateKeyPair()
+            // The raw FIPS 204 public key is the BIT STRING of the SubjectPublicKeyInfo.
+            val pub = org.bouncycastle.asn1.x509.SubjectPublicKeyInfo.getInstance(keys.public.encoded).publicKeyData.bytes
+            val message = random.nextBytes(level)
+            val sig = Signature.getInstance("ML-DSA-$level", bc).run { initSign(keys.private); update(message); sign() }
+            check("ML-DSA-$level", true) { b -> b.mlDsaVerify(level, pub, message, sig) }
+            check("ML-DSA-$level wrong", false) { b -> b.mlDsaVerify(level, pub, message, flip(sig, 0)) }
+            check("ML-DSA-$level short key", false) { b -> b.mlDsaVerify(level, pub.copyOf(pub.size - 1), message, sig) }
+            val other = if (level == 44) 65 else 44
+            check("ML-DSA-$level as $other", false) { b -> b.mlDsaVerify(other, pub, message, sig) }
+        }
+        for (b in backends) assertEquals(null, ask(b) { it.mlDsaVerify(50, ByteArray(1312), ByteArray(0), ByteArray(2420)) }, "${b.name}: unknown level")
+    }
+
+    @Test
     fun secp256k1RecoveryMatchesBouncyCastle() {
         val x9 = x9("secp256k1")
         val domain = ECDomainParameters(x9.curve, x9.g, x9.n, x9.h)

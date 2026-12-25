@@ -1535,6 +1535,13 @@ public expect fun `cryptoEcdsaVerify`(`curve`: kotlin.String, `point`: kotlin.By
 public expect fun `cryptoEd25519Verify`(`publicKey`: kotlin.ByteArray, `message`: kotlin.ByteArray, `signature`: kotlin.ByteArray): kotlin.Boolean
 
 /**
+ * ML-DSA (FIPS 204), pure with an empty context, for parameter set `level` 44, 65 or 87. A key or signature of the
+ * wrong length for the set is a signature that does not verify.
+ */
+@Throws(ZkException::class)
+public expect fun `cryptoMlDsaVerify`(`level`: kotlin.UInt, `publicKey`: kotlin.ByteArray, `message`: kotlin.ByteArray, `signature`: kotlin.ByteArray): kotlin.Boolean
+
+/**
  * RSASSA-PKCS1-v1_5 over an already computed `hash` made with `digest`; the DigestInfo NULL may be absent.
  */
 @Throws(ZkException::class)

@@ -22,11 +22,14 @@ import org.bouncycastle.crypto.ec.CustomNamedCurves
 import org.bouncycastle.crypto.engines.RSAEngine
 import org.bouncycastle.crypto.params.ECDomainParameters
 import org.bouncycastle.crypto.params.ECPublicKeyParameters
+import org.bouncycastle.crypto.params.MLDSAParameters
+import org.bouncycastle.crypto.params.MLDSAPublicKeyParameters
 import org.bouncycastle.crypto.params.Ed25519PublicKeyParameters
 import org.bouncycastle.crypto.params.ParametersWithID
 import org.bouncycastle.crypto.params.RSAKeyParameters
 import org.bouncycastle.crypto.signers.ECDSASigner
 import org.bouncycastle.crypto.signers.Ed25519Signer
+import org.bouncycastle.crypto.signers.MLDSASigner
 import org.bouncycastle.crypto.signers.PSSSigner
 import org.bouncycastle.crypto.signers.PlainDSAEncoding
 import org.bouncycastle.crypto.signers.SM2Signer
@@ -160,6 +163,24 @@ object JvmCrypto : CryptoBackend {
         signer.init(false, key)
         signer.update(message, 0, message.size)
         return signer.verifySignature(signature)
+    }
+
+    override fun mlDsaVerify(level: Int, publicKey: ByteArray, message: ByteArray, signature: ByteArray): Boolean? {
+        val params = when (level) {
+            44 -> MLDSAParameters.ml_dsa_44
+            65 -> MLDSAParameters.ml_dsa_65
+            87 -> MLDSAParameters.ml_dsa_87
+            else -> return null
+        }
+        val key = try {
+            MLDSAPublicKeyParameters(params, publicKey)
+        } catch (_: IllegalArgumentException) {
+            return false
+        }
+        val signer = MLDSASigner()
+        signer.init(false, key)
+        signer.update(message, 0, message.size)
+        return runCatching { signer.verifySignature(signature) }.getOrDefault(false)
     }
 
     override fun ecUncompress(curve: String, point: ByteArray): ByteArray? {
