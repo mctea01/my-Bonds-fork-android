@@ -27,20 +27,16 @@ internal class LdToRdf(private val p: LdProcessor) {
     private fun graph(name: String) = nodeMap.getOrPut(name) { LinkedHashMap() }
 
     /** A property's values in order, with a set beside them so that adding a value only once stays linear. */
-    private class Values : ArrayList<JsonElement>() {
-        val seen = HashSet<JsonElement>()
-    }
+    private class Values {
+        val items = ArrayList<JsonElement>()
+        private val seen = HashSet<JsonElement>()
 
-    private fun values(node: LinkedHashMap<String, Any>, property: String): MutableList<JsonElement> =
-        node.getOrPut(property) { Values() } as Values
-
-    private fun addUnique(list: MutableList<JsonElement>, value: JsonElement) {
-        if (list is Values) {
-            if (list.seen.add(value)) list.add(value)
-        } else if (value !in list) {
-            list.add(value)
+        fun addUnique(value: JsonElement) {
+            if (seen.add(value)) items.add(value)
         }
     }
+
+    private fun values(node: LinkedHashMap<String, Any>, property: String): Values = node.getOrPut(property) { Values() } as Values
 
     private fun generate(element: JsonElement, activeGraph: String, activeSubject: Any?, activeProperty: String?, list: ListHolder?) {
         if (element is JsonArray) {
@@ -57,12 +53,12 @@ internal class LdToRdf(private val p: LdProcessor) {
         }
         if (Kw.VALUE in el) {
             val v = JsonObject(el)
-            if (list == null) addUnique(values(subjectNode!!, activeProperty!!), v) else list.items.add(v)
+            if (list == null) values(subjectNode!!, activeProperty!!).addUnique(v) else list.items.add(v)
         } else if (Kw.LIST in el) {
             val result = ListHolder()
             generate(el.getValue(Kw.LIST), activeGraph, activeSubject, activeProperty, result)
             val listObject = JsonObject(mapOf(Kw.LIST to JsonArray(result.items)))
-            if (list == null) values(subjectNode!!, activeProperty!!).add(listObject) else list.items.add(listObject)
+            if (list == null) values(subjectNode!!, activeProperty!!).items.add(listObject) else list.items.add(listObject)
         } else {
             // An @id that expanded to nothing (a keyword-like IRI): the node and the reference to it are left out.
             if (el[Kw.ID] is JsonNull) return
@@ -70,11 +66,11 @@ internal class LdToRdf(private val p: LdProcessor) {
             val node = graph.getOrPut(id) { linkedMapOf<String, Any>(Kw.ID to id) }
             val reference = JsonObject(mapOf(Kw.ID to JsonPrimitive(id)))
             if (activeSubject is JsonObject) {
-                addUnique(values(node, activeProperty!!), activeSubject)
+                values(node, activeProperty!!).addUnique(activeSubject)
             } else if (activeProperty != null) {
-                if (list == null) addUnique(values(subjectNode!!, activeProperty), reference) else list.items.add(reference)
+                if (list == null) values(subjectNode!!, activeProperty).addUnique(reference) else list.items.add(reference)
             }
-            el.remove(Kw.TYPE)?.let { t -> val types = values(node, Kw.TYPE); t.asList().forEach { addUnique(types, it) } }
+            el.remove(Kw.TYPE)?.let { t -> val types = values(node, Kw.TYPE); t.asList().forEach { types.addUnique(it) } }
             el.remove(Kw.INDEX)?.let { idx ->
                 val existing = node[Kw.INDEX]
                 if (existing != null && existing != idx) throw JsonLdError("conflicting indexes")
@@ -112,7 +108,7 @@ internal class LdToRdf(private val p: LdProcessor) {
                 val node = graph.getValue(subject)
                 for (property in node.keys.sorted()) {
                     if (property == Kw.TYPE) {
-                        for (t in values(node, property)) {
+                        for (t in values(node, property).items) {
                             val type = (t as? JsonPrimitive)?.takeIf { it.isString }?.content ?: continue
                             val o = resource(type) ?: continue
                             quads.add(Quad(s, Iri(RDF_TYPE), o, graphTerm))
@@ -120,7 +116,7 @@ internal class LdToRdf(private val p: LdProcessor) {
                     } else if (!Kw.isKeyword(property)) {
                         if (LdIri.isBlankNode(property) && !p.options.produceGeneralizedRdf) continue
                         if (!LdIri.isBlankNode(property) && !LdIri.isWellFormed(property)) continue
-                        for (item in values(node, property)) {
+                        for (item in values(node, property).items) {
                             val triples = ArrayList<Triple<RdfTerm, String, RdfTerm>>()
                             val o = objectToRdf(item as JsonObject, triples) ?: continue
                             quads.add(Quad(s, Iri(property), o, graphTerm))
