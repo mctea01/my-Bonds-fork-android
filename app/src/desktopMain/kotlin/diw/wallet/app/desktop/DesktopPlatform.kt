@@ -135,6 +135,16 @@ class DesktopPlatform(
 
     override val bondsLan: diw.wallet.core.profile.bonds.BondsLanLink by lazy { diw.wallet.core.profile.bonds.SocketBondsLanLink() }
 
+    /** Bluetooth through the native library: the computer is the GATT central (Bonds verifier, ISO/IEC 18013-5). */
+    override val bondsLinkCentral: diw.wallet.app.BondsLinkCentral by lazy { DesktopBondsLinkCentral() }
+
+    override suspend fun proximityTransportUnavailableReason(): String? = DesktopBluetooth.unavailableReason()
+
+    override val proximityTransportFactory: org.multipaz.mdoc.transport.MdocTransportFactory by lazy { DesktopMdocTransportFactory() }
+
+    override fun proximityBleSupported(method: org.multipaz.mdoc.connectionmethod.MdocConnectionMethod.Ble, role: org.multipaz.mdoc.role.MdocRole): Boolean =
+        DesktopMdocTransportFactory.supports(method, role)
+
     override val zk: ZkEnvironment by lazy { JvmZkEnvironment(dataDir, httpClient()) { desktopZkInfo(dataDir) } }
 
     /** JPEG 2000 chip portraits need the native library, which is loaded (once) before decoding them. */

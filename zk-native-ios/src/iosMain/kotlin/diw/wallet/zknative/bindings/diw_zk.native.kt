@@ -1582,6 +1582,34 @@ internal val UniffiVTableCallbackInterfaceZkTlsRevealChooserUniffiByValue.`uniff
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 internal object UniffiLib {
     init {
             uniffiCallbackInterfaceZkProgress.register(this)
@@ -1594,6 +1622,136 @@ internal object UniffiLib {
         UniffiCleaner.create()
     }
 
+    fun uniffi_diw_zk_fn_clone_blecentral(
+        `ptr`: Pointer?,
+        uniffiCallStatus: UniffiRustCallStatus,
+    ): Pointer? = diw_zk.cinterop.uniffi_diw_zk_fn_clone_blecentral(
+        `ptr`,
+        uniffiCallStatus,
+    )
+    fun uniffi_diw_zk_fn_free_blecentral(
+        `ptr`: Pointer?,
+        uniffiCallStatus: UniffiRustCallStatus,
+    ): Unit = diw_zk.cinterop.uniffi_diw_zk_fn_free_blecentral(
+        `ptr`,
+        uniffiCallStatus,
+    )
+    fun uniffi_diw_zk_fn_method_blecentral_connect(
+        `ptr`: Pointer?,
+        `timeoutMs`: Int,
+        uniffiCallStatus: UniffiRustCallStatus,
+    ): Unit = diw_zk.cinterop.uniffi_diw_zk_fn_method_blecentral_connect(
+        `ptr`,
+        `timeoutMs`,
+        uniffiCallStatus,
+    )
+    fun uniffi_diw_zk_fn_method_blecentral_disconnect(
+        `ptr`: Pointer?,
+        uniffiCallStatus: UniffiRustCallStatus,
+    ): Unit = diw_zk.cinterop.uniffi_diw_zk_fn_method_blecentral_disconnect(
+        `ptr`,
+        uniffiCallStatus,
+    )
+    fun uniffi_diw_zk_fn_method_blecentral_discover(
+        `ptr`: Pointer?,
+        `timeoutMs`: Int,
+        uniffiCallStatus: UniffiRustCallStatus,
+    ): RustBufferByValue = diw_zk.cinterop.uniffi_diw_zk_fn_method_blecentral_discover(
+        `ptr`,
+        `timeoutMs`,
+        uniffiCallStatus,
+    )
+    fun uniffi_diw_zk_fn_method_blecentral_is_connected(
+        `ptr`: Pointer?,
+        uniffiCallStatus: UniffiRustCallStatus,
+    ): Byte = diw_zk.cinterop.uniffi_diw_zk_fn_method_blecentral_is_connected(
+        `ptr`,
+        uniffiCallStatus,
+    )
+    fun uniffi_diw_zk_fn_method_blecentral_mtu(
+        `ptr`: Pointer?,
+        uniffiCallStatus: UniffiRustCallStatus,
+    ): Short = diw_zk.cinterop.uniffi_diw_zk_fn_method_blecentral_mtu(
+        `ptr`,
+        uniffiCallStatus,
+    )
+    fun uniffi_diw_zk_fn_method_blecentral_next_event(
+        `ptr`: Pointer?,
+        `timeoutMs`: Int,
+        uniffiCallStatus: UniffiRustCallStatus,
+    ): RustBufferByValue = diw_zk.cinterop.uniffi_diw_zk_fn_method_blecentral_next_event(
+        `ptr`,
+        `timeoutMs`,
+        uniffiCallStatus,
+    )
+    fun uniffi_diw_zk_fn_method_blecentral_read(
+        `ptr`: Pointer?,
+        `service`: RustBufferByValue,
+        `characteristic`: RustBufferByValue,
+        `timeoutMs`: Int,
+        uniffiCallStatus: UniffiRustCallStatus,
+    ): RustBufferByValue = diw_zk.cinterop.uniffi_diw_zk_fn_method_blecentral_read(
+        `ptr`,
+        `service`,
+        `characteristic`,
+        `timeoutMs`,
+        uniffiCallStatus,
+    )
+    fun uniffi_diw_zk_fn_method_blecentral_scan(
+        `ptr`: Pointer?,
+        `service`: RustBufferByValue,
+        `timeoutMs`: Int,
+        uniffiCallStatus: UniffiRustCallStatus,
+    ): Byte = diw_zk.cinterop.uniffi_diw_zk_fn_method_blecentral_scan(
+        `ptr`,
+        `service`,
+        `timeoutMs`,
+        uniffiCallStatus,
+    )
+    fun uniffi_diw_zk_fn_method_blecentral_state(
+        `ptr`: Pointer?,
+        uniffiCallStatus: UniffiRustCallStatus,
+    ): RustBufferByValue = diw_zk.cinterop.uniffi_diw_zk_fn_method_blecentral_state(
+        `ptr`,
+        uniffiCallStatus,
+    )
+    fun uniffi_diw_zk_fn_method_blecentral_stop_scan(
+        `ptr`: Pointer?,
+        uniffiCallStatus: UniffiRustCallStatus,
+    ): Unit = diw_zk.cinterop.uniffi_diw_zk_fn_method_blecentral_stop_scan(
+        `ptr`,
+        uniffiCallStatus,
+    )
+    fun uniffi_diw_zk_fn_method_blecentral_subscribe(
+        `ptr`: Pointer?,
+        `service`: RustBufferByValue,
+        `characteristic`: RustBufferByValue,
+        `timeoutMs`: Int,
+        uniffiCallStatus: UniffiRustCallStatus,
+    ): Unit = diw_zk.cinterop.uniffi_diw_zk_fn_method_blecentral_subscribe(
+        `ptr`,
+        `service`,
+        `characteristic`,
+        `timeoutMs`,
+        uniffiCallStatus,
+    )
+    fun uniffi_diw_zk_fn_method_blecentral_write(
+        `ptr`: Pointer?,
+        `service`: RustBufferByValue,
+        `characteristic`: RustBufferByValue,
+        `value`: RustBufferByValue,
+        `withResponse`: Byte,
+        `timeoutMs`: Int,
+        uniffiCallStatus: UniffiRustCallStatus,
+    ): Unit = diw_zk.cinterop.uniffi_diw_zk_fn_method_blecentral_write(
+        `ptr`,
+        `service`,
+        `characteristic`,
+        `value`,
+        `withResponse`,
+        `timeoutMs`,
+        uniffiCallStatus,
+    )
     fun uniffi_diw_zk_fn_clone_zkcanceltoken(
         `ptr`: Pointer?,
         uniffiCallStatus: UniffiRustCallStatus,
@@ -1932,6 +2090,11 @@ internal object UniffiLib {
         `signature`,
         `header`,
         `messages`,
+        uniffiCallStatus,
+    )
+    fun uniffi_diw_zk_fn_func_ble_central_open(
+        uniffiCallStatus: UniffiRustCallStatus,
+    ): Pointer? = diw_zk.cinterop.uniffi_diw_zk_fn_func_ble_central_open(
         uniffiCallStatus,
     )
     fun uniffi_diw_zk_fn_func_brotli_decode(
@@ -2944,6 +3107,9 @@ internal object UniffiLib {
     fun uniffi_diw_zk_checksum_func_bbs_verify(
     ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_bbs_verify(
     )
+    fun uniffi_diw_zk_checksum_func_ble_central_open(
+    ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_ble_central_open(
+    )
     fun uniffi_diw_zk_checksum_func_brotli_decode(
     ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_brotli_decode(
     )
@@ -3120,6 +3286,42 @@ internal object UniffiLib {
     )
     fun uniffi_diw_zk_checksum_func_zktls_verify(
     ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_zktls_verify(
+    )
+    fun uniffi_diw_zk_checksum_method_blecentral_connect(
+    ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_method_blecentral_connect(
+    )
+    fun uniffi_diw_zk_checksum_method_blecentral_disconnect(
+    ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_method_blecentral_disconnect(
+    )
+    fun uniffi_diw_zk_checksum_method_blecentral_discover(
+    ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_method_blecentral_discover(
+    )
+    fun uniffi_diw_zk_checksum_method_blecentral_is_connected(
+    ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_method_blecentral_is_connected(
+    )
+    fun uniffi_diw_zk_checksum_method_blecentral_mtu(
+    ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_method_blecentral_mtu(
+    )
+    fun uniffi_diw_zk_checksum_method_blecentral_next_event(
+    ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_method_blecentral_next_event(
+    )
+    fun uniffi_diw_zk_checksum_method_blecentral_read(
+    ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_method_blecentral_read(
+    )
+    fun uniffi_diw_zk_checksum_method_blecentral_scan(
+    ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_method_blecentral_scan(
+    )
+    fun uniffi_diw_zk_checksum_method_blecentral_state(
+    ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_method_blecentral_state(
+    )
+    fun uniffi_diw_zk_checksum_method_blecentral_stop_scan(
+    ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_method_blecentral_stop_scan(
+    )
+    fun uniffi_diw_zk_checksum_method_blecentral_subscribe(
+    ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_method_blecentral_subscribe(
+    )
+    fun uniffi_diw_zk_checksum_method_blecentral_write(
+    ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_method_blecentral_write(
     )
     fun uniffi_diw_zk_checksum_method_zkcanceltoken_cancel(
     ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_method_zkcanceltoken_cancel(
@@ -3432,6 +3634,311 @@ public object FfiConverterByteArray: FfiConverterRustBuffer<ByteArray> {
     override fun write(value: ByteArray, buf: ByteBuffer) {
         buf.putInt(value.size)
         buf.put(value)
+    }
+}
+
+
+
+/**
+ * A GATT central on the computer's first Bluetooth adapter.
+ */
+public actual open class BleCentral: Disposable, BleCentralInterface {
+
+    public constructor(pointer: Pointer) {
+        this.pointer = pointer
+        this.cleanable = UniffiLib.CLEANER.register(this, UniffiPointerDestroyer(pointer))
+    }
+
+    /**
+     * This constructor can be used to instantiate a fake object. Only used for tests. Any
+     * attempt to actually use an object constructed this way will fail as there is no
+     * connected Rust object.
+     */
+    public actual constructor(noPointer: NoPointer) {
+        this.pointer = null
+        this.cleanable = UniffiLib.CLEANER.register(this, UniffiPointerDestroyer(null))
+    }
+
+    protected val pointer: Pointer?
+    protected val cleanable: UniffiCleaner.Cleanable
+
+    private val wasDestroyed: kotlinx.atomicfu.AtomicBoolean = kotlinx.atomicfu.atomic(false)
+    private val callCounter: kotlinx.atomicfu.AtomicLong = kotlinx.atomicfu.atomic(1L)
+
+    private val lock = kotlinx.atomicfu.locks.ReentrantLock()
+
+    private fun <T> synchronized(block: () -> T): T {
+        lock.lock()
+        try {
+            return block()
+        } finally {
+            lock.unlock()
+        }
+    }
+
+    actual override fun destroy() {
+        // Only allow a single call to this method.
+        // TODO: maybe we should log a warning if called more than once?
+        if (this.wasDestroyed.compareAndSet(false, true)) {
+            // This decrement always matches the initial count of 1 given at creation time.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable.clean()
+            }
+        }
+    }
+
+    actual override fun close() {
+        synchronized { this.destroy() }
+    }
+
+    internal inline fun <R> callWithPointer(block: (ptr: Pointer) -> R): R {
+        // Check and increment the call counter, to keep the object alive.
+        // This needs a compare-and-set retry loop in case of concurrent updates.
+        do {
+            val c = this.callCounter.value
+            if (c == 0L) {
+                throw IllegalStateException("${this::class::simpleName} object has already been destroyed")
+            }
+            if (c == Long.MAX_VALUE) {
+                throw IllegalStateException("${this::class::simpleName} call counter would overflow")
+            }
+        } while (! this.callCounter.compareAndSet(c, c + 1L))
+        // Now we can safely do the method call without the pointer being freed concurrently.
+        try {
+            return block(this.uniffiClonePointer())
+        } finally {
+            // This decrement always matches the increment we performed above.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable.clean()
+            }
+        }
+    }
+
+    // Use a static inner class instead of a closure so as not to accidentally
+    // capture `this` as part of the cleanable's action.
+    private class UniffiPointerDestroyer(private val pointer: Pointer?) : Disposable {
+        override fun destroy() {
+            pointer?.let { ptr ->
+                uniffiRustCall { status ->
+                    UniffiLib.uniffi_diw_zk_fn_free_blecentral(ptr, status)
+                }
+            }
+        }
+    }
+
+    public fun uniffiClonePointer(): Pointer {
+        return uniffiRustCall { status ->
+            UniffiLib.uniffi_diw_zk_fn_clone_blecentral(pointer!!, status)
+        }!!
+    }
+
+    
+    /**
+     * Connects to the selected peripheral and starts collecting its notifications and disconnection.
+     */
+    @Throws(ZkException::class)
+    public actual override fun `connect`(`timeoutMs`: kotlin.UInt) {
+        callWithPointer {
+            uniffiRustCallWithError(ZkExceptionErrorHandler) { uniffiRustCallStatus ->
+                UniffiLib.uniffi_diw_zk_fn_method_blecentral_connect(
+                    it,
+                    FfiConverterUInt.lower(`timeoutMs`),
+                    uniffiRustCallStatus,
+                )
+            }
+        }
+    }
+
+    public actual override fun `disconnect`() {
+        callWithPointer {
+            uniffiRustCall { uniffiRustCallStatus ->
+                UniffiLib.uniffi_diw_zk_fn_method_blecentral_disconnect(
+                    it,
+                    uniffiRustCallStatus,
+                )
+            }
+        }
+    }
+
+    /**
+     * Discovers the services and lists every characteristic.
+     */
+    @Throws(ZkException::class)
+    public actual override fun `discover`(`timeoutMs`: kotlin.UInt): List<BleCharacteristicInfo> {
+        return FfiConverterSequenceTypeBleCharacteristicInfo.lift(callWithPointer {
+            uniffiRustCallWithError(ZkExceptionErrorHandler) { uniffiRustCallStatus ->
+                UniffiLib.uniffi_diw_zk_fn_method_blecentral_discover(
+                    it,
+                    FfiConverterUInt.lower(`timeoutMs`),
+                    uniffiRustCallStatus,
+                )
+            }
+        })
+    }
+
+    public actual override fun `isConnected`(): kotlin.Boolean {
+        return FfiConverterBoolean.lift(callWithPointer {
+            uniffiRustCall { uniffiRustCallStatus ->
+                UniffiLib.uniffi_diw_zk_fn_method_blecentral_is_connected(
+                    it,
+                    uniffiRustCallStatus,
+                )
+            }
+        })
+    }
+
+    /**
+     * The ATT MTU of the connection (23 when the stack does not say).
+     */
+    public actual override fun `mtu`(): kotlin.UShort {
+        return FfiConverterUShort.lift(callWithPointer {
+            uniffiRustCall { uniffiRustCallStatus ->
+                UniffiLib.uniffi_diw_zk_fn_method_blecentral_mtu(
+                    it,
+                    uniffiRustCallStatus,
+                )
+            }
+        })
+    }
+
+    /**
+     * The next notification or the disconnection, waiting at most `timeout_ms`; none when nothing came.
+     */
+    public actual override fun `nextEvent`(`timeoutMs`: kotlin.UInt): BleEvent? {
+        return FfiConverterOptionalTypeBleEvent.lift(callWithPointer {
+            uniffiRustCall { uniffiRustCallStatus ->
+                UniffiLib.uniffi_diw_zk_fn_method_blecentral_next_event(
+                    it,
+                    FfiConverterUInt.lower(`timeoutMs`),
+                    uniffiRustCallStatus,
+                )
+            }
+        })
+    }
+
+    @Throws(ZkException::class)
+    public actual override fun `read`(`service`: kotlin.String, `characteristic`: kotlin.String, `timeoutMs`: kotlin.UInt): kotlin.ByteArray {
+        return FfiConverterByteArray.lift(callWithPointer {
+            uniffiRustCallWithError(ZkExceptionErrorHandler) { uniffiRustCallStatus ->
+                UniffiLib.uniffi_diw_zk_fn_method_blecentral_read(
+                    it,
+                    FfiConverterString.lower(`service`),
+                    FfiConverterString.lower(`characteristic`),
+                    FfiConverterUInt.lower(`timeoutMs`),
+                    uniffiRustCallStatus,
+                )
+            }
+        })
+    }
+
+    /**
+     * Scans (continuing an earlier scan) until a peripheral advertising `service` is seen, for at most `timeout_ms`;
+     * true when one was found and is now the selected peripheral.
+     */
+    @Throws(ZkException::class)
+    public actual override fun `scan`(`service`: kotlin.String, `timeoutMs`: kotlin.UInt): kotlin.Boolean {
+        return FfiConverterBoolean.lift(callWithPointer {
+            uniffiRustCallWithError(ZkExceptionErrorHandler) { uniffiRustCallStatus ->
+                UniffiLib.uniffi_diw_zk_fn_method_blecentral_scan(
+                    it,
+                    FfiConverterString.lower(`service`),
+                    FfiConverterUInt.lower(`timeoutMs`),
+                    uniffiRustCallStatus,
+                )
+            }
+        })
+    }
+
+    public actual override fun `state`(): BleAdapterState {
+        return FfiConverterTypeBleAdapterState.lift(callWithPointer {
+            uniffiRustCall { uniffiRustCallStatus ->
+                UniffiLib.uniffi_diw_zk_fn_method_blecentral_state(
+                    it,
+                    uniffiRustCallStatus,
+                )
+            }
+        })
+    }
+
+    public actual override fun `stopScan`() {
+        callWithPointer {
+            uniffiRustCall { uniffiRustCallStatus ->
+                UniffiLib.uniffi_diw_zk_fn_method_blecentral_stop_scan(
+                    it,
+                    uniffiRustCallStatus,
+                )
+            }
+        }
+    }
+
+    /**
+     * Enables notifications (or indications) of the characteristic.
+     */
+    @Throws(ZkException::class)
+    public actual override fun `subscribe`(`service`: kotlin.String, `characteristic`: kotlin.String, `timeoutMs`: kotlin.UInt) {
+        callWithPointer {
+            uniffiRustCallWithError(ZkExceptionErrorHandler) { uniffiRustCallStatus ->
+                UniffiLib.uniffi_diw_zk_fn_method_blecentral_subscribe(
+                    it,
+                    FfiConverterString.lower(`service`),
+                    FfiConverterString.lower(`characteristic`),
+                    FfiConverterUInt.lower(`timeoutMs`),
+                    uniffiRustCallStatus,
+                )
+            }
+        }
+    }
+
+    @Throws(ZkException::class)
+    public actual override fun `write`(`service`: kotlin.String, `characteristic`: kotlin.String, `value`: kotlin.ByteArray, `withResponse`: kotlin.Boolean, `timeoutMs`: kotlin.UInt) {
+        callWithPointer {
+            uniffiRustCallWithError(ZkExceptionErrorHandler) { uniffiRustCallStatus ->
+                UniffiLib.uniffi_diw_zk_fn_method_blecentral_write(
+                    it,
+                    FfiConverterString.lower(`service`),
+                    FfiConverterString.lower(`characteristic`),
+                    FfiConverterByteArray.lower(`value`),
+                    FfiConverterBoolean.lower(`withResponse`),
+                    FfiConverterUInt.lower(`timeoutMs`),
+                    uniffiRustCallStatus,
+                )
+            }
+        }
+    }
+
+
+    
+    
+    public actual companion object
+    
+}
+
+
+
+
+
+public object FfiConverterTypeBleCentral: FfiConverter<BleCentral, Pointer> {
+
+    override fun lower(value: BleCentral): Pointer {
+        return value.uniffiClonePointer()
+    }
+
+    override fun lift(value: Pointer): BleCentral {
+        return BleCentral(value)
+    }
+
+    override fun read(buf: ByteBuffer): BleCentral {
+        // The Rust code always writes pointers as 8 bytes, and will
+        // fail to compile if they don't fit.
+        return lift(buf.getLong().toPointer())
+    }
+
+    override fun allocationSize(value: BleCentral): ULong = 8UL
+
+    override fun write(value: BleCentral, buf: ByteBuffer) {
+        // The Rust code always expects pointers written as 8 bytes,
+        // and will fail to compile if they don't fit.
+        buf.putLong(lower(value).toLong())
     }
 }
 
@@ -3842,6 +4349,31 @@ public object FfiConverterTypeBbsNymProof: FfiConverterRustBuffer<BbsNymProof> {
     override fun write(value: BbsNymProof, buf: ByteBuffer) {
         FfiConverterByteArray.write(value.`proof`, buf)
         FfiConverterByteArray.write(value.`pseudonym`, buf)
+    }
+}
+
+
+
+
+public object FfiConverterTypeBleCharacteristicInfo: FfiConverterRustBuffer<BleCharacteristicInfo> {
+    override fun read(buf: ByteBuffer): BleCharacteristicInfo {
+        return BleCharacteristicInfo(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterUByte.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: BleCharacteristicInfo): ULong = (
+            FfiConverterString.allocationSize(value.`service`) +
+            FfiConverterString.allocationSize(value.`uuid`) +
+            FfiConverterUByte.allocationSize(value.`properties`)
+    )
+
+    override fun write(value: BleCharacteristicInfo, buf: ByteBuffer) {
+        FfiConverterString.write(value.`service`, buf)
+        FfiConverterString.write(value.`uuid`, buf)
+        FfiConverterUByte.write(value.`properties`, buf)
     }
 }
 
@@ -4902,6 +5434,73 @@ public object FfiConverterTypeZkTlsVerified: FfiConverterRustBuffer<ZkTlsVerifie
 
 
 
+
+public object FfiConverterTypeBleAdapterState: FfiConverterRustBuffer<BleAdapterState> {
+    override fun read(buf: ByteBuffer): BleAdapterState = try {
+        BleAdapterState.entries[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: BleAdapterState): ULong = 4UL
+
+    override fun write(value: BleAdapterState, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+public object FfiConverterTypeBleEvent : FfiConverterRustBuffer<BleEvent>{
+    override fun read(buf: ByteBuffer): BleEvent {
+        return when(buf.getInt()) {
+            1 -> BleEvent.Notification(
+                FfiConverterString.read(buf),
+                FfiConverterByteArray.read(buf),
+                )
+            2 -> BleEvent.Disconnected
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: BleEvent): ULong = when(value) {
+        is BleEvent.Notification -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`characteristic`)
+                + FfiConverterByteArray.allocationSize(value.`value`)
+            )
+        }
+        is BleEvent.Disconnected -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+    }
+
+    override fun write(value: BleEvent, buf: ByteBuffer) {
+        when(value) {
+            is BleEvent.Notification -> {
+                buf.putInt(1)
+                FfiConverterString.write(value.`characteristic`, buf)
+                FfiConverterByteArray.write(value.`value`, buf)
+                Unit
+            }
+            is BleEvent.Disconnected -> {
+                buf.putInt(2)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
 public object ZkExceptionErrorHandler : UniffiRustCallStatusErrorHandler<ZkException> {
     override fun lift(errorBuf: RustBufferByValue): ZkException = FfiConverterTypeZkError.lift(errorBuf)
 }
@@ -5439,6 +6038,35 @@ public object FfiConverterOptionalTypePgpPlainFacts: FfiConverterRustBuffer<PgpP
 
 
 
+public object FfiConverterOptionalTypeBleEvent: FfiConverterRustBuffer<BleEvent?> {
+    override fun read(buf: ByteBuffer): BleEvent? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeBleEvent.read(buf)
+    }
+
+    override fun allocationSize(value: BleEvent?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeBleEvent.allocationSize(value)
+        }
+    }
+
+    override fun write(value: BleEvent?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeBleEvent.write(value, buf)
+        }
+    }
+}
+
+
+
+
 public object FfiConverterOptionalSequenceTypePgpCertificationFacts: FfiConverterRustBuffer<List<PgpCertificationFacts>?> {
     override fun read(buf: ByteBuffer): List<PgpCertificationFacts>? {
         if (buf.get().toInt() == 0) {
@@ -5561,6 +6189,31 @@ public object FfiConverterSequenceByteArray: FfiConverterRustBuffer<List<kotlin.
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterByteArray.write(it, buf)
+        }
+    }
+}
+
+
+
+
+public object FfiConverterSequenceTypeBleCharacteristicInfo: FfiConverterRustBuffer<List<BleCharacteristicInfo>> {
+    override fun read(buf: ByteBuffer): List<BleCharacteristicInfo> {
+        val len = buf.getInt()
+        return List<BleCharacteristicInfo>(len) {
+            FfiConverterTypeBleCharacteristicInfo.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<BleCharacteristicInfo>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.sumOf { FfiConverterTypeBleCharacteristicInfo.allocationSize(it) }
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<BleCharacteristicInfo>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeBleCharacteristicInfo.write(it, buf)
         }
     }
 }
@@ -6246,6 +6899,18 @@ public actual fun `bbsVerify`(`publicKeyBytes`: kotlin.ByteArray, `signature`: k
             uniffiRustCallStatus,
         )
     })
+}
+
+/**
+ * Opens the first adapter.
+ */
+@Throws(ZkException::class)
+public actual fun `bleCentralOpen`(): BleCentral {
+    return FfiConverterTypeBleCentral.lift(uniffiRustCallWithError(ZkExceptionErrorHandler) { uniffiRustCallStatus ->
+        UniffiLib.uniffi_diw_zk_fn_func_ble_central_open(
+            uniffiRustCallStatus,
+        )
+    }!!)
 }
 
 /**

@@ -192,6 +192,34 @@ typedef struct UniffiVTableCallbackInterfaceZkTlsRevealChooser {
     UniffiCallbackInterfaceFree uniffiFree;
 } UniffiVTableCallbackInterfaceZkTlsRevealChooser;
 
+void * uniffi_diw_zk_fn_clone_blecentral(void * ptr, UniffiRustCallStatus *_Nonnull out_status
+);
+void uniffi_diw_zk_fn_free_blecentral(void * ptr, UniffiRustCallStatus *_Nonnull out_status
+);
+void uniffi_diw_zk_fn_method_blecentral_connect(void * ptr, int32_t timeoutMs, UniffiRustCallStatus *_Nonnull out_status
+);
+void uniffi_diw_zk_fn_method_blecentral_disconnect(void * ptr, UniffiRustCallStatus *_Nonnull out_status
+);
+RustBuffer uniffi_diw_zk_fn_method_blecentral_discover(void * ptr, int32_t timeoutMs, UniffiRustCallStatus *_Nonnull out_status
+);
+int8_t uniffi_diw_zk_fn_method_blecentral_is_connected(void * ptr, UniffiRustCallStatus *_Nonnull out_status
+);
+int16_t uniffi_diw_zk_fn_method_blecentral_mtu(void * ptr, UniffiRustCallStatus *_Nonnull out_status
+);
+RustBuffer uniffi_diw_zk_fn_method_blecentral_next_event(void * ptr, int32_t timeoutMs, UniffiRustCallStatus *_Nonnull out_status
+);
+RustBuffer uniffi_diw_zk_fn_method_blecentral_read(void * ptr, RustBuffer service, RustBuffer characteristic, int32_t timeoutMs, UniffiRustCallStatus *_Nonnull out_status
+);
+int8_t uniffi_diw_zk_fn_method_blecentral_scan(void * ptr, RustBuffer service, int32_t timeoutMs, UniffiRustCallStatus *_Nonnull out_status
+);
+RustBuffer uniffi_diw_zk_fn_method_blecentral_state(void * ptr, UniffiRustCallStatus *_Nonnull out_status
+);
+void uniffi_diw_zk_fn_method_blecentral_stop_scan(void * ptr, UniffiRustCallStatus *_Nonnull out_status
+);
+void uniffi_diw_zk_fn_method_blecentral_subscribe(void * ptr, RustBuffer service, RustBuffer characteristic, int32_t timeoutMs, UniffiRustCallStatus *_Nonnull out_status
+);
+void uniffi_diw_zk_fn_method_blecentral_write(void * ptr, RustBuffer service, RustBuffer characteristic, RustBuffer value, int8_t withResponse, int32_t timeoutMs, UniffiRustCallStatus *_Nonnull out_status
+);
 void * uniffi_diw_zk_fn_clone_zkcanceltoken(void * ptr, UniffiRustCallStatus *_Nonnull out_status
 );
 void uniffi_diw_zk_fn_free_zkcanceltoken(void * ptr, UniffiRustCallStatus *_Nonnull out_status
@@ -253,6 +281,9 @@ RustBuffer uniffi_diw_zk_fn_func_bbs_random_scalar(UniffiRustCallStatus *_Nonnul
 RustBuffer uniffi_diw_zk_fn_func_bbs_sign(RustBuffer secretKeyBytes, RustBuffer publicKeyBytes, RustBuffer header, RustBuffer messages, UniffiRustCallStatus *_Nonnull out_status
 );
 int8_t uniffi_diw_zk_fn_func_bbs_verify(RustBuffer publicKeyBytes, RustBuffer signature, RustBuffer header, RustBuffer messages, UniffiRustCallStatus *_Nonnull out_status
+);
+void * uniffi_diw_zk_fn_func_ble_central_open(UniffiRustCallStatus *_Nonnull out_status
+    
 );
 RustBuffer uniffi_diw_zk_fn_func_brotli_decode(RustBuffer data, int64_t limit, UniffiRustCallStatus *_Nonnull out_status
 );
@@ -538,6 +569,9 @@ int16_t uniffi_diw_zk_checksum_func_bbs_sign(void
 int16_t uniffi_diw_zk_checksum_func_bbs_verify(void
     
 );
+int16_t uniffi_diw_zk_checksum_func_ble_central_open(void
+    
+);
 int16_t uniffi_diw_zk_checksum_func_brotli_decode(void
     
 );
@@ -713,6 +747,42 @@ int16_t uniffi_diw_zk_checksum_func_zktls_prove(void
     
 );
 int16_t uniffi_diw_zk_checksum_func_zktls_verify(void
+    
+);
+int16_t uniffi_diw_zk_checksum_method_blecentral_connect(void
+    
+);
+int16_t uniffi_diw_zk_checksum_method_blecentral_disconnect(void
+    
+);
+int16_t uniffi_diw_zk_checksum_method_blecentral_discover(void
+    
+);
+int16_t uniffi_diw_zk_checksum_method_blecentral_is_connected(void
+    
+);
+int16_t uniffi_diw_zk_checksum_method_blecentral_mtu(void
+    
+);
+int16_t uniffi_diw_zk_checksum_method_blecentral_next_event(void
+    
+);
+int16_t uniffi_diw_zk_checksum_method_blecentral_read(void
+    
+);
+int16_t uniffi_diw_zk_checksum_method_blecentral_scan(void
+    
+);
+int16_t uniffi_diw_zk_checksum_method_blecentral_state(void
+    
+);
+int16_t uniffi_diw_zk_checksum_method_blecentral_stop_scan(void
+    
+);
+int16_t uniffi_diw_zk_checksum_method_blecentral_subscribe(void
+    
+);
+int16_t uniffi_diw_zk_checksum_method_blecentral_write(void
     
 );
 int16_t uniffi_diw_zk_checksum_method_zkcanceltoken_cancel(void

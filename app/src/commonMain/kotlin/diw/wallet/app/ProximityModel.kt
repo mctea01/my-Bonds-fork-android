@@ -122,7 +122,7 @@ class ProximityModel(private val model: WalletModel) {
     val listening = MutableStateFlow(false)
 
     /** Creates BLE and NFC transports; the platform default unless a test replaces it. */
-    var transportFactory: MdocTransportFactory = MdocTransportFactory.Default
+    var transportFactory: MdocTransportFactory = model.platform.proximityTransportFactory
     var transportOptions = MdocTransportOptions()
 
     private var job: Job? = null
@@ -245,10 +245,10 @@ class ProximityModel(private val model: WalletModel) {
         start(ProximityChannel.QR) {
             model.platform.proximityTransportUnavailableReason()?.let { throw Unavailable(it) }
             val eDeviceKey = Crypto.createEcPrivateKey(EcCurve.P256)
-            val methods = listOf<MdocConnectionMethod>(
+            val methods = listOf<MdocConnectionMethod.Ble>(
                 MdocConnectionMethod.Ble.GattCentral(uuid = UUID.randomUUID()),
                 MdocConnectionMethod.Ble.GattPeripheral(uuid = UUID.randomUUID()),
-            )
+            ).filter { model.platform.proximityBleSupported(it, MdocRole.MDOC) }
             val transports = methods.advertise(MdocRole.MDOC, transportFactory, transportOptions)
             val engagement = buildDeviceEngagement(eDeviceKey = eDeviceKey.publicKey) {
                 transports.forEach { t -> t.connectionMethods.forEach { addConnectionMethod(it) } }

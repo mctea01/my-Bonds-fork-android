@@ -86,6 +86,19 @@ brotli-decompressor = { version = "=6.4.2", default-features = false, features =
 # libbz2-rs-sys. Keys and messages are only parsed and verified here, the trust decisions stay in Kotlin.
 pgp = { version = "=0.23.1", default-features = false, features = ["bzip2"] }
 
+# Bluetooth Low Energy as a GATT central on computers (btleplug, MIT/Apache-2.0/BSD-3-Clause; maintained by deviceplug):
+# BlueZ over D-Bus on Linux, WinRT on Windows, CoreBluetooth on macOS. Phones keep their platform stacks.
+[target.'cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))'.dependencies]
+btleplug = { version = "=0.13.7", default-features = false }
+tokio = { version = "1", default-features = false, features = ["rt-multi-thread", "time", "sync"] }
+futures = { version = "0.3", default-features = false, features = ["std"] }
+uuid = { version = "1", default-features = false }
+
+# libdbus (AFL-2.1 OR GPL-2.0-or-later, used under AFL-2.1) is built from source and linked statically, so the library
+# needs no libdbus at run time and a system without D-Bus only loses Bluetooth.
+[target.'cfg(target_os = "linux")'.dependencies]
+dbus = { version = "0.9", default-features = false, features = ["vendored"] }
+
 [dev-dependencies]
 serde_json = "1"
 hex = "0.4"
