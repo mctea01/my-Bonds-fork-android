@@ -211,6 +211,10 @@ class PortableJsonLdTest {
             // A language map read through an alias of @value (Titanium fails on it).
             """{"@context":{"v":"@value","l":"@language","p":{"@id":"https://ex.org/p","@container":"@language"}},
                "p":{"en":"hello","zh-Hant":["你好","哈囉"]}}""",
+            // A term's scoped context that redefines the outer aliases of @list, @graph and @id.
+            """{"@context":{"l":"@list","g":"@graph","i":"@id","p":{"@id":"https://ex/p","@context":{"l":"https://ex/l"}},
+               "q":{"@id":"https://ex/q","@context":{"g":"https://ex/g","i":"https://ex/i"}}},
+               "p":{"@list":["v"]},"q":{"@id":"https://ex/n","@graph":{"@id":"https://ex/m","https://ex/r":"w"}}}""",
             // The same with the alias only in the term's scoped context.
             """{"@context":{"p":{"@id":"https://ex.org/p","@container":"@language","@context":{"v":"@value"}}},
                "p":{"en":"hello","zh-Hant":["你好","哈囉"]}}""",

@@ -140,8 +140,9 @@ internal class LdCompaction(private val p: LdProcessor) {
                     compactedItem = JsonArray(compactedItem.asList())
                     if (Kw.LIST !in container) {
                         val m = LinkedHashMap<String, JsonElement>()
-                        m[compactIri(active, Kw.LIST, vocab = true)] = compactedItem
-                        itemObject!![Kw.INDEX]?.let { m[compactIri(active, Kw.INDEX, vocab = true)] = it }
+                        val wrap = valueContext(active, itemDef, wrapper = true)
+                        m[compactIri(wrap, Kw.LIST, vocab = true)] = compactedItem
+                        itemObject!![Kw.INDEX]?.let { m[compactIri(wrap, Kw.INDEX, vocab = true)] = it }
                         LdExpansion.addValue(nestResult, itemProperty, JsonObject(m), asArray)
                     } else {
                         // A term with a @list container holds one list: a second list chosen for the same term would
@@ -160,7 +161,7 @@ internal class LdCompaction(private val p: LdProcessor) {
                         addToMap(nestResult, itemProperty, mapKey, compactedItem, asArray)
                     } else if (Kw.GRAPH in container && simpleGraph) {
                         if (compactedItem is JsonArray && compactedItem.size > 1) {
-                            compactedItem = JsonObject(mapOf(compactIri(active, Kw.INCLUDED, vocab = true) to compactedItem))
+                            compactedItem = JsonObject(mapOf(compactIri(valueContext(active, itemDef, wrapper = true), Kw.INCLUDED, vocab = true) to compactedItem))
                         }
                         LdExpansion.addValue(nestResult, itemProperty, compactedItem, asArray)
                     } else {
@@ -168,9 +169,10 @@ internal class LdCompaction(private val p: LdProcessor) {
                     }
                     if (Kw.GRAPH !in container || followup) {
                         val m = LinkedHashMap<String, JsonElement>()
-                        m[compactIri(active, Kw.GRAPH, vocab = true)] = compactedItem
-                        itemObject[Kw.ID]?.let { m[compactIri(active, Kw.ID, vocab = true)] = JsonPrimitive(compactIri(active, (it as JsonPrimitive).content)) }
-                        itemObject[Kw.INDEX]?.let { m[compactIri(active, Kw.INDEX, vocab = true)] = it }
+                        val wrap = valueContext(active, itemDef, wrapper = true)
+                        m[compactIri(wrap, Kw.GRAPH, vocab = true)] = compactedItem
+                        itemObject[Kw.ID]?.let { m[compactIri(wrap, Kw.ID, vocab = true)] = JsonPrimitive(compactIri(wrap, (it as JsonPrimitive).content)) }
+                        itemObject[Kw.INDEX]?.let { m[compactIri(wrap, Kw.INDEX, vocab = true)] = it }
                         LdExpansion.addValue(nestResult, itemProperty, JsonObject(m), asArray)
                     }
                 } else if ((Kw.LANGUAGE in container || Kw.INDEX in container || Kw.ID in container || Kw.TYPE in container) && Kw.GRAPH !in container) {
@@ -184,10 +186,8 @@ internal class LdCompaction(private val p: LdProcessor) {
                     val indexKey = itemDef?.index ?: Kw.INDEX
                     var mapKey: String? = null
                     if (Kw.LANGUAGE in container && itemObject != null && Kw.VALUE in itemObject) {
-                        // The compacted value object uses the alias for @value of the context it was compacted with, which
-                        // includes the term's own scoped context.
-                        val valueContext = if (itemDef?.hasContext == true) p.process(active, itemDef.context, itemDef.baseUrl, overrideProtected = true) else active
-                        if (compactedItem is JsonObject) compactedItem = compactedItem.getValue(compactIri(valueContext, Kw.VALUE, vocab = true))
+                        // The compacted value object uses the alias for @value of the context it was compacted with.
+                        if (compactedItem is JsonObject) compactedItem = compactedItem.getValue(compactIri(valueContext(active, itemDef, wrapper = false), Kw.VALUE, vocab = true))
                         mapKey = (itemObject[Kw.LANGUAGE] as? JsonPrimitive)?.content
                     } else if (Kw.INDEX in container && indexKey == Kw.INDEX) {
                         mapKey = (itemObject?.get(Kw.INDEX) as? JsonPrimitive)?.content
@@ -245,6 +245,17 @@ internal class LdCompaction(private val p: LdProcessor) {
             }
         }
         return JsonObject(result)
+    }
+
+    /**
+     * The context a property's value is expanded with: a wrapper object (list or graph) drops type-scoped contexts
+     * and every value takes the term's own scoped context, so keyword aliases written there must come from it.
+     */
+    private fun valueContext(active: ActiveContext, def: TermDef?, wrapper: Boolean): ActiveContext {
+        var c = active
+        if (wrapper) c.previous?.let { c = it }
+        if (def?.hasContext == true) c = p.process(c, def.context, def.baseUrl, overrideProtected = true)
+        return c
     }
 
     private fun checkNest(active: ActiveContext, nest: String) {
