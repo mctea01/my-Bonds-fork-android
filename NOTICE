@@ -187,6 +187,14 @@ Bindings and common crates
 - libxml2 2.15.4 (XML parsing, vendored in native/vendor/libxml2 and built
   statically by native/diw-libxml2), Copyright (C) 1998-2012 Daniel Veillard
   and the libxml2 contributors - MIT License
+- btleplug 0.13.7 (Bluetooth Low Energy GATT central on computers) with
+  bluez-async, bluez-generated, dbus and dbus-tokio (Linux), windows (WinRT,
+  Windows) and objc2 (CoreBluetooth, macOS), tokio, futures and uuid - MIT
+  License, Apache License 2.0 or BSD 3-Clause License as each crate states
+- libdbus 1.14.4 (D-Bus client library for BlueZ on Linux, shipped by the
+  libdbus-sys crate and built statically into the native library), Copyright
+  the D-Bus authors - Academic Free License 2.1 (chosen from AFL-2.1 OR
+  GPL-2.0-or-later)
 
 Age proof (OpenAC)
 

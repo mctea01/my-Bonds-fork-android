@@ -34,3 +34,13 @@ Android 版共用同一套版面元件：手機直式不變，平板或橫向寬
 ## 原生版的錯誤紀錄
 
 原生版（Windows 沒有主控台）遇到結束 App 的錯誤時會顯示對話框，並把堆疊寫到資料夾的 `logs/error-*.txt`（保留最新 20 份），回報問題時附上即可。
+
+## 藍牙
+
+電腦版透過原生程式庫使用電腦的藍牙（Linux 經 BlueZ，Windows 經 WinRT，macOS 經 CoreBluetooth），而且只當連線的發起端（GATT 中心端）：
+
+- 查驗分頁的「近距離 QR + 藍牙查驗」：掃描對方錢包的 QR Code 後連到對方手機讀取。
+- 出示時顯示 QR Code：讓查驗端手機掃描，電腦再連到查驗端。查驗端必須提供「查驗端當周邊」的方式（多數手機錢包都提供）。
+- Bonds 藍牙查驗：電腦當查驗端，接收持有者手機傳來的證明。
+
+電腦不能被別人連（不廣播），所以只支援當周邊的對方。Linux 需要 BlueZ 與系統的 D-Bus 正在執行；沒有藍牙介面卡或藍牙關閉時，畫面會說明原因。macOS 會在沒有宣告藍牙用途的程式碰到藍牙時直接結束它，所以以 `java -jar` 執行的版本預設不使用藍牙；用宣告了 `NSBluetoothAlwaysUsageDescription` 的 App 套件執行時，加上 `-Ddiw.bluetooth.macos=true` 開啟。

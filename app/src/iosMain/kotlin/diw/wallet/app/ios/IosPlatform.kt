@@ -79,6 +79,13 @@ class IosPlatform : PlatformServices {
     override val appearanceStore = IosAppearanceStore()
     override val oid4vciRedirectUri = "diw-wallet://oid4vci/callback"
 
+    /** Bonds BLE link through CoreBluetooth: the holder advertises while the app is in front, the verifier scans. */
+    override val bondsLink: diw.wallet.app.BondsLinkPeripheral by lazy { IosBondsLink() }
+    override val bondsLinkCentral: diw.wallet.app.BondsLinkCentral by lazy { IosBondsLinkCentral() }
+
+    /** ISO/IEC 18013-5 over Bluetooth uses Multipaz's CoreBluetooth transports; this only checks that Bluetooth is usable. */
+    override suspend fun proximityTransportUnavailableReason(): String? = IosBluetooth.centralReason()
+
     /** The AATL and EUTL readers need the JVM XML signature stack, which the iOS version does not have yet. */
     override val refreshTrustListsInBackground: Boolean get() = false
 

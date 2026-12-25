@@ -94,6 +94,9 @@ def main():
     # C libraries that this project's own crates compile in (native/<crate>) are listed by runtime.
     if "diw-libxml2" in own and "libxml2" not in runtime:
         runtime.append("libxml2")
+    # libdbus-sys builds the D-Bus C library it ships (the vendored feature) into the library on Linux.
+    if any(c["name"] == "libdbus-sys" for c in crates) and "libdbus" not in runtime:
+        runtime.append("libdbus")
     crates.sort(key=lambda c: (c["name"], c["version"]))
     out = {
         "format": 1,

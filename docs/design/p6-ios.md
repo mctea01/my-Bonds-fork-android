@@ -45,7 +45,8 @@ Kotlin 程式編成靜態 framework `DiwShared`，由 Xcode 的建置步驟呼�
 | bbs-2023 | 原生 BBS（JSON-LD 已改為共用程式，RDFC 的 Data Integrity 在 iOS 可用） | iOS 原生程式庫 |
 | 零知識證明（zkPDF、zkTLS、年齡證明、zkPassport 證明、Longfellow） | 原生程式庫尚未建 iOS 版 | `native/` 加 `aarch64-apple-ios` 目標與 Kotlin/Native cinterop |
 | 電子護照晶片讀取、NFC、自然人憑證卡 | 需要 CoreNFC 與其 entitlement | CoreNFC（只限有付費開發者帳號的簽章） |
-| BLE 與區網的 Bonds 連線、ISO 18013-5 近距離 | 尚未實作 iOS 傳輸 | Multipaz 的 iOS 傳輸 |
+| 區網的 Bonds 連線；ISO 18013-5 的 NFC 啟動 | 區網連線尚未實作 iOS 版；NFC 需要 CoreNFC（見上一列） | 以 Network framework 移植區網連線 |
+| BLE（2026-12-25 加入，未經 iDroid 或實機驗證） | Bonds 藍牙連線的持有端與查驗端以 CoreBluetooth 實作（`IosBondsLink`、`IosBondsLinkCentral`）；ISO 18013-5 以 QR Code 啟動後走 Multipaz 的 CoreBluetooth 傳輸；持有端只在 App 位於前景時廣播 | 實機測試；iDroid 的藍牙支援沒有文件 |
 | 相機掃描 QR Code 與機讀區 | 尚未接相機 | Multipaz compose 相機；目前可從圖片讀 QR Code |
 | C2PA 的外部資料下載 | 安全下載（DNS 固定、位址限制）只有 JVM 版 | 以 ktor-network 移植；brob 與 `br` 內容編碼已改用共用的 Brotli 解碼 |
 | Digital Credentials API、人臉比對 | iOS 的對應 API 不同 | 待評估 |

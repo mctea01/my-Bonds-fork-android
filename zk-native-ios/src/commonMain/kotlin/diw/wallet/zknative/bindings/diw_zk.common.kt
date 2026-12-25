@@ -111,6 +111,139 @@ public object NoPointer
 
 
 
+/**
+ * A GATT central on the computer's first Bluetooth adapter.
+ */
+public interface BleCentralInterface {
+    
+    /**
+     * Connects to the selected peripheral and starts collecting its notifications and disconnection.
+     */
+    @Throws(ZkException::class)
+    public fun `connect`(`timeoutMs`: kotlin.UInt)
+    
+    public fun `disconnect`()
+    
+    /**
+     * Discovers the services and lists every characteristic.
+     */
+    @Throws(ZkException::class)
+    public fun `discover`(`timeoutMs`: kotlin.UInt): List<BleCharacteristicInfo>
+    
+    public fun `isConnected`(): kotlin.Boolean
+    
+    /**
+     * The ATT MTU of the connection (23 when the stack does not say).
+     */
+    public fun `mtu`(): kotlin.UShort
+    
+    /**
+     * The next notification or the disconnection, waiting at most `timeout_ms`; none when nothing came.
+     */
+    public fun `nextEvent`(`timeoutMs`: kotlin.UInt): BleEvent?
+    
+    @Throws(ZkException::class)
+    public fun `read`(`service`: kotlin.String, `characteristic`: kotlin.String, `timeoutMs`: kotlin.UInt): kotlin.ByteArray
+    
+    /**
+     * Scans (continuing an earlier scan) until a peripheral advertising `service` is seen, for at most `timeout_ms`;
+     * true when one was found and is now the selected peripheral.
+     */
+    @Throws(ZkException::class)
+    public fun `scan`(`service`: kotlin.String, `timeoutMs`: kotlin.UInt): kotlin.Boolean
+    
+    public fun `state`(): BleAdapterState
+    
+    public fun `stopScan`()
+    
+    /**
+     * Enables notifications (or indications) of the characteristic.
+     */
+    @Throws(ZkException::class)
+    public fun `subscribe`(`service`: kotlin.String, `characteristic`: kotlin.String, `timeoutMs`: kotlin.UInt)
+    
+    @Throws(ZkException::class)
+    public fun `write`(`service`: kotlin.String, `characteristic`: kotlin.String, `value`: kotlin.ByteArray, `withResponse`: kotlin.Boolean, `timeoutMs`: kotlin.UInt)
+    
+    public companion object
+}
+
+
+/**
+ * A GATT central on the computer's first Bluetooth adapter.
+ */
+public expect open class BleCentral: Disposable, BleCentralInterface {
+    /**
+     * This constructor can be used to instantiate a fake object. Only used for tests. Any
+     * attempt to actually use an object constructed this way will fail as there is no
+     * connected Rust object.
+     */
+    @Suppress("ConvertSecondaryConstructorToPrimary")
+    public constructor(noPointer: NoPointer)
+
+    
+
+    override fun destroy()
+    override fun close()
+
+    
+    /**
+     * Connects to the selected peripheral and starts collecting its notifications and disconnection.
+     */
+    @Throws(ZkException::class)
+    public override fun `connect`(`timeoutMs`: kotlin.UInt)
+    
+    public override fun `disconnect`()
+    
+    /**
+     * Discovers the services and lists every characteristic.
+     */
+    @Throws(ZkException::class)
+    public override fun `discover`(`timeoutMs`: kotlin.UInt): List<BleCharacteristicInfo>
+    
+    public override fun `isConnected`(): kotlin.Boolean
+    
+    /**
+     * The ATT MTU of the connection (23 when the stack does not say).
+     */
+    public override fun `mtu`(): kotlin.UShort
+    
+    /**
+     * The next notification or the disconnection, waiting at most `timeout_ms`; none when nothing came.
+     */
+    public override fun `nextEvent`(`timeoutMs`: kotlin.UInt): BleEvent?
+    
+    @Throws(ZkException::class)
+    public override fun `read`(`service`: kotlin.String, `characteristic`: kotlin.String, `timeoutMs`: kotlin.UInt): kotlin.ByteArray
+    
+    /**
+     * Scans (continuing an earlier scan) until a peripheral advertising `service` is seen, for at most `timeout_ms`;
+     * true when one was found and is now the selected peripheral.
+     */
+    @Throws(ZkException::class)
+    public override fun `scan`(`service`: kotlin.String, `timeoutMs`: kotlin.UInt): kotlin.Boolean
+    
+    public override fun `state`(): BleAdapterState
+    
+    public override fun `stopScan`()
+    
+    /**
+     * Enables notifications (or indications) of the characteristic.
+     */
+    @Throws(ZkException::class)
+    public override fun `subscribe`(`service`: kotlin.String, `characteristic`: kotlin.String, `timeoutMs`: kotlin.UInt)
+    
+    @Throws(ZkException::class)
+    public override fun `write`(`service`: kotlin.String, `characteristic`: kotlin.String, `value`: kotlin.ByteArray, `withResponse`: kotlin.Boolean, `timeoutMs`: kotlin.UInt)
+    
+
+    
+    public companion object
+}
+
+
+
+
 public interface ZkCancelTokenInterface {
     
     public fun `cancel`()
@@ -289,6 +422,21 @@ public data class BbsNymProof (
         result = 31 * result + `pseudonym`.contentHashCode()
         return result
     }
+    public companion object
+}
+
+
+
+/**
+ * One characteristic of the connected peripheral. `properties` holds btleplug's flags: 0x02 read, 0x04 write
+ * without response, 0x08 write, 0x10 notify, 0x20 indicate.
+ */
+
+public data class BleCharacteristicInfo (
+    var `service`: kotlin.String, 
+    var `uuid`: kotlin.String, 
+    var `properties`: kotlin.UByte
+) {
     public companion object
 }
 
@@ -1263,6 +1411,62 @@ public data class ZkTlsVerified (
 
 
 
+/**
+ * Whether the adapter can be used now.
+ */
+
+
+public enum class BleAdapterState {
+    
+    POWERED_ON,
+    POWERED_OFF,
+    UNKNOWN;
+    public companion object
+}
+
+
+
+
+
+
+/**
+ * What happened on the connected peripheral since the last call.
+ */
+
+public sealed class BleEvent {
+    
+    public data class Notification(
+        val `characteristic`: kotlin.String,
+        val `value`: kotlin.ByteArray,
+    ) : BleEvent() {
+        override fun equals(other: Any?): Boolean {
+            if (this === other) return true
+            if (other == null || this::class != other::class) return false
+
+            other as Notification
+            if (`characteristic` != other.`characteristic`) return false
+            if (!`value`.contentEquals(other.`value`)) return false
+
+            return true
+        }
+        override fun hashCode(): Int {
+            var result = `characteristic`.hashCode()
+            result = 31 * result + `value`.contentHashCode()
+            return result
+        }
+    }
+    
+    
+    public data object Disconnected : BleEvent() 
+    
+    
+}
+
+
+
+
+
+
 
 public sealed class ZkException: kotlin.Exception() {
     
@@ -1416,6 +1620,10 @@ public interface ZkTlsRevealChooser {
 
 
 
+
+
+
+
 /**
  * Proof for a blind signature. The committed messages (the holder_secret) stay hidden.
  */
@@ -1485,6 +1693,12 @@ public expect fun `bbsRandomScalar`(): kotlin.ByteArray
 public expect fun `bbsSign`(`secretKeyBytes`: kotlin.ByteArray, `publicKeyBytes`: kotlin.ByteArray, `header`: kotlin.ByteArray, `messages`: List<kotlin.ByteArray>): kotlin.ByteArray
 
 public expect fun `bbsVerify`(`publicKeyBytes`: kotlin.ByteArray, `signature`: kotlin.ByteArray, `header`: kotlin.ByteArray, `messages`: List<kotlin.ByteArray>): kotlin.Boolean
+
+/**
+ * Opens the first adapter.
+ */
+@Throws(ZkException::class)
+public expect fun `bleCentralOpen`(): BleCentral
 
 /**
  * The bytes `data` decompresses to. Errors: `too_large` when the output would exceed `limit` bytes, otherwise
