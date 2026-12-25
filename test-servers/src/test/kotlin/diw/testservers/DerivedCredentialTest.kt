@@ -808,6 +808,20 @@ class DerivedCredentialTest {
         assertEquals(listOf("se"), picked.valueSources.getValue(IdentityBundle.PASSPORT_NUMBER).map { it.id })
         val ssn = IdentityBundle.valueKeys(merged.claims.first { it.name == IdentityBundle.SOCIAL_INSURANCE_NUMBER }).first()
         assertEquals(1, (IdentityBundle.pick(merged, off - ssn).claims.first { it.name == IdentityBundle.SOCIAL_INSURANCE_NUMBER }.json as JsonArray).size)
+        // The letter confirms the Swedish passport, which is kept; one that confirmed only a value left out is dropped.
+        assertEquals(listOf("l"), picked.alsoFrom[IdentityBundle.PASSPORT_NUMBER].orEmpty().map { it.id })
+        val onlyOld = IdentityBundle.pick(merged, off + IdentityBundle.valueKeys(passports).first())
+        assertTrue(onlyOld.claims.none { it.name == IdentityBundle.PASSPORT_NUMBER } && IdentityBundle.PASSPORT_NUMBER !in onlyOld.alsoFrom)
+        // The same number from two states is two documents, not one confirmed twice.
+        fun licence(id: String, state: String) = assertNotNull(IdentityBundle.fromCredential(id, "mDL", id, listOf(
+            IdentityBundle.CredentialClaim(listOf("org.iso.18013.5.1", "family_name"), "ERIKSSON"),
+            IdentityBundle.CredentialClaim(listOf("org.iso.18013.5.1", "birth_date"), "1995-06-20"),
+            IdentityBundle.CredentialClaim(listOf("org.iso.18013.5.1", "document_number"), "D1234567"),
+            IdentityBundle.CredentialClaim(listOf("org.iso.18013.5.1", "issuing_jurisdiction"), state),
+            IdentityBundle.CredentialClaim(listOf("org.iso.18013.5.1", "driving_privileges"), "[]"),
+        ), "VALID", "T2", 0))
+        val two = IdentityBundle.merge(emptyList(), listOf(licence("ca", "US-CA"), licence("ny", "US-NY")).map { IdentityBundle.Candidate(it, IdentityBundle.LinkStatus.LINKED, IdentityBundle.VIA_HOLDER) })
+        assertEquals(listOf("US-CA", "US-NY"), (two.claims.first { it.name == IdentityBundle.DRIVING_LICENCE_NUMBER }.json as JsonArray).map { str(it as kotlinx.serialization.json.JsonObject, "jurisdiction") })
         val evidence = assertNotNull(IdentityBundle.evidence(person, picked, setOf(IdentityBundle.PASSPORT_NUMBER, IdentityBundle.NATIONAL_ID_NUMBER), Instant.parse("2026-12-25T00:00:00Z")))
         assertTrue("AA0000001" !in evidence.toString() && "199506209999" !in evidence.toString())
         assertTrue("SE" in IdentityBundle.valuesOf(passports).single(), IdentityBundle.valuesOf(passports).toString())

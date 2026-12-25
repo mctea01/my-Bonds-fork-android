@@ -467,6 +467,26 @@ object IdentityBundle {
         else -> e.toString()
     }
 
+    /**
+     * Whether two values of the claim [name] are the same: names and places by [valueKey]; numbers by their digits and
+     * letters (a travel permit also with its issue count appended), and only when their issuing country and jurisdiction
+     * do not differ, since a number is not unique across states (two states' licences may both be D1234567). The scheme
+     * is not compared: the same person number reaches the bundle as a chip personal number and as a PID field.
+     */
+    private fun sameElement(name: String, a: JsonElement, b: JsonElement): Boolean {
+        if (name !in NUMBERS) return elementKey(a) == elementKey(b)
+        val oa = a as? JsonObject
+        val ob = b as? JsonObject
+        for (k in listOf("country", "jurisdiction")) {
+            val x = oa?.str(k)
+            val y = ob?.str(k)
+            if (x != null && y != null && x != y) return false
+        }
+        val na = normalize(oa?.str("number") ?: elementText(a))
+        val nb = normalize(ob?.str("number") ?: elementText(b))
+        return na == nb || sameNumber(na, nb, permits = name == TRAVEL_PERMIT_NUMBER)
+    }
+
     /** What one value of a claim is compared by: a number's own digits and letters, else [valueKey]. */
     private fun elementKey(e: JsonElement): String = (e as? JsonObject)?.str("number")?.let { normalize(it) } ?: valueKey(elementText(e))
 
@@ -517,7 +537,15 @@ object IdentityBundle {
             DerivedClaim(c.name, els.joinToString(ct("core_sep_list")) { elementText(it) }, c.label, JsonArray(els))
         }
         val names = claims.map { it.name }.toSet()
-        return merged.copy(claims = claims, sourceOf = sourceOf.filterKeys { it in names }, valueSources = valueSources.filterKeys { it in names }, alsoFrom = merged.alsoFrom.filterKeys { it in names })
+        // A source that confirmed only values now left out confirms nothing in the claim any more.
+        val alsoFrom = merged.alsoFrom.filterKeys { it in names }.mapValues { (n, list) ->
+            val kept = claims.first { it.name == n }
+            val els = (kept.json as? JsonArray)?.toList()
+            if (n !in MULTI || els == null) list
+            else list.filter { s -> s.claims.any { c -> c.name == n && els.any { sameElement(n, it, c.element) } } }
+        }.filterValues { it.isNotEmpty() }
+        val confirming = merged.confirming.filter { c -> alsoFrom.values.any { l -> l.any { it.id == c.source.id } } }
+        return merged.copy(claims = claims, sourceOf = sourceOf.filterKeys { it in names }, valueSources = valueSources.filterKeys { it in names }, alsoFrom = alsoFrom, confirming = confirming)
     }
 
     private fun cjk(s: String) = s.any { it in '\u4e00'..'\u9fff' }
@@ -1113,10 +1141,7 @@ object IdentityBundle {
                         ArrayList()
                     }
                     // A number is the same as another the way sources link (a travel permit with its issue count appended).
-                    val same = values.firstOrNull {
-                        if (claim.name in NUMBERS) sameNumber(normalize(it.first.value), normalize(claim.value), permits = claim.name == TRAVEL_PERMIT_NUMBER)
-                        else elementKey(it.first.element) == elementKey(claim.element)
-                    }
+                    val same = values.firstOrNull { sameElement(claim.name, it.first.element, claim.element) }
                     when {
                         same == null -> values += claim to c.source
                         same.second.id != c.source.id -> {
