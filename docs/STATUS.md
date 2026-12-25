@@ -185,9 +185,9 @@ P4 之後合併的工作：
 | 項目 | 版本 |
 |---|---|
 | Kotlin、AGP、Compose Multiplatform | 2.4.21（CodeQL 支援前不升 2.5）、9.5.3（`android.builtInKotlin=false`、`android.newDsl=false`）、1.13.0（Material3 1.13.0） |
-| Gradle | 9.9.3 |
-| Multipaz | 0.102.0 |
-| Ktor | 3.6.2（OkHttp 5.5） |
+| Gradle | 9.9.4 |
+| Multipaz | 0.103.0（近距離 NFC 支援第二版的 NFC Concurrent Channel Engagement 與 2021 版交握，CCE 純 NFC 時可再次感應續傳；尚未實機驗證） |
+| Ktor | 3.6.3（OkHttp 5.5） |
 | Bouncy Castle | 1.87 |
 | JDK | 21（Android 目標為 17） |
 | Android | compileSdk 37.1（App 與功能模組，Compose 1.13 需要；core 37）、minSdk 29、targetSdk 37、NDK 28.2.13676358 |

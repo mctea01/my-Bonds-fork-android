@@ -6,9 +6,8 @@ import kotlinx.coroutines.channels.ClosedReceiveChannelException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.selects.select
-import org.multipaz.crypto.EcPublicKey
+import kotlinx.io.bytestring.ByteString
 import org.multipaz.mdoc.connectionmethod.MdocConnectionMethod
-import org.multipaz.mdoc.connectionmethod.MdocConnectionMethodBle
 import org.multipaz.mdoc.role.MdocRole
 import org.multipaz.mdoc.transport.MdocTransport
 import org.multipaz.mdoc.transport.MdocTransportClosedException
@@ -31,8 +30,8 @@ class LoopbackBle : MdocTransportFactory {
     private val links = HashMap<String, Link>()
 
     private fun link(method: MdocConnectionMethod): Link = synchronized(links) {
-        val ble = method as MdocConnectionMethodBle
-        links.getOrPut((ble.peripheralServerModeUuid ?: ble.centralClientModeUuid).toString()) { Link() }
+        val ble = method as MdocConnectionMethod.Ble
+        links.getOrPut(ble.uuid.toString()) { Link() }
     }
 
     override fun createTransport(connectionMethod: MdocConnectionMethod, role: MdocRole, options: MdocTransportOptions): MdocTransport =
@@ -49,7 +48,7 @@ class LoopbackBle : MdocTransportFactory {
             current.value = State.ADVERTISING
         }
 
-        override suspend fun open(eSenderKey: EcPublicKey) {
+        override suspend fun open(eSenderKeyBytes: ByteString) {
             current.value = State.CONNECTING
             (if (holder) link.holderOpen else link.readerOpen).complete(Unit)
             val peer = if (holder) link.readerOpen else link.holderOpen

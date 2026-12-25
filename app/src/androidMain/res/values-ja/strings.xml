@@ -3,6 +3,7 @@
     <string name="nfc_presentation_service">DIW MY WALLET タッチで提示</string>
     <string name="nfc_engagement_aid_group">ISO/IEC 18013-5 NFC エンゲージメント（NDEF）</string>
     <string name="nfc_data_transfer_aid_group">ISO/IEC 18013-5 NFC データ転送</string>
+    <string name="nfc_cce_aid_group">ISO/IEC 18013-5 NFC 同時チャネルエンゲージメント</string>
     <string name="bb5_module_title">zkPassport 旧回路の検証モジュール</string>
     <string name="facenet_module_title">FaceNet-512 顔照合モデル</string>
 </resources>

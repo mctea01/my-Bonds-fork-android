@@ -6318,6 +6318,7 @@ dependencies = [
  "aes-gcm 0.10.3",
  "base64 0.22.1",
  "hex",
+ "hkdf 0.12.4",
  "k256 0.13.4",
  "miniz_oxide 0.8.9",
  "serde_json",

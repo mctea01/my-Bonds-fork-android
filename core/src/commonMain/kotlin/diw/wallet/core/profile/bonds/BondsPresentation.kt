@@ -702,7 +702,8 @@ class BondsOfflineVerifier(
             else -> throw ProtocolException("invalid_credential", "The issuer key cannot be found without a connection")
         }
         val processed = try {
-            sdJwt.verify(issuerKey)
+            // A holder's own signature was checked above; then only the disclosures are resolved.
+            if (issuerKey == null) sdJwt.parseUnverifiedClaims() else sdJwt.verify(issuerKey)
         } catch (e: Exception) {
             throw ProtocolException("invalid_credential", "Issuer signature is invalid", e)
         }

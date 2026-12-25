@@ -3218,6 +3218,7 @@
     <string name="prox_request_failed">请求无法处理：</string>
     <string name="prox_sending">送出证件数据</string>
     <string name="prox_tapped">已感应，正在连接查验设备</string>
+    <string name="prox_retap">请再次把手机靠近查验设备以发送响应。</string>
     <string name="prox_unsupported">此平台不支持近距离传输（蓝牙或 NFC）</string>
     <string name="prox_use_qr">　改用 QR Code</string>
     <string name="prox_waiting">等待查验设备的请求</string>
@@ -3298,6 +3299,7 @@
     <string name="reader_tap_lost">感应中断：请让对方的手机保持靠近，直到读取完成。</string>
     <string name="reader_tap_or_link_lost">感应中断或连接失败：请让对方的手机保持靠近，直到读取完成。</string>
     <string name="reader_tapped">已感应，请对方在手机上确认分享，期间手机请保持靠近。</string>
+    <string name="reader_retap">请让对方的手机再次靠近%1$s以继续；对方可以继续确认分享。</string>
     <string name="reader_tapped_ble">已感应，以蓝牙连接。请对方在手机上确认分享。</string>
     <string name="reader_text">读取对方钱包里的行动驾照等 mdoc 证件（ISO/IEC 18013-5），可用 NFC 感应，或扫描对方的 QR Code 后经蓝牙读取。签章、数据完整性与出示者持有的密钥都在这里检查，有网络时也会查询证件状态。这里不保存对方的数据，记录只记字段名称。</string>
     <string name="reader_this_credential">这张证件。</string>

@@ -147,6 +147,9 @@ args=(-cp "$work/app.jar" "-H:ConfigurationFileDirectories=$meta,$extra,$awt" --
     # A reflection, JNI or resource lookup that the metadata lacks is printed to stderr (with its stack) and then
     # fails as it would without this option, so what is missing shows in the smoke run below and in a user's console.
     --exact-reachability-metadata -R:MissingRegistrationReportingMode=Warn
+    # Multipaz 0.103's DcqlQuery.execute (one large suspend function) has a non-reducible loop that the default
+    # duplication limit of 10 rejects.
+    -H:MaxDuplicationFactor=25
     -o "$out/diw-desktop")
 [ -n "${NATIVE_IMAGE_XMX:-}" ] && args+=("-J-Xmx$NATIVE_IMAGE_XMX")
 # A window application on Windows, without a console beside it.

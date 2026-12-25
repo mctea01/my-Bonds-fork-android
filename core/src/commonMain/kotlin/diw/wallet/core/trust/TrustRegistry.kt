@@ -147,9 +147,11 @@ class TrustRegistry(
         fun isIntermediate(c: X509Cert): Boolean =
             c.subject != c.issuer && runCatching { c.basicConstraints?.first == true }.getOrDefault(false)
 
-        /** A self-issued CA certificate (or a self-issued one without basic constraints, as older roots are). */
-        fun isRoot(c: X509Cert): Boolean =
-            c.subject == c.issuer && runCatching { c.basicConstraints?.first != false }.getOrDefault(true)
+        /**
+         * A self-issued certificate: a CA, an older root without basic constraints, or a self-signed end-entity
+         * certificate (cA false) that the user trusts directly, such as a wallet's own signing certificate.
+         */
+        fun isRoot(c: X509Cert): Boolean = c.subject == c.issuer
 
         /**
          * The system store holds web PKI CAs: they may identify issuers, verifiers, status list signers, document
@@ -226,8 +228,10 @@ class TrustRegistry(
             }
             "rical" -> SignedListInfo.rical(bytes).also {
                 val infos = SignedRical.parse(bytes).rical.certificateInfos
-                if (infos.isEmpty() || infos.any { !it.isTrustAnchor })
-                    throw ProtocolException("invalid_trust_list", "RICAL requires explicit trust anchors; non-anchor entries cannot be installed as roots")
+                // ISO/IEC 18013-5 second edition (FDIS) Annex F: every entry is a CA certificate used as a trust
+                // anchor; an entry whose certificate is not a CA cannot be installed as a root.
+                if (infos.isEmpty() || infos.any { it.certificate.basicConstraints?.first != true })
+                    throw ProtocolException("invalid_trust_list", "RICAL entries must be CA certificates; non-CA entries cannot be installed as roots")
             }
             else -> throw ProtocolException("invalid_trust_list", "Unsupported signed trust list format")
         }

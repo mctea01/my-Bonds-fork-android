@@ -159,7 +159,7 @@ class Oid4vpE2eTest {
         val issuer = w.holderIdentities.getOrCreate(diw.wallet.core.holder.HolderIdentities.DOCUMENT_ISSUER, "did:key", w.secureArea,
             org.multipaz.securearea.software.SoftwareCreateKeySettings.Builder().build())
         val doc = w.documentStore.createDocument(displayName = "Photo ID")
-        val cred = org.multipaz.mdoc.credential.MdocCredential.create(doc, null, "mdoc", w.secureArea, photoId.DOCTYPE,
+        val cred = org.multipaz.mdoc.credential.KeyBoundMdocCredential.create(doc, null, "mdoc", w.secureArea, photoId.DOCTYPE,
             org.multipaz.securearea.software.SoftwareCreateKeySettings.Builder().build())
         cred.certify(photoId.issuerSigned(issuer, elements, cred.getAttestation().ecPublicKey, now, photoId.validUntil(dump, now)))
         val dcql = DiwJson.parseToJsonElement(
@@ -211,7 +211,7 @@ class Oid4vpE2eTest {
                 org.multipaz.crypto.Crypto.sign(own, org.multipaz.crypto.Algorithm.ES256, data).toDerEncoded()
         }
         val doc = w.documentStore.createDocument(displayName = "Photo ID")
-        val cred = org.multipaz.mdoc.credential.MdocCredential.create(doc, null, "mdoc", w.secureArea, photoId.DOCTYPE,
+        val cred = org.multipaz.mdoc.credential.KeyBoundMdocCredential.create(doc, null, "mdoc", w.secureArea, photoId.DOCTYPE,
             org.multipaz.securearea.software.SoftwareCreateKeySettings.Builder().build())
         cred.certify(photoId.issuerSigned(signer, signer.certificateChain, elements, cred.getAttestation().ecPublicKey, now, photoId.validUntil(dump, now)))
         val dcql = DiwJson.parseToJsonElement(
