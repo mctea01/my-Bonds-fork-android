@@ -46,7 +46,7 @@ fn decode(data: &[u8]) -> Result<RgbaImage, ZkError> {
     let decoded = image
         .decode(&mut context)
         .map_err(|_| invalid("jpeg2000"))?;
-    let samples = decoded.data_u8();
+    let samples = decoded.data_u8().map_err(|_| invalid("jpeg2000"))?;
     let channels = colors + usize::from(alpha);
     let pixels = (width as usize) * (height as usize);
     if channels == 0 || samples.len() < pixels * channels {

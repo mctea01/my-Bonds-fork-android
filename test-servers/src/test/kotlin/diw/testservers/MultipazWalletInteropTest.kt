@@ -1,7 +1,20 @@
 package diw.testservers
 
 import diw.wallet.core.util.DiwJson
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.HttpClientEngine
+import io.ktor.client.engine.HttpClientEngineFactory
 import io.ktor.client.engine.java.Java
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.MockEngineConfig
+import io.ktor.client.engine.mock.MockRequestHandleScope
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.request.HttpRequestData
+import io.ktor.client.request.HttpResponseData
+import io.ktor.client.request.request
+import io.ktor.client.statement.bodyAsBytes
+import io.ktor.http.Headers
+import io.ktor.http.HttpHeaders
 import io.ktor.client.request.get
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
@@ -29,7 +42,33 @@ import kotlin.test.assertEquals
  */
 class MultipazWalletInteropTest {
     private val port = ServerSocket(0).use { it.localPort }
-    private val base = "http://localhost:$port"
+    private val local = "http://localhost:$port"
+    /**
+     * The verifier's public address. Multipaz requires https request and response URIs, so the Multipaz wallet's HTTP
+     * engine carries its requests to the plain HTTP test server.
+     */
+    private val base = "https://localhost:$port"
+    private val forwarder = HttpClient(Java) { followRedirects = false }
+    private val toLocal = object : HttpClientEngineFactory<MockEngineConfig> {
+        override fun create(block: MockEngineConfig.() -> Unit): HttpClientEngine = MockEngine.create {
+            addHandler { request -> forward(request) }
+            block()
+        }
+    }
+
+    private suspend fun MockRequestHandleScope.forward(request: HttpRequestData): HttpResponseData {
+        val response = forwarder.request(request.url.toString().replaceFirst(base, local)) {
+            method = request.method
+            request.headers.forEach { name, values ->
+                if (!name.equals(HttpHeaders.ContentType, true) && !name.equals(HttpHeaders.ContentLength, true)) headers.appendAll(name, values)
+            }
+            setBody(request.body)
+        }
+        val headers = Headers.build {
+            response.headers.forEach { name, values -> if (!name.equals(HttpHeaders.TransferEncoding, true)) appendAll(name, values) }
+        }
+        return respond(response.bodyAsBytes(), response.status, headers)
+    }
     private lateinit var servers: TestServers
     private lateinit var server: io.ktor.server.engine.EmbeddedServer<*, *>
 
@@ -42,6 +81,7 @@ class MultipazWalletInteropTest {
     @AfterTest
     fun stop() {
         server.stop(100, 500)
+        forwarder.close()
     }
 
     /** Multipaz presentment source over the fixture's documents; consent is given to the first option of every use case. */
@@ -50,18 +90,18 @@ class MultipazWalletInteropTest {
         return SimplePresentmentSource(
             documentStore = w.documentStore,
             documentTypeRepository = w.documentTypes,
-            showConsentPromptFn = { _, _, consent, _, _ -> consent.toCredentialSelection(List(consent.useCases.size) { 0 }) },
+            showConsentPromptFn = { _, _, consent, _, _ -> consent.toPresentmentSelection(List(consent.useCases.size) { listOf(0) }) },
             domainsMdocSignature = listOf("mdoc"),
             domainsKeyBoundSdJwt = listOf("sdjwt"),
         )
     }
 
     private suspend fun status(id: String): JsonObject =
-        DiwJson.parseToJsonElement(servers.httpClient.get("$base/verifier/sessions/$id").bodyAsText()).jsonObject
+        DiwJson.parseToJsonElement(servers.httpClient.get("$local/verifier/sessions/$id").bodyAsText()).jsonObject
 
     private fun uriScheme(prefix: String, mode: String, dcql: String? = null) = runBlocking {
         val source = multipazWallet()
-        val text = servers.httpClient.post("$base/verifier/sessions") {
+        val text = servers.httpClient.post("$local/verifier/sessions") {
             contentType(ContentType.Application.Json)
             setBody(buildJsonObject {
                 put("client_id_prefix", prefix); put("response_mode", mode)
@@ -69,7 +109,7 @@ class MultipazWalletInteropTest {
             }.toString())
         }.bodyAsText()
         val o = DiwJson.parseToJsonElement(text).jsonObject
-        uriSchemePresentment(source, o["uri"]!!.jsonPrimitive.content, appId = null, origin = null, httpClientEngineFactory = Java)
+        uriSchemePresentment(source, o["uri"]!!.jsonPrimitive.content, appId = null, origin = null, httpClientEngineFactory = toLocal)
         val r = status(o["id"]!!.jsonPrimitive.content)
         assertEquals("passed", r["status"]!!.jsonPrimitive.content, "verifier result: $r")
         println("MULTIPAZ $prefix $mode notes=${r["compatibility_notes"]}")

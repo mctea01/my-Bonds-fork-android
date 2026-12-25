@@ -454,6 +454,9 @@ class TaiwanModel(private val model: WalletModel) {
         }
     }
 
+    /** A service's name in the interface language (the platform's English name outside Chinese, when it gives one). */
+    fun serviceName(service: TwdiwOfflineService): String = service.displayName(tr(Res.string.language_tag).startsWith("zh"))
+
     /** Opens a card's application page; the issuer page ends with an offer deep link back into the wallet. */
     fun applyFor(service: TwdiwCardService) {
         val url = service.issuerServiceUrl
@@ -484,7 +487,7 @@ class TaiwanModel(private val model: WalletModel) {
             model.message.value = model.legal.disabledMessage(Integration.TWDIW)
             return
         }
-        offline.value = OfflineUi.Working(tr(Res.string.tw_creating_pickup, service.name))
+        offline.value = OfflineUi.Working(tr(Res.string.tw_creating_pickup, serviceName(service)))
         model.screen.value = Screen.Offline
         offlineStep {
             try {
@@ -524,7 +527,7 @@ class TaiwanModel(private val model: WalletModel) {
                 } finally {
                     model.endOperation()
                 }
-                offline.value = OfflineUi.Barcode(session.service.name, model.platform.decodeImage(barcode.png), barcode.expiresAt)
+                offline.value = OfflineUi.Barcode(serviceName(session.service), model.platform.decodeImage(barcode.png), barcode.expiresAt)
                 model.platform.keepScreenOn(true)
             } catch (e: CancellationException) {
                 throw e
@@ -1006,6 +1009,8 @@ class TaiwanModel(private val model: WalletModel) {
 
     /** The card issuer's trust: its certificate chain, its DID, or for metadata keys an unanchored https issuer. */
     private suspend fun issuerTrust(result: BondsVerifiedPresentation): TrustDecision? {
+        // Signed with the holder's own X.509 or OpenPGP key: judged when the card was checked, at most T2.
+        result.issuerTrust?.let { return it }
         result.issuerChain?.let { return model.trust.decide(TrustRole.ISSUER, it) }
         val iss = result.issuer ?: return null
         if (iss.startsWith("did:")) return runCatching { model.didTrust.decideOrDefault(iss, TrustRole.ISSUER, "Issuer $iss is in no trust list") }.getOrNull()

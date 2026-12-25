@@ -1,5 +1,6 @@
 package diw.wallet.core.profile.bonds
 
+import diw.wallet.core.i18n.ct
 import diw.wallet.core.did.DidKeys
 import diw.wallet.core.jose.PlatformCrypto
 import diw.wallet.core.jose.signJws
@@ -8,6 +9,9 @@ import diw.wallet.core.util.ProtocolException
 import diw.wallet.core.util.arr
 import diw.wallet.core.util.obj
 import diw.wallet.core.util.str
+import diw.wallet.core.document.Check
+import diw.wallet.core.document.derived.EvidenceResult
+import org.multipaz.crypto.EcPublicKey
 import diw.wallet.core.w3c.SdJwtDisclosures
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -36,20 +40,20 @@ import kotlin.time.Instant
 data class DerivedRule(val id: String, val params: Map<String, String>) {
     /** Why the wallet refuses the rule, or null when it is one this wallet computes with exactly the expected parameters. */
     fun problem(): String? {
-        val required = REQUIRED[id] ?: return "本錢包不會回答這種問題（$id）"
-        required.firstOrNull { params[it].isNullOrBlank() }?.let { return "查驗方的問題缺少參數 $it" }
+        val required = REQUIRED[id] ?: return ct("core_bh_rule_unknown", id)
+        required.firstOrNull { params[it].isNullOrBlank() }?.let { return ct("core_bh_rule_missing_param", it) }
         val allowed = required + OPTIONAL[id].orEmpty()
-        params.keys.firstOrNull { it !in allowed }?.let { return "查驗方的問題帶有不允許的參數 $it" }
+        params.keys.firstOrNull { it !in allowed }?.let { return ct("core_bh_rule_extra_param", it) }
         return null
     }
 
     /** The question as the holder reads it on the consent screen. */
     val question: String
         get() = when (id) {
-            INCOME -> "${params["tax_year"]} 年的所得是否不超過新臺幣 ${grouped(params["ceiling_twd"].orEmpty())} 元？"
-            INSURANCE -> "${params["on_date"]} 當天是否有勞保？"
+            INCOME -> ct("core_bh_q_income", params["tax_year"], grouped(params["ceiling_twd"].orEmpty()))
+            INSURANCE -> ct("core_bh_q_insurance", params["on_date"])
             HOUSEHOLD -> params["min_months"]?.takeIf { it.isNotBlank() }
-                ?.let { "戶籍是否設在${params["city"]}滿 $it 個月？" } ?: "戶籍是否設在${params["city"]}？"
+                ?.let { ct("core_bh_q_household_months", params["city"], it) } ?: ct("core_bh_q_household", params["city"])
             else -> id
         }
 
@@ -270,7 +274,7 @@ object MyDataParsers {
         HolderDerivedTypes.INCOME -> income(text)
         HolderDerivedTypes.LABOR_INSURANCE -> laborInsurance(text)
         HolderDerivedTypes.HOUSEHOLD -> household(text, holders)
-        else -> throw HolderDerivedException("本錢包不會解析這種文件")
+        else -> throw HolderDerivedException(ct("core_bh_parse_unknown"))
     }
 
     /** The document type a page's own text names, for a file whose name says nothing. */
@@ -283,10 +287,10 @@ object MyDataParsers {
 
     /** The tax year and the sum of 給付總額: a 合計 line, else the per-row amounts; never zero by default. */
     fun income(text: String): ParsedSource {
-        if (listOf("所得資料", "給付總額", "所得年度").none { it in text }) throw HolderDerivedException("這份文件不是個人所得資料")
+        if (listOf("所得資料", "給付總額", "所得年度").none { it in text }) throw HolderDerivedException(ct("core_bh_not_income"))
         val year = MyDataText.value("所得年度", text)?.let { MyDataText.gregorianYear(it) }
             ?: Regex("(\\d{2,4})\\s*年度").find(text)?.let { MyDataText.gregorianYear(it.groupValues[1]) }
-            ?: throw HolderDerivedException("所得資料讀不到所得年度")
+            ?: throw HolderDerivedException(ct("core_bh_income_no_year"))
         val lines = text.lines()
         // The summary puts several totals on one line (給付總額合計, 扣繳稅額合計, 所得額合計); only the amount right after
         // 給付總額(收入)合計 counts. The first such total includes separately taxed income, as the list prints it first.
@@ -294,7 +298,7 @@ object MyDataParsers {
             ?: lines.filter { "給付總額" in it && "合計" !in it }
                 .mapNotNull { MyDataText.value("給付總額", it)?.let { v -> MyDataText.digits(v)?.toLongOrNull() } }
                 .takeIf { it.isNotEmpty() }?.sum()
-            ?: throw HolderDerivedException("所得資料讀不到給付總額")
+            ?: throw HolderDerivedException(ct("core_bh_income_no_total"))
         val payers = lines.count { l ->
             val label = if ("扣繳單位" in l) "扣繳單位" else if ("給付單位" in l) "給付單位" else null
             label != null && MyDataText.value(label, l) != null
@@ -307,14 +311,14 @@ object MyDataParsers {
 
     /** Insured periods, one per row with a date: the first date enrols, a second (or a 退保日期) withdraws. The salary is never read. */
     fun laborInsurance(text: String): ParsedSource {
-        if (listOf("投保資料", "加保", "投保單位").none { it in text }) throw HolderDerivedException("這份文件不是被保險人投保資料")
+        if (listOf("投保資料", "加保", "投保單位").none { it in text }) throw HolderDerivedException(ct("core_bh_not_insurance"))
         val periods = text.lines().mapNotNull { line ->
             val dates = MyDataText.isoDates(line)
             val start = dates.firstOrNull() ?: return@mapNotNull null
             val end = MyDataText.value("退保日期", line)?.let { MyDataText.isoDate(it) } ?: dates.getOrNull(1)
             CoveragePeriod(start, end)
         }
-        if (periods.isEmpty()) throw HolderDerivedException("投保資料讀不到加保日期")
+        if (periods.isEmpty()) throw HolderDerivedException(ct("core_bh_insurance_no_start"))
         return ParsedSource(
             HolderDerivedTypes.LABOR_INSURANCE, LABOR_INSURANCE_PARSER,
             mapOf(PERIOD_COUNT to periods.size.toString(), LATEST_START to periods.maxOf { it.start }), periods,
@@ -336,23 +340,23 @@ object MyDataParsers {
      */
     fun household(source: String, holders: List<HolderHint> = emptyList()): ParsedSource {
         val text = MyDataText.withoutPageFurniture(source)
-        if (listOf("戶籍", "戶長", "戶號").none { it in text }) throw HolderDerivedException("這份文件不是戶籍資料")
-        val raw = MyDataText.value("戶籍地址", text) ?: MyDataText.value("住址", text) ?: throw HolderDerivedException("戶籍資料讀不到戶籍地址")
+        if (listOf("戶籍", "戶長", "戶號").none { it in text }) throw HolderDerivedException(ct("core_bh_not_household"))
+        val raw = MyDataText.value("戶籍地址", text) ?: MyDataText.value("住址", text) ?: throw HolderDerivedException(ct("core_bh_household_no_address"))
         val address = MyDataText.normalised(raw)
-        val city = CITIES.firstOrNull { address.startsWith(it) } ?: throw HolderDerivedException("戶籍資料讀不到縣市")
+        val city = CITIES.firstOrNull { address.startsWith(it) } ?: throw HolderDerivedException(ct("core_bh_household_no_city"))
         val rest = address.substring(city.length)
         val end = rest.indexOfFirst { it in "區鄉鎮市" }
         val fields = linkedMapOf(CITY to city, DISTRICT to if (end >= 0) rest.substring(0, end + 1) else "")
         val members = householdMembers(text)
         fields[MEMBER_COUNT] = members.size.toString()
-        if (holders.isEmpty()) throw HolderDerivedException("需要先製作身分證卡或在設定填入身分證統一編號，才能確認這份戶籍資料是持有人本人的")
+        if (holders.isEmpty()) throw HolderDerivedException(ct("core_bh_household_need_id"))
         val since: String? = when {
             members.isEmpty() -> {
                 // No person could be told apart: the holder's full ID number must appear on the record, and a
                 // registration date is used only when the page carries exactly one.
                 val flat = MyDataText.halfWidth(text).uppercase()
                 if (holders.none { h -> h.idNumber?.trim()?.uppercase()?.let { FULL_ID_NUMBER.matches(it) && it in flat } == true }) {
-                    throw HolderDerivedException("戶籍資料中找不到持有人的身分證統一編號，無法確認是持有人本人的戶籍")
+                    throw HolderDerivedException(ct("core_bh_household_id_absent"))
                 }
                 val dates = text.lines().flatMap { line -> SINCE_LABELS.mapNotNull { MyDataText.value(it, line)?.let { v -> MyDataText.isoDate(v) } } }.distinct()
                 dates.singleOrNull()
@@ -360,8 +364,8 @@ object MyDataParsers {
             else -> {
                 val holder = holderOf(members, holders)
                     ?: throw HolderDerivedException(
-                        if (members.size == 1) "戶籍資料的住戶不是持有人（以身分證卡或設定的身分證統一編號與姓名比對）"
-                        else "戶籍資料的 ${members.size} 位住戶中找不到持有人（以身分證卡或設定的身分證統一編號與姓名比對）"
+                        if (members.size == 1) ct("core_bh_household_not_holder")
+                        else ct("core_bh_household_holder_absent", members.size)
                     )
                 holder.since
             }
@@ -387,15 +391,23 @@ object MyDataParsers {
      * The labelled layout: each person's block starts at its own 姓名 field (exactly that label, so 姓名羅馬拼音
      * and 父姓名 do not start one), or at the 稱謂 line right above it, and runs to the next block. Running headers
      * and footers are dropped first, and a line repeating the household part (the header printed again on each page)
-     * is left out of the blocks.
+     * is left out of the blocks. Where a person's ID number comes before their 姓名 (the 個人戶籍資料 pages list
+     * 統號 first, then 姓名 in the next column), each block starts at its own ID number field instead (exactly that
+     * label, so 父親統號 and 配偶統號 do not start one); otherwise every block would hold the next person's number.
      */
     fun householdLayout(source: String): HouseholdLayout {
         val lines = MyDataText.withoutPageFurniture(source).lines()
+        fun has(labels: List<String>, line: String) = labels.any { MyDataText.labelled(it, MyDataText.halfWidth(line)) != null }
+        val firstPerson = lines.indexOfFirst { has(NAME_LABELS, it) || has(ID_LABELS, it) || has(BLOCK_LEADS, it) }
+        val idFirst = firstPerson >= 0 && has(ID_LABELS, lines[firstPerson]) && !has(NAME_LABELS, lines[firstPerson])
         val starts = ArrayList<Int>()
         lines.forEachIndexed { i, line ->
-            if (NAME_LABELS.none { MyDataText.labelled(it, MyDataText.halfWidth(line)) != null }) return@forEachIndexed
-            val lead = i > 0 && BLOCK_LEADS.any { MyDataText.labelled(it, MyDataText.halfWidth(lines[i - 1])) != null } &&
-                NAME_LABELS.none { MyDataText.labelled(it, MyDataText.halfWidth(lines[i - 1])) != null }
+            if (idFirst) {
+                if (has(ID_LABELS, line)) starts += i
+                return@forEachIndexed
+            }
+            if (!has(NAME_LABELS, line)) return@forEachIndexed
+            val lead = i > 0 && has(BLOCK_LEADS, lines[i - 1]) && !has(NAME_LABELS, lines[i - 1])
             val start = if (lead) i - 1 else i
             if (starts.lastOrNull() != start) starts += start
         }
@@ -556,14 +568,14 @@ object BondsHolderDerived {
         val query = derivedQuery(request) ?: throw ProtocolException("invalid_request", "No dc+sd-jwt credential query")
         val queryId = query.str("id") ?: throw ProtocolException("invalid_request", "DCQL credential query without id")
         val vct = query.obj("meta")?.arr("vct_values")?.firstNotNullOfOrNull { (it as? JsonPrimitive)?.content }
-        val type = HolderDerivedTypes.byVct(vct) ?: throw ProtocolException("access_denied", "查驗方要的衍生憑證類型（$vct）本錢包不支援")
-        val rule = DerivedRule.parse(request.raw.params[RULE_PARAM]) ?: throw ProtocolException("invalid_request", "查驗方沒有寫明問題（bonds_rule）")
+        val type = HolderDerivedTypes.byVct(vct) ?: throw ProtocolException("access_denied", ct("core_bh_vct_unsupported", vct))
+        val rule = DerivedRule.parse(request.raw.params[RULE_PARAM]) ?: throw ProtocolException("invalid_request", ct("core_bh_no_rule"))
         rule.problem()?.let { throw ProtocolException("access_denied", it) }
-        if (rule.id !in type.rules) throw ProtocolException("access_denied", "${type.title}不能回答這個問題（${rule.id}）")
+        if (rule.id !in type.rules) throw ProtocolException("access_denied", ct("core_bh_type_cannot_answer", type.title, rule.id))
         val requested = query.arr("claims").orEmpty().filterIsInstance<JsonObject>().mapNotNull { c ->
             c.arr("path")?.singleOrNull()?.let { (it as? JsonPrimitive)?.content }
         }.distinct()
-        requested.firstOrNull { it !in type.claims }?.let { throw ProtocolException("access_denied", "查驗方要的欄位 $it 不在${type.title}的衍生憑證內") }
+        requested.firstOrNull { it !in type.claims }?.let { throw ProtocolException("access_denied", ct("core_bh_claim_not_in_type", it, type.title)) }
 
         // Every original of the type is tried, newest first as the vault lists them, so files of several years (or
         // several household records) live side by side and the one that answers this rule is used.
@@ -573,33 +585,33 @@ object BondsHolderDerived {
             val t = runCatching { s.text() }.getOrNull() ?: return@mapNotNull null
             if (MyDataParsers.recognize(t) == type.documentType) s to t else null
         }
-        if (candidates.isEmpty()) throw ProtocolException("access_denied", "文件分頁沒有${type.title}，請先從 MyData 下載")
+        if (candidates.isEmpty()) throw ProtocolException("access_denied", ct("core_bh_no_source", type.title))
         val problems = ArrayList<String>()
         val years = ArrayList<String>()
         for ((source, text) in candidates) {
             val parsed = try {
                 MyDataParsers.parse(type.documentType, text ?: source.text(), holders)
             } catch (e: HolderDerivedException) {
-                problems.add("${source.name}：${e.message}")
+                problems.add(ct("core_bh_source_error", source.name, e.message))
                 continue
             }
             parsed.fields[MyDataParsers.TAX_YEAR]?.let { years.add(it) }
             val answers = try {
                 derive(type, parsed, rule, now)
             } catch (e: HolderDerivedException) {
-                problems.add(e.message ?: "文件無法回答這個問題")
+                problems.add(e.message ?: ct("core_bh_cannot_answer"))
                 continue
             }
             val missing = requested.firstOrNull { it !in answers }
             if (missing != null) {
-                problems.add("${source.name}無法回答「${type.claimLabels[missing] ?: missing}」")
+                problems.add(ct("core_bh_source_cannot_answer", source.name, type.claimLabels[missing] ?: missing))
                 continue
             }
             return HolderDerivedPlan(queryId, type, rule, source, parsed, answers, requested)
         }
         if (rule.id == DerivedRule.INCOME && years.isNotEmpty() && rule.params["tax_year"] !in years) {
             throw ProtocolException("access_denied",
-                "文件分頁的所得資料是 ${years.distinct().sorted().joinToString("、")} 年，查驗方問的是 ${rule.params["tax_year"]} 年，請先從 MyData 下載該年度的資料")
+                ct("core_bh_income_year_other", years.distinct().sorted().joinToString(ct("core_sep_list")), rule.params["tax_year"]))
         }
         throw ProtocolException("access_denied", problems.first())
     }
@@ -609,36 +621,36 @@ object BondsHolderDerived {
      * for another year) is refused rather than answered "false", which would be a statement about the wrong year.
      */
     fun derive(type: HolderDerivedType, parsed: ParsedSource, rule: DerivedRule, now: Instant = Clock.System.now()): Map<String, String> {
-        if (parsed.documentType != type.documentType) throw HolderDerivedException("文件類型與問題不符")
+        if (parsed.documentType != type.documentType) throw HolderDerivedException(ct("core_bh_type_mismatch"))
         rule.problem()?.let { throw HolderDerivedException(it) }
         return when (rule.id) {
             DerivedRule.INCOME -> {
                 val year = parsed.fields[MyDataParsers.TAX_YEAR]
                 val total = parsed.fields[MyDataParsers.INCOME_TOTAL]?.toLongOrNull()
                 val ceiling = rule.params["ceiling_twd"]?.toLongOrNull()
-                if (year == null || total == null || ceiling == null) throw HolderDerivedException("所得資料無法回答所得門檻")
-                if (year != rule.params["tax_year"]) throw HolderDerivedException("所得資料是 $year 年，查驗方問的是 ${rule.params["tax_year"]} 年")
+                if (year == null || total == null || ceiling == null) throw HolderDerivedException(ct("core_bh_income_no_ceiling"))
+                if (year != rule.params["tax_year"]) throw HolderDerivedException(ct("core_bh_income_year_differs", year, rule.params["tax_year"]))
                 mapOf("tax_year" to year, "payer_count" to (parsed.fields[MyDataParsers.PAYER_COUNT] ?: "0"), "income_within_ceiling" to (total <= ceiling).toString())
             }
             DerivedRule.INSURANCE -> {
-                val on = rule.params["on_date"]?.let { MyDataText.isoDate(it) } ?: throw HolderDerivedException("查驗方的日期無法讀取")
+                val on = rule.params["on_date"]?.let { MyDataText.isoDate(it) } ?: throw HolderDerivedException(ct("core_bh_date_unreadable"))
                 val active = parsed.periods.any { it.start <= on && (it.end == null || it.end >= on) }
                 mapOf("on_date" to on, "insured_on_date" to active.toString())
             }
             DerivedRule.HOUSEHOLD -> {
-                val city = parsed.fields[MyDataParsers.CITY] ?: throw HolderDerivedException("戶籍資料讀不到縣市")
+                val city = parsed.fields[MyDataParsers.CITY] ?: throw HolderDerivedException(ct("core_bh_household_no_city"))
                 val asked = MyDataText.normalised(rule.params["city"].orEmpty())
                 val claims = linkedMapOf("registered_in_city" to (city == asked).toString())
                 val months = rule.params["min_months"]?.toIntOrNull()
                 val since = parsed.fields[MyDataParsers.REGISTERED_SINCE]
                 if (months != null) {
                     // Asked but unreadable is refused: leaving the answer out would read as if the question was not asked.
-                    if (since == null) throw HolderDerivedException("戶籍資料讀不到持有人的遷入日期，無法回答是否設籍滿 $months 個月")
+                    if (since == null) throw HolderDerivedException(ct("core_bh_household_no_move_in", months))
                     claims["registered_at_least_months"] = (monthsBetween(since, now) >= months && city == asked).toString()
                 }
                 claims
             }
-            else -> throw HolderDerivedException("本錢包不會回答這種問題（${rule.id}）")
+            else -> throw HolderDerivedException(ct("core_bh_rule_unknown", rule.id))
         }
     }
 
@@ -696,6 +708,49 @@ object BondsHolderDerived {
         )
         return presented + kb
     }
+
+    const val EVIDENCE = "BondsHolderDerived"
+
+    /** Members the minting wallet signs in the clear beside the answers: the verifier reads them as evidence, not claims. */
+    val TECHNICAL_CLAIMS = setOf("source", "rule", "assurance", "vct#integrity")
+
+    /**
+     * Verifier side of [present], after the issuer signature and the KB-JWT were checked with [issuerKey] (the key of
+     * the did:key in iss): the credential is the pinned [type] minted for this presentation by the key that presents
+     * it, it answers exactly [askedRule] (the verifier's bonds_rule), and it names its source document and parser.
+     * The answers themselves are the holder wallet's computation; without the document a verifier cannot redo it.
+     */
+    fun verify(type: HolderDerivedType, signed: JsonObject, issuerKey: EcPublicKey, askedRule: JsonObject?): List<EvidenceResult> = buildList {
+        val title = ct("core_bh_title", type.title)
+        add(if (signed.str("assurance") == ASSURANCE && signed.str("vct#integrity") == type.integrity) {
+            EvidenceResult(EVIDENCE, title, Check.PASS, ct("core_bh_type_pinned", ASSURANCE))
+        } else EvidenceResult(EVIDENCE, title, Check.FAIL, ct("core_bh_type_not_pinned")))
+        val cnf = signed.obj("cnf")?.obj("jwk")?.let { runCatching { EcPublicKey.fromJwk(it) }.getOrNull() }
+        add(if (cnf != null && cnf == issuerKey) {
+            EvidenceResult(EVIDENCE, ct("core_bh_key_title"), Check.PASS, ct("core_bh_key_ok"))
+        } else EvidenceResult(EVIDENCE, ct("core_bh_key_title"), Check.FAIL, ct("core_bh_key_bad")))
+        val asked = askedRule?.let { DerivedRule.parse(it) }
+        val answered = DerivedRule.parse(signed["rule"])
+        add(when {
+            asked == null -> EvidenceResult(EVIDENCE, ct("core_bh_question_title"), Check.FAIL, ct("core_bh_question_none"))
+            answered == asked -> EvidenceResult(EVIDENCE, ct("core_bh_question_title"), Check.PASS, ct("core_bh_question_same", asked.question))
+            else -> EvidenceResult(EVIDENCE, ct("core_bh_question_title"), Check.FAIL, ct("core_bh_question_differs"))
+        })
+        val source = signed.obj("source")
+        val sha = source?.str("sha256")
+        add(if (source?.str("kind") == SOURCE_KIND && sha != null && SHA256_HEX.matches(sha) && source.str("document_type") == type.documentType &&
+            !source.str("parser").isNullOrBlank()) {
+            EvidenceResult(EVIDENCE, ct("core_bh_source_title"), Check.NOT_CHECKED,
+                ct("core_bh_source_statement", source.str("parser"), type.title, sha.take(12)))
+        } else EvidenceResult(EVIDENCE, ct("core_bh_source_title"), Check.FAIL, ct("core_bh_source_missing")))
+        val iat = (signed["iat"] as? JsonPrimitive)?.content?.toLongOrNull()
+        val exp = (signed["exp"] as? JsonPrimitive)?.content?.toLongOrNull()
+        if (iat == null || exp == null || exp - iat > VALID_SECONDS + 60) {
+            add(EvidenceResult(EVIDENCE, ct("core_bh_valid_title"), Check.FAIL, ct("core_bh_valid_now", VALID_SECONDS)))
+        }
+    }
+
+    private val SHA256_HEX = Regex("^[0-9a-f]{64}$")
 
     /** Form parameters of the response: a DCQL vp_token keyed by the credential query id, and the state. */
     suspend fun response(request: ValidatedAuthorizationRequest, plan: HolderDerivedPlan, now: Instant = Clock.System.now()): JsonObject {

@@ -62,6 +62,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -483,10 +484,17 @@ class WalletModelE2eTest {
         withTimeout(60.seconds) { m.presentation.first { it is PresentationUi.Done || it is PresentationUi.Failed } }
         screen("06-presentation-done", Screen.Presentation)
         screen("01-documents", Screen.Home, HomeTab.DOCUMENTS)
-        screen("02-use", Screen.Home, HomeTab.USE)
+        // The government wallet's services as the platform lists them (fictional names), in its listKey groups.
+        m.taiwan.offlineServices.value = listOf(
+            diw.wallet.core.profile.twdiw.TwdiwOfflineService("a", "模擬超商包裹取貨", "https://a.example.org/oid4vp", null, listKey = 1),
+            diw.wallet.core.profile.twdiw.TwdiwOfflineService("b", "模擬便利商店包裹取貨", "https://b.example.org/oid4vp", null, listKey = 1),
+            diw.wallet.core.profile.twdiw.TwdiwOfflineService("c", "模擬旅館數位房卡", "https://c.example.org/oid4vp", null, listKey = 2, isTest = true),
+            diw.wallet.core.profile.twdiw.TwdiwOfflineService("d", "模擬大學數位學生證", "https://d.example.org/oid4vp", null, "Mock student ID", listKey = 2),
+        )
+        screen("02-use", Screen.Home, HomeTab.USE, height = 1900)
         screen("03-history", Screen.Home, HomeTab.HISTORY)
         screen("04-document-detail", Screen.DocumentDetail(m.documents.value.first().identifier))
-        screen("07-add-document", Screen.AddDocument)
+        screen("07-add-document", Screen.AddDocument, height = 1500)
         screen("08-settings", Screen.Settings)
         screen("08b-settings-documents", Screen.SettingsPage(diw.wallet.app.SettingsSection.DOCUMENTS))
         screen("08c-settings-trust", Screen.SettingsPage(diw.wallet.app.SettingsSection.TRUST))
@@ -513,6 +521,11 @@ class WalletModelE2eTest {
             }
         }
         screen("09-verify", Screen.Home, HomeTab.VERIFY, height = 1900)
+        screen("09d-bonds-challenge", Screen.BondsVerify(age = false), height = 1200)
+        screen("09e-bonds-age", Screen.BondsVerify(age = true), height = 1400)
+        m.verifier.openOnline()
+        screen("09f-online-verify", Screen.OnlineVerify, height = 1700)
+        m.verifier.close()
         m.reader.open()
         screen("09b-reader", Screen.Reader, height = 2400)
         m.reader.close()
@@ -530,6 +543,7 @@ class WalletModelE2eTest {
         screen("16-file-derive", Screen.FileDerive(stored.id))
         m.files.import(PickedFile("idPhotoRev.pdf", nationalIdPdf()), FileOrigin.EXTRACTED, null).join()
         val idFile = m.files.files.value.first { it.name == "idPhotoRev.pdf" }
+        screen("14b-national-id-file", Screen.FileDetail(idFile.id), height = 1900)
         screen("18-national-id-open", Screen.NationalIdCreate(idFile.id))
         m.files.readNationalId(idFile, "A123456789").join()
         screen("19-national-id-confirm", Screen.NationalIdCreate(idFile.id))
@@ -571,6 +585,12 @@ class WalletModelE2eTest {
         m.taiwan.startVerifier("年齡確認")
         m.challenge()
         screen("11-verifier-challenge", Screen.Offline)
+        // The same tabs with the government wallet and zkPassport statements declined.
+        m.legal.decide(diw.wallet.app.legal.Integration.TWDIW, false).join()
+        m.legal.decide(diw.wallet.app.legal.Integration.ZKPASSPORT, false).join()
+        screen("02c-use-twdiw-off", Screen.Home, HomeTab.USE, height = 1400)
+        screen("09g-verify-integrations-off", Screen.Home, HomeTab.VERIFY, height = 1900)
+        screen("09h-bonds-challenge-twdiw-off", Screen.BondsVerify(age = false), height = 1200)
         shot("10-add-sheet") {
             diw.wallet.app.ui.WalletTheme {
                 androidx.compose.material3.Surface(androidx.compose.ui.Modifier.fillMaxSize()) {
@@ -763,11 +783,18 @@ class WalletModelE2eTest {
         assertEquals(org.multipaz.revocation.RevocationCheckState.INVALID, again.statuses.value.getValue(id).status.state)
     }
 
-    /** A reader as an NFC tag: NDEF engagement goes to the wallet's helper, data transfer to its NFC transport. */
+    /**
+     * A reader as an NFC tag, routed by application as Android's HCE service does: NDEF engagement goes to the
+     * wallet's [helper], NFC CCE to [cce] (6A82 without one), data transfer to its NFC transport.
+     */
     private class LoopbackTag(
-        private val helper: org.multipaz.mdoc.nfc.MdocNfcEngagementHelper,
+        private val helper: org.multipaz.mdoc.nfc.MdocNfcEngagementHelper?,
         /** 261 is a reader limited to short APDUs, as PC/SC contactless readers are. */
         override val maxTransceiveLength: Int = 65536,
+        private val cce: org.multipaz.mdoc.nfc.MdocNfcCceEngagementHelper? = null,
+        /** The phone leaves the reader when the wallet takes longer than this to answer an APDU. */
+        private val leaveAfter: kotlin.time.Duration? = null,
+        private val onLeave: () -> Unit = {},
     ) : org.multipaz.nfc.NfcIsoTag() {
         private var selected: ByteString? = null
         // The phone leaves the field: the card emulation side drops its transport, as Android's HCE service does.
@@ -776,7 +803,19 @@ class WalletModelE2eTest {
         override suspend fun transceive(command: org.multipaz.nfc.CommandApdu): org.multipaz.nfc.ResponseApdu {
             val select = command.ins == org.multipaz.nfc.Nfc.INS_SELECT && command.p1 == org.multipaz.nfc.Nfc.INS_SELECT_P1_APPLICATION
             if (select) selected = command.payload
-            if (selected != org.multipaz.nfc.Nfc.ISO_MDOC_NFC_DATA_TRANSFER_APPLICATION_ID) return helper.processApdu(command)
+            if (selected == org.multipaz.nfc.Nfc.ISO_MDOC_NFC_CCE_APPLICATION_ID) {
+                val c = cce ?: return org.multipaz.nfc.ResponseApdu(org.multipaz.nfc.Nfc.RESPONSE_STATUS_ERROR_FILE_OR_APPLICATION_NOT_FOUND)
+                if (leaveAfter == null) return c.processApdu(command)
+                return withTimeoutOrNull(leaveAfter) { c.processApdu(command) } ?: run {
+                    c.processDeactivated(org.multipaz.nfc.NfcDeactivationReason.LINK_LOSS)
+                    onLeave()
+                    throw org.multipaz.nfc.NfcTagLostException("The phone left the reader")
+                }
+            }
+            if (selected == org.multipaz.nfc.Nfc.NDEF_APPLICATION_ID) {
+                return helper?.processApdu(command) ?: org.multipaz.nfc.ResponseApdu(org.multipaz.nfc.Nfc.RESPONSE_STATUS_ERROR_FILE_OR_APPLICATION_NOT_FOUND)
+            }
+            if (selected != org.multipaz.nfc.Nfc.ISO_MDOC_NFC_DATA_TRANSFER_APPLICATION_ID) return org.multipaz.nfc.ResponseApdu(org.multipaz.nfc.Nfc.RESPONSE_STATUS_ERROR_FILE_OR_APPLICATION_NOT_FOUND)
             // The wallet opens its NFC transport just after the handover; until then a SELECT finds no transport (6A82)
             // and is sent again. Any other APDU waits: NFC is half duplex, so the answer to the last ENVELOPE carries the
             // wallet's response, which comes after the user's consent.
@@ -812,16 +851,17 @@ class WalletModelE2eTest {
         m.proximity.open()
         assertEquals(Screen.Proximity, m.screen.value)
         val tag = LoopbackTag(assertNotNull(m.proximity.nfcEngagement(staticHandover = false)))
-        val nfc = org.multipaz.mdoc.connectionmethod.MdocConnectionMethodNfc(commandDataFieldMaxLength = 0xffff, responseDataFieldMaxLength = 0x10000)
-        val handover = assertNotNull(withTimeout(30.seconds) { org.multipaz.mdoc.nfc.mdocReaderNfcHandover(tag, listOf(nfc)) })
-        val method = handover.connectionMethods.single() as org.multipaz.mdoc.connectionmethod.MdocConnectionMethodNfc
+        val nfc = org.multipaz.mdoc.connectionmethod.MdocConnectionMethod.Nfc(commandDataFieldMaxLength = 0xffff, responseDataFieldMaxLength = 0x10000)
+        val handoverOnly = org.multipaz.mdoc.nfc.MdocReaderNfcHandoverOptions(engagementType = org.multipaz.mdoc.nfc.MdocReaderNfcEngagementType.NFC_CONNECTION_HANDOVER_ONLY)
+        val handover = assertNotNull(withTimeout(30.seconds) { org.multipaz.mdoc.nfc.mdocReaderNfcHandover(tag, listOf(nfc), handoverOnly) })
+        val method = handover.connectionMethods.single() as org.multipaz.mdoc.connectionmethod.MdocConnectionMethod.Nfc
 
         val eReaderKey = org.multipaz.crypto.Crypto.createEcPrivateKey(org.multipaz.crypto.EcCurve.P256)
         val reader = org.multipaz.mdoc.transport.NfcTransportMdocReader(org.multipaz.mdoc.role.MdocRole.MDOC_READER, org.multipaz.mdoc.transport.MdocTransportOptions(), method)
         reader.setTag(tag)
         // open() runs its I/O loop in the caller's scope, which therefore stays active until the reader is closed.
-        reader.open(eReaderKey.publicKey)
         val engagement = org.multipaz.mdoc.engagement.DeviceEngagement.fromDataItem(org.multipaz.cbor.Cbor.decode(handover.encodedDeviceEngagement.toByteArray()))
+        reader.open(engagement.eDeviceKeyBytes)
         val transcript = org.multipaz.cbor.buildCborArray {
             add(org.multipaz.cbor.Tagged(org.multipaz.cbor.Tagged.ENCODED_CBOR, org.multipaz.cbor.Bstr(handover.encodedDeviceEngagement.toByteArray())))
             add(org.multipaz.cbor.Tagged(org.multipaz.cbor.Tagged.ENCODED_CBOR, org.multipaz.cbor.Bstr(org.multipaz.cbor.Cbor.encode(eReaderKey.publicKey.toCoseKey().toDataItem()))))
@@ -880,7 +920,6 @@ class WalletModelE2eTest {
     private class LoopbackReader(private val tag: org.multipaz.nfc.NfcIsoTag) : org.multipaz.nfc.NfcTagReader {
         override val external = true
         override val dialogAlwaysShown = false
-        override val dialogNeverShown = true
         override suspend fun <T : Any> scan(
             message: String?,
             tagInteractionFunc: suspend (tag: org.multipaz.nfc.NfcIsoTag) -> T?,
@@ -891,6 +930,105 @@ class WalletModelE2eTest {
         } catch (e: Throwable) {
             tag.close()
             throw e
+        }
+    }
+
+    /** An NFC reader the phone is held to again and again: each tap is a new tag from [nextTap]. */
+    private class RetapReader(private val nextTap: suspend () -> org.multipaz.nfc.NfcIsoTag) : org.multipaz.nfc.NfcTagReader {
+        val taps = java.util.concurrent.atomic.AtomicInteger()
+        override val external = true
+        override val dialogAlwaysShown = false
+        override suspend fun <T : Any> scan(
+            message: String?,
+            tagInteractionFunc: suspend (tag: org.multipaz.nfc.NfcIsoTag) -> T?,
+            options: org.multipaz.nfc.NfcScanOptions,
+            context: kotlin.coroutines.CoroutineContext,
+        ): T {
+            repeat(3) {
+                taps.incrementAndGet()
+                val tag = nextTap()
+                tagInteractionFunc(tag)?.let { return it }
+            }
+            error("No answer after three taps")
+        }
+    }
+
+    /**
+     * Two wallets with NFC Concurrent Channel Engagement (ISO/IEC 18013-5 second edition), the data on NFC: the
+     * holder's phone leaves the reader once the request arrived and is tapped again while the consent is open; the
+     * response goes out on the second tap, bound to its engagement.
+     */
+    @Test
+    fun nfcCceReadWithRetap() = runBlocking<Unit> { cceRead(65536, retap = true) }
+
+    /** NFC CCE through a PC/SC reader limited to short APDUs, in one tap. */
+    @Test
+    fun nfcCceReadWithShortApdus() = runBlocking<Unit> { cceRead(261, retap = false) }
+
+    /** NFC CCE where both phones have Bluetooth: the holder chooses it and the response comes over Bluetooth. */
+    @Test
+    fun nfcCceWithBluetooth() = runBlocking<Unit> {
+        start()
+        val ble = LoopbackBle()
+        val (holder, _) = newWallet(bluetooth = true)
+        assertIs<IssuanceResult.Issued>(issue(holder, offer(listOf("mdl_mdoc")), null).single())
+        holder.refreshDocuments().join()
+        holder.proximity.transportFactory = ble
+        val (verifier, _) = newWallet(bluetooth = true)
+        verifier.reader.transportFactory = ble
+        holder.proximity.open()
+        val tag = LoopbackTag(null, 65536, cce = assertNotNull(holder.proximity.nfcCceEngagement()))
+        try {
+            // A phone's own antenna: after the tap the data may go over Bluetooth.
+            verifier.reader.start(NfcReaderOption("Loopback", external = false, reader = LoopbackReader(tag), bluetooth = true), ReaderRequest.MDL_IDENTITY, diw.wallet.core.status.RiskLevel.MEDIUM)
+            val consent = withTimeout(60.seconds) { holder.proximity.state.first { it is ProximityUi.Consent || it is ProximityUi.Failed } }
+            assertIs<ProximityUi.Consent>(consent, "consent: $consent; reader: ${verifier.reader.state.value}")
+            holder.proximity.approve(consent)
+            val result = withTimeout(60.seconds) { verifier.reader.state.first { it is ReaderUi.Result || it is ReaderUi.Failed } }
+            assertIs<ReaderUi.Result>(result, "result: $result")
+            assertNull(result.integrityError)
+            assertNotEquals("NFC", result.transport, "the holder chose Bluetooth")
+            assertEquals("行動駕照", result.documents.single().title)
+            withTimeout(30.seconds) { holder.proximity.state.first { it is ProximityUi.Done } }
+        } finally {
+            verifier.reader.close(); holder.proximity.close()
+        }
+    }
+
+    private suspend fun cceRead(maxTransceive: Int, retap: Boolean) {
+        start()
+        val (holder, _) = newWallet()
+        assertIs<IssuanceResult.Issued>(issue(holder, offer(listOf("mdl_mdoc")), null).single())
+        holder.refreshDocuments().join()
+        holder.proximity.open()
+        val (verifier, _) = newWallet()
+        var tapped = 0
+        val reader = RetapReader {
+            val tap = assertNotNull(holder.proximity.nfcCceEngagement())
+            // Only the first tap ends early: the phone is taken away while the holder reads the request.
+            val first = tapped++ == 0
+            LoopbackTag(null, maxTransceive, cce = tap, leaveAfter = if (first && retap) 3.seconds else null, onLeave = {
+                holder.proximity.nfcCceDeactivated(tap, org.multipaz.nfc.NfcDeactivationReason.LINK_LOSS)
+            })
+        }
+        try {
+            verifier.reader.start(NfcReaderOption("Loopback", external = true, reader = reader), ReaderRequest.MDL_IDENTITY, diw.wallet.core.status.RiskLevel.MEDIUM)
+            val consent = withTimeout(30.seconds) { holder.proximity.state.first { it is ProximityUi.Consent || it is ProximityUi.Failed } }
+            assertIs<ProximityUi.Consent>(consent, "consent: $consent; reader: ${verifier.reader.state.value}")
+            assertEquals(ProximityChannel.NFC, consent.channel)
+            if (retap) withTimeout(30.seconds) { while (reader.taps.get() < 2) kotlinx.coroutines.delay(100) }
+            holder.proximity.approve(consent)
+
+            val result = withTimeout(60.seconds) { verifier.reader.state.first { it is ReaderUi.Result || it is ReaderUi.Failed } }
+            assertIs<ReaderUi.Result>(result, "result: $result")
+            assertNull(result.integrityError)
+            assertEquals("NFC", result.transport)
+            assertEquals(if (retap) 2 else 1, reader.taps.get())
+            assertEquals("行動駕照", result.documents.single().title)
+            val done = withTimeout(30.seconds) { holder.proximity.state.first { it is ProximityUi.Done || it is ProximityUi.Failed } }
+            assertIs<ProximityUi.Done>(done, "holder: $done")
+        } finally {
+            verifier.reader.close(); holder.proximity.close()
         }
     }
 
@@ -1020,7 +1158,7 @@ class WalletModelE2eTest {
             reader.reader.start(NfcReaderOption("Loopback", external = true, reader = LoopbackReader(tag)),
                 ReaderRequest.AGE_OVER_18, diw.wallet.core.status.RiskLevel.MEDIUM, requireZk = true)
             val consent = withTimeout(30.seconds) { holder.proximity.state.first { it is ProximityUi.Consent || it is ProximityUi.Failed } }
-            assertTrue(consent is ProximityUi.Consent)
+            assertTrue(consent is ProximityUi.Consent, (consent as? ProximityUi.Failed)?.message + " / reader: " + reader.reader.state.value)
             holder.proximity.approve(consent)
             val result = withTimeout(180.seconds) { reader.reader.state.first { it is ReaderUi.Result || it is ReaderUi.Failed } }
             assertTrue(result is ReaderUi.Result)
@@ -1061,7 +1199,7 @@ class WalletModelE2eTest {
                 ReaderRequest.AGE_OVER_18, diw.wallet.core.status.RiskLevel.MEDIUM, requireZk = true)
             val state = withTimeout(30.seconds) { holder.proximity.state.first { it is ProximityUi.Consent || it is ProximityUi.Failed } }
             assertTrue(state is ProximityUi.Failed)
-            assertTrue(state.message.contains("Windows"))
+            assertTrue(state.message.contains("Windows"), state.message)
             assertFalse(reader.reader.state.value is ReaderUi.Result)
         } finally {
             tag.close(); reader.reader.close(); holder.proximity.close()
@@ -1105,6 +1243,14 @@ class WalletModelE2eTest {
         assertNull(holder.files.error.value, "photo id: ${holder.files.error.value}")
         val photoId = holder.documents.value.single { it.identifier == holder.files.file(passport.id)?.photoIdDocumentId }
         assertEquals(diw.wallet.core.document.derived.TravelDocumentPhotoId.DOCTYPE, photoId.issuanceRecord?.docType)
+        // Named by the passport (kind, state, expiry), not by the holder or the file; a name given before is renamed once.
+        val named = assertNotNull(photoId.displayName)
+        assertTrue("TWN" in named && "2030-01-01" in named && "passport" !in named && "312345678" !in named, named)
+        photoId.edit { displayName = "Photo ID・old name" }
+        holder.updateSettings { it.copy(derivedNames = 0) }.join()
+        holder.files.renameDerived()
+        assertEquals(named, holder.documentStore.lookupDocument(photoId.identifier)?.displayName)
+        assertEquals(FilesModel.DERIVED_NAMES, holder.settings.derivedNames)
         holder.refreshDocuments().join()
         holder.proximity.transportFactory = object : org.multipaz.mdoc.transport.MdocTransportFactory {
             override fun createTransport(
@@ -1463,6 +1609,61 @@ class WalletModelE2eTest {
         assertEquals(tr(Res.string.msg_user_cancelled), m.describe(org.multipaz.prompt.PromptDismissedException()))
     }
 
+    /**
+     * The Play Integrity service is its own setting: empty uses the production server and its token; set, its own
+     * token (or none, for a public server) goes only to it, and the production server's token never leaves for it.
+     */
+    @Test
+    fun playIntegrityServiceIsSeparateFromTheServer() = runBlocking<Unit> {
+        val own = "diw.example.org"
+        val shared = "integrity.example.net"
+        val seen = java.util.Collections.synchronizedList(ArrayList<Pair<String, String?>>())
+        val engine = io.ktor.client.engine.mock.MockEngine { request ->
+            val json = io.ktor.http.headersOf(HttpHeaders.ContentType, "application/json")
+            seen.add(request.url.host + request.url.encodedPath to request.headers[HttpHeaders.Authorization])
+            when (request.url.encodedPath) {
+                "/info" -> respond(buildJsonObject {
+                    putJsonArray("features") { add("play-integrity") }
+                    put("playIntegrity", buildJsonObject {
+                        put("appId", "diw.wallet.app")
+                        put("keyHash", "0x" + "ab".repeat(32))
+                        if (request.url.host == shared) put("public", true)
+                    })
+                }.toString(), io.ktor.http.HttpStatusCode.OK, json)
+                "/integrity/v1/config" -> respond("""{"cloud_project":"123456789012","package_name":"diw.wallet.app"}""", io.ktor.http.HttpStatusCode.OK, json)
+                "/integrity/v1/decode" -> respond(buildJsonObject {
+                    put("payload", java.util.Base64.getEncoder().encodeToString("{}".encodeToByteArray()))
+                    put("signature", java.util.Base64.getEncoder().encodeToString(ByteArray(64)))
+                    put("key", java.util.Base64.getEncoder().encodeToString(ByteArray(64)))
+                }.toString(), io.ktor.http.HttpStatusCode.OK, json)
+                else -> respond("not found", io.ktor.http.HttpStatusCode.NotFound)
+            }
+        }
+        val p = TestPlatform(EphemeralStorage(), client = { HttpClient(engine) { followRedirects = false } })
+        val m = WalletModel(p)
+        p.model = m
+        m.init()
+        m.updateSettings { it.copy(zkVerifierUrl = "https://$own", serverToken = "token-for-the-host-0123") }.join()
+        assertEquals("https://$own", m.server.integrityBase())
+        assertEquals(false, m.server.integrityService("https://$own")!!.public)
+        val projects = ArrayList<Long>()
+        assertNotNull(m.server.integrity { projects.add(it); "jwe" })
+        assertEquals(listOf(123456789012L), projects)
+        assertTrue(seen.filter { it.first.startsWith("$own/integrity") }.all { it.second == "Bearer token-for-the-host-0123" })
+
+        seen.clear()
+        m.updateSettings { it.copy(playIntegrityUrl = "https://$shared") }.join()
+        assertEquals("https://$shared", m.server.integrityBase())
+        assertEquals(true, m.server.integrityService("https://$shared")!!.public)
+        assertNotNull(m.server.integrity { "jwe" })
+        assertTrue(seen.isNotEmpty() && seen.all { it.first.startsWith(shared) && it.second == null }, seen.toString())
+
+        seen.clear()
+        m.updateSettings { it.copy(playIntegrityToken = "token-for-the-shared-host") }.join()
+        assertNotNull(m.server.integrity { "jwe" })
+        assertTrue(seen.all { it.second == "Bearer token-for-the-shared-host" }, seen.toString())
+    }
+
     @Test
     fun productionServerTokenAndTrust() = runBlocking<Unit> {
         val host = "diw.example.org"
@@ -1690,6 +1891,7 @@ class WalletModelE2eTest {
         val derivedId = assertNotNull(holder.files.file(original.id)?.derivedDocumentId)
         val doc = holder.documents.value.single { it.identifier == derivedId }
         assertEquals(diw.wallet.core.document.derived.DerivedCredentials.VCT, doc.issuanceRecord?.vct)
+        assertTrue(doc.displayName != original.name && doc.displayName?.endsWith(".pdf") != true, "named by its content, not the file: ${doc.displayName}")
 
         val (verifier, _) = newWallet()
         verifier.taiwan.startVerifier("文件查驗", diw.wallet.core.status.RiskLevel.LOW, diw.wallet.core.profile.bonds.BondsCredentialSource.ANY)
@@ -2825,6 +3027,48 @@ class WalletModelE2eTest {
 
         m.taiwan.zkTls.leave(file.id)
         assertEquals(Screen.FileDetail(file.id), m.screen.value)
+    }
+
+    /** A file offers only what its content supports; a website check also starts on its own, without a file. */
+    @Test
+    fun proofsOfferedByContent() = runBlocking<Unit> {
+        servers = TestServers(base, TestPki.create(), zkTls = { true }).init()
+        server = servers.start(port, wait = false)
+        val (m, _) = newWallet()
+        val record = diw.testservers.zktls.ZkTlsRecordPage
+        suspend fun add(name: String, content: ByteArray): StoredFile {
+            val known = m.files.files.value.map { it.id }.toSet()
+            m.files.import(PickedFile(name, content), FileOrigin.IMPORTED, null).join()
+            return m.files.files.value.single { it.id !in known }
+        }
+        val study = add("study.pdf", diw.testservers.fixtures.PdfComposer.compose("在學證明", listOf(diw.testservers.fixtures.PdfComposer.Block.Heading("在學證明"))))
+        assertEquals(FilesModel.FileProofs(), m.files.proofsOf(study))
+        assertFalse(m.taiwan.zkTls.hasPageFor(study))
+        // The national ID data is told by its content under any name, but not under the name of another item.
+        assertTrue(m.files.proofsOf(add("scan.pdf", nationalIdPdf())).nationalId)
+        val other = nationalIdPdf() + "\n".encodeToByteArray()
+        assertFalse(m.files.proofsOf(add("個人所得資料.pdf", other)).nationalId)
+        val note = add("note.txt", "紀錄查詢單\n證號：${record.SERIAL}\n".encodeToByteArray())
+        assertEquals(FilesModel.FileProofs(), m.files.proofsOf(note))
+        assertTrue(m.taiwan.zkTls.hasPageFor(note))
+
+        m.screen.value = Screen.AddDocument
+        m.taiwan.zkTls.openSelf()
+        val pick = assertIs<OfflineUi.ZkTlsSelfPick>(withTimeout(30.seconds) {
+            m.taiwan.offline.first { it is OfflineUi.ZkTlsSelfPick || it is OfflineUi.Failed }
+        })
+        assertNull(pick.fileId)
+        assertEquals(Screen.Offline, m.screen.value)
+        m.taiwan.zkTls.selfDirect(pick, pick.pages.single { it.id == record.PROFILE_ID })
+        // A stored file's number is offered here too.
+        assertEquals(record.SERIAL, withTimeout(30.seconds) { m.taiwan.zkTls.documentValues.first { it.isNotEmpty() } }.single().value)
+        m.taiwan.zkTls.leave(null)
+        assertEquals(Screen.AddDocument, m.screen.value)
+        m.screen.value = Screen.Home
+        m.taiwan.zkTls.openSelf()
+        withTimeout(30.seconds) { m.taiwan.offline.first { it is OfflineUi.ZkTlsSelfPick || it is OfflineUi.Failed } }
+        m.taiwan.zkTls.leave(null)
+        assertEquals(Screen.Home, m.screen.value)
     }
 
     /** Templates imported from files: a signed pack must carry the release key, unsigned pages only serve testing. */

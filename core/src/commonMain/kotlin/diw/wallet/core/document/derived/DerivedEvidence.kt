@@ -1,5 +1,6 @@
 package diw.wallet.core.document.derived
 
+import diw.wallet.core.i18n.ct
 import diw.wallet.core.document.Check
 import diw.wallet.core.document.DocumentInspector
 import diw.wallet.core.document.DocumentTrustSource
@@ -33,6 +34,11 @@ data class EvidenceResult(
     val detail: String,
     /** The zero-knowledge proofs behind this entry, for a verifier that checks them again on its own. */
     val proofs: List<diw.wallet.core.zk.ZkBrowserProof> = emptyList(),
+    /**
+     * This entry checked the issuing authority's own signature over every value the holder disclosed (passive
+     * authentication of a travel document, redone to a trusted CSCA, with every disclosed value matching the chip).
+     */
+    val authority: Boolean = false,
 )
 
 /**
@@ -64,7 +70,7 @@ object DerivedEvidence {
                 DerivedCredentials.EVIDENCE_SIGNATURE -> listOf(signature(e, own))
                 TravelDocumentFields.EVIDENCE -> TravelDocumentFields.verify(e, disclosed, trust, own, now)
                 IdentityBundle.EVIDENCE -> IdentityBundle.verify(e, disclosed, own)
-                else -> listOf(EvidenceResult(e.str("type") ?: "", "其他證據", Check.NOT_CHECKED, "本錢包不認識這種證據"))
+                else -> listOf(EvidenceResult(e.str("type") ?: "", ct("core_ev_other"), Check.NOT_CHECKED, ct("core_ev_unknown")))
             }
         }
         val bundle = disclosed[ZkPdfEvidence.CLAIM] ?: return listed
@@ -84,41 +90,41 @@ object DerivedEvidence {
         zk: ZkPdfContext?,
         now: Instant,
     ): List<EvidenceResult> {
-        val title = "PDF 簽章零知識證明（zkPDF）"
-        val evidence = bundle as? JsonObject ?: return listOf(EvidenceResult(ZkPdfEvidence.TYPE, title, Check.FAIL, "零知識證據的格式不正確"))
-        val jwk = credential.obj("cnf")?.obj("jwk") ?: return listOf(EvidenceResult(ZkPdfEvidence.TYPE, title, Check.FAIL, "證件沒有綁定金鑰"))
-        if (zk == null || trust == null) return listOf(EvidenceResult(ZkPdfEvidence.TYPE, title, Check.NOT_CHECKED, "此處無法查驗零知識證明"))
+        val title = ct("core_ev_zkpdf_title")
+        val evidence = bundle as? JsonObject ?: return listOf(EvidenceResult(ZkPdfEvidence.TYPE, title, Check.FAIL, ct("core_ev_zkpdf_bad")))
+        val jwk = credential.obj("cnf")?.obj("jwk") ?: return listOf(EvidenceResult(ZkPdfEvidence.TYPE, title, Check.FAIL, ct("core_ev_no_key")))
+        if (zk == null || trust == null) return listOf(EvidenceResult(ZkPdfEvidence.TYPE, title, Check.NOT_CHECKED, ct("core_ev_zkpdf_unchecked")))
         val v = ZkPdfVerifier.verify(evidence, disclosed, jwk, zk.profiles, zk.engine(), trust, now)
         return buildList {
             // Only proofs whose statement was checked here are offered for a second check elsewhere.
-            add(EvidenceResult(ZkPdfEvidence.TYPE, title, v.check, v.summary + (v.profile?.let { "（版型 ${it.id}）" } ?: ""),
+            add(EvidenceResult(ZkPdfEvidence.TYPE, title, v.check, v.summary + (v.profile?.let { ct("core_ev_zkpdf_profile", it.id) } ?: ""),
                 if (v.check == Check.NOT_CHECKED) emptyList() else ZkPdfVerifier.browserProofs(evidence)))
-            v.fields.forEach { add(EvidenceResult(ZkPdfEvidence.TYPE, "zkPDF 欄位：${it.label}", it.check, it.detail)) }
+            v.fields.forEach { add(EvidenceResult(ZkPdfEvidence.TYPE, ct("core_ev_zkpdf_field", it.label), it.check, it.detail)) }
             if (v.check != Check.FAIL && v.check != Check.NOT_CHECKED) {
-                v.predicates.forEach { add(EvidenceResult(ZkPdfEvidence.TYPE, "zkPDF 條件", Check.PASS, "已證明${it.text}，不揭露實際日期")) }
+                v.predicates.forEach { add(EvidenceResult(ZkPdfEvidence.TYPE, ct("core_ev_zkpdf_condition"), Check.PASS, ct("core_ev_zkpdf_proved", it.text))) }
                 if (v.hidden.isNotEmpty()) {
-                    add(EvidenceResult(ZkPdfEvidence.TYPE, "zkPDF 未揭露欄位", Check.NOT_CHECKED, "證明涵蓋但這次沒有出示：${v.hidden.joinToString("、")}"))
+                    add(EvidenceResult(ZkPdfEvidence.TYPE, ct("core_ev_zkpdf_hidden_title"), Check.NOT_CHECKED, ct("core_ev_zkpdf_hidden", v.hidden.joinToString(ct("core_sep_list")))))
                 }
             }
         }
     }
 
     private suspend fun timestamp(e: JsonObject, sha256: String?, trust: DocumentTrustSource?): EvidenceResult {
-        val title = "文件時戳（RFC 3161）"
+        val title = ct("core_ev_ts_title")
         val token = e.str("token")?.let { runCatching { it.fromBase64() }.getOrNull() }
-            ?: return EvidenceResult(DerivedCredentials.EVIDENCE_TIMESTAMP, title, Check.FAIL, "時戳無法讀取")
+            ?: return EvidenceResult(DerivedCredentials.EVIDENCE_TIMESTAMP, title, Check.FAIL, ct("core_ev_ts_unreadable"))
         val digest = sha256?.let { runCatching { unhex(it) }.getOrNull() }?.takeIf { it.size == 32 }
-            ?: return EvidenceResult(DerivedCredentials.EVIDENCE_TIMESTAMP, title, Check.FAIL, "證件沒有文件指紋")
-        if (trust == null) return EvidenceResult(DerivedCredentials.EVIDENCE_TIMESTAMP, title, Check.NOT_CHECKED, "此處無法查驗時戳")
+            ?: return EvidenceResult(DerivedCredentials.EVIDENCE_TIMESTAMP, title, Check.FAIL, ct("core_ev_no_digest"))
+        if (trust == null) return EvidenceResult(DerivedCredentials.EVIDENCE_TIMESTAMP, title, Check.NOT_CHECKED, ct("core_ev_ts_unchecked"))
         val info = DocumentInspector.verifyTimestampDigest(token, digest, trust)
         val time = displayTime(Instant.fromEpochSeconds(info.time))
         return when {
-            info.imprint == Check.FAIL -> EvidenceResult(DerivedCredentials.EVIDENCE_TIMESTAMP, title, Check.FAIL, "時戳涵蓋的不是這份文件")
-            info.signature != Check.PASS -> EvidenceResult(DerivedCredentials.EVIDENCE_TIMESTAMP, title, Check.FAIL, "時戳簽章無效")
+            info.imprint == Check.FAIL -> EvidenceResult(DerivedCredentials.EVIDENCE_TIMESTAMP, title, Check.FAIL, ct("core_ev_ts_other_doc"))
+            info.signature != Check.PASS -> EvidenceResult(DerivedCredentials.EVIDENCE_TIMESTAMP, title, Check.FAIL, ct("core_ev_ts_sig_bad"))
             info.trusted -> EvidenceResult(DerivedCredentials.EVIDENCE_TIMESTAMP, title, Check.PASS,
-                "${info.tsa ?: "時戳機構"} 證明這份文件在 $time 已存在" + tierNote(info.trust?.tier))
+                ct("core_ev_ts_proves", info.tsa ?: ct("core_tsa"), time) + tierNote(info.trust?.tier))
             else -> EvidenceResult(DerivedCredentials.EVIDENCE_TIMESTAMP, title, Check.WARN,
-                "時戳簽章正確，但時戳機構「${info.tsa ?: "未知"}」不在信任錨點；聲稱的時間為 $time")
+                ct("core_ev_ts_untrusted", info.tsa ?: ct("core_unknown"), time))
         }
     }
 
@@ -126,29 +132,29 @@ object DerivedEvidence {
     private fun displayTime(t: Instant): String {
         val local = t.toLocalDateTime(TimeZone.of("Asia/Taipei"))
         fun two(n: Int) = n.toString().padStart(2, '0')
-        return "${local.year}-${two(local.month.ordinal + 1)}-${two(local.day)} ${two(local.hour)}:${two(local.minute)}（臺北時間）"
+        return ct("core_ev_taipei_time", local.year, two(local.month.ordinal + 1), two(local.day), two(local.hour), two(local.minute))
     }
 
-    private fun tierNote(tier: String?): String = tier?.let { "（時戳機構 $it）" } ?: ""
+    private fun tierNote(tier: String?): String = tier?.let { ct("core_ev_tsa_tier", it) } ?: ""
 
     private fun signature(e: JsonObject, own: Boolean): EvidenceResult {
-        val title = "文件簽章檢查"
+        val title = ct("core_ev_sig_title")
         val verdict = e.str("verdict")
         val sigs = (e["signatures"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
         val tiers = sigs.mapNotNull { it.str("trustTier") }.distinct().sorted()
         val official = sigs.any { (it["official"] as? JsonPrimitive)?.content == "true" }
         val text = when (verdict) {
-            "VALID" -> "簽章有效"
-            "PARTIAL" -> "簽章部分通過"
-            "INVALID" -> "簽章無效"
-            else -> "文件未簽章"
+            "VALID" -> ct("core_ev_sig_valid")
+            "PARTIAL" -> ct("core_ev_sig_partial")
+            "INVALID" -> ct("core_ev_sig_invalid")
+            else -> ct("core_ev_sig_unsigned")
         }
-        val result = text + (if (tiers.isNotEmpty()) "，簽署者信任等級 ${tiers.joinToString("、")}" else "") + (if (official) "（官方）" else "")
-        val checkedAt = e.str("checkedAt")?.let { runCatching { Instant.parse(it) }.getOrNull() }?.let { displayTime(it) } ?: "未知時間"
+        val result = text + (if (tiers.isNotEmpty()) ct("core_ev_sig_tiers", tiers.joinToString(ct("core_sep_list"))) else "") + (if (official) ct("core_ev_official") else "")
+        val checkedAt = e.str("checkedAt")?.let { runCatching { Instant.parse(it) }.getOrNull() }?.let { displayTime(it) } ?: ct("core_ev_unknown_time")
         val detail = if (own) {
-            "產生憑證時（$checkedAt）檢查文件：$result。查驗方會看到這段聲明，但沒有文件原檔無法重新檢查。"
+            ct("core_ev_sig_own", checkedAt, result)
         } else {
-            "出示者的錢包於 $checkedAt 檢查文件：$result。這是出示者錢包的聲明，查驗方沒有文件原檔無法重新檢查。"
+            ct("core_ev_sig_presenter", checkedAt, result)
         }
         return EvidenceResult(DerivedCredentials.EVIDENCE_SIGNATURE, title, Check.NOT_CHECKED, detail)
     }

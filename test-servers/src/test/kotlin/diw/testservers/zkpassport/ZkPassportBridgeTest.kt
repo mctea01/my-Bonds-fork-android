@@ -121,7 +121,7 @@ class ZkPassportBridgeTest {
         )
         val url = ZkPassport.url(request, "02ab", 1_800_000_000)
         assertTrue(url.startsWith("https://zkpassport.id/r?d=verify.example.org&t=02ab&c="), url)
-        assertTrue(url.endsWith("&p=02ab&m=fast&v=${ZkPassport.SDK_VERSION}&dt=${1_800_000_000 - ZkPassport.DEFAULT_VALIDITY}&dev=0"), url)
+        assertTrue(url.endsWith("&p=02ab&m=fast&v=${ZkPassport.SDK_VERSION}&dt=${1_800_000_000 - ZkPassport.DEFAULT_VALIDITY}&dev=0&bv=2"), url)
         val c = java.net.URLDecoder.decode(url.substringAfter("&c=").substringBefore("&s="), "UTF-8")
         assertEquals(ZkPassport.query(request), Json.parseToJsonElement(String(Base64.getDecoder().decode(c))))
     }

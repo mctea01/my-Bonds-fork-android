@@ -20,6 +20,8 @@ import diw.wallet.core.trust.TrustTier
 import diw.wallet.core.env.TrustEnvironment
 import diw.wallet.core.document.derived.EvidenceResult
 import diw.wallet.core.document.derived.TravelDocumentPhotoId
+import diw.wallet.core.document.derived.SelfIssuedSignature
+import diw.wallet.core.jose.PlatformCrypto
 import diw.wallet.core.trust.TrustRole
 import diw.wallet.core.x509.displaySubject
 import kotlinx.coroutines.CancellationException
@@ -37,6 +39,9 @@ import org.multipaz.asn1.OID
 import org.multipaz.cbor.Bstr
 import org.multipaz.cbor.Simple
 import org.multipaz.mdoc.request.DeviceRequest
+import org.multipaz.mdoc.request.DeviceRequestInfo
+import org.multipaz.mdoc.request.DocumentSet
+import org.multipaz.mdoc.request.UseCase
 import org.multipaz.util.fromBase64Url
 import org.multipaz.cbor.Cbor
 import org.multipaz.cbor.DataItem
@@ -51,9 +56,9 @@ import org.multipaz.crypto.EcPrivateKey
 import org.multipaz.crypto.X509Cert
 import org.multipaz.documenttype.DocumentAttributeType
 import org.multipaz.mdoc.connectionmethod.MdocConnectionMethod
-import org.multipaz.mdoc.connectionmethod.MdocConnectionMethodBle
-import org.multipaz.mdoc.connectionmethod.MdocConnectionMethodNfc
 import org.multipaz.mdoc.engagement.DeviceEngagement
+import org.multipaz.mdoc.nfc.MdocHandoverType
+import org.multipaz.mdoc.nfc.MdocReaderNfcHandoverOptions
 import org.multipaz.mdoc.nfc.MdocReaderNfcHandoverResult
 import org.multipaz.mdoc.nfc.mdocReaderNfcHandover
 import org.multipaz.mdoc.request.DeviceRequestGenerator
@@ -66,6 +71,7 @@ import org.multipaz.mdoc.transport.MdocTransportClosedException
 import org.multipaz.mdoc.transport.MdocTransportException
 import org.multipaz.mdoc.transport.MdocTransportFactory
 import org.multipaz.mdoc.transport.MdocTransportOptions
+import org.multipaz.mdoc.transport.NfcCceTransportMdocReader
 import org.multipaz.mdoc.transport.NfcTransportMdocReader
 import org.multipaz.nfc.NfcTagLostException
 import org.multipaz.revocation.RevocationCheckState
@@ -243,8 +249,8 @@ class ReaderModel(private val model: WalletModel) {
             val encoded = engagementOf(qr) ?: throw Unavailable(tr(Res.string.reader_qr_invalid))
             model.platform.proximityTransportUnavailableReason()?.let { throw Unavailable(it) }
             val engagement = DeviceEngagement.fromDataItem(Cbor.decode(encoded))
-            val methods = MdocConnectionMethod.disambiguate(engagement.connectionMethods, MdocRole.MDOC_READER)
-            val ble = methods.firstOrNull { it is MdocConnectionMethodBle } ?: throw Unavailable(tr(Res.string.reader_qr_no_ble))
+            val methods = engagement.connectionMethods
+            val ble = methods.firstOrNull { it is MdocConnectionMethod.Ble } ?: throw Unavailable(tr(Res.string.reader_qr_no_ble))
             val received = exchange(
                 transportFactory.createTransport(ble, MdocRole.MDOC_READER, transportOptions), encoded, Simple.NULL,
                 Crypto.createEcPrivateKey(EcCurve.P256), request, tr(Res.string.reader_via_qr), emptyList(), identity,
@@ -279,7 +285,7 @@ class ReaderModel(private val model: WalletModel) {
 
     private sealed class Tapped {
         class Done(val received: Received) : Tapped()
-        class Bluetooth(val handover: MdocReaderNfcHandoverResult) : Tapped()
+        class Bluetooth(val handover: MdocReaderNfcHandoverResult, val eReaderKey: EcPrivateKey) : Tapped()
     }
 
     internal suspend fun read(option: NfcReaderOption, request: ReaderRequest, risk: RiskLevel, requireZk: Boolean = false, identity: ReaderIdentity? = null) {
@@ -294,22 +300,49 @@ class ReaderModel(private val model: WalletModel) {
             val bluetooth = option.bluetooth && model.platform.proximityTransportUnavailableReason() == null
             val offered = buildList<MdocConnectionMethod> {
                 if (bluetooth) {
-                    add(MdocConnectionMethodBle(supportsPeripheralServerMode = false, supportsCentralClientMode = true, peripheralServerModeUuid = null, centralClientModeUuid = UUID.randomUUID()))
-                    add(MdocConnectionMethodBle(supportsPeripheralServerMode = true, supportsCentralClientMode = false, peripheralServerModeUuid = UUID.randomUUID(), centralClientModeUuid = null))
+                    add(MdocConnectionMethod.Ble.GattCentral(uuid = UUID.randomUUID()))
+                    add(MdocConnectionMethod.Ble.GattPeripheral(uuid = UUID.randomUUID()))
                 }
-                add(MdocConnectionMethodNfc(commandDataFieldMaxLength = 0xffff, responseDataFieldMaxLength = 0x10000))
+                add(MdocConnectionMethod.Nfc(commandDataFieldMaxLength = 0xffff, responseDataFieldMaxLength = 0x10000))
             }
-            val eReaderKey = Crypto.createEcPrivateKey(EcCurve.P256)
             val tapped = option.reader.scan<Tapped>(
                 message = tr(Res.string.reader_tap_hold, where),
                 tagInteractionFunc = { tag ->
-                    // Not an mdoc (a card, a locked phone that asks to be unlocked): keep waiting for the next tap.
-                    val handover = mdocReaderNfcHandover(tag, offered) ?: return@scan null
-                    val methods = MdocConnectionMethod.disambiguate(handover.connectionMethods, MdocRole.MDOC_READER)
-                    val nfc = methods.filterIsInstance<MdocConnectionMethodNfc>().firstOrNull()
-                    if (bluetooth && methods.any { it is MdocConnectionMethodBle } || nfc == null) {
+                    val eReaderKey = Crypto.createEcPrivateKey(EcCurve.P256)
+                    // NFC Concurrent Channel Engagement (ISO/IEC 18013-5 second edition clause 8.5) when the holder
+                    // offers it, otherwise the 2021 connection handover. Not an mdoc (a card, a locked phone that asks
+                    // to be unlocked): keep waiting for the next tap.
+                    val handover = mdocReaderNfcHandover(tag, offered, MdocReaderNfcHandoverOptions(cceEReaderKey = eReaderKey)) ?: return@scan null
+                    val methods = handover.connectionMethods
+                    val nfc = methods.filterIsInstance<MdocConnectionMethod.Nfc>().firstOrNull()
+                    if (handover.type == MdocHandoverType.CCE_HANDOVER) {
+                        val ble = methods.firstOrNull { it is MdocConnectionMethod.Ble }
+                        if (ble != null) {
+                            // NFC and Bluetooth together. The exchange stays inside this callback, where the tag is
+                            // valid (Android ends reader mode when the scan returns); once the phone leaves the reader
+                            // the transport goes on over Bluetooth alone.
+                            state.value = ReaderUi.Scanning(request, tr(Res.string.reader_tapped_ble))
+                            val secondary = transportFactory.createTransport(ble, MdocRole.MDOC_READER, transportOptions)
+                            val transport = NfcCceTransportMdocReader(tag, secondary, handover.apduCommandMaxSize, handover.apduResponseMaxSize)
+                            Tapped.Done(exchange(transport, handover.encodedDeviceEngagement.toByteArray(), handover.handover, eReaderKey,
+                                request, tr(Res.string.age_route_label_bluetooth), zkSpecs, identity, sequenced = true))
+                        } else {
+                            if (identity?.profile?.openPgp?.isNotEmpty() == true) throw Unavailable(tr(Res.string.reader_pgp_needs_ble))
+                            state.value = ReaderUi.Scanning(request, tr(Res.string.reader_tapped))
+                            val transport = NfcCceTransportMdocReader(tag, null, handover.apduCommandMaxSize, handover.apduResponseMaxSize)
+                            try {
+                                Tapped.Done(exchange(transport, handover.encodedDeviceEngagement.toByteArray(), handover.handover, eReaderKey, request, "NFC", zkSpecs, identity, sequenced = true))
+                            } catch (e: Exception) {
+                                if (e is CancellationException || !tapLost(e)) throw e
+                                // NFC only: the holder may take the phone away while deciding; the next tap continues
+                                // the same presentation on the holder's side.
+                                state.value = ReaderUi.Scanning(request, tr(Res.string.reader_retap, where))
+                                null
+                            }
+                        }
+                    } else if (bluetooth && methods.any { it is MdocConnectionMethod.Ble } || nfc == null) {
                         tag.close()
-                        Tapped.Bluetooth(handover.copy(connectionMethods = methods))
+                        Tapped.Bluetooth(handover.copy(connectionMethods = methods), eReaderKey)
                     } else {
                         state.value = ReaderUi.Scanning(request, tr(Res.string.reader_tapped))
                         val transport = NfcTransportMdocReader(MdocRole.MDOC_READER, transportOptions, nfc)
@@ -323,7 +356,7 @@ class ReaderModel(private val model: WalletModel) {
             val received = when (tapped) {
                 is Tapped.Done -> tapped.received
                 is Tapped.Bluetooth -> {
-                    val ble = tapped.handover.connectionMethods.firstOrNull { it is MdocConnectionMethodBle }
+                    val ble = tapped.handover.connectionMethods.firstOrNull { it is MdocConnectionMethod.Ble }
                     if (ble == null || !bluetooth) {
                         throw Unavailable(
                             if (option.bluetooth) tr(Res.string.reader_ble_off)
@@ -332,7 +365,7 @@ class ReaderModel(private val model: WalletModel) {
                     }
                     state.value = ReaderUi.Scanning(request, tr(Res.string.reader_tapped_ble))
                     exchange(transportFactory.createTransport(ble, MdocRole.MDOC_READER, transportOptions), tapped.handover.encodedDeviceEngagement.toByteArray(),
-                        tapped.handover.handover, eReaderKey, request, tr(Res.string.age_route_label_bluetooth), zkSpecs, identity)
+                        tapped.handover.handover, tapped.eReaderKey, request, tr(Res.string.age_route_label_bluetooth), zkSpecs, identity)
                 }
             }
             state.value = ReaderUi.Scanning(request, tr(Res.string.reader_verifying))
@@ -340,7 +373,14 @@ class ReaderModel(private val model: WalletModel) {
         }
     }
 
-    /** Sends the request on [transport] and waits for the holder's answer; closes the transport. */
+    /** The tap ended or the NFC link failed, as opposed to an answer from the holder. */
+    private fun tapLost(e: Throwable): Boolean =
+        generateSequence(e) { it.cause }.any { it is NfcTagLostException || it is MdocTransportException }
+
+    /**
+     * Sends the request on [transport] and waits for the holder's answer; closes the transport. [sequenced] adds the
+     * message sequence numbers of NFC CCE.
+     */
     private suspend fun exchange(
         transport: MdocTransport,
         encodedEngagement: ByteArray,
@@ -350,6 +390,7 @@ class ReaderModel(private val model: WalletModel) {
         via: String,
         zkSpecs: List<ZkSystemSpec>,
         identity: ReaderIdentity?,
+        sequenced: Boolean = false,
     ): Received {
         try {
             val engagement = DeviceEngagement.fromDataItem(Cbor.decode(encodedEngagement))
@@ -364,6 +405,7 @@ class ReaderModel(private val model: WalletModel) {
                 eSelfKey = eReaderKey,
                 remotePublicKey = engagement.eDeviceKey,
                 encodedSessionTranscript = encodedTranscript,
+                insertSequenceNumbers = sequenced,
             )
             val items = mapOf(request.namespace to request.elements.associateWith { false }) +
                 request.more.mapValues { (_, names) -> names.associateWith { false } }
@@ -375,8 +417,9 @@ class ReaderModel(private val model: WalletModel) {
                 }
                 val zk = if (zkSpecs.isEmpty()) null else ZkRequest(systemSpecs = zkSpecs, zkRequired = true)
                 val asked = if (zk == null) items else mapOf(request.namespace to mapOf("age_over_18" to false))
-                Cbor.encode(DeviceRequest.Builder(transcript).addDocRequest(request.docType, asked, DocRequestInfo(zkRequest = zk, otherInfo = info), key).build().toDataItem())
-            } else if (zkSpecs.isNotEmpty()) Cbor.encode(buildDeviceRequest(transcript) {
+                Cbor.encode(DeviceRequest.Builder(transcript, if (zk == null) null else ONE_DOCUMENT)
+                    .addDocRequest(request.docType, asked, DocRequestInfo(zkRequest = zk, otherInfo = info), key).build().toDataItem())
+            } else if (zkSpecs.isNotEmpty()) Cbor.encode(buildDeviceRequest(transcript, ONE_DOCUMENT) {
                 addDocRequest(request.docType, mapOf(request.namespace to mapOf("age_over_18" to false)),
                     DocRequestInfo(zkRequest = ZkRequest(systemSpecs = zkSpecs, zkRequired = true)))
             }.toDataItem()) else DeviceRequestGenerator(encodedTranscript).addDocumentRequest(
@@ -395,7 +438,7 @@ class ReaderModel(private val model: WalletModel) {
                 runCatching { transport.close() }
             }
             try {
-                transport.open(engagement.eDeviceKey)
+                transport.open(engagement.eDeviceKeyBytes)
             } finally {
                 watchdog.cancel()
             }
@@ -409,8 +452,9 @@ class ReaderModel(private val model: WalletModel) {
                     else tr(Res.string.reader_no_document_status, status)
                 )
             }
-            if (transport !is NfcTransportMdocReader) {
-                runCatching { transport.sendMessage(SessionEncryption.encodeStatus(Constants.SESSION_DATA_STATUS_SESSION_TERMINATION)) }
+            // NFC only ends with the tap; the holder answers a termination on Bluetooth.
+            if (transport !is NfcTransportMdocReader && (transport as? NfcCceTransportMdocReader)?.isNfcOnly != true) {
+                runCatching { transport.sendMessage(session.encryptMessage(null, Constants.SESSION_DATA_STATUS_SESSION_TERMINATION)) }
             }
             return Received(plain, transcript, eReaderKey, via, zkSpecs)
         } finally {
@@ -483,7 +527,13 @@ class ReaderModel(private val model: WalletModel) {
         // A Photo ID a holder wallet made from a passport is that wallet's statement (T3); its chip files are checked here.
         val photoId = doc.docType == TravelDocumentPhotoId.DOCTYPE
         val trust = if (photoId && anchored.environment == null) {
-            TrustDecision(TrustTier.T3, TrustEnvironment.USER, official = false, anchorName = tr(Res.string.reader_holder_wallet), labels = setOf(TrustLabel.SELF_ISSUED))
+            if (TravelDocumentPhotoId.walletCertificate(chain)) {
+                TrustDecision(TrustTier.T3, TrustEnvironment.USER, official = false, anchorName = tr(Res.string.reader_holder_wallet), labels = setOf(TrustLabel.SELF_ISSUED))
+            } else {
+                // Signed with the holder's own certificate: rated as a document signer, never above T2.
+                val name = chain.firstOrNull()?.let { PlatformCrypto.certificateSubjectCn(it.encoded.toByteArray()) } ?: tr(Res.string.core_sis_x509_signer)
+                SelfIssuedSignature.decision(model.trust.decide(TrustRole.DOCUMENT, chain), name)
+            }
         } else anchored
         val evidence = if (photoId) {
             val disclosed = doc.issuerNamespaces.data.mapValues { (_, items) -> items.mapValues { it.value.dataElementValue } }
@@ -554,6 +604,8 @@ class ReaderModel(private val model: WalletModel) {
         tr(Res.string.reader_note_start) + (via?.let { tr(Res.string.reader_via, it) } ?: "") + tr(Res.string.reader_note_end, request.title)
 
     companion object {
+        /** A ZK request is a second edition (version 1.1) DeviceRequest, which names its use case: the one document. */
+        private val ONE_DOCUMENT = DeviceRequestInfo.fromValues(listOf(UseCase(mandatory = true, documentSets = listOf(DocumentSet(listOf(0))), purposeHints = emptyMap())))
         private val CONNECT_TIMEOUT = 1.minutes
         private val ANSWER_TIMEOUT = 3.minutes
         private val STATUS_TIMEOUT = 8.seconds

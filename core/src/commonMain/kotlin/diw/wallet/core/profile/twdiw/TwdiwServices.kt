@@ -44,8 +44,28 @@ data class TwdiwCardService(val vcUid: String, val name: String, val type: Int?,
     val opensExternally: Boolean get() = type == 1
 }
 
-/** An offline presentation service (offline/vpList, e.g. 7-ELEVEN pickup). */
-data class TwdiwOfflineService(val vpUid: String, val name: String, val verifierModuleUrl: String, val logoUrl: String?)
+/**
+ * An offline presentation service (offline/vpList: convenience store pickup, hotel room cards, door locks, staff and
+ * student cards). [listKey] is the official app's group: [LIST_QUICK] (快速授權列表) or [LIST_TRIAL] (試營運授權列表);
+ * [isTest] is the platform's own flag, shown by the official app in neither group.
+ */
+data class TwdiwOfflineService(
+    val vpUid: String,
+    val name: String,
+    val verifierModuleUrl: String,
+    val logoUrl: String?,
+    val nameEn: String? = null,
+    val listKey: Int? = null,
+    val isTest: Boolean = false,
+) {
+    /** The name for the UI language: the English name when the UI is not Chinese and the platform gives one. */
+    fun displayName(chinese: Boolean): String = if (chinese) name else nameEn?.takeIf { it.isNotBlank() } ?: name
+
+    companion object {
+        const val LIST_QUICK = 1
+        const val LIST_TRIAL = 2
+    }
+}
 
 /** Where a static code leads: an issuer page for a card (mode vc), or a presentation request (mode vp). */
 sealed interface TwdiwStaticTarget {
@@ -90,6 +110,9 @@ class TwdiwServices(
                 o.str("name") ?: "",
                 o.str("verifierModuleUrl") ?: return@mapNotNull null,
                 o.str("logoUrl"),
+                o.str("nameEn"),
+                intOf(o["listKey"]),
+                (o["isTest"] as? JsonPrimitive)?.content == "true",
             )
         }
     }

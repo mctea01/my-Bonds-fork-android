@@ -106,7 +106,10 @@ class LocalizationTest {
         assertEquals(" (government website)", en.text(Res.string.web_proof_government))
         assertEquals("Version 3 · effective 2026-11-05", en.text(Res.string.legal_version_line, 3, "2026-11-05"))
         assertEquals("12 records", en.text(Res.string.settings_history_count, 12))
-        assertEquals("Settings", MemoryLanguageStore("ja").text(Res.string.screen_settings))
+        // A language without a translation file falls back to English.
+        assertEquals("Settings", MemoryLanguageStore("fr").text(Res.string.screen_settings))
+        assertEquals("設定", MemoryLanguageStore("ja-JP").text(Res.string.screen_settings))
+        assertEquals("설정", MemoryLanguageStore("ko-KR").text(Res.string.screen_settings))
         for (tag in listOf("zh-TW", "zh-HK", "zh-Hant-TW", "zh")) {
             assertEquals("設定", MemoryLanguageStore(tag).text(Res.string.screen_settings), tag)
         }
@@ -133,7 +136,10 @@ class LocalizationTest {
         val store = MemoryLanguageStore()
         assertEquals(null, store.tag.value)
         // The languages come from the translation files, named in themselves.
-        assertEquals(listOf("en" to "English", "zh-TW" to "繁體中文", "zh-CN" to "简体中文"), AppLanguage.all.map { it.tag to it.name })
+        assertEquals(
+            listOf("en" to "English", "ja" to "日本語", "ko" to "한국어", "zh-TW" to "繁體中文", "zh-CN" to "简体中文"),
+            AppLanguage.all.map { it.tag to it.name },
+        )
         val english = AppLanguage.of("en")
         store.set(english)
         assertEquals("en", store.tag.value)
@@ -146,7 +152,9 @@ class LocalizationTest {
         assertEquals("zh-TW", AppLanguage.of("zh-HK").tag)
         assertEquals("zh-CN", AppLanguage.of("zh-Hans-CN").tag)
         assertEquals("zh-CN", AppLanguage.of("zh_CN").tag)
-        assertEquals(AppLanguage.SYSTEM, AppLanguage.of("ja"))
+        assertEquals("ja", AppLanguage.of("ja-JP").tag)
+        assertEquals("ko", AppLanguage.of("ko_KR").tag)
+        assertEquals(AppLanguage.SYSTEM, AppLanguage.of("fr"))
     }
 
     @Test
@@ -185,6 +193,13 @@ class LocalizationTest {
             AppText.load("zh-CN")
             assertEquals("签章 2", ct("core_signature_n", 2))
             assertEquals("zh", diw.wallet.app.legal.LegalTexts.terms.language)
+            // Japanese and Korean show the English translation of the legal documents.
+            AppText.load("ja")
+            assertEquals("ここではパッシブ認証をやり直せません", ct("core_photo_id_pa_not_here"))
+            assertEquals("en", diw.wallet.app.legal.LegalTexts.terms.language)
+            AppText.load("ko")
+            assertEquals("여기서는 수동 인증을 다시 수행할 수 없습니다", ct("core_photo_id_pa_not_here"))
+            assertEquals("en", diw.wallet.app.legal.LegalTexts.terms.language)
         } finally {
             AppText.load(null)
         }

@@ -1,6 +1,6 @@
 [versions]
-multipaz = "0.102.0"
-ktor = "3.6.2"
+multipaz = "0.103.0"
+ktor = "3.6.3"
 coroutines = "1.11.0"
 atomicfu = "0.33.0"
 serialization = "1.13.0"
@@ -59,7 +59,7 @@ bcpkix = { module = "org.bouncycastle:bcpkix-jdk18on", version.ref = "bouncycast
 bcpg = { module = "org.bouncycastle:bcpg-jdk18on", version.ref = "bouncycastle" }
 # Android's bundled DOM rejects non-ASCII element and DOCTYPE names (Chinese official documents).
 # QR Code reading from images; the version Multipaz's Android camera scanner already brings in.
-zxing-core = { module = "com.google.zxing:core", version = "3.5.4" }
+zxing-core = { module = "com.google.zxing:core", version = "3.6.0" }
 # Machine readable zone OCR on Android (Tesseract 5, Apache-2.0), with tessdata_fast eng in the app assets.
 # The camera frames of Multipaz's Camera composable (same version it brings in), turned into bitmaps for OCR.
 androidx-camera-core = { module = "androidx.camera:camera-core", version = "1.7.0" }
@@ -73,8 +73,8 @@ brotli-dec = { module = "org.brotli:dec", version = "0.1.2" }
 titanium-jsonld = { module = "com.apicatalog:titanium-json-ld-jre8", version = "1.7.0" }
 jakarta-json = { module = "org.glassfish:jakarta.json", version = "2.0.1" }
 sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version = "3.55.0.0" }
-androidx-activity-compose = { module = "androidx.activity:activity-compose", version = "1.13.0" }
-androidx-fragment = { module = "androidx.fragment:fragment-ktx", version = "1.9.1" }
+androidx-activity-compose = { module = "androidx.activity:activity-compose", version = "1.13.1" }
+androidx-fragment = { module = "androidx.fragment:fragment-ktx", version = "1.9.2" }
 androidx-browser = { module = "androidx.browser:browser", version = "1.10.0" }
 androidx-credentials = { module = "androidx.credentials:credentials", version = "1.6.0" }
 androidx-credentials-registry = { module = "androidx.credentials.registry:registry-provider", version = "1.0.0-alpha05" }
@@ -83,4 +83,4 @@ play-services-identity-credentials = { module = "com.google.android.gms:play-ser
 # Play Feature Delivery: installs the on-demand native modules (features/) on Google Play installs.
 play-feature-delivery = { module = "com.google.android.play:feature-delivery", version = "2.1.0" }
 # Play Integrity: classic tokens for zkPassport's Android FaceMatch circuits (docs/design/zkpassport.md 5.5).
-play-integrity = { module = "com.google.android.play:integrity", version = "1.6.0" }
+play-integrity = { module = "com.google.android.play:integrity", version = "1.7.0" }

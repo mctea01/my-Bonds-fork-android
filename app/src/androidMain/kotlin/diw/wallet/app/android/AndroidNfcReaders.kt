@@ -106,7 +106,6 @@ internal object AndroidNfcReaders {
 private class ReaderModeTagReader(private val context: Context, private val platform: AndroidPlatform) : NfcTagReader {
     override val external = false
     override val dialogAlwaysShown = false
-    override val dialogNeverShown = true
 
     override suspend fun <T : Any> scan(
         message: String?,
@@ -173,7 +172,6 @@ private class UsbCcidTagReader(
 ) : NfcTagReader {
     override val external = true
     override val dialogAlwaysShown = false
-    override val dialogNeverShown = true
 
     override suspend fun <T : Any> scan(
         message: String?,

@@ -85,7 +85,7 @@ fun AddDocumentScreen(model: WalletModel) {
         Text(stringResource(Res.string.catalog_self_made_text), style = MaterialTheme.typography.bodySmall)
         val idSource = DocumentSources.byId("mydata-id")!!
         val idPdf = files.firstOrNull { f ->
-            f.nationalId == null && f.report?.format == DocumentFormat.PDF && (MyDataFiles.recognize(f.name)?.nationalId == true || f.source?.contains(stringResource(Res.string.catalog_national_id_data)) == true)
+            f.nationalId == null && f.report?.format == DocumentFormat.PDF && MyDataFiles.isNationalId(f.name, f.source) == true
         }
         val hasCard = files.any { it.nationalId != null }
         if (!model.legal.enabled(Integration.MYDATA)) IntegrationOffRow(model, Integration.MYDATA, stringResource(Res.string.catalog_national_id_card))
@@ -99,6 +99,10 @@ fun AddDocumentScreen(model: WalletModel) {
             ActionRow(WalletIcons.Document, stringResource(Res.string.catalog_national_id_saved), f.name) { model.screen.value = Screen.NationalIdCreate(f.id) }
         }
         ActionRow(
+            WalletIcons.Person, stringResource(Res.string.bundle_name),
+            stringResource(Res.string.bundle_catalog_text),
+        ) { model.screen.value = Screen.IdentityBundle }
+        ActionRow(
             WalletIcons.Card, stringResource(Res.string.catalog_derived),
             stringResource(Res.string.catalog_derived_text),
         ) { model.showTab(HomeTab.FILES) }
@@ -106,6 +110,8 @@ fun AddDocumentScreen(model: WalletModel) {
             WalletIcons.Shield, stringResource(Res.string.catalog_age),
             stringResource(Res.string.catalog_age_text),
         ) { model.showTab(HomeTab.USE) }
+        SectionTitle(stringResource(Res.string.catalog_website))
+        WebsiteCheckRow(model)
         SectionTitle(stringResource(Res.string.catalog_other_issuers))
         Text(stringResource(Res.string.catalog_other_issuers_text), style = MaterialTheme.typography.bodySmall)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {

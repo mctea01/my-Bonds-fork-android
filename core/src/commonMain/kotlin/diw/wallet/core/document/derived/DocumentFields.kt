@@ -3,6 +3,7 @@ package diw.wallet.core.document.derived
 import diw.wallet.core.document.OpenCertInfo
 import diw.wallet.core.document.official.OfficialDocument
 import diw.wallet.core.document.official.OfficialEntry
+import diw.wallet.core.i18n.ct
 import diw.wallet.core.profile.bonds.HolderDerivedTypes
 import diw.wallet.core.profile.bonds.HolderHint
 import diw.wallet.core.profile.bonds.MyDataParsers
@@ -288,7 +289,7 @@ object DocumentFields {
             }
             return ContentFields(unique(household + count), notice)
         }
-        val own = fromText(holder.lines.joinToString("\n"))
+        val own = personClaims(holder.lines)
         val position = layout.blocks.indexOf(holder) + 1
         val note = if (layout.blocks.size > 1) "這份戶籍資料有 ${layout.blocks.size} 位住戶，以下是第 $position 位（依身分證卡或設定的身分證統一編號比對出的你）的欄位。" else null
         return ContentFields(unique(own + household + count), note)
@@ -302,7 +303,76 @@ object DocumentFields {
         if (MyDataParsers.recognize(text) != HolderDerivedTypes.HOUSEHOLD) return null
         val layout = MyDataParsers.householdLayout(text)
         val holder = MyDataParsers.holderOf(layout.blocks, holders) { it.member } ?: return emptyList()
-        return fromText(holder.lines.joinToString("\n"))
+        return personClaims(holder.lines)
+    }
+
+    /** The claims of one person's block of a household record: its labelled fields, then what its notes add. */
+    private fun personClaims(lines: List<String>): List<DerivedClaim> {
+        val fields = fromText(lines.joinToString("\n"))
+        return unique(fields + householdNotes(lines).filter { n -> fields.none { it.label == n.label } })
+    }
+
+    /** Claim name of the names a person had before, read from the notes of a household record. */
+    const val FORMER_NAME = "formerName"
+
+    /**
+     * Content claims of the documents the wallet reads as a structure, by kind of document, as the parsers name and
+     * label them: what a verifier can ask a document-derived credential for besides its title and signer
+     * (VerifierCatalog). Other documents give their fields under the labels they print.
+     */
+    val knownClaims: List<Pair<String, List<Pair<String, String>>>> get() = listOf(
+        ct("core_catalog_group_household") to fields("householdMemberCount" to "household_members", FORMER_NAME to "former_name", "出生地" to "place_of_birth"),
+        ct("core_catalog_group_entry_exit") to fields("name" to "name", "englishName" to "english_name", "nationality" to "nationality", "gender" to "gender",
+            "idNumber" to "passport_or_uid", "documentNumber" to "document_reference", "serialNumber" to "certificate_serial", "period" to "query_period"),
+        ct("core_catalog_group_mainland") to fields("name" to "name", "gender" to "gender", "nationality" to "nationality",
+            "travelPermitNumber" to "travel_permit", "residencePermitNumber" to "residence_permit", "recordNumber" to "record_number", "period" to "query_period"),
+        ct("core_catalog_group_student") to fields("name" to "name", "englishName" to "english_name", "gender" to "gender", "studentId" to "student_id",
+            "idNumber" to "id_document_number", "school" to "school", "studentStatus" to "student_status", "enrollmentMonth" to "enrolment_month", "college" to "college",
+            "major" to "major", "programme" to "study_length", "certificateNumber" to "certificate_number", "issuingOffice" to "issuing_office",
+            "verificationCode" to "verification_code", "verificationUrl" to "verification_url"),
+        ct("core_catalog_group_invoice") to fields("invoiceType" to "invoice_type", "invoiceNumber" to "invoice_number", "invoiceCode" to "invoice_code",
+            "buyerName" to "buyer_name", "buyerTaxId" to "buyer_tax_id", "sellerName" to "seller_name", "sellerTaxId" to "seller_tax_id",
+            "amountExcludingTax" to "amount_net", "taxAmount" to "amount_tax", "totalAmount" to "amount_gross", "totalAmountInWords" to "amount_words",
+            "checkCode" to "check_code", "issuedBy" to "invoice_issued_by"),
+        ct("core_catalog_group_letter") to fields("letterSender" to "letter_sender", "letterRecipient" to "letter_recipient", "letterDate" to "letter_date",
+            "letterSubject" to "letter_subject", "letterNumber" to "letter_number", "officialKind" to "official_kind", "officialSubject" to "letter_subject",
+            "officialDecidedBy" to "official_decided_by", "officialDecidedAt" to "official_decided_at"),
+        ct("core_catalog_group_opencerts") to fields("recipientName" to "cert_recipient", "documentId" to "cert_number", "issuedOn" to "cert_issued_on",
+            "expiresOn" to "cert_expires_on", "description" to "cert_description", "admissionDate" to "cert_admission", "graduationDate" to "cert_graduation",
+            "attainmentDate" to "cert_attainment", "validFrom" to "cert_valid_from", "recipientStudentId" to "student_id", "recipientNric" to "cert_recipient_id",
+            "recipientEmail" to "cert_recipient_email", "recipientCourse" to "cert_course", "recipientProgramme" to "cert_programme", "documentIssuer" to "cert_issuer"),
+    )
+
+    /** Claim names with their text in the language shown (the credentials themselves keep the document's language). */
+    private fun fields(vararg claims: Pair<String, String>): List<Pair<String, String>> = claims.map { (name, key) -> name to ct("core_field_$key") }
+
+    /** Words before 姓名 that make a note about a relative's name, not the person's. */
+    private const val RELATIVES = "父母夫妻偶子女兄弟姊妹姐祖養养繼继長"
+
+    /**
+     * What a person's notes (個人記事) on a household record say about that person: the names they had before
+     * ("原姓名卓某某特殊原因民國103年5月30日第一次改名"; a note on a relative's name such as "原登記母姓名…因母改名"
+     * is not theirs) and the place of birth ("出生地臺灣省屏東縣"). Notes wrap across lines and use full-width
+     * digits, so the lines are joined (for names) and folded to half width first.
+     */
+    fun householdNotes(lines: List<String>): List<DerivedClaim> {
+        val folded = lines.map { MyDataText.halfWidth(it).trim() }
+        val start = folded.indexOfFirst { "記事" in it }
+        if (start < 0) return emptyList()
+        val noteLines = folded.drop(start)
+        val notes = noteLines.joinToString("")
+        val former = Regex("原姓名[：:]?\\s*([\\u4e00-\\u9fff]{2,6}?)(?=特殊原因|因|於|于|民國|\\d|，|。|,|改名|更名|變更)").findAll(notes)
+            .filter { m -> notes.getOrNull(m.range.first - 1)?.let { it !in RELATIVES } ?: true }
+            .filter { m -> Regex("改名|更名|改姓|變更姓名").containsMatchIn(notes.substring(m.range.last + 1, minOf(notes.length, m.range.last + 60))) }
+            .map { it.groupValues[1] }.distinct().toList()
+        val birthplace = noteLines.firstNotNullOfOrNull { l ->
+            Regex("出生地[：:]?\\s*([^\\s。；;,，:：]{2,20})").find(l)?.groupValues?.get(1)
+                ?.substringBefore("姓名")?.takeIf { it.length >= 2 }
+        }
+        return listOfNotNull(
+            former.takeIf { it.isNotEmpty() }?.let { DerivedClaim(FORMER_NAME, it.joinToString("、"), "原姓名") },
+            birthplace?.let { DerivedClaim("出生地", it, "出生地") },
+        )
     }
 
     private const val DATE = "(\\d{4}\\s*年\\s*\\d{1,2}\\s*月\\s*\\d{1,2}\\s*日|民國\\s*\\d{2,3}\\s*年\\s*\\d{1,2}\\s*月\\s*\\d{1,2}\\s*日)"

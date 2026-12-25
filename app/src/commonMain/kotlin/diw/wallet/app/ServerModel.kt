@@ -121,6 +121,16 @@ class ServerModel(private val model: WalletModel) {
     /** The token for [base] when it is the configured server; never sent to the test server or another host. */
     fun tokenFor(base: String): String? = model.settings.serverToken.takeIf { it.isNotEmpty() && base() == base.trimEnd('/') }
 
+    /** The Play Integrity service: its own setting when set, otherwise the configured server; null without either. */
+    fun integrityBase(): String? = model.settings.playIntegrityUrl.trim().trimEnd('/').takeIf { it.isNotEmpty() } ?: base()
+
+    /** The token sent to the Play Integrity service [base]: its own (possibly none) or the configured server's. */
+    private fun integrityToken(base: String): String? {
+        val own = model.settings.playIntegrityUrl.trim().trimEnd('/')
+        if (own.isEmpty()) return tokenFor(base)
+        return model.settings.playIntegrityToken.takeIf { it.isNotEmpty() && own == base.trimEnd('/') }
+    }
+
     val policy: ServerPolicy get() = ServerPolicy.of(model.settings.serverPolicy)
 
     private fun source(url: String) = SOURCE_PREFIX + Url(url).host
@@ -185,24 +195,31 @@ class ServerModel(private val model: WalletModel) {
      * The app and Play Integrity key hash [url] publishes for zkPassport's Android FaceMatch circuits (5.5), read
      * fresh from `/info`; null when the server offers no Play Integrity. The key and the Cloud project stay secret.
      */
-    suspend fun playIntegrity(url: String): ZkPassportPlatformApp? {
+    suspend fun playIntegrity(url: String): ZkPassportPlatformApp? = integrityService(url)?.app
+
+    /** What [url] publishes about Play Integrity: the app and key hash, and whether it takes wallets without a token. */
+    data class IntegrityService(val app: ZkPassportPlatformApp, val public: Boolean)
+
+    /** [IntegrityService] of [url], read fresh from `/info`; null when it offers no Play Integrity. */
+    suspend fun integrityService(url: String): IntegrityService? {
         val o = info(url)
         if (FEATURE_PLAY_INTEGRITY !in features(o)) return null
         val p = o["playIntegrity"] as? JsonObject ?: return null
         val appId = p.str("appId")?.trim()?.takeIf { APP_ID.matches(it) } ?: return null
         val hash = p.str("keyHash")?.trim()?.lowercase()?.takeIf { KEY_HASH.matches(it) } ?: return null
-        return ZkPassportPlatformApp(appId, hash)
+        return IntegrityService(ZkPassportPlatformApp(appId, hash), (p["public"] as? JsonPrimitive)?.content == "true")
     }
 
     /**
-     * A Play Integrity token for zkPassport's Android circuits through the configured server: its Cloud project
-     * number comes from the server behind the access token, [request] asks the platform for a token under it, and the
-     * server opens the token and checks Google's signature. Null when any step gives nothing.
+     * A Play Integrity token for zkPassport's Android circuits through the Play Integrity service ([integrityBase]):
+     * its Cloud project number comes from the service (behind the access token unless it is public), [request] asks
+     * the platform for a token under it, and the service opens the token and checks Google's signature. Null when any
+     * step gives nothing.
      */
     suspend fun integrity(request: suspend (Long) -> String?): ZkPassportPlayIntegrity? {
-        val base = base() ?: return null
-        val token = tokenFor(base) ?: return null
-        fun HttpRequestBuilder.auth() = header(HttpHeaders.Authorization, "Bearer $token")
+        val base = integrityBase() ?: return null
+        val token = integrityToken(base)
+        fun HttpRequestBuilder.auth() { if (token != null) header(HttpHeaders.Authorization, "Bearer $token") }
         val config = model.http.get("$base/integrity/v1/config") { auth() }
         if (!config.status.isSuccess()) return null
         val project = (DiwJson.parseToJsonElement(config.bodyAsText()) as? JsonObject)?.str("cloud_project")?.toLongOrNull() ?: return null

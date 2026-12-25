@@ -159,7 +159,7 @@ class Oid4vpE2eTest {
         val issuer = w.holderIdentities.getOrCreate(diw.wallet.core.holder.HolderIdentities.DOCUMENT_ISSUER, "did:key", w.secureArea,
             org.multipaz.securearea.software.SoftwareCreateKeySettings.Builder().build())
         val doc = w.documentStore.createDocument(displayName = "Photo ID")
-        val cred = org.multipaz.mdoc.credential.MdocCredential.create(doc, null, "mdoc", w.secureArea, photoId.DOCTYPE,
+        val cred = org.multipaz.mdoc.credential.KeyBoundMdocCredential.create(doc, null, "mdoc", w.secureArea, photoId.DOCTYPE,
             org.multipaz.securearea.software.SoftwareCreateKeySettings.Builder().build())
         cred.certify(photoId.issuerSigned(issuer, elements, cred.getAttestation().ecPublicKey, now, photoId.validUntil(dump, now)))
         val dcql = DiwJson.parseToJsonElement(
@@ -179,6 +179,54 @@ class Oid4vpE2eTest {
         assertTrue(claims["org.iso.23220.datagroups.1.dg1"]!!.jsonPrimitive.content.endsWith("bytes"), "claims: $claims")
         val evidence = c["evidence"]!!.jsonArray.map { it.jsonObject["status"]!!.jsonPrimitive.content }
         assertEquals(listOf("UNKNOWN"), evidence, "result: $c")
+    }
+
+    /**
+     * A Photo ID signed with the holder's own EC P-256 certificate instead of the wallet key: the verifier rates it by
+     * that certificate as a document signer, so an unanchored one is the holder's statement (T3), never official.
+     */
+    @Test
+    fun photoIdSignedWithHoldersOwnCertificate() = runBlocking {
+        val w = wallet()
+        val mrz = "P<TWNLIN<<CHE<CHUAN".padEnd(44, '<') + "\n" + "3123456780TWN9001155M3001017" + "A123456789<<<<" + "24"
+        val zone = mrz.replace("\n", "").encodeToByteArray()
+        fun tlv(tag: ByteArray, value: ByteArray) = tag + (if (value.size < 128) byteArrayOf(value.size.toByte()) else byteArrayOf(0x81.toByte(), value.size.toByte())) + value
+        val dg1 = tlv(byteArrayOf(0x61), tlv(byteArrayOf(0x5F, 0x1F), zone))
+        val dump = diw.wallet.core.document.mrtd.MrtdDump(files = mapOf("DG1" to kotlin.io.encoding.Base64.encode(dg1)), access = "BAC", readAt = 0)
+        val photoId = diw.wallet.core.document.derived.TravelDocumentPhotoId
+        val now = kotlin.time.Clock.System.now()
+        val elements = assertNotNull(photoId.elements(dump, now))
+        val own = org.multipaz.crypto.Crypto.createEcPrivateKey(org.multipaz.crypto.EcCurve.P256)
+        val name = org.multipaz.crypto.X500Name.fromName("C=TW,CN=Lin Che Chuan")
+        val cert = org.multipaz.crypto.X509Cert.Builder(
+            publicKey = own.publicKey, signingKey = org.multipaz.crypto.AsymmetricKey.anonymous(own, org.multipaz.crypto.Algorithm.ES256),
+            serialNumber = org.multipaz.asn1.ASN1Integer.fromRandom(64), subject = name, issuer = name,
+            validFrom = now - kotlin.time.Duration.parse("1h"), validUntil = now + kotlin.time.Duration.parse("365d"),
+        ).includeSubjectKeyIdentifier(true).setKeyUsage(setOf(org.multipaz.crypto.X509KeyUsage.DIGITAL_SIGNATURE)).build()
+        val signer = object : diw.wallet.core.document.sign.DocumentSigner {
+            override val certificateChain = listOf(cert.encoded.toByteArray())
+            override val keyType = diw.wallet.core.document.sign.SignerKeyType.EC_P256
+            override val source = diw.wallet.core.document.sign.SignerSource.PKCS12
+            override suspend fun sign(data: ByteArray): ByteArray =
+                org.multipaz.crypto.Crypto.sign(own, org.multipaz.crypto.Algorithm.ES256, data).toDerEncoded()
+        }
+        val doc = w.documentStore.createDocument(displayName = "Photo ID")
+        val cred = org.multipaz.mdoc.credential.KeyBoundMdocCredential.create(doc, null, "mdoc", w.secureArea, photoId.DOCTYPE,
+            org.multipaz.securearea.software.SoftwareCreateKeySettings.Builder().build())
+        cred.certify(photoId.issuerSigned(signer, signer.certificateChain, elements, cred.getAttestation().ecPublicKey, now, photoId.validUntil(dump, now)))
+        val dcql = DiwJson.parseToJsonElement(
+            """{"credentials":[{"id":"photo","format":"mso_mdoc","meta":{"doctype_value":"org.iso.23220.photoid.1"},
+               "claims":[{"path":["org.iso.23220.1","family_name"]}]}]}"""
+        ).jsonObject
+        val (id, uri) = createSession(buildJsonObject {
+            put("client_id_prefix", "x509_san_dns"); put("response_mode", "direct_post.jwt"); put("request_uri_method", "get"); put("dcql_query", dcql)
+        })
+        val prepared = w.holder.prepare(w.holder.resolveUri(uri))
+        assertTrue(w.holder.respondDefault(prepared) is PresentationOutcome.Posted)
+        val c = result(id)["credentials"]!!.jsonArray.single().jsonObject
+        assertEquals("T3", c["issuer_trust_tier"]!!.jsonPrimitive.content, "result: $c")
+        assertTrue("Lin Che Chuan" in c.toString(), "result: $c")
+        assertEquals("LIN", c["claims"]!!.jsonObject["org.iso.23220.1.family_name"]!!.jsonPrimitive.content, "result: $c")
     }
 
     private suspend fun expectRejected(tamper: String, code: String, trustRoot: Boolean = true) {

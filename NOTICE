@@ -237,7 +237,7 @@ zkPDF and zkPassport (Noir, Barretenberg)
   1.0), libdeflate 1.24 (MIT License) and Tracy headers (BSD 3-Clause);
   details in native/zkpdf-prover/NOTICE
 - zkPassport zkpassport-packages Rust crates (zkpassport-core, zkpassport-ffi,
-  zkpassport-bridge), revision 1aa9d007601433e1c0c63d1bde4f260cbae6bd39,
+  zkpassport-bridge), revision cd84d20a69e60005fc91bfe8c3af28f1ef0a32ed,
   vendored in native/vendor/zkpassport - MIT License (as declared in the
   crates' Cargo manifests; see native/vendor/zkpassport/README.md)
 - TACEO taceo-oprf-core, taceo-ark-babyjubjub, taceo-ark-serde-compat and

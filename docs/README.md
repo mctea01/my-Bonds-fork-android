@@ -36,7 +36,7 @@
 | [guides/fork-setup.md](guides/fork-setup.md) | 現行 | 新 Fork 的配置：GitHub 設定、secrets、要改成自己的識別與金鑰、版型與資產來源、與上游同步 |
 | [guides/desktop-usage.md](guides/desktop-usage.md) | 現行 | 電腦版的寬窄版面、捲軸、視窗記憶、鍵盤快捷鍵與原生版錯誤紀錄 |
 | [guides/windows-local-test.md](guides/windows-local-test.md) | 現行 | 在 Windows 啟動本機測試伺服器，設定錢包、領卡與出示 |
-| [guides/translation.md](guides/translation.md) | 現行 | 新增與維護介面翻譯：手動加入語言（TSV 匯出與匯入）、簡體中文的轉換與校訂、Weblate 與其他翻譯平台的設定 |
+| [guides/translation.md](guides/translation.md) | 現行 | 新增與維護介面翻譯：手動加入語言（TSV 匯出與匯入）、簡體中文的轉換與校訂、日文與韓文的維護、Weblate 與其他翻譯平台的設定 |
 | [research/device-test-checklist.md](research/device-test-checklist.md) | 現行 | 實機測試清單：步驟與判定 |
 | [../templates/README.md](../templates/README.md) | 現行 | 零知識證明版型包（zkTLS 查驗頁與 zkPDF 版型）的格式、簽章與發佈 |
 | [../native/README.md](../native/README.md) | 現行 | 原生函式庫的建置、目標平台與 CI |
@@ -55,6 +55,7 @@
 | [design/settings.md](design/settings.md) | 現行 | 設定項目與規則：十個分組、各項預設與相依、外觀（主題顏色、Material You、對比）與語言、測試相關開關、返回規則 |
 | [design/x509-constraints.md](design/x509-constraints.md) | 現行 | X.509 完整解析、終端憑證依用途的金鑰用途、路徑限制（basicConstraints、nameConstraints、憑證政策、critical 擴充）、演算法強度與信任結果 |
 | [design/openpgp.md](design/openpgp.md) | 規格 | OpenPGP 與 OpenPGP 卡：APDU、簽署與解密、公開金鑰清單與信任等級 |
+| [design/self-issued-keys.md](design/self-issued-keys.md) | 規格 | 自簽發憑證（衍生憑證、彙整身分憑證、網頁紀錄、Photo ID）改用持有人自己的 X.509 或 OpenPGP 金鑰簽署：格式、信任等級與查驗 |
 | [design/i18n.md](design/i18n.md) | 規格 | 多語系：字串資源機制、語言切換、core 訊息代碼化、術語表 |
 | [design/review-followups.md](design/review-followups.md) | 紀錄 | 2026-10-29 全專案 Review 的查證結果與各項的處理 |
 | [design/p4-work-packages.md](design/p4-work-packages.md) | 紀錄 | P4 工作包拆分、介面、驗收條件與各工作包的完成紀錄（P4 已完成） |
@@ -77,6 +78,7 @@
 | [research/documents-signatures.md](research/documents-signatures.md) | 簽章電子文件格式（PAdES、CAdES、XAdES、OFD、ASiC、時戳）與驗證 |
 | [research/official-document-files.md](research/official-document-files.md) | 電子公文檔案結構、線上簽核點、檔案管理局健檢類別與錢包的對應 |
 | [research/zkp-verifier.md](research/zkp-verifier.md) | ZKP 全景、驗證者身分與意圖揭露、信任分級 UI |
+| [research/decentralized-trust.md](research/decentralized-trust.md) | 2026-12-24 自簽發內容的去中心化互信：OpenPGP Web of Trust、背書憑證、同服務端投票與服務端再簽發（兩層簽章）；決定先不做 |
 | [research/p4-benchmarks.md](research/p4-benchmarks.md) | P4 證明系統的效能量測 |
 | [research/native-dependencies/](research/native-dependencies/README.md) | 原生依賴跨平台研究與 PoC（資料夾內有結論與導覽） |
 | [research/validation-2026-10-10.md](research/validation-2026-10-10.md)、[research/validation-network-2026-10-10.md](research/validation-network-2026-10-10.md) | P0 本地驗證與需要外部網路的補驗 |

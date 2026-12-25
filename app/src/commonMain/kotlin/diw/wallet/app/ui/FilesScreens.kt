@@ -98,6 +98,7 @@ import diw.wallet.core.document.official.ApprovalPoint
 import diw.wallet.core.document.pdf.PdfSignatureAppearance
 import diw.wallet.core.document.sign.SignatureLevel
 import diw.wallet.app.SignerChoice
+import diw.wallet.app.IssuerChoice
 import diw.wallet.app.ExternalKeyOption
 import diw.wallet.app.MobileMoicaSp
 import diw.wallet.app.legal.LegalStrings
@@ -128,7 +129,6 @@ import diw.wallet.core.document.sign.DocumentSigning
 import diw.wallet.core.credential.ClaimPictures
 import diw.wallet.core.credential.ClaimTables
 import diw.wallet.core.document.derived.TravelDocumentFields
-import diw.wallet.core.document.derived.IdentityBundle
 import diw.wallet.core.document.derived.DerivedClaim
 import diw.wallet.core.document.derived.DerivedCredentials
 import diw.wallet.core.document.derived.EvidenceResult
@@ -565,6 +565,8 @@ fun FileDetailScreen(model: WalletModel, screen: Screen.FileDetail) {
             report?.format?.let { formatTitle(it) } ?: f.mediaType, sizeText(f.size), f.source ?: f.origin.title).joinToString("・"),
             style = MaterialTheme.typography.bodySmall)
         FilesBusyLine(model, busy, error)
+        // A CSC service chosen as the issuer key asks for its PIN, OTP or browser sign-in here.
+        CscPromptPanel(model)
         if (report != null) ReportVerdict(report)
         WrapRow() {
             Button(onClick = { model.screen.value = Screen.FileSign(f.id) }) { Text(stringResource(Res.string.files_sign)) }
@@ -644,6 +646,17 @@ fun FileDetailScreen(model: WalletModel, screen: Screen.FileDetail) {
         }
 
         SectionTitle(stringResource(Res.string.files_credentials_proofs))
+        // Only what this file supports is offered. An opened preview means its password is known now, so it is read again.
+        val templates by model.zkTemplates.state.collectAsState()
+        val opened = previews[f.id] is FilePreview.Pages
+        val proofs by produceState(FilesModel.FileProofs(), f.id, report?.format, opened, templates.version, templates.testDocuments) {
+            value = FilesModel.FileProofs()
+            value = model.files.proofsOf(f)
+        }
+        val website by produceState(false, f.id, report?.format, opened, templates.version, templates.testPages) {
+            value = false
+            value = model.taiwan.zkTls.hasPageFor(f)
+        }
         if (derived != null) {
             ActionRow(WalletIcons.Card, derived.displayName ?: stringResource(Res.string.files_derived), stringResource(Res.string.files_derived_exists)) {
                 model.screen.value = Screen.DocumentDetail(derived.identifier, Screen.FileDetail(f.id))
@@ -660,8 +673,15 @@ fun FileDetailScreen(model: WalletModel, screen: Screen.FileDetail) {
             } else {
                 Text(stringResource(Res.string.files_photo_id_text), style = MaterialTheme.typography.bodySmall)
             }
-            OutlinedButton(onClick = { model.files.issuePhotoId(f) }, enabled = busy == null) {
+            var askPhotoIdIssuer by remember(f.id) { mutableStateOf(false) }
+            OutlinedButton(onClick = { askPhotoIdIssuer = true }, enabled = busy == null) {
                 Text(if (photoId != null) stringResource(Res.string.files_photo_id_remake) else stringResource(Res.string.files_photo_id_make))
+            }
+            if (askPhotoIdIssuer) {
+                IssuerDialog(model, stringResource(Res.string.files_photo_id_make), mdoc = true, onDismiss = { askPhotoIdIssuer = false }) { choice ->
+                    askPhotoIdIssuer = false
+                    model.files.issuePhotoId(f, choice)
+                }
             }
         }
         if (report?.format == DocumentFormat.EMRTD) {
@@ -686,9 +706,16 @@ fun FileDetailScreen(model: WalletModel, screen: Screen.FileDetail) {
                             stringResource(Res.string.files_zkpdf_pending_text_2),
                         style = MaterialTheme.typography.bodySmall,
                     )
+                    var askProofIssuer by remember(f.id) { mutableStateOf(false) }
                     WrapRow() {
-                        Button(onClick = { model.files.importZkPdfProof(f) }, enabled = busy == null) { Text(stringResource(Res.string.files_import_proof)) }
+                        Button(onClick = { askProofIssuer = true }, enabled = busy == null) { Text(stringResource(Res.string.files_import_proof)) }
                         TextButton(onClick = { model.files.cancelZkPdfRequest(f) }, enabled = busy == null) { Text(stringResource(Res.string.files_cancel_request)) }
+                    }
+                    if (askProofIssuer) {
+                        IssuerDialog(model, stringResource(Res.string.files_import_proof), onDismiss = { askProofIssuer = false }) { choice ->
+                            askProofIssuer = false
+                            model.files.importZkPdfProof(f, choice)
+                        }
                     }
                 }
             }
@@ -697,12 +724,12 @@ fun FileDetailScreen(model: WalletModel, screen: Screen.FileDetail) {
             ActionRow(WalletIcons.Person, stringResource(Res.string.national_id_bonds), stringResource(Res.string.files_national_id_made)) {
                 model.screen.value = Screen.NationalId(f.id, Screen.FileDetail(f.id))
             }
-        } else if (report?.format == DocumentFormat.PDF) {
+        } else if (proofs.nationalId) {
             ActionRow(WalletIcons.Person, stringResource(Res.string.files_make_national_id), stringResource(Res.string.files_make_national_id_text)) {
                 model.screen.value = Screen.NationalIdCreate(f.id)
             }
         }
-        if (report?.format == DocumentFormat.PDF) {
+        if (proofs.zkPdf) {
             ActionRow(WalletIcons.Shield, stringResource(Res.string.files_make_zkpdf), stringResource(Res.string.files_make_zkpdf_text)) {
                 model.screen.value = Screen.FileDerive(f.id)
             }
@@ -712,9 +739,10 @@ fun FileDetailScreen(model: WalletModel, screen: Screen.FileDetail) {
                 model.screen.value = Screen.DocumentDetail(proof.identifier, Screen.FileDetail(f.id))
             }
         }
-        ActionRow(WalletIcons.Link, stringResource(Res.string.files_make_zktls),
-            stringResource(Res.string.files_make_zktls_text)) {
-            model.taiwan.zkTls.openSelf(f.id)
+        if (website) {
+            ActionRow(WalletIcons.Link, stringResource(Res.string.files_make_zktls), stringResource(Res.string.files_make_zktls_text)) {
+                model.taiwan.zkTls.openSelf(f.id)
+            }
         }
 
         CollapsibleSection(stringResource(Res.string.files_info), key = "file-info-${f.id}") {
@@ -905,18 +933,42 @@ private fun TimestampLine(model: WalletModel, t: TimestampInfo) {
         onClick = if (chain.isEmpty()) null else ({ model.screen.value = Screen.Certificate(chain, 0, model.screen.value, TrustRole.TSA, at = Instant.fromEpochSeconds(t.time)) }))
 }
 
-/** Checked evidence of a derived credential, for the verifier result. */
+/**
+ * A check's title with its outcome. A check this device could not make carries no warning pill: it is not a finding,
+ * so it shows as its title alone and the detail below says what is known.
+ */
 @Composable
-fun EvidenceRows(evidence: List<EvidenceResult>) {
+internal fun CheckLine(check: Check, title: String) {
+    if (check == Check.NOT_CHECKED) Text(title, style = MaterialTheme.typography.labelLarge)
+    else VerdictPill(checkVerdict(check), title + stringResource(Res.string.label_colon_sep) + checkText(check))
+}
+
+/**
+ * Checked evidence of a derived credential, for the document screen and the verifier results. A long list (an
+ * identity bundle names a source for every field) is folded under its count, and opens by itself when a check failed.
+ */
+@Composable
+fun EvidenceRows(evidence: List<EvidenceResult>, key: String = "evidence") {
     if (evidence.isEmpty()) return
-    Text(stringResource(Res.string.files_evidence), style = MaterialTheme.typography.titleSmall)
-    evidence.forEach { e ->
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            VerdictPill(checkVerdict(e.check), e.title + stringResource(Res.string.label_colon_sep) + checkText(e.check))
-            Text(e.detail, style = MaterialTheme.typography.bodySmall)
+    val rows: @Composable () -> Unit = {
+        evidence.forEach { e ->
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                CheckLine(e.check, e.title)
+                Text(e.detail, style = MaterialTheme.typography.bodySmall)
+            }
         }
     }
+    if (evidence.size <= EVIDENCE_SHOWN_OPEN) {
+        Text(stringResource(Res.string.files_evidence), style = MaterialTheme.typography.titleSmall)
+        rows()
+    } else {
+        CollapsibleSection(stringResource(Res.string.files_evidence), count = evidence.size,
+            initiallyExpanded = evidence.any { it.check == Check.FAIL }, key = key) { rows() }
+    }
 }
+
+/** Evidence lists up to this long are shown open; longer ones fold under their count. */
+private const val EVIDENCE_SHOWN_OPEN = 3
 
 /** The start of the core problem for a PDF that needs an open password, in the app language and in Chinese (older reports). */
 private val ENCRYPTED_PDF_PROBLEMS: List<String>
@@ -2313,15 +2365,15 @@ private fun OpenCertSection(model: WalletModel, f: StoredFile, oc: OpenCertInfo,
     SectionTitle(stringResource(Res.string.oa_title))
     (v?.title ?: oc.name)?.let { LabelValue(stringResource(Res.string.oa_name), it) }
     LabelValue(stringResource(Res.string.oa_version), oc.version, small = true)
-    VerdictPill(checkVerdict(oc.integrity), stringResource(Res.string.oa_integrity) + checkText(oc.integrity))
+    CheckLine(oc.integrity, stringResource(Res.string.oa_integrity).trimEnd(' ', ':', '：'))
     if (oc.integrity == Check.FAIL) Text(stringResource(Res.string.oa_tampered), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
     val online = oc.online
     if (online == null) {
         Text(stringResource(Res.string.oa_not_checked), style = MaterialTheme.typography.bodySmall)
     } else {
-        VerdictPill(checkVerdict(online.issuance), stringResource(Res.string.oa_issuance) + checkText(online.issuance))
+        CheckLine(online.issuance, stringResource(Res.string.oa_issuance).trimEnd(' ', ':', '：'))
         online.issuanceDetail.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
-        VerdictPill(checkVerdict(online.identity), stringResource(Res.string.oa_identity) + checkText(online.identity))
+        CheckLine(online.identity, stringResource(Res.string.oa_identity).trimEnd(' ', ':', '：'))
         online.identityDetail.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
         online.registryName?.let { LabelValue(stringResource(Res.string.oa_registry), it, small = true) }
         Text(stringResource(Res.string.oa_checked_at, localTime(online.checkedAt)), style = MaterialTheme.typography.bodySmall)
@@ -2453,12 +2505,6 @@ fun FileDeriveScreen(model: WalletModel, screen: Screen.FileDerive) {
     var dayClaims by remember(f) { mutableStateOf<List<DerivedClaim>>(emptyList()) }
     var zkForm by remember(f) { mutableStateOf(ZkPdfDeriveForm()) }
     var zkGate by remember(f) { mutableStateOf(false) }
-    // An identity bundle: the sources the holder confirmed as theirs and those whose claims they added.
-    var confirmed by remember(f) { mutableStateOf(emptySet<String>()) }
-    var included by remember(f) { mutableStateOf(emptySet<String>()) }
-    val candidates = remember(fields, confirmed) { fields?.bundle?.candidates(confirmed).orEmpty() }
-    val merged = remember(candidates, included, suggested) { IdentityBundle.merge(suggested, candidates.filter { it.source.id in included }) }
-    val bundleClaims = merged.claims.drop(suggested.size)
     val composition = zkPdfComposition(model)
     ScreenColumn(spacing = 10.dp) {
         Text(stringResource(Res.string.derive_intro, f.report?.title ?: f.name),
@@ -2502,16 +2548,6 @@ fun FileDeriveScreen(model: WalletModel, screen: Screen.FileDerive) {
             }
         }
         if (fields != null && suggested.isEmpty()) Text(stringResource(Res.string.derive_no_fields), style = MaterialTheme.typography.bodySmall)
-        if (fields?.bundle != null) {
-            IdentityBundleSection(candidates, included, merged, bundleClaims, chosen,
-                onInclude = { c, on ->
-                    included = if (on) included + c.source.id else included - c.source.id
-                    if (on) chosen = chosen + c.source.claims.map { it.name }
-                },
-                onConfirm = { c -> confirmed = confirmed + c.source.id },
-                onChoose = { name, on -> chosen = if (on) chosen + name else chosen - name },
-            )
-        }
         val entryExit = fields?.entryExit
         if (entryExit != null) {
             Text(stringResource(Res.string.derive_presence, entryExit.inside), style = MaterialTheme.typography.bodyMedium)
@@ -2556,27 +2592,29 @@ fun FileDeriveScreen(model: WalletModel, screen: Screen.FileDerive) {
                 FilterChip(selected = validDays == d, onClick = { validDays = d }, label = { Text(t) })
             }
         }
+        SectionTitle(stringResource(Res.string.derive_step_issuer))
+        var issuer by remember(f.id) { mutableStateOf<IssuerChoice?>(IssuerChoice.Wallet) }
+        IssuerKeyPicker(model) { issuer = it }
         FilesBusyLine(model, busy, error)
-        val claims = (suggested + bundleClaims).filter { it.name in chosen } + dayClaims + listOfNotNull(
+        // A CSC service chosen as the issuer key asks for its PIN, OTP or browser sign-in here.
+        CscPromptPanel(model)
+        val claims = suggested.filter { it.name in chosen } + dayClaims + listOfNotNull(
             if (showNote && noteName.isNotBlank() && noteValue.isNotBlank()) {
                 DerivedClaim(DerivedCredentials.SELF_ASSERTED_PREFIX + noteName.trim(), noteValue.trim(), stringResource(Res.string.derive_self_asserted) + noteName.trim())
             } else null,
         )
-        // The added sources go with every way of making the credential, so the bundle's evidence is never left out.
-        val bundle = candidates.filter { it.source.id in included }
         val zkMatch = fields?.zkPdf?.let { zkForm.match(it) }?.takeIf { zkForm.on }
         val zkProblem = zkMatch?.let { zkForm.predicates(it).second }
         Button(
             onClick = {
                 if (zkMatch != null) zkGate = true
-                else model.files.derive(f, claims, timestamp, validDays, bundle = bundle, bundleBase = suggested)
+                else model.files.derive(f, claims, timestamp, validDays, issuer = issuer ?: IssuerChoice.Wallet)
             },
-            enabled = busy == null && (claims.isNotEmpty() || zkMatch != null) && zkProblem == null,
+            enabled = busy == null && (claims.isNotEmpty() || zkMatch != null) && zkProblem == null && issuer != null,
         ) { Text(if (zkMatch != null) stringResource(Res.string.derive_make_zk) else stringResource(Res.string.derive_make)) }
         if (zkGate && zkMatch != null) {
             val chooseOne = stringResource(Res.string.derive_choose_one)
             val notOffered = stringResource(Res.string.derive_not_offered)
-            val noDesktop = stringResource(Res.string.derive_bundle_no_desktop)
             ZkProofGate(
                 zk = model.zk,
                 kind = ZkProofKind.PDF,
@@ -2591,14 +2629,13 @@ fun FileDeriveScreen(model: WalletModel, screen: Screen.FileDerive) {
                     zkGate = false
                     when (choice) {
                         ZkChoiceKind.ON_DEVICE -> model.files.derive(f, claims, timestamp, validDays,
-                            FilesModel.ZkPdfChoice(zkMatch.profile.id, zkForm.predicates(zkMatch).first, composition, extended), bundle, suggested)
-                        // A request proven on a computer is finished later from what it saved, which holds no bundle sources.
-                        ZkChoiceKind.DESKTOP -> if (bundle.isNotEmpty()) model.message.value = noDesktop
-                            else model.files.exportZkPdfRequest(f, claims, timestamp, validDays,
+                            FilesModel.ZkPdfChoice(zkMatch.profile.id, zkForm.predicates(zkMatch).first, composition, extended), issuer ?: IssuerChoice.Wallet)
+                        ZkChoiceKind.DESKTOP -> model.files.exportZkPdfRequest(f, claims, timestamp, validDays,
                                 FilesModel.ZkPdfChoice(zkMatch.profile.id, zkForm.predicates(zkMatch).first, ZkPdfStatement.DESKTOP, extended = true))
                         ZkChoiceKind.SELF_HOSTED -> model.files.derive(f, claims, timestamp, validDays,
-                            FilesModel.ZkPdfChoice(zkMatch.profile.id, zkForm.predicates(zkMatch).first, composition, extended = true, selfHosted = true), bundle, suggested)
-                        ZkChoiceKind.WITHOUT_ZK -> if (claims.isNotEmpty()) model.files.derive(f, claims, timestamp, validDays, bundle = bundle, bundleBase = suggested)
+                            FilesModel.ZkPdfChoice(zkMatch.profile.id, zkForm.predicates(zkMatch).first, composition, extended = true, selfHosted = true),
+                            issuer ?: IssuerChoice.Wallet)
+                        ZkChoiceKind.WITHOUT_ZK -> if (claims.isNotEmpty()) model.files.derive(f, claims, timestamp, validDays, issuer = issuer ?: IssuerChoice.Wallet)
                             else model.message.value = chooseOne
                         else -> model.message.value = notOffered
                     }
@@ -2611,65 +2648,6 @@ fun FileDeriveScreen(model: WalletModel, screen: Screen.FileDerive) {
                 style = MaterialTheme.typography.bodySmall)
         }
     }
-}
-
-/**
- * The documents that can join a credential made from a travel document chip (an identity bundle): each linked source
- * with how it was linked, a checkbox to add its claims, and the added claims with the source each came from.
- */
-@Composable
-private fun IdentityBundleSection(
-    candidates: List<IdentityBundle.Candidate>,
-    included: Set<String>,
-    merged: IdentityBundle.Merged,
-    bundleClaims: List<DerivedClaim>,
-    chosen: Set<String>,
-    onInclude: (IdentityBundle.Candidate, Boolean) -> Unit,
-    onConfirm: (IdentityBundle.Candidate) -> Unit,
-    onChoose: (String, Boolean) -> Unit,
-) {
-    SectionTitle(stringResource(Res.string.derive_bundle_title))
-    Text(stringResource(Res.string.derive_bundle_text), style = MaterialTheme.typography.bodySmall)
-    if (candidates.isEmpty()) Text(stringResource(Res.string.derive_bundle_none), style = MaterialTheme.typography.bodySmall)
-    candidates.forEach { c ->
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(checked = c.source.id in included && c.usable, onCheckedChange = { onInclude(c, it) }, enabled = c.usable)
-            Column(Modifier.weight(1f)) {
-                Text(if (c.via == null) stringResource(Res.string.derive_bundle_self) else c.source.title, style = MaterialTheme.typography.bodyMedium)
-                val how = when (c.status) {
-                    IdentityBundle.LinkStatus.LINKED -> c.via?.let { stringResource(Res.string.derive_bundle_via, c.source.kind.label, IdentityBundle.labelOf(it)) } ?: c.source.kind.label
-                    IdentityBundle.LinkStatus.BIRTH_DATE_DIFFERS -> stringResource(Res.string.derive_bundle_birth_differs, c.source.kind.label)
-                    IdentityBundle.LinkStatus.NEEDS_CONFIRMATION -> stringResource(Res.string.derive_bundle_confirm_text, c.source.kind.label)
-                }
-                Text(how, style = MaterialTheme.typography.bodySmall,
-                    color = if (c.status == IdentityBundle.LinkStatus.BIRTH_DATE_DIFFERS) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
-                if (c.via != null) {
-                    val tier = c.source.trustTier
-                    if (c.source.endorsed && tier != null) Text(stringResource(Res.string.derive_bundle_endorsed, tier), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                    else Text(stringResource(Res.string.derive_bundle_unendorsed), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                if (c.source.claims.isNotEmpty()) Text(c.source.claims.joinToString("、") { DerivedCredentials.labelOf(it) }, style = MaterialTheme.typography.bodySmall)
-                if (c.status == IdentityBundle.LinkStatus.NEEDS_CONFIRMATION) {
-                    TextButton(onClick = { onConfirm(c) }) { Text(stringResource(Res.string.derive_bundle_confirm)) }
-                }
-            }
-        }
-    }
-    bundleClaims.forEach { c ->
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(checked = c.name in chosen, onCheckedChange = { onChoose(c.name, it) })
-            Column(Modifier.weight(1f)) {
-                Text(DerivedCredentials.labelOf(c), style = MaterialTheme.typography.bodyMedium)
-                Text(c.value, style = MaterialTheme.typography.bodySmall)
-                merged.sourceOf[c.name]?.let { Text(stringResource(Res.string.derive_bundle_from, it.title), style = MaterialTheme.typography.labelSmall) }
-            }
-        }
-    }
-    merged.conflicts.forEach { x ->
-        Text(stringResource(Res.string.derive_bundle_conflict, IdentityBundle.labelOf(x.name), x.otherSource.title, x.other, x.kept),
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-    }
-    if (included.isNotEmpty()) Text(stringResource(Res.string.derive_bundle_weakest), style = MaterialTheme.typography.bodySmall)
 }
 
 @Composable

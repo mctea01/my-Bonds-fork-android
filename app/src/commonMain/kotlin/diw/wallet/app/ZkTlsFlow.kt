@@ -85,7 +85,8 @@ class ZkTlsFlow(private val model: WalletModel, private val ui: MutableStateFlow
 
     /**
      * Reads the values [profile]'s inputs can take from the holder's files ([ZkTlsProfile.Input.document]): the file
-     * [fileId] the query was started from first, then the others. Nothing is read when no input names a rule.
+     * [fileId] the query was started from first, then the others. Nothing is read when no input names a rule, and a
+     * page that tells its documents by their title takes values from those alone.
      */
     private fun findDocumentValues(profile: ZkTlsProfile, fileId: String?) {
         documentJob?.cancel()
@@ -95,7 +96,7 @@ class ZkTlsFlow(private val model: WalletModel, private val ui: MutableStateFlow
         documentJob = model.scope.launch {
             val files = model.files.files.value.filter { it.report?.format in DOCUMENT_FORMATS }.sortedByDescending { it.id == fileId }
             for (f in files) {
-                val text = runCatching { model.files.documentText(f) }.getOrNull() ?: continue
+                val text = textOf(f)?.takeIf { profile.document == null || profile.fits(it) } ?: continue
                 val found = inputs.mapNotNull { i -> i.fromDocument(text)?.let { DocumentValue(f.id, f.name, i.name, it) } }
                     .filter { v -> documentValues.value.none { it.input == v.input && it.value == v.value } }
                 if (found.isNotEmpty()) documentValues.value = documentValues.value + found
@@ -210,7 +211,7 @@ class ZkTlsFlow(private val model: WalletModel, private val ui: MutableStateFlow
      * is also kept in the documents list (ZkTlsKeep): the verifier's receipt when it gives one, else this wallet's
      * own record.
      */
-    fun prove(consent: OfflineUi.ZkTlsConsent, inputs: Map<String, String>, keep: Boolean = false) {
+    fun prove(consent: OfflineUi.ZkTlsConsent, inputs: Map<String, String>, keep: Boolean = false, issuer: IssuerChoice = IssuerChoice.Wallet) {
         val request = consent.session.request
         if (!request.isFresh(Clock.System.now())) {
             ui.value = OfflineUi.ZkTlsHolderResult(consent, null, null, EXPIRED, retry = false)
@@ -260,7 +261,7 @@ class ZkTlsFlow(private val model: WalletModel, private val ui: MutableStateFlow
                                 if (p != null && proved.outcome.passed) {
                                     pending = null
                                     shown = try {
-                                        val kept = keeper.keep(p, consent.session, proved, consent.verifier, consent.trust)
+                                        val kept = keeper.keep(p, consent.session, proved, consent.verifier, consent.trust, issuer)
                                         consent.forFile?.let { model.files.attachWebProof(it, kept.documentId) }
                                         shown.copy(kept = kept)
                                     } catch (e: CancellationException) {
@@ -374,14 +375,34 @@ class ZkTlsFlow(private val model: WalletModel, private val ui: MutableStateFlow
 
     // ---------------------------------------------------------------- holder-initiated
 
-    /** The holder's own web query, as evidence of the file [fileId] when given: first which page and how. */
-    fun openSelf(fileId: String?) {
+    /** The text of [f] the pages are matched with; null when it has none or stays locked. */
+    private suspend fun textOf(f: StoredFile): String? = try {
+        model.files.documentText(f)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
+    }
+
+    /** Whether a page checks the stored file [f] ([ZkTlsProfile.fits]), so its screen can offer the query. */
+    suspend fun hasPageFor(f: StoredFile): Boolean {
+        val text = textOf(f) ?: return false
+        return ZkTlsProfiles.installed.any { it.fits(text) } || (model.settings.testEnvironment && availablePages().first.any { it.fits(text) })
+    }
+
+    /**
+     * The holder's own web query: first which page and how. Started from the file [fileId] it offers the pages that
+     * check that file and keeps the result as its evidence; without a file it offers every page.
+     */
+    fun openSelf(fileId: String? = null) {
         stop()
         model.screen.value = Screen.Offline
         ui.value = OfflineUi.Working(tr(Res.string.zktls_reading_query_pages))
         job = model.scope.launch {
             val (pages, testPages, note) = availablePages()
-            ui.value = OfflineUi.ZkTlsSelfPick(fileId, pages, testPages, host(), note)
+            val text = fileId?.let { model.files.file(it) }?.let { textOf(it) }
+            val fitting = if (text == null) emptyList() else pages.filter { it.fits(text) }
+            ui.value = OfflineUi.ZkTlsSelfPick(fileId, fitting.ifEmpty { pages }, testPages, host(), note)
         }
     }
 
@@ -445,7 +466,7 @@ class ZkTlsFlow(private val model: WalletModel, private val ui: MutableStateFlow
      * rules. A found record is kept as this wallet's statement (a web-record, not a zero-knowledge proof) and linked
      * to the file. The inputs live only in the request bytes.
      */
-    fun queryDirect(state: OfflineUi.ZkTlsSelf, inputs: Map<String, String>) {
+    fun queryDirect(state: OfflineUi.ZkTlsSelf, inputs: Map<String, String>, issuer: IssuerChoice = IssuerChoice.Wallet) {
         if (ZkTlsPrepare.needed(state.profile) && state.captcha == null) {
             ui.value = state.copy(error = tr(Res.string.zktls_captcha_first))
             return
@@ -468,7 +489,7 @@ class ZkTlsFlow(private val model: WalletModel, private val ui: MutableStateFlow
                     OfflineUi.ZkTlsSelfResult(state, outcome, trust, fetched, null, null)
                 } else {
                     val p = keeper.prepare().also { pending = it }
-                    val kept = keeper.record(p, outcome, fetched.time, fetched.certChainDer, fetched.cipherSuite)
+                    val kept = keeper.record(p, outcome, fetched.time, fetched.certChainDer, fetched.cipherSuite, issuer = issuer)
                     pending = null
                     state.fileId?.let { model.files.attachWebProof(it, kept.documentId) }
                     OfflineUi.ZkTlsSelfResult(state, outcome, trust, fetched, kept, null)

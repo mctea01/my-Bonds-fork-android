@@ -140,7 +140,6 @@ object PcscReaders {
 class PcscTagReader(private val terminal: CardTerminal) : NfcTagReader {
     override val external = true
     override val dialogAlwaysShown = false
-    override val dialogNeverShown = true
 
     override suspend fun <T : Any> scan(
         message: String?,

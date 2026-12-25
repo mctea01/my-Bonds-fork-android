@@ -137,8 +137,8 @@ import org.multipaz.document.buildDocumentStore
 import org.multipaz.documenttype.DocumentTypeRepository
 import org.multipaz.documenttype.knowntypes.DrivingLicense
 import org.multipaz.documenttype.knowntypes.EUPersonalID
-import org.multipaz.presentment.CredentialQueryResult
-import org.multipaz.presentment.CredentialSelection
+import org.multipaz.presentment.PresentmentData
+import org.multipaz.presentment.PresentmentSelection
 import org.multipaz.presentment.SimplePresentmentSource
 import org.multipaz.securearea.SecureAreaRepository
 import org.multipaz.storage.Storage
@@ -169,6 +169,14 @@ data class WalletSettings(
     val zkProverUrl: String = "",
     /** Access token of [zkProverUrl], sent only to that address (settings are stored encrypted). */
     val zkProverToken: String = "",
+    /**
+     * Server that opens Play Integrity tokens for zkPassport's Android FaceMatch circuits (diw-wallet-server
+     * play-integrity); empty uses [zkVerifierUrl]. Used for nothing else and not trusted for anything else, so it is
+     * independent of the federation and of [serverRootSha256].
+     */
+    val playIntegrityUrl: String = "",
+    /** Access token of [playIntegrityUrl], sent only to that address; empty for a server in public mode. */
+    val playIntegrityToken: String = "",
     /**
      * Which server a check between two wallets runs through when both have one ([ServerPolicy] id): this wallet's own
      * first, the other party's first, or only its own.
@@ -258,6 +266,8 @@ data class WalletSettings(
      * SHA-256 (hex) of its signing certificates, separated by spaces.
      */
     val zkPassportFaceApps: String = "",
+    /** The version of the names given to the credentials the wallet derives ([FilesModel.renameDerived]); not a setting. */
+    val derivedNames: Int = 0,
 )
 
 /**
@@ -334,6 +344,8 @@ sealed class Screen {
     data object Reader : Screen()
     /** Online verification as an OpenID4VP verifier, through the user's server or the local network. */
     data object OnlineVerify : Screen()
+    /** Setting up a Bonds-compatible check from the verify tab: the offline challenge, or the age check ([age]). */
+    data class BondsVerify(val age: Boolean) : Screen()
     /** Who this wallet says it is when it verifies: verifier profiles with their evidence and mandates. */
     data object VerifierProfiles : Screen()
     /** Reads any signing key and shows its certificate, opened from the certificates, keys and trust settings. */
@@ -342,6 +354,8 @@ sealed class Screen {
     data class FileDetail(val fileId: String) : Screen()
     data class FileSign(val fileId: String) : Screen()
     data class FileDerive(val fileId: String) : Screen()
+    /** Making an identity bundle from the holder's personal information and the sources that name them. */
+    data object IdentityBundle : Screen()
     /** The certificate laid out by its issuer's renderer, or offline by the wallet ([offline]). */
     data class OpenCertRender(val fileId: String, val offline: Boolean = false) : Screen()
     /** Making a Bonds national ID card from the MyData national ID PDF [fileId]. */
@@ -420,7 +434,7 @@ sealed class PresentationUi {
     data class Consent(
         val prepared: PreparedRequest,
         /** Credential choice for an OpenID4VP 1.0 request; null for requests the wallet's own engine matched. */
-        val selection: CredentialSelection?,
+        val selection: PresentmentSelection?,
         val items: List<ConsentItem>,
         /** Fields a TWDIW verifier asks the holder to fill in, sent with the presentation. */
         val fields: List<TwdiwCustomField> = emptyList(),
@@ -667,6 +681,7 @@ class WalletModel(val platform: PlatformServices) {
         documents.value = documentStore.listDocuments()
         files.reconcileDerived(documents.value.map { it.identifier }.toSet())
         ready.value = true
+        scope.launch { runCatching { files.renameDerived() } }
         // Nothing is fetched before the holder has accepted the terms and decided on every statement.
         scope.launch {
             legal.awaitComplete()
@@ -864,7 +879,7 @@ class WalletModel(val platform: PlatformServices) {
         // A vault action started on this screen (a signing waiting for a card or an approval, a chip being read)
         // stops; one started elsewhere goes on. The derivation screen keeps its proof, which has its own Cancel.
         if (s is Screen.FileDetail || s is Screen.FileSign || s is Screen.NationalIdCreate || s is Screen.NationalId ||
-            s is Screen.PassportRead || s is Screen.OpenCertRender || s is Screen.OfficialBundle
+            s is Screen.PassportRead || s is Screen.OpenCertRender || s is Screen.OfficialBundle || s == Screen.IdentityBundle
         ) files.left(s)
         when (s) {
             Screen.Home -> {
@@ -880,6 +895,7 @@ class WalletModel(val platform: PlatformServices) {
                 screen.value = Screen.Home
             }
             Screen.Presentation -> {
+                declineOnLeave()
                 leaveDcApi()
                 screen.value = Screen.Home
             }
@@ -900,7 +916,8 @@ class WalletModel(val platform: PlatformServices) {
             Screen.Offline -> {
                 val file = taiwan.zkTls.queryFile
                 taiwan.closeOffline()
-                screen.value = file?.let { Screen.FileDetail(it) } ?: Screen.Home
+                // A website check is also opened from the list of credentials to add; other flows start on the home screen.
+                screen.value = file?.let { Screen.FileDetail(it) } ?: screen.previousOrNull().takeIf { it == Screen.AddDocument } ?: Screen.Home
             }
             Screen.MsIssuance -> {
                 ms.cancel()
@@ -918,6 +935,7 @@ class WalletModel(val platform: PlatformServices) {
                 verifier.close()
                 showTab(HomeTab.VERIFY)
             }
+            is Screen.BondsVerify -> showTab(HomeTab.VERIFY)
             Screen.VerifierProfiles -> {
                 if (verifier.editing.value != null) verifier.editing.value = null
                 else screen.previousOrNull()?.let { screen.value = it } ?: showTab(HomeTab.VERIFY)
@@ -925,6 +943,7 @@ class WalletModel(val platform: PlatformServices) {
             is Screen.FileDetail -> showTab(HomeTab.FILES)
             is Screen.FileSign -> screen.value = Screen.FileDetail(s.fileId)
             is Screen.FileDerive -> screen.value = Screen.FileDetail(s.fileId)
+            Screen.IdentityBundle -> screen.previousOrNull()?.let { screen.value = it } ?: showTab(HomeTab.DOCUMENTS)
             is Screen.OpenCertRender -> screen.value = Screen.FileDetail(s.fileId)
             is Screen.NationalIdCreate -> screen.value = Screen.FileDetail(s.fileId)
             is Screen.NationalId -> if (s.from is Screen.FileDetail) screen.value = s.from else showTab(HomeTab.DOCUMENTS)
@@ -1728,17 +1747,43 @@ class WalletModel(val platform: PlatformServices) {
         presentation.value = PresentationUi.Loading
         screen.value = Screen.Presentation
         scope.launch {
+            var validated: ValidatedAuthorizationRequest? = null
             try {
                 blockedIntegration(uri)?.let { throw IntegrationDisabledException(it, legal.disabledMessage(it)) }
                 val h = holder()
                 val request = h.resolveUri(uri, entryHint)
+                validated = request.takeIf { offline == null }
                 requireTwdiwAllowed(request.target)
                 offline?.let { twdiwServices.checkOfflineRequest(it, request) }
                 presentation.value = consentFor(h.prepare(request), fields, offline)
             } catch (e: Exception) {
                 presentation.value = PresentationUi.Failed(describe(e))
                 endAuthorizationPresentation(null, tr(Res.string.msg_presentation_failed) + describe(e))
+                validated?.let { reportUnanswerable(it, e) }
             }
+        }
+    }
+
+    /**
+     * Tells the verifier of a request that passed its checks that this wallet will not answer it (OpenID4VP 1.0
+     * section 8.5), so its page ends the session instead of waiting until the request expires. Only the error code
+     * goes out: what the wallet holds or why it could not match stays on this device.
+     */
+    private suspend fun reportUnanswerable(request: ValidatedAuthorizationRequest, e: Exception) {
+        // A service the holder switched off hears nothing from this wallet.
+        if (request.responseMode.dcApi || e is IntegrationDisabledException) return
+        val code = (e as? ProtocolException)?.code?.takeIf { it in Oid4vpHolder.WALLET_ERRORS } ?: "access_denied"
+        runCatching { holder().decline(request, code) }
+    }
+
+    /** Leaving an open consent screen declines the request, as the Decline button does; a DC API request is cancelled instead. */
+    private fun declineOnLeave() {
+        val consent = presentation.value as? PresentationUi.Consent ?: return
+        if (consent.request.responseMode.dcApi || consent.offline != null) return
+        presentation.value = PresentationUi.Loading
+        scope.launch {
+            runCatching { holder().decline(consent.request) }
+            recordPresentation(HistoryKind.DECLINED, consent)
         }
     }
 
@@ -1835,7 +1880,7 @@ class WalletModel(val platform: PlatformServices) {
         prepared: PreparedRequest,
         fields: List<TwdiwCustomField> = emptyList(),
         offline: TwdiwOfflineSession? = null,
-        chosen: CredentialSelection? = null,
+        chosen: PresentmentSelection? = null,
         checkedAttestations: List<diw.wallet.core.oid4vp.VerifierAttestation>? = null,
         preselected: List<Document> = emptyList(),
     ): PresentationUi.Consent {
@@ -1931,14 +1976,13 @@ class WalletModel(val platform: PlatformServices) {
 
     /**
      * Other documents each selected match of an OpenID4VP 1.0 request could come from: the matches of the same credential
-     * set member, less documents already presented on another line.
+     * query in any solution, less documents already presented on another line.
      */
-    private fun standardAlternatives(result: CredentialQueryResult, selection: CredentialSelection): List<List<Document>> {
-        val members = result.credentialSets.flatMap { it.options }.flatMap { it.members }
+    private fun standardAlternatives(result: PresentmentData, selection: PresentmentSelection): List<List<Document>> {
+        val all = result.useCases.flatMap { it.solutions }.flatMap { it.matches }
         return selection.matches.mapIndexed { i, m ->
             val others = selection.matches.filterIndexed { j, _ -> j != i }.map { it.credential.document.identifier }.toSet()
-            val member = members.firstOrNull { mem -> mem.matches.any { it.credential.identifier == m.credential.identifier } }
-            member?.matches.orEmpty().map { it.credential.document }
+            all.filter { it.source == m.source }.map { it.credential.document }
                 .filter { it.identifier != m.credential.document.identifier && it.identifier !in others }
                 .distinctBy { it.identifier }
         }
@@ -2210,7 +2254,7 @@ class WalletModel(val platform: PlatformServices) {
     /**
      * Imports the certificates in [input] (PEM text, or an https address serving PEM): a self-issued root becomes the
      * user's own anchor for [roles] (T2, never official); an intermediate CA certificate joins the intermediates that
-     * complete chains (it never sets a tier); an end-entity certificate is refused.
+     * complete chains (it never sets a tier); an end-entity certificate issued by another is refused.
      */
     fun importAnchor(input: String, name: String, roles: Set<TrustRole>) = scope.launch {
         try {
