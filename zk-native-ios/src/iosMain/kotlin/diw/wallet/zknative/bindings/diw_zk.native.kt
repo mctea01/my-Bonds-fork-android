@@ -1576,6 +1576,12 @@ internal val UniffiVTableCallbackInterfaceZkTlsRevealChooserUniffiByValue.`uniff
 
 
 
+
+
+
+
+
+
 internal object UniffiLib {
     init {
             uniffiCallbackInterfaceZkProgress.register(this)
@@ -1993,6 +1999,15 @@ internal object UniffiLib {
         `data`,
         uniffiCallStatus,
     )
+    fun uniffi_diw_zk_fn_func_crypto_ec_public_key(
+        `curve`: RustBufferByValue,
+        `scalar`: RustBufferByValue,
+        uniffiCallStatus: UniffiRustCallStatus,
+    ): RustBufferByValue = diw_zk.cinterop.uniffi_diw_zk_fn_func_crypto_ec_public_key(
+        `curve`,
+        `scalar`,
+        uniffiCallStatus,
+    )
     fun uniffi_diw_zk_fn_func_crypto_ec_uncompress(
         `curve`: RustBufferByValue,
         `point`: RustBufferByValue,
@@ -2000,6 +2015,17 @@ internal object UniffiLib {
     ): RustBufferByValue = diw_zk.cinterop.uniffi_diw_zk_fn_func_crypto_ec_uncompress(
         `curve`,
         `point`,
+        uniffiCallStatus,
+    )
+    fun uniffi_diw_zk_fn_func_crypto_ecdsa_sign(
+        `curve`: RustBufferByValue,
+        `scalar`: RustBufferByValue,
+        `hash`: RustBufferByValue,
+        uniffiCallStatus: UniffiRustCallStatus,
+    ): RustBufferByValue = diw_zk.cinterop.uniffi_diw_zk_fn_func_crypto_ecdsa_sign(
+        `curve`,
+        `scalar`,
+        `hash`,
         uniffiCallStatus,
     )
     fun uniffi_diw_zk_fn_func_crypto_ecdsa_verify(
@@ -2080,6 +2106,17 @@ internal object UniffiLib {
     ): RustBufferByValue = diw_zk.cinterop.uniffi_diw_zk_fn_func_crypto_secp256k1_recover(
         `hash`,
         `signature`,
+        uniffiCallStatus,
+    )
+    fun uniffi_diw_zk_fn_func_crypto_sm2_sign(
+        `scalar`: RustBufferByValue,
+        `id`: RustBufferByValue,
+        `message`: RustBufferByValue,
+        uniffiCallStatus: UniffiRustCallStatus,
+    ): RustBufferByValue = diw_zk.cinterop.uniffi_diw_zk_fn_func_crypto_sm2_sign(
+        `scalar`,
+        `id`,
+        `message`,
         uniffiCallStatus,
     )
     fun uniffi_diw_zk_fn_func_crypto_sm2_verify(
@@ -2922,8 +2959,14 @@ internal object UniffiLib {
     fun uniffi_diw_zk_checksum_func_crypto_digest(
     ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_crypto_digest(
     )
+    fun uniffi_diw_zk_checksum_func_crypto_ec_public_key(
+    ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_crypto_ec_public_key(
+    )
     fun uniffi_diw_zk_checksum_func_crypto_ec_uncompress(
     ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_crypto_ec_uncompress(
+    )
+    fun uniffi_diw_zk_checksum_func_crypto_ecdsa_sign(
+    ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_crypto_ecdsa_sign(
     )
     fun uniffi_diw_zk_checksum_func_crypto_ecdsa_verify(
     ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_crypto_ecdsa_verify(
@@ -2942,6 +2985,9 @@ internal object UniffiLib {
     )
     fun uniffi_diw_zk_checksum_func_crypto_secp256k1_recover(
     ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_crypto_secp256k1_recover(
+    )
+    fun uniffi_diw_zk_checksum_func_crypto_sm2_sign(
+    ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_crypto_sm2_sign(
     )
     fun uniffi_diw_zk_checksum_func_crypto_sm2_verify(
     ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_crypto_sm2_verify(
@@ -6247,7 +6293,8 @@ public actual fun `createAgeShowInput`(`documentsPath`: kotlin.String, `nonce`: 
 }
 
 /**
- * A block cipher without padding: `cipher` AES (16, 24 or 32 byte key) or DESede (16 or 24 byte key), `mode` CBC
+ * A block cipher without padding: `cipher` AES (16, 24 or 32 byte key), DESede (16 or 24 byte key) or RC2 (1 to 128
+ * byte key, effective key size that of the key), `mode` CBC
  * (with `iv`) or ECB; `data` is a whole number of blocks. Mode KW is AES Key Wrap (RFC 3394, default IV): `encrypt`
  * wraps, otherwise `data` is unwrapped and its integrity check must pass.
  */
@@ -6282,6 +6329,21 @@ public actual fun `cryptoDigest`(`algorithm`: kotlin.String, `data`: kotlin.Byte
 }
 
 /**
+ * The uncompressed SEC 1 public point of the private scalar `scalar` on P-256, P-384, P-521 or the SM2 curve (OIDs as
+ * in [crypto_ecdsa_verify], SM2 1.2.156.10197.1.301).
+ */
+@Throws(ZkException::class)
+public actual fun `cryptoEcPublicKey`(`curve`: kotlin.String, `scalar`: kotlin.ByteArray): kotlin.ByteArray {
+    return FfiConverterByteArray.lift(uniffiRustCallWithError(ZkExceptionErrorHandler) { uniffiRustCallStatus ->
+        UniffiLib.uniffi_diw_zk_fn_func_crypto_ec_public_key(
+            FfiConverterString.lower(`curve`),
+            FfiConverterByteArray.lower(`scalar`),
+            uniffiRustCallStatus,
+        )
+    })
+}
+
+/**
  * The uncompressed SEC 1 form of a point on a named curve (OID as in [crypto_ecdsa_verify]).
  */
 @Throws(ZkException::class)
@@ -6290,6 +6352,23 @@ public actual fun `cryptoEcUncompress`(`curve`: kotlin.String, `point`: kotlin.B
         UniffiLib.uniffi_diw_zk_fn_func_crypto_ec_uncompress(
             FfiConverterString.lower(`curve`),
             FfiConverterByteArray.lower(`point`),
+            uniffiRustCallStatus,
+        )
+    })
+}
+
+/**
+ * ECDSA signature (raw r || s) over an already computed `hash` with the private scalar `scalar` (big-endian, the
+ * curve's size), deterministic (RFC 6979). Curves: P-256, P-384, P-521 by OID. The scalar is the one secret this file
+ * takes; it goes to constant-time crate code only.
+ */
+@Throws(ZkException::class)
+public actual fun `cryptoEcdsaSign`(`curve`: kotlin.String, `scalar`: kotlin.ByteArray, `hash`: kotlin.ByteArray): kotlin.ByteArray {
+    return FfiConverterByteArray.lift(uniffiRustCallWithError(ZkExceptionErrorHandler) { uniffiRustCallStatus ->
+        UniffiLib.uniffi_diw_zk_fn_func_crypto_ecdsa_sign(
+            FfiConverterString.lower(`curve`),
+            FfiConverterByteArray.lower(`scalar`),
+            FfiConverterByteArray.lower(`hash`),
             uniffiRustCallStatus,
         )
     })
@@ -6390,6 +6469,22 @@ public actual fun `cryptoSecp256k1Recover`(`hash`: kotlin.ByteArray, `signature`
         UniffiLib.uniffi_diw_zk_fn_func_crypto_secp256k1_recover(
             FfiConverterByteArray.lower(`hash`),
             FfiConverterByteArray.lower(`signature`),
+            uniffiRustCallStatus,
+        )
+    })
+}
+
+/**
+ * SM2 signature (GB/T 32918.2, raw r || s) over the message itself with the private scalar `scalar` and the signer's
+ * distinguishing identifier `id` (UTF-8), deterministic (RFC 6979 nonce).
+ */
+@Throws(ZkException::class)
+public actual fun `cryptoSm2Sign`(`scalar`: kotlin.ByteArray, `id`: kotlin.ByteArray, `message`: kotlin.ByteArray): kotlin.ByteArray {
+    return FfiConverterByteArray.lift(uniffiRustCallWithError(ZkExceptionErrorHandler) { uniffiRustCallStatus ->
+        UniffiLib.uniffi_diw_zk_fn_func_crypto_sm2_sign(
+            FfiConverterByteArray.lower(`scalar`),
+            FfiConverterByteArray.lower(`id`),
+            FfiConverterByteArray.lower(`message`),
             uniffiRustCallStatus,
         )
     })

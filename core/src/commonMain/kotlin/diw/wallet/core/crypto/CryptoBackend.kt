@@ -40,6 +40,24 @@ interface CryptoBackend {
     /** The uncompressed SEC 1 form of [point]. */
     fun ecUncompress(curve: String, point: ByteArray): ByteArray? = null
 
+    /**
+     * ECDSA signature (raw r || s) of [message] hashed with [digest], with the private scalar [scalar] (big-endian, the
+     * curve's size) on [curve] (P-256, P-384, P-521). Private key material: a backend keeps nothing.
+     */
+    fun ecdsaSign(curve: String, scalar: ByteArray, digest: String, message: ByteArray): ByteArray? = null
+
+    /** SM2 signature (raw r || s) of [message] with the private scalar [scalar] and the signer's identifier [id]. */
+    fun sm2Sign(scalar: ByteArray, id: ByteArray, message: ByteArray): ByteArray? = null
+
+    /** The uncompressed SEC 1 public point of the private scalar [scalar] on [curve] (P-256, P-384, P-521, SM2). */
+    fun ecPublicKey(curve: String, scalar: ByteArray): ByteArray? = null
+
+    /**
+     * RSASSA-PKCS1-v1_5, or RSASSA-PSS when [pss] (MGF1 with the same digest, salt as long as the hash), of [message]
+     * with [digest] and the PKCS #1 RSAPrivateKey [privateKey]. Private key material: a backend keeps nothing.
+     */
+    fun rsaSign(privateKey: ByteArray, digest: String, pss: Boolean, message: ByteArray): ByteArray? = null
+
     /** The uncompressed secp256k1 key that made [signature] (r, s, v) over [hash]; an empty array when none does. */
     fun secp256k1Recover(hash: ByteArray, signature: ByteArray): ByteArray? = null
 
@@ -149,6 +167,20 @@ object CryptoChain {
 
     fun ecUncompress(curve: String, point: ByteArray): ByteArray? =
         if (point.firstOrNull()?.toInt() == 4) point else first { it.ecUncompress(curve, point) }
+
+    fun ecdsaSign(curve: String, scalar: ByteArray, digest: String, message: ByteArray): ByteArray? {
+        val name = digestName(digest) ?: return null
+        return first { it.ecdsaSign(curve, scalar, name, message) }
+    }
+
+    fun sm2Sign(scalar: ByteArray, id: ByteArray, message: ByteArray): ByteArray? = first { it.sm2Sign(scalar, id, message) }
+
+    fun ecPublicKey(curve: String, scalar: ByteArray): ByteArray? = first { it.ecPublicKey(curve, scalar) }
+
+    fun rsaSign(privateKey: ByteArray, digest: String, pss: Boolean, message: ByteArray): ByteArray? {
+        val name = digestName(digest) ?: return null
+        return first { it.rsaSign(privateKey, name, pss, message) }
+    }
 
     /** The uncompressed key that made [signature]; null when none recovers or no backend can recover. */
     fun secp256k1Recover(hash: ByteArray, signature: ByteArray): ByteArray? =

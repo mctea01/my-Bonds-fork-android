@@ -21,13 +21,16 @@ import org.bouncycastle.crypto.digests.SM3Digest
 import org.bouncycastle.crypto.ec.CustomNamedCurves
 import org.bouncycastle.crypto.engines.RSAEngine
 import org.bouncycastle.crypto.params.ECDomainParameters
+import org.bouncycastle.crypto.params.ECPrivateKeyParameters
 import org.bouncycastle.crypto.params.ECPublicKeyParameters
 import org.bouncycastle.crypto.params.MLDSAParameters
 import org.bouncycastle.crypto.params.MLDSAPublicKeyParameters
 import org.bouncycastle.crypto.params.Ed25519PublicKeyParameters
 import org.bouncycastle.crypto.params.ParametersWithID
+import org.bouncycastle.crypto.params.ParametersWithRandom
 import org.bouncycastle.crypto.params.RSAKeyParameters
 import org.bouncycastle.crypto.signers.ECDSASigner
+import org.bouncycastle.crypto.signers.HMacDSAKCalculator
 import org.bouncycastle.crypto.signers.Ed25519Signer
 import org.bouncycastle.crypto.signers.MLDSASigner
 import org.bouncycastle.crypto.signers.PSSSigner
@@ -183,6 +186,59 @@ object JvmCrypto : CryptoBackend {
         return runCatching { signer.verifySignature(signature) }.getOrDefault(false)
     }
 
+    private fun privateKey(curve: String, scalar: ByteArray): ECPrivateKeyParameters? {
+        val x9 = curve(curve) ?: return null
+        val d = BigInteger(1, scalar)
+        if (d.signum() == 0 || d >= x9.n) return null
+        return ECPrivateKeyParameters(d, ECDomainParameters(x9))
+    }
+
+    override fun ecdsaSign(curve: String, scalar: ByteArray, digest: String, message: ByteArray): ByteArray? {
+        if (curve !in setOf(CurveOids.P256, CurveOids.P384, CurveOids.P521)) return null
+        val key = privateKey(curve, scalar) ?: return null
+        val d = bcDigest(digest) ?: return null
+        val hash = ByteArray(d.digestSize).also { d.update(message, 0, message.size); d.doFinal(it, 0) }
+        val signer = ECDSASigner(HMacDSAKCalculator(bcDigest(digest)!!))
+        signer.init(true, key)
+        val (r, s) = signer.generateSignature(hash)
+        val size = CurveOids.size(curve)!!
+        return fixed(r, size) + fixed(s, size)
+    }
+
+    override fun sm2Sign(scalar: ByteArray, id: ByteArray, message: ByteArray): ByteArray? {
+        val key = privateKey(CurveOids.SM2, scalar) ?: return null
+        val signer = SM2Signer(PlainDSAEncoding.INSTANCE)
+        signer.init(true, ParametersWithID(ParametersWithRandom(key, java.security.SecureRandom()), id))
+        signer.update(message, 0, message.size)
+        return signer.generateSignature()
+    }
+
+    override fun ecPublicKey(curve: String, scalar: ByteArray): ByteArray? {
+        if (curve !in setOf(CurveOids.P256, CurveOids.P384, CurveOids.P521, CurveOids.SM2)) return null
+        val key = privateKey(curve, scalar) ?: return null
+        return ECAlgorithms.referenceMultiply(key.parameters.g, key.d).normalize().getEncoded(false)
+    }
+
+    override fun rsaSign(privateKey: ByteArray, digest: String, pss: Boolean, message: ByteArray): ByteArray? {
+        val k = org.bouncycastle.asn1.pkcs.RSAPrivateKey.getInstance(privateKey)
+        val spec = java.security.spec.RSAPrivateCrtKeySpec(k.modulus, k.publicExponent, k.privateExponent, k.prime1, k.prime2, k.exponent1, k.exponent2, k.coefficient)
+        val key = KeyFactory.getInstance("RSA", bc).generatePrivate(spec)
+        val name = digest.replace("-", "")
+        val s = if (pss) {
+            val size = bcDigest(digest)?.digestSize ?: return null
+            Signature.getInstance("RSASSA-PSS", bc).apply { setParameter(java.security.spec.PSSParameterSpec(digest, "MGF1", java.security.spec.MGF1ParameterSpec(digest), size, 1)) }
+        } else Signature.getInstance(name + "withRSA", bc)
+        s.initSign(key)
+        s.update(message)
+        return s.sign()
+    }
+
+    private fun fixed(v: BigInteger, size: Int): ByteArray {
+        val b = v.toByteArray().dropWhile { it == 0.toByte() }.toByteArray()
+        require(b.size <= size) { "Signature value too long" }
+        return ByteArray(size - b.size) + b
+    }
+
     override fun ecUncompress(curve: String, point: ByteArray): ByteArray? {
         val x9 = curve(curve) ?: return null
         return x9.curve.decodePoint(point).getEncoded(false)
@@ -215,6 +271,7 @@ object JvmCrypto : CryptoBackend {
     }
 
     override fun blockCipher(cipher: String, mode: String, encrypt: Boolean, key: ByteArray, iv: ByteArray?, data: ByteArray): ByteArray? {
+        if (cipher.uppercase() == "RC2") return rc2(mode.uppercase(), encrypt, key, iv, data)
         val (algorithm, k) = when (cipher.uppercase()) {
             "AES" -> "AES" to key
             // A two-key 3DES key (K1 K2) is used as K1 K2 K1.
@@ -233,5 +290,23 @@ object JvmCrypto : CryptoBackend {
         val op = if (encrypt) Cipher.ENCRYPT_MODE else Cipher.DECRYPT_MODE
         if (m == "CBC") c.init(op, SecretKeySpec(k, algorithm), IvParameterSpec(iv ?: return null)) else c.init(op, SecretKeySpec(k, algorithm))
         return c.doFinal(data)
+    }
+
+    /** RC2 (RFC 2268) with the effective key size of the key itself, as PKCS #12 uses it. */
+    private fun rc2(mode: String, encrypt: Boolean, key: ByteArray, iv: ByteArray?, data: ByteArray): ByteArray? {
+        if (key.isEmpty() || key.size > 128 || data.size % 8 != 0) return null
+        val engine = org.bouncycastle.crypto.engines.RC2Engine()
+        val params = org.bouncycastle.crypto.params.RC2Parameters(key, key.size * 8)
+        val c: org.bouncycastle.crypto.BlockCipher = when (mode) {
+            "CBC" -> org.bouncycastle.crypto.modes.CBCBlockCipher.newInstance(engine).also {
+                it.init(encrypt, org.bouncycastle.crypto.params.ParametersWithIV(params, iv ?: return null))
+            }
+            "ECB" -> engine.also { it.init(encrypt, params) }
+            else -> return null
+        }
+        val out = ByteArray(data.size)
+        var i = 0
+        while (i < data.size) { c.processBlock(data, i, out, i); i += 8 }
+        return out
     }
 }

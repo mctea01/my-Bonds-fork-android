@@ -4,17 +4,14 @@ import diw.wallet.core.document.ApprovalSignatures
 import diw.wallet.core.document.IosZip
 import diw.wallet.core.document.official.ApprovalPoint
 import diw.wallet.core.document.pdf.PdfSignOptions
-import diw.wallet.core.i18n.ct
 import diw.wallet.core.x509.X509Details
 
 /**
  * iOS: PAdES, CAdES, ASiC-E and XAdES at every baseline level, the validation data (OCSP, CRL) and the wallet's
- * self-issued certificates come from the common [SigningCore], the same code as on the other platforms. OFD
- * signatures, SM2 key files and PKCS#12 keys still need the JVM targets, and each such call says so.
+ * self-issued certificates come from the common [SigningCore], OFD signatures and electronic seals from [OfdSigning],
+ * and PKCS #12 keys and new SM2 key files from [Pkcs12]: the same code as on the other platforms.
  */
 actual object DocumentSigning {
-    private fun unsupported(feature: String): Nothing = throw SigningException(ct("core_ios_unsupported", feature))
-
     actual suspend fun signPdf(pdf: ByteArray, signer: DocumentSigner, options: PdfSignOptions, timestamper: Timestamper?): ByteArray =
         SigningCore.signPdf(pdf, signer, options, timestamper)
 
@@ -48,13 +45,13 @@ actual object DocumentSigning {
 
     actual fun ofdSealInfo(eseal: ByteArray): OfdSealInfo? = OfdSeals.info(eseal)
 
-    actual fun sm2Pkcs12(subjectName: String, password: String, validDays: Int): ByteArray = unsupported("SM2")
+    actual fun sm2Pkcs12(subjectName: String, password: String, validDays: Int): ByteArray = Pkcs12.sm2(subjectName, password, validDays)
 
     actual fun unzip(bytes: ByteArray): Map<String, ByteArray> = IosZip.read(bytes)
 
     actual fun zip(files: List<Pair<String, ByteArray>>): ByteArray = IosZip.write(files)
 
-    actual fun pkcs12Signer(p12: ByteArray, password: String): DocumentSigner = unsupported("PKCS #12")
+    actual fun pkcs12Signer(p12: ByteArray, password: String): DocumentSigner = Pkcs12.signer(p12, password)
 
     actual suspend fun selfIssuedCertificate(
         publicKeyDer: ByteArray,

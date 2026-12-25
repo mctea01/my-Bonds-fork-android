@@ -6,8 +6,9 @@
 //! - `ZkError::Unsupported` means "not here, try the next backend": an unknown algorithm or curve, a key the crate
 //!   refuses to build (size limits, exponent limits, a point it cannot decode), or a combination it does not offer.
 //! - `Ok(false)` is a checked signature that does not verify, and is final.
-//! - Only public values are handled, except the symmetric keys of `crypto_block_cipher`, which go to constant-time
-//!   crate code.
+//! - Only public values are handled, except the symmetric keys of `crypto_block_cipher` and the private scalars of
+//!   `crypto_ecdsa_sign` and `crypto_sm2_sign`, which go to constant-time crate code. RSA private keys are not taken
+//!   here (the rsa crate's private operations are not constant time, RUSTSEC-2023-0071): the platform signs with them.
 
 use crate::ZkError;
 use aes::{Aes128, Aes192, Aes256};
@@ -265,6 +266,63 @@ pub fn crypto_ml_dsa_verify(level: u32, public_key: Vec<u8>, message: Vec<u8>, s
     })
 }
 
+/// ECDSA signature (raw r || s) over an already computed `hash` with the private scalar `scalar` (big-endian, the
+/// curve's size), deterministic (RFC 6979). Curves: P-256, P-384, P-521 by OID. The scalar is the one secret this file
+/// takes; it goes to constant-time crate code only.
+#[uniffi::export]
+pub fn crypto_ecdsa_sign(curve: String, scalar: Vec<u8>, hash: Vec<u8>) -> Result<Vec<u8>, ZkError> {
+    macro_rules! sign {
+        ($curve:ty) => {{
+            let key = ecdsa::SigningKey::<$curve>::from_slice(&scalar).map_err(|_| invalid("ec_scalar"))?;
+            let sig: ecdsa::Signature<$curve> =
+                ecdsa::signature::hazmat::PrehashSigner::sign_prehash(&key, &hash).map_err(|_| invalid("ec_hash"))?;
+            Ok(sig.to_bytes().to_vec())
+        }};
+    }
+    if hash.is_empty() {
+        return Err(invalid("ec_hash"));
+    }
+    match curve.as_str() {
+        "1.2.840.10045.3.1.7" => sign!(p256::NistP256),
+        "1.3.132.0.34" => sign!(p384::NistP384),
+        "1.3.132.0.35" => sign!(p521::NistP521),
+        _ => Err(unsupported("curve")),
+    }
+}
+
+/// SM2 signature (GB/T 32918.2, raw r || s) over the message itself with the private scalar `scalar` and the signer's
+/// distinguishing identifier `id` (UTF-8), deterministic (RFC 6979 nonce).
+#[uniffi::export]
+pub fn crypto_sm2_sign(scalar: Vec<u8>, id: Vec<u8>, message: Vec<u8>) -> Result<Vec<u8>, ZkError> {
+    let id = std::str::from_utf8(&id).map_err(|_| unsupported("sm2_id"))?;
+    let secret = sm2::SecretKey::from_slice(&scalar).map_err(|_| invalid("ec_scalar"))?;
+    let key = sm2::dsa::SigningKey::new(id, &secret).map_err(|_| invalid("ec_scalar"))?;
+    let sig: sm2::dsa::Signature = signature::Signer::try_sign(&key, &message).map_err(|_| invalid("sm2_sign"))?;
+    Ok(sig.to_bytes().to_vec())
+}
+
+/// The uncompressed SEC 1 public point of the private scalar `scalar` on P-256, P-384, P-521 or the SM2 curve (OIDs as
+/// in [crypto_ecdsa_verify], SM2 1.2.156.10197.1.301).
+#[uniffi::export]
+pub fn crypto_ec_public_key(curve: String, scalar: Vec<u8>) -> Result<Vec<u8>, ZkError> {
+    macro_rules! public {
+        ($curve:ty) => {{
+            let key = ecdsa::SigningKey::<$curve>::from_slice(&scalar).map_err(|_| invalid("ec_scalar"))?;
+            Ok(key.verifying_key().to_sec1_point(false).as_bytes().to_vec())
+        }};
+    }
+    match curve.as_str() {
+        "1.2.840.10045.3.1.7" => public!(p256::NistP256),
+        "1.3.132.0.34" => public!(p384::NistP384),
+        "1.3.132.0.35" => public!(p521::NistP521),
+        "1.2.156.10197.1.301" => {
+            let secret = sm2::SecretKey::from_slice(&scalar).map_err(|_| invalid("ec_scalar"))?;
+            Ok(sm2::elliptic_curve::sec1::ToSec1Point::to_sec1_point(&secret.public_key(), false).as_bytes().to_vec())
+        }
+        _ => Err(unsupported("curve")),
+    }
+}
+
 /// The uncompressed SEC 1 form of a point on a named curve (OID as in [crypto_ecdsa_verify]).
 #[uniffi::export]
 pub fn crypto_ec_uncompress(curve: String, point: Vec<u8>) -> Result<Vec<u8>, ZkError> {
@@ -308,7 +366,8 @@ pub fn crypto_secp256k1_recover(hash: Vec<u8>, signature: Vec<u8>) -> Result<Opt
         .map(|k| k.to_sec1_point(false).as_bytes().to_vec()))
 }
 
-/// A block cipher without padding: `cipher` AES (16, 24 or 32 byte key) or DESede (16 or 24 byte key), `mode` CBC
+/// A block cipher without padding: `cipher` AES (16, 24 or 32 byte key), DESede (16 or 24 byte key) or RC2 (1 to 128
+/// byte key, effective key size that of the key), `mode` CBC
 /// (with `iv`) or ECB; `data` is a whole number of blocks. Mode KW is AES Key Wrap (RFC 3394, default IV): `encrypt`
 /// wraps, otherwise `data` is unwrapped and its integrity check must pass.
 #[uniffi::export]
@@ -361,6 +420,8 @@ pub fn crypto_block_cipher(
         ("AES", 32) => run!(Aes256, 16),
         ("DESEDE", 16) => run!(TdesEde2, 8),
         ("DESEDE", 24) => run!(TdesEde3, 8),
+        // RC2 with the effective key size of the key itself (RFC 2268), as PKCS #12 uses it (40 or 128 bits).
+        ("RC2", 1..=128) => run!(rc2::Rc2, 8),
         _ => Err(unsupported("cipher")),
     }
 }

@@ -76,6 +76,8 @@ des = { version = "=0.9.0", default-features = false }
 cbc = { version = "=0.2.1", default-features = false, features = ["alloc", "block-padding", "zeroize"] }
 ecb = { version = "=0.2.1", default-features = false, features = ["alloc", "block-padding", "zeroize"] }
 aes-kw = { version = "=0.3.1", default-features = false, features = ["zeroize"] }
+# RC2 (RFC 2268) only to read the certificate bags of older PKCS #12 files: RustCrypto, Apache-2.0 OR MIT.
+rc2 = { version = "=0.9.0", default-features = false }
 # XML parsing with libxml2 (MIT), vendored and built statically; the Kotlin parser stays as the fallback.
 diw-libxml2 = { path = "../diw-libxml2" }
 # Brotli decoding (BSD-3-Clause OR MIT, Dropbox), for C2PA; google/brotli's Kotlin decoder stays as the fallback.

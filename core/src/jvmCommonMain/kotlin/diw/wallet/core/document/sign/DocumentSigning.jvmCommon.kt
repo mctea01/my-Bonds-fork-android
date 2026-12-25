@@ -71,34 +71,24 @@ actual object DocumentSigning {
 
     actual fun ofdSealInfo(eseal: ByteArray): OfdSealInfo? = OfdSeals.info(eseal)
 
-    actual fun sm2Pkcs12(subjectName: String, password: String, validDays: Int): ByteArray {
-        val gen = java.security.KeyPairGenerator.getInstance("EC", Bc.provider)
-        gen.initialize(java.security.spec.ECGenParameterSpec("sm2p256v1"), java.security.SecureRandom())
-        val pair = gen.generateKeyPair()
-        val name = X500Name("CN=" + subjectName.replace(",", " ").replace("=", " ") + ",O=DIW MY WALLET self-issued SM2")
-        val now = System.currentTimeMillis()
-        val spki = SubjectPublicKeyInfo.getInstance(pair.public.encoded)
-        val keyIds = org.bouncycastle.cert.bc.BcX509ExtensionUtils()
-        val builder = org.bouncycastle.cert.X509v3CertificateBuilder(
-            name, BigInteger(1, DocCrypto.randomBytes(16)), java.util.Date(now - 60_000), java.util.Date(now + validDays * 86_400_000L), name, spki,
-        )
-            .addExtension(Extension.basicConstraints, true, BasicConstraints(false))
-            .addExtension(Extension.keyUsage, true, KeyUsage(KeyUsage.digitalSignature or KeyUsage.nonRepudiation))
-            .addExtension(Extension.subjectKeyIdentifier, false, keyIds.createSubjectKeyIdentifier(spki))
-            .addExtension(Extension.authorityKeyIdentifier, false, keyIds.createAuthorityKeyIdentifier(spki))
-        val signer = org.bouncycastle.operator.jcajce.JcaContentSignerBuilder("SM3withSM2").setProvider(Bc.provider).build(pair.private)
-        val cert = org.bouncycastle.cert.jcajce.JcaX509CertificateConverter().setProvider(Bc.provider).getCertificate(builder.build(signer))
-        val ks = KeyStore.getInstance("PKCS12", Bc.provider)
-        ks.load(null, null)
-        ks.setKeyEntry("sm2", pair.private, password.toCharArray(), arrayOf(cert))
-        return java.io.ByteArrayOutputStream().also { ks.store(it, password.toCharArray()) }.toByteArray()
+    /** The common writer ([Pkcs12.sm2]), so every platform makes the same file. */
+    actual fun sm2Pkcs12(subjectName: String, password: String, validDays: Int): ByteArray = Pkcs12.sm2(subjectName, password, validDays)
+
+    /**
+     * The common reader and signer ([Pkcs12]) first; a file or key it does not take (ML-DSA or Ed25519 keys, ciphers
+     * such as SM4) through the JCA KeyStore and Bouncy Castle.
+     */
+    actual fun pkcs12Signer(p12: ByteArray, password: String): DocumentSigner = try {
+        Pkcs12.signer(p12, password)
+    } catch (e: SigningException) {
+        keyStoreSigner(p12, password, e)
     }
 
-    actual fun pkcs12Signer(p12: ByteArray, password: String): DocumentSigner {
+    private fun keyStoreSigner(p12: ByteArray, password: String, first: SigningException): DocumentSigner {
         val ks = try {
             KeyStore.getInstance("PKCS12", Bc.provider).apply { load(ByteArrayInputStream(p12), password.toCharArray()) }
         } catch (e: Exception) {
-            throw SigningException(ct("core_p12_open_failed"), e)
+            throw first
         }
         val alias = ks.aliases().toList().firstOrNull { ks.isKeyEntry(it) } ?: throw SigningException(ct("core_p12_no_key"))
         val key = ks.getKey(alias, password.toCharArray()) as? PrivateKey ?: throw SigningException(ct("core_p12_no_key"))

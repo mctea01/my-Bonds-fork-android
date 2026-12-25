@@ -970,6 +970,12 @@ internal open class UniffiVTableCallbackInterfaceZkTlsRevealChooser(
 
 
 
+
+
+
+
+
+
 // For large crates we prevent `MethodTooLargeException` (see #2340)
 // N.B. the name of the extension is very misleading, since it is 
 // rather `InterfaceTooLargeException`, caused by too many methods 
@@ -1029,7 +1035,11 @@ fun uniffi_diw_zk_checksum_func_crypto_block_cipher(
 ): Short
 fun uniffi_diw_zk_checksum_func_crypto_digest(
 ): Short
+fun uniffi_diw_zk_checksum_func_crypto_ec_public_key(
+): Short
 fun uniffi_diw_zk_checksum_func_crypto_ec_uncompress(
+): Short
+fun uniffi_diw_zk_checksum_func_crypto_ecdsa_sign(
 ): Short
 fun uniffi_diw_zk_checksum_func_crypto_ecdsa_verify(
 ): Short
@@ -1042,6 +1052,8 @@ fun uniffi_diw_zk_checksum_func_crypto_rsa_pkcs1_verify(
 fun uniffi_diw_zk_checksum_func_crypto_rsa_pss_verify(
 ): Short
 fun uniffi_diw_zk_checksum_func_crypto_secp256k1_recover(
+): Short
+fun uniffi_diw_zk_checksum_func_crypto_sm2_sign(
 ): Short
 fun uniffi_diw_zk_checksum_func_crypto_sm2_verify(
 ): Short
@@ -1276,7 +1288,11 @@ fun uniffi_diw_zk_fn_func_crypto_block_cipher(`cipher`: RustBuffer.ByValue,`mode
 ): RustBuffer.ByValue
 fun uniffi_diw_zk_fn_func_crypto_digest(`algorithm`: RustBuffer.ByValue,`data`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
+fun uniffi_diw_zk_fn_func_crypto_ec_public_key(`curve`: RustBuffer.ByValue,`scalar`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
 fun uniffi_diw_zk_fn_func_crypto_ec_uncompress(`curve`: RustBuffer.ByValue,`point`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_diw_zk_fn_func_crypto_ecdsa_sign(`curve`: RustBuffer.ByValue,`scalar`: RustBuffer.ByValue,`hash`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 fun uniffi_diw_zk_fn_func_crypto_ecdsa_verify(`curve`: RustBuffer.ByValue,`point`: RustBuffer.ByValue,`hash`: RustBuffer.ByValue,`signature`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): Byte
@@ -1289,6 +1305,8 @@ fun uniffi_diw_zk_fn_func_crypto_rsa_pkcs1_verify(`modulus`: RustBuffer.ByValue,
 fun uniffi_diw_zk_fn_func_crypto_rsa_pss_verify(`modulus`: RustBuffer.ByValue,`exponent`: RustBuffer.ByValue,`digest`: RustBuffer.ByValue,`mgfDigest`: RustBuffer.ByValue,`saltLength`: Int,`hash`: RustBuffer.ByValue,`signature`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): Byte
 fun uniffi_diw_zk_fn_func_crypto_secp256k1_recover(`hash`: RustBuffer.ByValue,`signature`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_diw_zk_fn_func_crypto_sm2_sign(`scalar`: RustBuffer.ByValue,`id`: RustBuffer.ByValue,`message`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 fun uniffi_diw_zk_fn_func_crypto_sm2_verify(`point`: RustBuffer.ByValue,`id`: RustBuffer.ByValue,`message`: RustBuffer.ByValue,`signature`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): Byte
@@ -1564,13 +1582,19 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_diw_zk_checksum_func_create_age_show_input() != 60068.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_diw_zk_checksum_func_crypto_block_cipher() != 40512.toShort()) {
+    if (lib.uniffi_diw_zk_checksum_func_crypto_block_cipher() != 53171.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_diw_zk_checksum_func_crypto_digest() != 38897.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_diw_zk_checksum_func_crypto_ec_public_key() != 44515.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_diw_zk_checksum_func_crypto_ec_uncompress() != 64937.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_crypto_ecdsa_sign() != 46954.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_diw_zk_checksum_func_crypto_ecdsa_verify() != 34570.toShort()) {
@@ -1589,6 +1613,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_diw_zk_checksum_func_crypto_secp256k1_recover() != 18430.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_crypto_sm2_sign() != 18657.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_diw_zk_checksum_func_crypto_sm2_verify() != 39981.toShort()) {
@@ -5731,7 +5758,8 @@ public object FfiConverterSequenceTypeZkTlsCommitment: FfiConverterRustBuffer<Li
     
 
         /**
-         * A block cipher without padding: `cipher` AES (16, 24 or 32 byte key) or DESede (16 or 24 byte key), `mode` CBC
+         * A block cipher without padding: `cipher` AES (16, 24 or 32 byte key), DESede (16 or 24 byte key) or RC2 (1 to 128
+         * byte key, effective key size that of the key), `mode` CBC
          * (with `iv`) or ECB; `data` is a whole number of blocks. Mode KW is AES Key Wrap (RFC 3394, default IV): `encrypt`
          * wraps, otherwise `data` is unwrapped and its integrity check must pass.
          */
@@ -5760,6 +5788,20 @@ public object FfiConverterSequenceTypeZkTlsCommitment: FfiConverterRustBuffer<Li
     
 
         /**
+         * The uncompressed SEC 1 public point of the private scalar `scalar` on P-256, P-384, P-521 or the SM2 curve (OIDs as
+         * in [crypto_ecdsa_verify], SM2 1.2.156.10197.1.301).
+         */
+    @Throws(ZkException::class) fun `cryptoEcPublicKey`(`curve`: kotlin.String, `scalar`: kotlin.ByteArray): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_crypto_ec_public_key(
+        FfiConverterString.lower(`curve`),FfiConverterByteArray.lower(`scalar`),_status)
+}
+    )
+    }
+    
+
+        /**
          * The uncompressed SEC 1 form of a point on a named curve (OID as in [crypto_ecdsa_verify]).
          */
     @Throws(ZkException::class) fun `cryptoEcUncompress`(`curve`: kotlin.String, `point`: kotlin.ByteArray): kotlin.ByteArray {
@@ -5767,6 +5809,21 @@ public object FfiConverterSequenceTypeZkTlsCommitment: FfiConverterRustBuffer<Li
     uniffiRustCallWithError(ZkException) { _status ->
     UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_crypto_ec_uncompress(
         FfiConverterString.lower(`curve`),FfiConverterByteArray.lower(`point`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * ECDSA signature (raw r || s) over an already computed `hash` with the private scalar `scalar` (big-endian, the
+         * curve's size), deterministic (RFC 6979). Curves: P-256, P-384, P-521 by OID. The scalar is the one secret this file
+         * takes; it goes to constant-time crate code only.
+         */
+    @Throws(ZkException::class) fun `cryptoEcdsaSign`(`curve`: kotlin.String, `scalar`: kotlin.ByteArray, `hash`: kotlin.ByteArray): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_crypto_ecdsa_sign(
+        FfiConverterString.lower(`curve`),FfiConverterByteArray.lower(`scalar`),FfiConverterByteArray.lower(`hash`),_status)
 }
     )
     }
@@ -5848,6 +5905,20 @@ public object FfiConverterSequenceTypeZkTlsCommitment: FfiConverterRustBuffer<Li
     uniffiRustCallWithError(ZkException) { _status ->
     UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_crypto_secp256k1_recover(
         FfiConverterByteArray.lower(`hash`),FfiConverterByteArray.lower(`signature`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * SM2 signature (GB/T 32918.2, raw r || s) over the message itself with the private scalar `scalar` and the signer's
+         * distinguishing identifier `id` (UTF-8), deterministic (RFC 6979 nonce).
+         */
+    @Throws(ZkException::class) fun `cryptoSm2Sign`(`scalar`: kotlin.ByteArray, `id`: kotlin.ByteArray, `message`: kotlin.ByteArray): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_crypto_sm2_sign(
+        FfiConverterByteArray.lower(`scalar`),FfiConverterByteArray.lower(`id`),FfiConverterByteArray.lower(`message`),_status)
 }
     )
     }

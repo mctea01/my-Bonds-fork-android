@@ -4,13 +4,16 @@ import diw.wallet.core.crypto.CryptoBackend
 import diw.wallet.zknative.bindings.ZkException
 import diw.wallet.zknative.bindings.cryptoBlockCipher
 import diw.wallet.zknative.bindings.cryptoDigest
+import diw.wallet.zknative.bindings.cryptoEcPublicKey
 import diw.wallet.zknative.bindings.cryptoEcUncompress
+import diw.wallet.zknative.bindings.cryptoEcdsaSign
 import diw.wallet.zknative.bindings.cryptoEcdsaVerify
 import diw.wallet.zknative.bindings.cryptoEd25519Verify
 import diw.wallet.zknative.bindings.cryptoMlDsaVerify
 import diw.wallet.zknative.bindings.cryptoRsaPkcs1Verify
 import diw.wallet.zknative.bindings.cryptoRsaPssVerify
 import diw.wallet.zknative.bindings.cryptoSecp256k1Recover
+import diw.wallet.zknative.bindings.cryptoSm2Sign
 import diw.wallet.zknative.bindings.cryptoSm2Verify
 
 /** The Rust library's crypto exports (RustCrypto crates), first in core's crypto chain; mapped as NativeCrypto on the JVM. */
@@ -46,6 +49,13 @@ internal object IosNativeCrypto : CryptoBackend {
         call { cryptoMlDsaVerify(level.toUInt(), publicKey, message, signature) }
 
     override fun ecUncompress(curve: String, point: ByteArray): ByteArray? = call { cryptoEcUncompress(curve, point) }
+
+    override fun ecdsaSign(curve: String, scalar: ByteArray, digest: String, message: ByteArray): ByteArray? =
+        call { cryptoEcdsaSign(curve, scalar, cryptoDigest(digest, message)) }
+
+    override fun sm2Sign(scalar: ByteArray, id: ByteArray, message: ByteArray): ByteArray? = call { cryptoSm2Sign(scalar, id, message) }
+
+    override fun ecPublicKey(curve: String, scalar: ByteArray): ByteArray? = call { cryptoEcPublicKey(curve, scalar) }
 
     override fun secp256k1Recover(hash: ByteArray, signature: ByteArray): ByteArray? =
         call { cryptoSecp256k1Recover(hash, signature) ?: ByteArray(0) }

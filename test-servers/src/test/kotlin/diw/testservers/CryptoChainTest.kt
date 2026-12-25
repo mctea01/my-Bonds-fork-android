@@ -255,6 +255,91 @@ class CryptoChainTest {
         }
     }
 
+    /**
+     * Private-key signatures: every backend that signs must give signatures Bouncy Castle and the JDK accept, and
+     * public points equal to Bouncy Castle's. The Rust library signs with EC and SM2 keys but not with RSA keys (its
+     * RSA private operations are not constant time), so RSA signing is optional there.
+     */
+    @Test
+    fun privateKeySignaturesVerifyWithBouncyCastle() {
+        for ((oid, name, digest) in listOf(Triple(CurveOids.P256, "secp256r1", "SHA-256"), Triple(CurveOids.P384, "secp384r1", "SHA-384"), Triple(CurveOids.P521, "secp521r1", "SHA-512"))) {
+            val x9 = x9(name)
+            val size = (x9.curve.fieldSize + 7) / 8
+            val domain = ECDomainParameters(x9.curve, x9.g, x9.n, x9.h)
+            val d = BigInteger(x9.n.bitLength() - 1, java.util.Random(random.nextLong()))
+            val scalar = org.bouncycastle.util.BigIntegers.asUnsignedByteArray(size, d)
+            val q = x9.g.multiply(d).normalize()
+            check("public point $name", q.getEncoded(false)) { it.ecPublicKey(oid, scalar) }
+            val message = random.nextBytes(120)
+            val hash = MessageDigest.getInstance(digest).digest(message)
+            for (b in backends) {
+                val raw = ask(b) { it.ecdsaSign(oid, scalar, digest, message) }
+                if (raw == null) {
+                    assertTrue(b === LibraryCrypto, "${b.name} gave no ECDSA signature on $name")
+                    continue
+                }
+                assertEquals(2 * size, raw.size, "${b.name}: ECDSA $name size")
+                val verifier = ECDSASigner().apply { init(false, org.bouncycastle.crypto.params.ECPublicKeyParameters(q, domain)) }
+                val r = BigInteger(1, raw.copyOfRange(0, size))
+                val sv = BigInteger(1, raw.copyOfRange(size, raw.size))
+                assertTrue(verifier.verifySignature(hash, r, sv), "${b.name}: ECDSA $name signature")
+                assertTrue(!verifier.verifySignature(flip(hash), r, sv), "${b.name}: ECDSA $name wrong hash")
+            }
+        }
+        val sm2 = x9("sm2p256v1")
+        val sm2Domain = ECDomainParameters(sm2.curve, sm2.g, sm2.n, sm2.h)
+        val d = BigInteger(255, java.util.Random(random.nextLong()))
+        val scalar = org.bouncycastle.util.BigIntegers.asUnsignedByteArray(32, d)
+        val point = sm2.g.multiply(d).normalize()
+        check("public point SM2", point.getEncoded(false)) { it.ecPublicKey(CurveOids.SM2, scalar) }
+        val message = random.nextBytes(70)
+        val id = "1234567812345678".encodeToByteArray()
+        for (b in backends) {
+            val raw = ask(b) { it.sm2Sign(scalar, id, message) }
+            if (raw == null) {
+                assertTrue(b === LibraryCrypto, "${b.name} gave no SM2 signature")
+                continue
+            }
+            val verifier = SM2Signer(PlainDSAEncoding.INSTANCE).apply { init(false, ParametersWithID(org.bouncycastle.crypto.params.ECPublicKeyParameters(point, sm2Domain), id)) }
+            verifier.update(message, 0, message.size)
+            assertTrue(verifier.verifySignature(raw), "${b.name}: SM2 signature")
+        }
+
+        val pair = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
+        val pkcs1 = org.bouncycastle.asn1.pkcs.PrivateKeyInfo.getInstance(pair.private.encoded).parsePrivateKey().toASN1Primitive().getEncoded("DER")
+        for (b in backends) {
+            for ((digest, pss) in listOf("SHA-256" to false, "SHA-384" to false, "SHA-256" to true, "SHA-512" to true)) {
+                val sig = ask(b) { it.rsaSign(pkcs1, digest, pss, message) }
+                if (sig == null) {
+                    assertTrue(b !== JvmCrypto, "${b.name} gave no RSA signature")
+                    continue
+                }
+                val jca = digest.replace("-", "") + "withRSA"
+                val ok = if (pss) {
+                    Signature.getInstance("RSASSA-PSS").run {
+                        setParameter(PSSParameterSpec(digest, "MGF1", MGF1ParameterSpec(digest), MessageDigest.getInstance(digest).digestLength, 1))
+                        initVerify(pair.public); update(message); verify(sig)
+                    }
+                } else {
+                    Signature.getInstance(jca).run { initVerify(pair.public); update(message); verify(sig) }
+                }
+                assertTrue(ok, "${b.name}: RSA $digest ${if (pss) "PSS" else "PKCS#1"}")
+            }
+        }
+
+        // RC2-CBC as PKCS #12 files use it (128 and 40 effective key bits), against the JDK's RC2.
+        for (size in listOf(16, 5)) {
+            val key = random.nextBytes(size)
+            val iv = random.nextBytes(8)
+            val data = random.nextBytes(48)
+            val expected = Cipher.getInstance("RC2/CBC/NoPadding").run {
+                init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "RC2"), javax.crypto.spec.RC2ParameterSpec(size * 8, iv)); doFinal(data)
+            }
+            check("RC2-${size * 8}/CBC encrypt", expected) { it.blockCipher("RC2", "CBC", true, key, iv, data) }
+            check("RC2-${size * 8}/CBC decrypt", data) { it.blockCipher("RC2", "CBC", false, key, iv, expected) }
+        }
+    }
+
     @Test
     fun ed25519MatchesBouncyCastle() {
         repeat(4) {
