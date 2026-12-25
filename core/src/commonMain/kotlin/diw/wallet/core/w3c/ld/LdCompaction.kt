@@ -223,7 +223,10 @@ internal class LdCompaction(private val p: LdProcessor) {
                             m.remove(containerKey)
                             if (kv !is JsonNull) {
                                 val arr = kv.asList()
-                                mapKey = (arr[0] as? JsonPrimitive)?.content
+                                // Expansion reads the key with the outer context, not the term's scoped one the item was
+                                // compacted with, so the key is the first type compacted again with the outer context.
+                                val firstType = (itemObject?.get(Kw.TYPE)?.asList()?.firstOrNull() as? JsonPrimitive)?.content
+                                mapKey = firstType?.let { compactIri(active, it, vocab = true) } ?: (arr[0] as? JsonPrimitive)?.content
                                 if (arr.size == 2) m[containerKey] = arr[1] else if (arr.size > 2) m[containerKey] = JsonArray(arr.drop(1))
                             }
                             compactedItem = JsonObject(m)

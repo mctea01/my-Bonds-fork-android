@@ -221,6 +221,9 @@ class PortableJsonLdTest {
             """{"@context":{"i":"@id","t":"@type","p":{"@id":"https://ex/p","@container":"@id","@context":{"i":"https://ex/i"}},
                "q":{"@id":"https://ex/q","@container":"@type","@context":{"t":"https://ex/t"}}},
                "p":{"https://ex/I":{"i":"keep"}},"q":{"https://ex/T":{"t":"keep"}}}""",
+            // A type map whose term's scoped context maps a prefix elsewhere: the key is read with the outer context.
+            """{"@context":{"x":"https://ex/","p":{"@id":"https://ex/p","@container":"@type","@context":{"x":"https://other/"}}},
+               "p":{"https://other/T":{"https://ex/q":"v"},"https://ex/U":{"https://ex/q":"w"}}}""",
             // JSON literal objects keep their keys, keywords and @vocab-like IRIs included.
             """{"@context":{"@vocab":"https://ex/","i":"@id","p":{"@id":"https://ex/p","@type":"@json"}},
                "p":{"@id":"literal","https://ex/k":1,"nested":{"@type":"x"}}}""",

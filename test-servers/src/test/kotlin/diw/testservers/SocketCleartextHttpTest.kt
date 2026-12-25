@@ -9,6 +9,7 @@ import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFails
 
 /** The socket client iOS uses for http time stamps, OCSP, CRLs and AIA certificates (ATS refuses them in NSURLSession). */
 class SocketCleartextHttpTest {
@@ -45,6 +46,31 @@ class SocketCleartextHttpTest {
             assertContentEquals(big, routed.body)
         } finally {
             server.stop(0)
+        }
+    }
+
+    /** A chunk size that would overflow the running total, a negative one and an oversized one fail before any allocation. */
+    @Test
+    fun refusesOversizedAndSignedChunks() = runBlocking {
+        for (sizes in listOf(listOf("1", "7fffffff"), listOf("-1"), listOf("ffffffffffffffff"), listOf("2000000"))) {
+            java.net.ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1")).use { socket ->
+                val server = Thread {
+                    runCatching {
+                        socket.accept().use { client ->
+                            val input = client.getInputStream().bufferedReader()
+                            while (input.readLine()?.isNotEmpty() == true) Unit
+                            val body = sizes.joinToString("") { size -> "$size\r\n" + (if (size == "1") "x\r\n" else "") }
+                            client.getOutputStream().apply {
+                                write("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n$body".toByteArray())
+                                flush()
+                            }
+                            Thread.sleep(500)
+                        }
+                    }
+                }.apply { start() }
+                assertFails { SocketCleartextHttp(maxBytes = 1024 * 1024).exchange("http://127.0.0.1:${socket.localPort}/c", null, null, null) }
+                server.join()
+            }
         }
     }
 }

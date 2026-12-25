@@ -72,6 +72,7 @@ class SocketCleartextHttp(
                 headers["transfer-encoding"]?.lowercase()?.contains("chunked") == true -> chunked(input)
                 headers["content-length"] != null -> {
                     val length = headers["content-length"]!!.toLongOrNull() ?: throw IllegalStateException("Bad Content-Length")
+                    if (length < 0) throw IllegalStateException("Bad Content-Length")
                     if (length > maxBytes) throw IllegalStateException("Reply larger than $maxBytes bytes")
                     ByteArray(length.toInt()).also { input.readFully(it) }
                 }
@@ -85,16 +86,18 @@ class SocketCleartextHttp(
         val out = ByteSink()
         while (true) {
             val sizeLine = line(input) ?: throw IllegalStateException("Connection closed in a chunk")
-            val size = sizeLine.substringBefore(';').trim().toIntOrNull(16) ?: throw IllegalStateException("Bad chunk size: $sizeLine")
-            if (size == 0) {
+            // A size as Long and never negative, so a huge or signed chunk cannot pass the limit check by overflowing.
+            val size = sizeLine.substringBefore(';').trim().takeIf { it.isNotEmpty() && it.all { c -> c.isDigit() || c.lowercaseChar() in 'a'..'f' } }
+                ?.takeIf { it.length <= 15 }?.toLongOrNull(16) ?: throw IllegalStateException("Bad chunk size: $sizeLine")
+            if (size == 0L) {
                 // Trailers end with an empty line.
                 do {
                     val trailer = line(input)
                 } while (!trailer.isNullOrEmpty())
                 return out.toByteArray()
             }
-            if (out.size() + size > maxBytes) throw IllegalStateException("Reply larger than $maxBytes bytes")
-            out.write(ByteArray(size).also { input.readFully(it) })
+            if (size > maxBytes.toLong() - out.size()) throw IllegalStateException("Reply larger than $maxBytes bytes")
+            out.write(ByteArray(size.toInt()).also { input.readFully(it) })
             line(input)
         }
     }
@@ -105,7 +108,7 @@ class SocketCleartextHttp(
         while (true) {
             val n = input.readAvailable(buffer, 0, buffer.size)
             if (n < 0) return out.toByteArray()
-            if (out.size() + n > maxBytes) throw IllegalStateException("Reply larger than $maxBytes bytes")
+            if (n > maxBytes.toLong() - out.size()) throw IllegalStateException("Reply larger than $maxBytes bytes")
             out.write(buffer, 0, n)
         }
     }
