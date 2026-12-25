@@ -16,7 +16,7 @@ mod build {
     };
     use zkpassport_core::der::{Reader, Tlv};
     use zkpassport_core::disclosure::hash_algorithm_id_from_length;
-    use zkpassport_core::facematch::{build_facematch_client_data, pack_and_hash_poseidon2};
+    use zkpassport_core::facematch::{build_facematch_client_data, pack_and_hash_poseidon2, AttestationType};
     use zkpassport_core::input_gen::{
         expiry_from_mrz, hash_data_group, mrz_from_dg1, processed_sod_signature, scope_hash, InputGenSalts,
     };
@@ -171,6 +171,7 @@ mod build {
         }
         let number = |key: &str| request.get(key).and_then(Value::as_i64).ok_or_else(|| format!("request_{key}"));
         let data = build_facematch_client_data(
+            AttestationType::FaceMatch,
             text(request, "app_version")?,
             mode(request)?,
             &digest,

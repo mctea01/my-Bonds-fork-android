@@ -28,6 +28,7 @@ import org.multipaz.cbor.Simple
 import org.multipaz.cbor.Bstr
 import org.multipaz.cbor.Tagged
 import org.multipaz.cbor.buildCborArray
+import kotlinx.io.bytestring.ByteString
 import org.multipaz.crypto.EcPublicKey
 import org.multipaz.crypto.X509CertChain
 import diw.wallet.core.oid4vp.AttestationVerdict
@@ -39,19 +40,22 @@ import org.multipaz.crypto.EcCurve
 import org.multipaz.crypto.EcPrivateKey
 import org.multipaz.crypto.X509Cert
 import org.multipaz.mdoc.connectionmethod.MdocConnectionMethod
-import org.multipaz.mdoc.connectionmethod.MdocConnectionMethodBle
-import org.multipaz.mdoc.connectionmethod.MdocConnectionMethodNfc
+import org.multipaz.mdoc.engagement.DeviceEngagement
 import org.multipaz.mdoc.engagement.buildDeviceEngagement
+import org.multipaz.mdoc.nfc.MdocNfcCceEngagementHelper
 import org.multipaz.mdoc.nfc.MdocNfcEngagementHelper
 import org.multipaz.mdoc.role.MdocRole
 import org.multipaz.mdoc.transport.MdocTransport
 import org.multipaz.mdoc.transport.MdocTransportClosedException
 import org.multipaz.mdoc.transport.MdocTransportFactory
 import org.multipaz.mdoc.transport.MdocTransportOptions
+import org.multipaz.mdoc.transport.NfcCceTransportMdoc
+import org.multipaz.nfc.NfcDeactivationReason
 import org.multipaz.mdoc.transport.advertise
 import org.multipaz.mdoc.transport.waitForConnection
-import org.multipaz.presentment.ConsentData
-import org.multipaz.presentment.CredentialSelection
+import org.multipaz.presentment.PresentmentData
+import org.multipaz.presentment.PresentmentSelection
+import org.multipaz.presentment.EngagementParams
 import org.multipaz.presentment.Iso18013Presentment
 import org.multipaz.presentment.PresentmentCanceledException
 import org.multipaz.presentment.PresentmentCannotSatisfyRequestException
@@ -102,8 +106,9 @@ sealed class ProximityUi {
 }
 
 /**
- * Presents documents in person according to ISO/IEC 18013-5: the reader engages by an NFC tap (NDEF, static or
- * negotiated handover) or by scanning the wallet's QR code, the data goes over BLE or NFC, and the request is shown
+ * Presents documents in person according to ISO/IEC 18013-5: the reader engages by an NFC tap (NFC Concurrent
+ * Channel Engagement of the second edition, or NDEF static or negotiated handover of the 2021 edition) or by scanning
+ * the wallet's QR code, the data goes over BLE or NFC, and the request is shown
  * on the wallet's own consent screen. Keys are unlocked with the App PIN or the platform prompt as for any other
  * presentation, and the presentation is recorded in the history.
  *
@@ -148,6 +153,7 @@ class ProximityModel(private val model: WalletModel) {
         (state.value as? ProximityUi.Consent)?.answer?.complete(false)
         job?.cancel()
         job = null
+        cce = null
     }
 
     fun approve(consent: ProximityUi.Consent) {
@@ -167,9 +173,9 @@ class ProximityModel(private val model: WalletModel) {
         val eDeviceKey = Crypto.createEcPrivateKey(EcCurve.P256)
         val bleUuid = UUID.randomUUID()
         val static = if (staticHandover) listOf(
-            MdocConnectionMethodBle(supportsPeripheralServerMode = false, supportsCentralClientMode = true, peripheralServerModeUuid = null, centralClientModeUuid = bleUuid),
-            MdocConnectionMethodBle(supportsPeripheralServerMode = true, supportsCentralClientMode = false, peripheralServerModeUuid = bleUuid, centralClientModeUuid = null),
-            MdocConnectionMethodNfc(commandDataFieldMaxLength = 0xffff, responseDataFieldMaxLength = 0x10000),
+            MdocConnectionMethod.Ble.GattCentral(uuid = bleUuid),
+            MdocConnectionMethod.Ble.GattPeripheral(uuid = bleUuid),
+            MdocConnectionMethod.Nfc(commandDataFieldMaxLength = 0xffff, responseDataFieldMaxLength = 0x10000),
         ) else null
         return MdocNfcEngagementHelper(
             eDeviceKey = eDeviceKey.publicKey,
@@ -187,18 +193,65 @@ class ProximityModel(private val model: WalletModel) {
         )
     }
 
+    /**
+     * The NFC Concurrent Channel Engagement for one tap (ISO/IEC 18013-5 second edition clause 8.5), fed with the
+     * reader's APDUs on the CCE application by the platform NFC service; null when the screen is not open. Bluetooth
+     * is chosen when the reader offers it and the platform has it, so that the phone can leave the reader during the
+     * consent; otherwise the data stays on NFC, and a tap after the phone left the reader continues the same
+     * presentation. [onEngaged] runs when the reader completed the engagement.
+     */
+    suspend fun nfcCceEngagement(onEngaged: () -> Unit = {}): MdocNfcCceEngagementHelper? {
+        if (!listening.value) return null
+        val eDeviceKey = Crypto.createEcPrivateKey(EcCurve.P256)
+        val bluetooth = model.platform.proximityTransportUnavailableReason() == null
+        lateinit var helper: MdocNfcCceEngagementHelper
+        helper = MdocNfcCceEngagementHelper(
+            eDeviceKey = eDeviceKey.publicKey,
+            onHandoverComplete = { method, encodedDeviceEngagement, handover, eReaderKey ->
+                onEngaged()
+                val params = EngagementParams(
+                    eDeviceKey, Cbor.decode(encodedDeviceEngagement.toByteArray()), handover, eReaderKey.takeIf { it.curve == eDeviceKey.curve },
+                )
+                val current = cce
+                if (method == null && current != null && current.transport.isNfcOnly && job?.isActive == true) {
+                    // Tapped again during an NFC-only presentation: the session continues with this engagement.
+                    current.helper = helper
+                    current.params.value = params
+                } else {
+                    val session = CceSession(MutableStateFlow(params), helper)
+                    if (method != null) session.transport.setExpectTransport(true, method)
+                    cce = session
+                    start(ProximityChannel.NFC) { Engaged(eDeviceKey, params.deviceEngagement, handover, emptyList(), session, method) }
+                }
+            },
+            onMessageReceived = { message -> cce?.takeIf { it.helper === helper }?.transport?.onMessageReceivedViaNfc(message) },
+            // Anything that is not an mdoc reader is ignored quietly, as for NDEF engagement.
+            onError = {},
+            handoverPicker = { methods ->
+                if (!bluetooth) null
+                else methods.firstOrNull { it is MdocConnectionMethod.Ble.GattCentral } ?: methods.firstOrNull { it is MdocConnectionMethod.Ble.GattPeripheral }
+            },
+        )
+        return helper
+    }
+
+    /** The phone left the reader, or the reader deselected the CCE application, during the tap of [helper]. */
+    fun nfcCceDeactivated(helper: MdocNfcCceEngagementHelper, reason: NfcDeactivationReason) {
+        cce?.takeIf { it.helper === helper }?.transport?.onNfcDeactivated(reason)
+    }
+
     /** Shows the device engagement as a QR code (ISO/IEC 18013-5 clause 8.2.2.3) and waits for the reader over BLE. */
     fun showQr() {
         start(ProximityChannel.QR) {
             model.platform.proximityTransportUnavailableReason()?.let { throw Unavailable(it) }
             val eDeviceKey = Crypto.createEcPrivateKey(EcCurve.P256)
             val methods = listOf<MdocConnectionMethod>(
-                MdocConnectionMethodBle(supportsPeripheralServerMode = false, supportsCentralClientMode = true, peripheralServerModeUuid = null, centralClientModeUuid = UUID.randomUUID()),
-                MdocConnectionMethodBle(supportsPeripheralServerMode = true, supportsCentralClientMode = false, peripheralServerModeUuid = UUID.randomUUID(), centralClientModeUuid = null),
+                MdocConnectionMethod.Ble.GattCentral(uuid = UUID.randomUUID()),
+                MdocConnectionMethod.Ble.GattPeripheral(uuid = UUID.randomUUID()),
             )
             val transports = methods.advertise(MdocRole.MDOC, transportFactory, transportOptions)
             val engagement = buildDeviceEngagement(eDeviceKey = eDeviceKey.publicKey) {
-                transports.forEach { addConnectionMethod(it.connectionMethod) }
+                transports.forEach { t -> t.connectionMethods.forEach { addConnectionMethod(it) } }
             }.toDataItem()
             state.value = ProximityUi.Ready(qr = "mdoc:" + Cbor.encode(engagement).toBase64Url())
             Engaged(eDeviceKey, engagement, Simple.NULL, transports)
@@ -206,21 +259,44 @@ class ProximityModel(private val model: WalletModel) {
     }
 
     /** Negotiated handover: BLE with the wallet as central first (fastest on Android), then as peripheral, then NFC. */
-    private fun pick(methods: List<MdocConnectionMethod>): MdocConnectionMethod {
-        for (prefix in HANDOVER_ORDER) methods.firstOrNull { it.toString().startsWith(prefix) }?.let { return it }
-        return methods.first()
-    }
+    private fun pick(methods: List<MdocConnectionMethod>): MdocConnectionMethod =
+        methods.firstOrNull { it is MdocConnectionMethod.Ble.GattCentral }
+            ?: methods.firstOrNull { it is MdocConnectionMethod.Ble.GattPeripheral }
+            ?: methods.firstOrNull { it is MdocConnectionMethod.Nfc }
+            ?: methods.first()
 
     /** The platform cannot carry the presentation now; the message says why. */
     private class Unavailable(message: String) : Exception(message)
 
-    private class Engaged(val eDeviceKey: EcPrivateKey, val deviceEngagement: DataItem, val handover: DataItem, val transports: List<MdocTransport>)
+    /**
+     * What an engagement produced. NFC Concurrent Channel Engagement brings its [cce] session instead of [transports],
+     * with the Bluetooth method the wallet chose as [secondary], or null when the data stays on NFC.
+     */
+    private class Engaged(
+        val eDeviceKey: EcPrivateKey,
+        val deviceEngagement: DataItem,
+        val handover: DataItem,
+        val transports: List<MdocTransport>,
+        val cce: CceSession? = null,
+        val secondary: MdocConnectionMethod? = null,
+    )
 
-    /** The encoded SessionTranscript of [engaged] with the reader's encoded EReaderKey [eReaderKey]. */
-    private fun sessionTranscript(engaged: Engaged, eReaderKey: ByteArray): ByteArray = Cbor.encode(buildCborArray {
-        add(Tagged(Tagged.ENCODED_CBOR, Bstr(Cbor.encode(engaged.deviceEngagement))))
+    /**
+     * One presentation engaged by NFC CCE. [helper] is the engagement of the latest tap, which carries the NFC
+     * messages; a later tap replaces it and updates [params], from which the presentation takes the new
+     * SessionTranscript.
+     */
+    private class CceSession(val params: MutableStateFlow<EngagementParams>, @kotlin.concurrent.Volatile var helper: MdocNfcCceEngagementHelper) {
+        val transport = NfcCceTransportMdoc(sendMessageViaNfc = { message -> helper.sendMessage(message); true })
+    }
+
+    @kotlin.concurrent.Volatile private var cce: CceSession? = null
+
+    /** The encoded SessionTranscript of an engagement with the reader's encoded EReaderKey [eReaderKey]. */
+    private fun sessionTranscript(deviceEngagement: DataItem, handover: DataItem, eReaderKey: ByteArray): ByteArray = Cbor.encode(buildCborArray {
+        add(Tagged(Tagged.ENCODED_CBOR, Bstr(Cbor.encode(deviceEngagement))))
         add(Tagged(Tagged.ENCODED_CBOR, Bstr(eReaderKey)))
-        add(engaged.handover)
+        add(handover)
     })
 
     /** Passes [inner] through and keeps the encoded EReaderKey of the reader's SessionEstablishment message. */
@@ -230,9 +306,11 @@ class ProximityModel(private val model: WalletModel) {
         override val state get() = inner.state
         override val role get() = inner.role
         override val connectionMethod get() = inner.connectionMethod
+        override val connectionMethods get() = inner.connectionMethods
+        override val stats get() = inner.stats
         override val scanningTime get() = inner.scanningTime
         override suspend fun advertise() = inner.advertise()
-        override suspend fun open(eSenderKey: EcPublicKey) = inner.open(eSenderKey)
+        override suspend fun open(eSenderKeyBytes: ByteString) = inner.open(eSenderKeyBytes)
         override suspend fun sendMessage(message: ByteArray) = inner.sendMessage(message)
         override suspend fun close() = inner.close()
         override suspend fun waitForMessage(): ByteArray = inner.waitForMessage().also { m ->
@@ -256,6 +334,9 @@ class ProximityModel(private val model: WalletModel) {
         var shared: Shared? = null
         var sent = false
         var refused: Shared? = null
+        var zkRequired = false
+        var secondary: Job? = null
+        var retap: Job? = null
         fun finish() {
             if (state.value is ProximityUi.Done) return
             val s = shared ?: return
@@ -265,27 +346,49 @@ class ProximityModel(private val model: WalletModel) {
         try {
             if (channel == ProximityChannel.NFC) state.value = ProximityUi.Working(tr(Res.string.prox_tapped))
             engaged = engage()
-            val connected = withTimeout(CONNECT_TIMEOUT) { engaged.transports.waitForConnection(eSenderKey = engaged.eDeviceKey.publicKey) }
-            // Over Bluetooth the reader's EReaderKey is read from its first message, so that a declaration can be
-            // checked against this SessionTranscript. NFC data transfer is handed over untouched.
-            val tap = if (connected.connectionMethod is MdocConnectionMethodBle) TranscriptTap(connected) else null
-            transport = tap ?: connected
+            val eDeviceKeyBytes = DeviceEngagement.fromDataItem(engaged.deviceEngagement).eDeviceKeyBytes
+            val session = engaged.cce
+            val transcript: () -> ByteArray?
+            if (session != null) {
+                // NFC CCE: the reader's EReaderKey came with the engagement, so the SessionTranscript is known.
+                transport = session.transport
+                session.transport.open(eDeviceKeyBytes)
+                engaged.secondary?.let { method -> secondary = model.scope.launch { connectSecondary(session.transport, method, eDeviceKeyBytes) } }
+                transcript = {
+                    val p = session.params.value
+                    p.eReaderKey?.let { sessionTranscript(p.deviceEngagement, p.handover, Cbor.encode(it.toCoseKey().toDataItem())) }
+                }
+            } else {
+                val connected = withTimeout(CONNECT_TIMEOUT) { engaged.transports.waitForConnection(eSenderKeyBytes = eDeviceKeyBytes) }
+                // Over Bluetooth the reader's EReaderKey is read from its first message, so that a declaration can be
+                // checked against this SessionTranscript. NFC data transfer is handed over untouched.
+                val tap = if (connected.connectionMethod is MdocConnectionMethod.Ble) TranscriptTap(connected) else null
+                transport = tap ?: connected
+                transcript = { tap?.eReaderKey?.let { sessionTranscript(engaged.deviceEngagement, engaged.handover, it) } }
+            }
             state.value = ProximityUi.Working(tr(Res.string.prox_waiting))
-            val transcript = { tap?.eReaderKey?.let { sessionTranscript(engaged, it) } }
             val source = source(channel, onShared = { shared = it }, onRefused = { refused = it }, transcript = transcript)
+            val nfcOnly = session?.transport?.takeIf { it.isNfcOnly }
             withContext(model.unlockProvider) {
                 Iso18013Presentment(
                     transport = transport,
-                    eDeviceKey = engaged.eDeviceKey,
-                    deviceEngagement = engaged.deviceEngagement,
-                    handover = engaged.handover,
+                    engagementParams = session?.params ?: MutableStateFlow(EngagementParams(engaged.eDeviceKey, engaged.deviceEngagement, engaged.handover)),
                     source = source,
                     keyAgreementPossible = listOf(engaged.eDeviceKey.curve),
+                    // NFC CCE messages carry sequence numbers (second edition clause 9.5.5).
+                    insertSequenceNumbers = session != null,
+                    onDeviceRequest = { request -> zkRequired = request.docRequests.any { it.docRequestInfo?.zkRequest?.zkRequired == true } },
                     // A response was sent when the presentation waits for the reader again.
                     onWaitingForRequest = { if (sent) finish() },
                     onSendingResponse = {
                         sent = true
                         state.value = ProximityUi.Working(tr(Res.string.prox_sending))
+                        // NFC only: the response waits for the next tap when the phone already left the reader.
+                        if (nfcOnly != null) retap = model.scope.launch {
+                            nfcOnly.isNfcConnected.collect { on ->
+                                if (state.value is ProximityUi.Working) state.value = ProximityUi.Working(tr(if (on) Res.string.prox_sending else Res.string.prox_retap))
+                            }
+                        }
                     },
                 )
             }
@@ -296,7 +399,9 @@ class ProximityModel(private val model: WalletModel) {
             refused?.let { model.record(HistoryKind.DECLINED, it.verifier, it.trust, it.items.map { i -> i.documentName }, it.items.flatMap { i -> i.claims }, note(channel)) }
             state.value = ProximityUi.Failed(tr(Res.string.msg_share_declined), channel)
         } catch (e: PresentmentCannotSatisfyRequestException) {
-            state.value = ProximityUi.Failed(tr(Res.string.prox_no_document), channel)
+            // Multipaz offers no document for a request that requires a ZK proof when no circuit can make it.
+            val zkReason = if (zkRequired) longfellow.unavailableReason else null
+            state.value = ProximityUi.Failed(zkReason ?: tr(Res.string.prox_no_document), channel)
         } catch (e: NotImplementedError) {
             // A transport the platform does not implement (Bluetooth on the desktop).
             state.value = ProximityUi.Failed(tr(Res.string.prox_unsupported), channel)
@@ -304,10 +409,28 @@ class ProximityModel(private val model: WalletModel) {
             // Readers often close the connection or stop talking once they have the response.
             if (sent) finish() else state.value = ProximityUi.Failed(failure(e), channel)
         } finally {
+            retap?.cancel()
+            secondary?.cancel()
             runCatching { transport?.close() }
             engaged?.transports?.forEach { t -> if (t !== transport) runCatching { t.close() } }
+            if (engaged?.cce != null && cce === engaged.cce) cce = null
             model.endOperation()
             model.refreshDocuments()
+        }
+    }
+
+    /**
+     * Opens the Bluetooth connection chosen during NFC CCE and hands it to [cce], which then carries the messages
+     * there as well; without it the presentation goes on over NFC.
+     */
+    private suspend fun connectSecondary(cce: NfcCceTransportMdoc, method: MdocConnectionMethod, eDeviceKeyBytes: ByteString) {
+        val t = transportFactory.createTransport(method, MdocRole.MDOC, transportOptions)
+        try {
+            t.open(eDeviceKeyBytes)
+            cce.setTransport(t)
+        } catch (e: Exception) {
+            runCatching { t.close() }
+            if (e is CancellationException) throw e
         }
     }
 
@@ -397,8 +520,8 @@ class ProximityModel(private val model: WalletModel) {
         documentStore = model.documentStore,
         documentTypeRepository = model.documentTypes,
         zkSystemRepository = longfellow.repository,
-        showConsentPromptFn = { requester, _, consentData, preselected, onDocumentsInFocus ->
-            consent(channel, requester, consentData, preselected, onDocumentsInFocus, onShared, onRefused, transcript())
+        showConsentPromptFn = { requester, _, presentmentData, preselected, onDocumentsInFocus ->
+            consent(channel, requester, presentmentData, preselected, onDocumentsInFocus, onShared, onRefused, transcript())
         },
         preferSignatureToKeyAgreement = true,
         domainsMdocSignature = listOf(CredentialDomains.MDOC),
@@ -409,18 +532,18 @@ class ProximityModel(private val model: WalletModel) {
     private suspend fun consent(
         channel: ProximityChannel,
         requester: Requester,
-        consentData: ConsentData,
+        presentmentData: PresentmentData,
         preselected: List<org.multipaz.document.Document>,
         onDocumentsInFocus: (List<org.multipaz.document.Document>) -> Unit,
         onShared: (Shared) -> Unit,
         onRefused: (Shared) -> Unit,
         transcript: ByteArray?,
-    ): CredentialSelection? {
-        val selection = consentData.credentialQueryResult.select(preselected)
+    ): PresentmentSelection? {
+        val selection = presentmentData.select(preselected)
         // Multipaz 0.101 can otherwise fall back to ordinary mdoc when no ZK circuit matches.
         // Enforce zkRequired before consent and before any private document is constructed.
         selection.matches.forEach { match ->
-            val request = (match.source as? org.multipaz.presentment.CredentialMatchSourceIso18013)
+            val request = (match.source as? org.multipaz.presentment.PresentmentCredentialMatchSourceIso18013)
                 ?.docRequest?.docRequestInfo?.zkRequest
             if (request?.zkRequired == true) {
                 val supported = request.systemSpecs.any { spec ->
@@ -454,7 +577,7 @@ class ProximityModel(private val model: WalletModel) {
         }
         val verifier = chain.firstOrNull()?.let { c -> c.subject.components[OID.COMMON_NAME.oid]?.value ?: c.displaySubject() }
             ?: requester.origin ?: requester.appId ?: tr(Res.string.prox_anonymous_reader)
-        val sources = selection.matches.mapNotNull { it.source as? org.multipaz.presentment.CredentialMatchSourceIso18013 }
+        val sources = selection.matches.mapNotNull { it.source as? org.multipaz.presentment.PresentmentCredentialMatchSourceIso18013 }
         val (attestations, declarationNote) = declarations(sources, chain, trust, verifier, transcript)
         // A failed declaration or one the request goes beyond makes the request high risk, as online.
         val attestationRisk = if (attestations.any { it.verdict == AttestationVerdict.INVALID || !it.outsideRegistration.isNullOrEmpty() }) RiskLevel.HIGH else RiskLevel.LOW
@@ -478,7 +601,7 @@ class ProximityModel(private val model: WalletModel) {
      * certificate [chain] and the SessionTranscript; a note instead when they cannot be checked here.
      */
     private suspend fun declarations(
-        sources: List<org.multipaz.presentment.CredentialMatchSourceIso18013>,
+        sources: List<org.multipaz.presentment.PresentmentCredentialMatchSourceIso18013>,
         chain: List<X509Cert>,
         trust: TrustDecision,
         verifier: String,
@@ -499,6 +622,5 @@ class ProximityModel(private val model: WalletModel) {
 
     companion object {
         private val CONNECT_TIMEOUT = 1.minutes
-        private val HANDOVER_ORDER = listOf("ble:central_client_mode:", "ble:peripheral_server_mode:", "nfc:")
     }
 }

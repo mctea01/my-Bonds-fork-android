@@ -41,6 +41,10 @@ import org.multipaz.credential.Credential
 import org.multipaz.credential.SecureAreaBoundCredential
 import org.multipaz.crypto.Algorithm
 import org.multipaz.crypto.EcPublicKey
+import org.multipaz.crypto.HybridPublicKey
+import org.multipaz.crypto.MlDsaPublicKey
+import org.multipaz.crypto.PublicKey
+import org.multipaz.crypto.RsaPublicKey
 import org.multipaz.crypto.X509Cert
 import org.multipaz.crypto.X509KeyUsage
 import org.multipaz.mdoc.credential.MdocCredential
@@ -308,11 +312,18 @@ object CredentialDetails {
     )
 
     /** Key type and JWK thumbprint (RFC 7638) instead of the raw key coordinates. */
-    private suspend fun keyRows(key: EcPublicKey?, kty: String?): List<DetailRow> {
+    private suspend fun keyRows(key: PublicKey?, kty: String?): List<DetailRow> {
         if (key == null) return listOfNotNull(kty?.let { DetailRow(tr(Res.string.cd_key_type), it) })
         val thumbprint = runCatching { key.toJwkThumbprint(Algorithm.SHA256).toByteArray().toBase64Url() }.getOrNull()
+        val type = when (key) {
+            is EcPublicKey -> "${kty ?: "EC"} ${key.curve.name}"
+            is RsaPublicKey -> "RSA ${key.modulus.size * 8}"
+            is MlDsaPublicKey -> key.algorithm.name
+            is HybridPublicKey -> key.algorithm.name
+            else -> kty ?: "?"
+        }
         return listOfNotNull(
-            DetailRow(tr(Res.string.cd_key_type), "${kty ?: "EC"} ${key.curve.name}"),
+            DetailRow(tr(Res.string.cd_key_type), type),
             thumbprint?.let { DetailRow(tr(Res.string.cd_jwk_thumbprint), it) },
         )
     }

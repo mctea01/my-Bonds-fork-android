@@ -75,7 +75,7 @@ fun Route.verifierRoutes(service: VerifierService) {
         if (r.error != null && r.credentials.isEmpty() && map.containsKey("error")) {
             call.respondJson(buildJsonObject {})
         } else {
-            call.respondJson(buildJsonObject { put("redirect_uri", "${call.request.local.scheme}://${call.request.local.serverHost}:${call.request.local.serverPort}/verifier/done/${call.parameters["id"]}") })
+            call.respondJson(buildJsonObject { put("redirect_uri", "${service.baseUrl}/verifier/done/${call.parameters["id"]}") })
         }
     }
     get("/verifier/done/{id}") {

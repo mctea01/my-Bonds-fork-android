@@ -47,7 +47,12 @@ import java.util.Base64
  * no `ooc` came first; once known, frames the bridge marks with another origin are dropped. Pure frame logic,
  * tested without a network.
  */
-class ZkPassportHolderBridge(verifierPublicKey: String, private val random: SecureRandom = SecureRandom()) {
+class ZkPassportHolderBridge(
+    verifierPublicKey: String,
+    /** The request link's bridge envelope version (`bv`), 1 when the link has none. */
+    envelopeVersion: Int = 1,
+    private val random: SecureRandom = SecureRandom(),
+) {
     sealed interface Event {
         /** The origin the bridge reports for the requester's connection. */
         data class Origin(val origin: String) : Event
@@ -67,7 +72,8 @@ class ZkPassportHolderBridge(verifierPublicKey: String, private val random: Secu
         val remote = unhex(bridgeId)?.takeIf { it.size == 33 } ?: throw IllegalArgumentException("verifier key")
         val (d, pub) = ZkPassportBridgeChannel.keyPair(random)
         publicKey = pub
-        channel = ZkPassportBridgeChannel(ZkPassportBridgeChannel.sharedKey(remote, d) ?: throw IllegalArgumentException("verifier key"), bridgeId, random)
+        channel = ZkPassportBridgeChannel.create(envelopeVersion, remote, d, pub, creator = false, random)
+            ?: throw IllegalArgumentException("verifier key or bridge envelope version")
     }
 
     /** The first connection's address: the handshake in `moc` (base64 JSON, percent-encoded) and `ooc`. */
@@ -76,15 +82,20 @@ class ZkPassportHolderBridge(verifierPublicKey: String, private val random: Secu
     /** A later connection: the channel already exists, so only the origin is asked for again. */
     fun reconnectUrl(base: String): String = "$base?id=$bridgeId&v=1&ooc"
 
-    fun handshake(): String = buildJsonObject {
-        put("jsonrpc", "2.0")
-        put("id", id())
-        put("method", "handshake")
-        putJsonObject("params") {
-            put("pubkey", hex(publicKey))
-            put("greeting", hex(channel.seal("hello".encodeToByteArray())))
-        }
-    }.toString()
+    fun handshake(): String {
+        val id = id()
+        return buildJsonObject {
+            put("jsonrpc", "2.0")
+            put("id", id)
+            put("method", "handshake")
+            putJsonObject("params") {
+                put("pubkey", hex(publicKey))
+                put("greeting", hex(channel.seal("hello".encodeToByteArray(), id)))
+                // A version 1 handshake carries no version, so that requesters that predate versions accept it.
+                if (channel.version == 2) put("v", 2)
+            }
+        }.toString()
+    }
 
     /** Handles one text frame; returns the frames to send back and the events for the session. */
     fun receive(text: String): Pair<List<String>, List<Event>> {
@@ -104,7 +115,7 @@ class ZkPassportHolderBridge(verifierPublicKey: String, private val random: Secu
         val stamped = data["origin"].text()?.let(::originOf)
         if (pinned != null && stamped != pinned) return none
         val payload = ((data["params"] as? JsonObject)?.get("payload")).text() ?: return none
-        val message = channel.message(payload) ?: return none
+        val message = channel.message(payload, id) ?: return none
         // Only the requester holds the channel key, so a frame that decrypts is its own; the bridge stamped the origin.
         if (pinned == null && stamped != null) {
             origin = stamped
@@ -157,7 +168,7 @@ class ZkPassportResponder(
     class Failure(val code: String) : Exception(code)
 
     private val client = http.config { install(WebSockets) }
-    private val bridge = ZkPassportHolderBridge(incoming.verifierPublicKey)
+    private val bridge = ZkPassportHolderBridge(incoming.verifierPublicKey, incoming.bridgeEnvelopeVersion)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lock = Mutex()
     private var ws: WebSocketSession? = null

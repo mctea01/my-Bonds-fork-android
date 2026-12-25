@@ -3208,6 +3208,7 @@
     <string name="prox_request_failed">요청을 처리할 수 없습니다: </string>
     <string name="prox_sending">자격 증명 데이터 보내는 중</string>
     <string name="prox_tapped">태그됨. 리더에 연결 중</string>
+    <string name="prox_retap">응답을 보내려면 휴대폰을 리더에 다시 태그하세요.</string>
     <string name="prox_unsupported">이 플랫폼은 근거리 전송(블루투스 또는 NFC)을 지원하지 않습니다</string>
     <string name="prox_use_qr"> 대신 QR Code 사용</string>
     <string name="prox_waiting">리더의 요청 대기 중</string>
@@ -3288,6 +3289,7 @@
     <string name="reader_tap_lost">태그가 중단되었습니다: 읽기가 끝날 때까지 상대방 휴대폰을 가까이 두세요.</string>
     <string name="reader_tap_or_link_lost">태그가 중단되었거나 연결에 실패했습니다: 읽기가 끝날 때까지 상대방 휴대폰을 가까이 두세요.</string>
     <string name="reader_tapped">태그되었습니다. 상대방에게 휴대폰에서 공유를 확인하도록 요청하고, 그동안 휴대폰을 가까이 두세요.</string>
+    <string name="reader_retap">계속하려면 상대방 휴대폰을 %1$s에 다시 태그하세요. 상대방은 그동안 공유 확인을 계속할 수 있습니다.</string>
     <string name="reader_tapped_ble">태그되었습니다. 블루투스로 연결 중입니다. 상대방에게 휴대폰에서 공유를 확인하도록 요청하세요.</string>
     <string name="reader_text">상대방 지갑에서 모바일 운전면허증 같은 mdoc 자격 증명(ISO/IEC 18013-5)을 NFC 태그로 읽거나, QR Code를 스캔한 후 블루투스로 읽습니다. 서명, 데이터 무결성, 보유자의 키를 여기서 확인하며, 온라인일 때는 상태도 확인합니다. 상대방의 정보는 보관하지 않으며 기록에는 항목 이름만 남습니다.</string>
     <string name="reader_this_credential">이 자격 증명.</string>

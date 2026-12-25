@@ -39,10 +39,9 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.multipaz.credential.SecureAreaBoundCredential
 import org.multipaz.openid.dcql.DcqlCredentialQueryException
-import org.multipaz.presentment.ConsentData
-import org.multipaz.presentment.CredentialMatchSourceOpenID4VP
-import org.multipaz.presentment.CredentialQueryResult
-import org.multipaz.presentment.CredentialSelection
+import org.multipaz.presentment.PresentmentCredentialMatchSourceOpenID4VP
+import org.multipaz.presentment.PresentmentData
+import org.multipaz.presentment.PresentmentSelection
 import org.multipaz.presentment.PresentmentSource
 
 /** A validated request matched against the wallet, ready for the consent screen. */
@@ -53,8 +52,7 @@ sealed interface PreparedRequest {
 /** OpenID4VP 1.0 request with mdoc / SD-JWT VC DCQL queries, matched by Multipaz. */
 data class PreparedPresentation(
     override val request: ValidatedAuthorizationRequest,
-    val queryResult: CredentialQueryResult,
-    val consentData: ConsentData,
+    val queryResult: PresentmentData,
 ) : PreparedRequest
 
 /** A request matched by the wallet's own engine (W3C formats, Presentation Exchange, SIOP, pre-1.0, profiles). */
@@ -202,7 +200,7 @@ class Oid4vpHolder(
             throw ProtocolException("access_denied", "No stored credential satisfies the request", e)
         }
         val filtered = filterHolderBinding(result, request)
-        return PreparedPresentation(request, filtered, ConsentData.fromCredentialQueryResult(filtered, source))
+        return PreparedPresentation(request, filtered)
     }
 
     /**
@@ -212,32 +210,29 @@ class Oid4vpHolder(
      * the standard path with [diw.wallet.core.oid4vp.ext.OwnDcql]; a query left with no key-bound credential fails
      * explicitly rather than presenting a keyless one.
      */
-    private fun filterHolderBinding(result: CredentialQueryResult, request: ValidatedAuthorizationRequest): CredentialQueryResult {
+    private fun filterHolderBinding(result: PresentmentData, request: ValidatedAuthorizationRequest): PresentmentData {
         val bindingRequired = request.dcqlQuery.arr("credentials").orEmpty()
             .mapNotNull { it as? JsonObject }
             .filter { (it["require_cryptographic_holder_binding"] as? JsonPrimitive)?.content != "false" }
             .mapNotNull { it.str("id") }
             .toSet()
         if (bindingRequired.isEmpty()) return result
-        fun keep(match: org.multipaz.presentment.CredentialPresentmentSetOptionMemberMatch): Boolean {
-            val id = (match.source as? CredentialMatchSourceOpenID4VP)?.credentialQuery?.id ?: return true
+        fun keep(match: org.multipaz.presentment.PresentmentCredentialMatch): Boolean {
+            val id = (match.source as? PresentmentCredentialMatchSourceOpenID4VP)?.credentialQuery?.id ?: return true
             if (id !in bindingRequired) return true
             // mdoc credentials are always device-bound; a keyless SD-JWT VC credential is not SecureAreaBound.
             return match.credential is SecureAreaBoundCredential
         }
-        val sets = result.credentialSets.mapNotNull { set ->
-            val options = set.options.mapNotNull { option ->
-                val members = option.members.map { it.copy(matches = it.matches.filter(::keep)) }
-                if (members.any { it.matches.isEmpty() }) null else option.copy(members = members)
-            }
+        val useCases = result.useCases.mapNotNull { useCase ->
+            val solutions = useCase.solutions.filter { solution -> solution.matches.all(::keep) }
             when {
-                options.isNotEmpty() -> set.copy(options = options)
-                set.optional -> null
+                solutions.isNotEmpty() -> useCase.copy(solutions = solutions)
+                useCase.optional -> null
                 else -> throw ProtocolException("access_denied", "No key-bound credential satisfies a query that requires cryptographic holder binding")
             }
         }
-        if (sets.isEmpty()) throw ProtocolException("access_denied", "No key-bound credential satisfies the request")
-        return result.copy(credentialSets = sets)
+        if (useCases.isEmpty()) throw ProtocolException("access_denied", "No key-bound credential satisfies the request")
+        return result.copy(useCases = useCases)
     }
 
     /**
@@ -264,7 +259,7 @@ class Oid4vpHolder(
         val prepared = prepareStandard(request)
         val all = prepared.queryResult.select(emptyList())
         val selection = if (documentId == null) all else {
-            val wanted = prepared.queryResult.credentialSets.flatMap { it.options }.flatMap { it.members }.flatMap { it.matches }
+            val wanted = prepared.queryResult.useCases.flatMap { it.solutions }.flatMap { it.matches }
                 .firstOrNull { it.credential.document.identifier == documentId }
                 ?: throw ProtocolException("access_denied", "The chosen document does not answer the evidence query")
             all.copy(matches = listOf(wanted))
@@ -320,7 +315,7 @@ class Oid4vpHolder(
         is ExtendedOutcome.DcApi -> PresentationOutcome.DcApi(o.data)
     }
 
-    suspend fun respond(prepared: PreparedPresentation, selection: CredentialSelection): PresentationOutcome {
+    suspend fun respond(prepared: PreparedPresentation, selection: PresentmentSelection): PresentationOutcome {
         val request = prepared.request
         val built = builder.build(request, selection)
         return if (request.responseMode.dcApi) {

@@ -176,6 +176,7 @@ import org.multipaz.util.toBase64Url
 import org.multipaz.crypto.EcPublicKeyDoubleCoordinate
 import org.multipaz.crypto.X509Cert
 import org.multipaz.sdjwt.credential.KeyBoundSdJwtVcCredential
+import org.multipaz.mdoc.credential.KeyBoundMdocCredential
 import org.multipaz.mdoc.credential.MdocCredential
 import org.multipaz.storage.StorageTableSpec
 import org.multipaz.util.fromBase64
@@ -2894,7 +2895,7 @@ class FilesModel(private val model: WalletModel) {
                 appData = record.encode(),
             )
             try {
-                val credential = MdocCredential.create(
+                val credential = KeyBoundMdocCredential.create(
                     created, null, CredentialDomains.MDOC, keys.secureArea, TravelDocumentPhotoId.DOCTYPE,
                     keys.createKeySettings(ByteString(PlatformCrypto.randomBytes(16))),
                 )

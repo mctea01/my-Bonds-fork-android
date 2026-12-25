@@ -3209,6 +3209,7 @@
     <string name="prox_request_failed">リクエストを処理できません：</string>
     <string name="prox_sending">クレデンシャルのデータを送信中</string>
     <string name="prox_tapped">かざしました。検証デバイスに接続中</string>
+    <string name="prox_retap">応答を送信するには、もう一度スマートフォンを検証デバイスにかざしてください。</string>
     <string name="prox_unsupported">このプラットフォームは近距離転送（Bluetooth または NFC）に対応していません</string>
     <string name="prox_use_qr">　QR コードを使用する</string>
     <string name="prox_waiting">検証デバイスのリクエストを待っています</string>
@@ -3289,6 +3290,7 @@
     <string name="reader_tap_lost">かざす操作が中断されました：読み取りが終わるまで相手のスマートフォンを近づけたままにしてください。</string>
     <string name="reader_tap_or_link_lost">かざす操作が中断されたか接続に失敗しました：読み取りが終わるまで相手のスマートフォンを近づけたままにしてください。</string>
     <string name="reader_tapped">かざしました。相手にスマートフォンで共有を確認してもらい、その間スマートフォンを近づけたままにしてください。</string>
+    <string name="reader_retap">続けるには、相手のスマートフォンをもう一度%1$sにかざしてもらってください。相手はその間も共有の確認を続けられます。</string>
     <string name="reader_tapped_ble">かざしました。Bluetooth で接続中です。相手にスマートフォンで共有を確認してもらってください。</string>
     <string name="reader_text">相手のウォレットにあるモバイル運転免許証などの mdoc クレデンシャル（ISO/IEC 18013-5）を、NFC でかざすか、相手の QR コードをスキャンして Bluetooth で読み取ります。署名、データの完全性、提示者が保有する鍵はここで検査し、オンライン時はクレデンシャルの状態も照会します。相手のデータは保存せず、履歴には項目名のみを記録します。</string>
     <string name="reader_this_credential">このクレデンシャル。</string>
