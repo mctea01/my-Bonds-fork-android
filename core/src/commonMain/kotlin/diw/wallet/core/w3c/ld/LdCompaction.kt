@@ -163,6 +163,7 @@ internal class LdCompaction(private val p: LdProcessor) {
                     ) {
                         if (itemProperty in nestResult) throw JsonLdError("compaction to list of lists", itemProperty)
                         nestResult[itemProperty] = only.getValue(Kw.VALUE)
+                        if (nest != null) result[nest] = JsonObject(nestResult)
                     } else {
                         val m = LinkedHashMap<String, JsonElement>()
                         m[compactIri(active, Kw.LIST, vocab = true)] = JsonArray(items.map { compact(active, expandedProperty, it) ?: JsonNull })
