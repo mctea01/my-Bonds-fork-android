@@ -3,29 +3,24 @@ package diw.wallet.core.document
 import diw.wallet.core.document.ofd.OfdBox
 import diw.wallet.core.document.ofd.OfdStamp
 import diw.wallet.core.i18n.ct
-import org.bouncycastle.asn1.ASN1BitString
-import org.bouncycastle.asn1.ASN1Encodable
-import org.bouncycastle.asn1.ASN1GeneralizedTime
-import org.bouncycastle.asn1.ASN1ObjectIdentifier
-import org.bouncycastle.asn1.ASN1OctetString
-import org.bouncycastle.asn1.ASN1Sequence
-import org.bouncycastle.asn1.ASN1String
-import org.bouncycastle.asn1.ASN1TaggedObject
-import org.bouncycastle.cert.X509CertificateHolder
+import diw.wallet.core.pki.Cert
+import diw.wallet.core.pki.Names
+import diw.wallet.core.x509.Der
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.UtcOffset
 import kotlinx.datetime.toInstant
-import java.util.Base64
+import kotlin.io.encoding.Base64
 import kotlin.time.Instant
 
 /**
  * OFD (GB/T 33190) signatures: electronic seals (GB/T 38540 SES_Signature, version 4 and the GM/T 0031 version
  * 1) and digital signatures (GB/T 35275 SignedData). The signature covers Signature.xml, whose References hold the
- * SM3 (or other) digest of every protected file in the container.
+ * SM3 (or other) digest of every protected file in the container. The ASN.1 is read by the common DER reader (BER
+ * accepted) and signatures are checked through the crypto chain, so every platform reports the same.
  */
-internal class OfdSignatures(private val files: Map<String, ByteArray>, private val checker: CmsChecks? = null) {
+internal class OfdSignatures(private val files: Map<String, ByteArray>, private val checker: CmsCore? = null) {
     /** Checks need trust; reading the stamps does not. */
-    private val checks: CmsChecks get() = checker ?: error("OfdSignatures without CmsChecks cannot verify")
+    private val checks: CmsCore get() = checker ?: error("OfdSignatures without CmsCore cannot verify")
 
     private fun file(path: String, base: String): ByteArray? {
         val p = if (path.startsWith("/")) path.removePrefix("/") else (if (base.isEmpty()) path else "$base/$path")
@@ -108,19 +103,19 @@ internal class OfdSignatures(private val files: Map<String, ByteArray>, private 
 
     /** The DER of the electronic seal (SESeal) inside an SES_Signature, or null for another value. */
     private fun sesSeal(der: ByteArray): ByteArray? {
-        val ses = ASN1Sequence.getInstance(Bc.parse(der))
-        val toSign = ses.getObjectAt(0) as? ASN1Sequence ?: return null
-        return (toSign.getObjectAt(1) as? ASN1Sequence)?.encoded
+        val ses = GmSignedData.read(der).children()
+        val toSign = ses[0].takeIf { it.isUniversal(Der.SEQUENCE) }?.children() ?: return null
+        return toSign.getOrNull(1)?.takeIf { it.isUniversal(Der.SEQUENCE) }?.encoded
     }
 
     /** Type and data of the picture of an electronic seal (SES_ESPictrueInfo in SES_SealInfo, v1 to v5). */
     private fun sealPicture(eseal: ByteArray): Pair<String, ByteArray>? {
-        val seal = ASN1Sequence.getInstance(Bc.parse(eseal))
-        val info = ASN1Sequence.getInstance(seal.getObjectAt(0))
+        val seal = GmSignedData.read(eseal).children()
+        val info = seal[0].children()
         val pic = info.firstOrNull { e ->
-            e is ASN1Sequence && e.size() >= 2 && e.getObjectAt(0) is ASN1String && e.getObjectAt(1) is ASN1OctetString
-        } as? ASN1Sequence ?: return null
-        return (pic.getObjectAt(0) as ASN1String).string.lowercase() to ASN1OctetString.getInstance(pic.getObjectAt(1)).octets
+            e.isUniversal(Der.SEQUENCE) && e.children().let { it.size >= 2 && it[0].isString && it[1].isUniversal(Der.OCTET_STRING) }
+        }?.children() ?: return null
+        return pic[0].string().lowercase() to pic[1].content
     }
 
     private suspend fun verifyOne(sigPath: String, seal: Boolean, label: String, now: Instant): SignatureInfo {
@@ -150,7 +145,7 @@ internal class OfdSignatures(private val files: Map<String, ByteArray>, private 
             val p = if (ref.startsWith("/")) normalize(ref) else normalize("$base/$ref")
             covered.add(p)
             val data = files[p]
-            val expected = runCatching { Base64.getMimeDecoder().decode(XmlParsing.text(XmlParsing.descendants(r, null, "CheckValue").firstOrNull()).orEmpty()) }.getOrNull()
+            val expected = runCatching { MIME.decode(XmlParsing.text(XmlParsing.descendants(r, null, "CheckValue").firstOrNull()).orEmpty()) }.getOrNull()
             when {
                 data == null -> { problems.add(ct("core_ofd_protected_missing", p)); integrity = Check.FAIL }
                 expected == null || !DocCrypto.digest(digestAlg, data).contentEquals(expected) -> { problems.add(ct("core_ofd_file_modified", p)); integrity = Check.FAIL }
@@ -164,12 +159,12 @@ internal class OfdSignatures(private val files: Map<String, ByteArray>, private 
         val value = valuePath?.let { file(it, base) } ?: return checks.failed(format, label, ct("core_ofd_no_signed_value"))
         val claimed0 = XmlParsing.descendants(signedInfo, null, "SignatureDateTime").firstOrNull()?.textContent?.trim()?.let { parseOfdTime(it) }
 
-        var signer: X509CertificateHolder? = null
-        var pool = emptyList<X509CertificateHolder>()
+        var signer: Cert? = null
+        var pool = emptyList<Cert>()
         var claimed = claimed0
         var timestamp: TimestampInfo? = null
         var algorithm: String? = "SM2 SM3"
-        if (seal || runCatching { ASN1Sequence.getInstance(Bc.parse(value)).getObjectAt(0) is ASN1Sequence }.getOrDefault(false)) {
+        if (seal || runCatching { GmSignedData.read(value).children()[0].isUniversal(Der.SEQUENCE) }.getOrDefault(false)) {
             val r = sesSignature(value, sigXml, files.entries.firstOrNull { it.key.endsWith(".esl") && it.key in covered }?.value, problems, notes)
             if (r == null) return checks.failed(format, label, problems.firstOrNull() ?: ct("core_ofd_ses_unparsable"))
             signer = r.signer
@@ -200,8 +195,8 @@ internal class OfdSignatures(private val files: Map<String, ByteArray>, private 
     }
 
     private class SesResult(
-        val signer: X509CertificateHolder?,
-        val sealCert: X509CertificateHolder?,
+        val signer: Cert?,
+        val sealCert: Cert?,
         val integrity: Check,
         val time: Long?,
         val algorithm: String,
@@ -212,74 +207,73 @@ internal class OfdSignatures(private val files: Map<String, ByteArray>, private 
 
     /** GB/T 38540 (v4) or GM/T 0031 (v1) SES_Signature over the Signature.xml bytes. */
     private fun sesSignature(der: ByteArray, signed: ByteArray, sealFile: ByteArray?, problems: MutableList<String>, notes: MutableList<String>): SesResult? {
-        val ses = runCatching { ASN1Sequence.getInstance(Bc.parse(der)) }.getOrNull() ?: run { problems.add(ct("core_ofd_ses_unparsable_named")); return null }
-        val toSign = ASN1Sequence.getInstance(ses.getObjectAt(0))
-        val v4 = ses.size() >= 4 && ses.getObjectAt(1) is ASN1OctetString
+        val ses = runCatching { GmSignedData.read(der).children() }.getOrNull() ?: run { problems.add(ct("core_ofd_ses_unparsable_named")); return null }
+        val toSignEl = ses[0]
+        val toSign = toSignEl.children()
+        val v4 = ses.size >= 4 && ses[1].isUniversal(Der.OCTET_STRING)
         val certDer: ByteArray
         val sigOid: String
         val signature: ByteArray
         var token: ByteArray? = null
-        val timeEl = toSign.getObjectAt(2)
+        val timeEl = toSign[2]
         val time: Long?
         if (v4) {
-            certDer = ASN1OctetString.getInstance(ses.getObjectAt(1)).octets
-            sigOid = ASN1ObjectIdentifier.getInstance(ses.getObjectAt(2)).id
-            signature = ASN1BitString.getInstance(ses.getObjectAt(3)).octets
-            if (ses.size() > 4) (ses.getObjectAt(4) as? ASN1TaggedObject)?.let { t ->
-                token = runCatching { ASN1BitString.getInstance(t.baseObject.toASN1Primitive()).octets }.getOrNull()
-                    ?: runCatching { ASN1OctetString.getInstance(t.baseObject.toASN1Primitive()).octets }.getOrNull()
-            }
-            time = runCatching { ASN1GeneralizedTime.getInstance(timeEl).date.time / 1000 }.getOrNull()
+            certDer = ses[1].content
+            sigOid = ses[2].oid()
+            signature = bits(ses[3])
+            if (ses.size > 4) ses[4].takeIf { it.tagClass == Der.CONTEXT }?.let { t -> token = runCatching { tagged(t) }.getOrNull() }
+            time = generalizedTime(timeEl)
         } else {
-            certDer = ASN1OctetString.getInstance(toSign.getObjectAt(5)).octets
-            sigOid = ASN1ObjectIdentifier.getInstance(toSign.getObjectAt(6)).id
-            signature = ASN1BitString.getInstance(ses.getObjectAt(1)).octets
-            time = runCatching { parseOfdTime(String(ASN1BitString.getInstance(timeEl).octets)) }.getOrNull()
-                ?: runCatching { ASN1GeneralizedTime.getInstance(timeEl).date.time / 1000 }.getOrNull()
+            certDer = toSign[5].content
+            sigOid = toSign[6].oid()
+            signature = bits(ses[1])
+            time = runCatching { parseOfdTime(bits(timeEl).decodeToString()) }.getOrNull() ?: generalizedTime(timeEl)
         }
-        val signer = Bc.holder(certDer)
+        val signer = Cert.orNull(certDer)
         var integrity = Check.PASS
         version(ses, v4)?.let { notes.add(it) }
-        val dataHash = runCatching { ASN1BitString.getInstance(toSign.getObjectAt(3)).octets }.getOrNull()
+        val dataHash = runCatching { bits(toSign[3]) }.getOrNull()
         if (dataHash == null || !DocCrypto.digest("SM3", signed).contentEquals(dataHash) && !DocCrypto.digest("SHA-256", signed).contentEquals(dataHash)) {
             problems.add(ct("core_ofd_ses_data_mismatch")); integrity = Check.FAIL
         }
         if (signer == null) { problems.add(ct("core_ofd_ses_no_cert")); integrity = Check.NOT_CHECKED }
-        else if (!GmSignedData.verifySignature(signer, sigOid, null, toSign.encoded, signature)) { problems.add(ct("core_ofd_ses_value_mismatch")); integrity = Check.FAIL }
+        else if (!GmSignedData.verifySignature(signer, sigOid, null, toSignEl.encoded, signature)) { problems.add(ct("core_ofd_ses_value_mismatch")); integrity = Check.FAIL }
 
         // The seal (SESeal): made and signed by the seal maker; its picture, validity and authorised signers.
-        val eseal = ASN1Sequence.getInstance(toSign.getObjectAt(1))
-        if (sealFile != null && !sealFile.contentEquals(eseal.encoded)) notes.add(ct("core_ofd_seal_differs"))
-        val sealInfo = ASN1Sequence.getInstance(eseal.getObjectAt(0))
+        val esealEl = toSign[1]
+        val eseal = esealEl.children()
+        if (sealFile != null && !sealFile.contentEquals(esealEl.encoded)) notes.add(ct("core_ofd_seal_differs"))
+        val sealInfoEl = eseal[0]
+        val sealInfo = sealInfoEl.children()
         val sealCertDer: ByteArray?
         val sealSigOid: String?
         val sealSig: ByteArray?
-        if (eseal.size() >= 4) {
-            sealCertDer = runCatching { ASN1OctetString.getInstance(eseal.getObjectAt(1)).octets }.getOrNull()
-            sealSigOid = runCatching { ASN1ObjectIdentifier.getInstance(eseal.getObjectAt(2)).id }.getOrNull()
-            sealSig = runCatching { ASN1BitString.getInstance(eseal.getObjectAt(3)).octets }.getOrNull()
+        if (eseal.size >= 4) {
+            sealCertDer = eseal[1].takeIf { it.isUniversal(Der.OCTET_STRING) }?.content
+            sealSigOid = runCatching { eseal[2].oid() }.getOrNull()
+            sealSig = runCatching { bits(eseal[3]) }.getOrNull()
         } else {
-            val signInfo = ASN1Sequence.getInstance(eseal.getObjectAt(1))
-            sealCertDer = runCatching { ASN1OctetString.getInstance(signInfo.getObjectAt(0)).octets }.getOrNull()
-            sealSigOid = runCatching { ASN1ObjectIdentifier.getInstance(signInfo.getObjectAt(1)).id }.getOrNull()
-            sealSig = runCatching { ASN1BitString.getInstance(signInfo.getObjectAt(2)).octets }.getOrNull()
+            val signInfo = eseal[1].children()
+            sealCertDer = signInfo.getOrNull(0)?.takeIf { it.isUniversal(Der.OCTET_STRING) }?.content
+            sealSigOid = runCatching { signInfo[1].oid() }.getOrNull()
+            sealSig = runCatching { bits(signInfo[2]) }.getOrNull()
         }
-        val sealCert = sealCertDer?.let { Bc.holder(it) }
-        if (sealCert == null || sealSigOid == null || sealSig == null || !GmSignedData.verifySignature(sealCert, sealSigOid, null, sealInfo.encoded, sealSig)) {
+        val sealCert = sealCertDer?.let { Cert.orNull(it) }
+        if (sealCert == null || sealSigOid == null || sealSig == null || !GmSignedData.verifySignature(sealCert, sealSigOid, null, sealInfoEl.encoded, sealSig)) {
             problems.add(ct("core_ofd_seal_maker_invalid")); integrity = Check.FAIL
         } else notes.add(ct("core_ofd_seal_maker", checksCn(sealCert)))
-        val property = runCatching { ASN1Sequence.getInstance(sealInfo.getObjectAt(2)) }.getOrNull()
-        val name = property?.let { runCatching { (it.getObjectAt(1) as ASN1String).string }.getOrNull() }
+        val property = sealInfo.getOrNull(2)?.takeIf { it.isUniversal(Der.SEQUENCE) }?.children()
+        val name = property?.getOrNull(1)?.takeIf { it.isString }?.string()
         if (property != null) {
-            val times = property.mapNotNull { e -> runCatching { ASN1GeneralizedTime.getInstance(e).date.time / 1000 }.getOrNull() }
+            val times = property.mapNotNull { generalizedTime(it) }
             if (times.size >= 3 && time != null && (time < times[times.size - 2] || time > times[times.size - 1])) {
                 problems.add(ct("core_ofd_time_outside_seal")); integrity = Check.FAIL
             }
             // Authorised signer certificates (type 1: certificates; type 2: digests).
             if (signer != null) {
-                val list = property.firstOrNull { it is ASN1Sequence || it is ASN1TaggedObject }?.let { certList(it) }
+                val list = property.firstOrNull { it.isUniversal(Der.SEQUENCE) || it.tagClass == Der.CONTEXT }?.let { certList(it) }
                 if (list != null && list.isNotEmpty()) {
-                    val ok = list.any { it.contentEquals(signer.encoded) || it.contentEquals(DocCrypto.digest("SM3", signer.encoded)) || it.contentEquals(DocCrypto.digest("SHA-256", signer.encoded)) }
+                    val ok = list.any { it.contentEquals(signer.der) || it.contentEquals(DocCrypto.digest("SM3", signer.der)) || it.contentEquals(DocCrypto.digest("SHA-256", signer.der)) }
                     if (!ok) { problems.add(ct("core_ofd_signer_not_authorized")); integrity = Check.FAIL }
                 }
             }
@@ -291,28 +285,45 @@ internal class OfdSignatures(private val files: Map<String, ByteArray>, private 
      * The version the seal header states (SES_Header: ID "ES", version, vendor ID): 1 is GM/T 0031-2014, 4 is
      * GB/T 38540-2020, 5 is GM/T 0031-2025 (same structure as 4). Read from the seal inside the signature.
      */
-    private fun version(ses: ASN1Sequence, v4: Boolean): String? = runCatching {
-        val toSign = ASN1Sequence.getInstance(ses.getObjectAt(0))
-        val header = ASN1Sequence.getInstance(ASN1Sequence.getInstance(ASN1Sequence.getInstance(toSign.getObjectAt(1)).getObjectAt(0)).getObjectAt(0))
-        val n = org.bouncycastle.asn1.ASN1Integer.getInstance(header.getObjectAt(1)).value.toInt()
+    private fun version(ses: List<Der>, v4: Boolean): String? = runCatching {
+        val header = ses[0].children()[1].children()[0].children()[0].children()
+        val n = header[1].long().toInt()
         val standard = when (n) { 1, 2, 3 -> "GM/T 0031-2014"; 4 -> "GB/T 38540-2020"; 5 -> "GM/T 0031-2025"; else -> null }
         ct("core_ofd_ses_version", n, standard ?: if (v4) "GB/T 38540" else "GM/T 0031")
     }.getOrNull()
 
-    private fun certList(e: ASN1Encodable): List<ByteArray> = runCatching {
-        val seq = if (e is ASN1TaggedObject) ASN1Sequence.getInstance(e.baseObject.toASN1Primitive()) else ASN1Sequence.getInstance(e)
-        seq.flatMap { item ->
-            when (item) {
-                is ASN1OctetString -> listOf(item.octets)
-                is ASN1Sequence -> item.mapNotNull { (it as? ASN1OctetString)?.octets }
+    /** The octets of a BIT STRING (no unused bits), or of an OCTET STRING written in its place. */
+    private fun bits(e: Der): ByteArray = when {
+        e.isUniversal(Der.BIT_STRING) -> { require(e.unusedBits() == 0) { "BIT STRING not octet aligned" }; e.bitStringBytes() }
+        e.isUniversal(Der.OCTET_STRING) -> e.content
+        else -> throw IllegalArgumentException("Expected a BIT STRING")
+    }
+
+    /** The bytes a tagged time stamp field carries: an explicit BIT or OCTET STRING, or the content of an implicit one. */
+    private fun tagged(t: Der): ByteArray {
+        if (!t.constructed) return t.content
+        val inner = t.children().single()
+        return if (inner.isUniversal(Der.BIT_STRING) || inner.isUniversal(Der.OCTET_STRING)) bits(inner) else inner.encoded
+    }
+
+    private fun generalizedTime(e: Der): Long? = if (e.isUniversal(Der.GENERALIZED_TIME)) runCatching { e.time().epochSeconds }.getOrNull() else null
+
+    private fun certList(e: Der): List<ByteArray> = runCatching {
+        val seq = if (e.tagClass == Der.CONTEXT) e.children().singleOrNull()?.takeIf { it.isUniversal(Der.SEQUENCE) } ?: e else e
+        seq.children().flatMap { item ->
+            when {
+                item.isUniversal(Der.OCTET_STRING) -> listOf(item.content)
+                item.isUniversal(Der.SEQUENCE) -> item.children().filter { it.isUniversal(Der.OCTET_STRING) }.map { it.content }
                 else -> emptyList()
             }
         }
     }.getOrDefault(emptyList())
 
-    private fun checksCn(h: X509CertificateHolder) = h.subject.getRDNs(org.bouncycastle.asn1.x500.style.BCStyle.CN).firstOrNull()?.first?.value?.toString() ?: h.subject.toString()
+    private fun checksCn(c: Cert) = Names.cn(c.subject) ?: Names.text(c.subject)
 
     companion object {
+        private val MIME = Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL)
+
         /** OFD times: "yyyy-MM-dd HH:mm:ss" (local China time), ISO 8601, or GeneralizedTime digits. */
         fun parseOfdTime(s: String): Long? {
             val t = s.trim()

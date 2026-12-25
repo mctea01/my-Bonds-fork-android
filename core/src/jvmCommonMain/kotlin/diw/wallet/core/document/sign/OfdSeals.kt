@@ -3,6 +3,7 @@ package diw.wallet.core.document.sign
 import diw.wallet.core.document.Bc
 import diw.wallet.core.document.DocCrypto
 import diw.wallet.core.document.GmSignedData
+import diw.wallet.core.document.cert
 import diw.wallet.core.i18n.ct
 import org.bouncycastle.asn1.ASN1Encodable
 import org.bouncycastle.asn1.ASN1EncodableVector
@@ -125,7 +126,7 @@ internal object OfdSeals {
         val esId = VENDOR + DocCrypto.randomBytes(8).joinToString("") { (it.toInt() and 0xFF).toString(16).padStart(2, '0') }
         val sealInfo = DERSequence(arrayOf<ASN1Encodable>(header, DERIA5String(esId), property, pic))
         val signature = signer.sign(sealInfo.encoded)
-        if (!GmSignedData.verifySignature(holder, SM3_WITH_SM2, null, sealInfo.encoded, signature)) throw SigningException(ct("core_jds_mismatch"))
+        if (!GmSignedData.verifySignature(holder.cert(), SM3_WITH_SM2, null, sealInfo.encoded, signature)) throw SigningException(ct("core_jds_mismatch"))
         return DERSequence(arrayOf<ASN1Encodable>(sealInfo, DEROctetString(cert), ASN1ObjectIdentifier(SM3_WITH_SM2), DERBitString(signature))).encoded
     }
 
@@ -151,7 +152,7 @@ internal object OfdSeals {
             )
         }
         val value = signer.sign(tbs.encoded)
-        if (!GmSignedData.verifySignature(holder, SM3_WITH_SM2, null, tbs.encoded, value)) throw SigningException(ct("core_jds_mismatch"))
+        if (!GmSignedData.verifySignature(holder.cert(), SM3_WITH_SM2, null, tbs.encoded, value)) throw SigningException(ct("core_jds_mismatch"))
         if (!v4) return DERSequence(arrayOf<ASN1Encodable>(tbs, DERBitString(value))).encoded
         val out = ASN1EncodableVector().apply {
             add(tbs)

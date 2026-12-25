@@ -4,6 +4,7 @@ import diw.wallet.core.document.Bc
 import diw.wallet.core.document.Check
 import diw.wallet.core.document.DocCrypto
 import diw.wallet.core.document.GmSignedData
+import diw.wallet.core.document.cert
 import diw.wallet.core.document.Zip
 import diw.wallet.core.document.ofd.OfdPackage
 import diw.wallet.core.document.pdf.PdfSignatureAppearance
@@ -108,7 +109,7 @@ internal object OfdSigning {
         val chain = signer.certificateChain.ifEmpty { throw SigningException(ct("core_key_no_certificate")) }
         val signatureValue = signer.sign(signatureXml)
         val cert = Bc.holder(chain.first()) ?: throw SigningException(ct("core_key_no_certificate"))
-        if (!GmSignedData.verifySignature(cert, signatureOid(signer.keyType), digestOid(sm2), signatureXml, signatureValue)) {
+        if (!GmSignedData.verifySignature(cert.cert(), signatureOid(signer.keyType), digestOid(sm2), signatureXml, signatureValue)) {
             throw SigningException(ct("core_jds_mismatch"))
         }
         val token = timestamper?.timestamp(signatureValue)?.let { tokenOf(it) }
@@ -118,7 +119,7 @@ internal object OfdSigning {
         // The result must verify as the inspector reads it.
         val check = GmSignedData.parse(signedData)
         val s = check.signers.single()
-        if (check.verify(s, cert, signatureXml) != Check.PASS) throw SigningException(ct("core_jds_mismatch"))
+        if (check.verify(s, cert.cert(), signatureXml) != Check.PASS) throw SigningException(ct("core_jds_mismatch"))
         return Zip.write(files.entries.map { it.key to it.value })
     }
 

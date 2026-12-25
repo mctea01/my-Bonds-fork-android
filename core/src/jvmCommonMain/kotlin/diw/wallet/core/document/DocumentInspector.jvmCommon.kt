@@ -216,23 +216,7 @@ actual object DocumentInspector {
 
     private suspend fun cms(bytes: ByteArray, detached: ByteArray?, fileName: String?, base: DocumentReport, checks: CmsChecks, now: Instant): DocumentReport {
         val notes = ArrayList<String>()
-        if (GmSignedData.isGm(bytes)) {
-            val gm = GmSignedData.parse(bytes)
-            val content = gm.content ?: detached
-            val sigs = gm.signers.mapIndexed { i, s ->
-                val cert = gm.signerCertificate(s)
-                val problems = ArrayList<String>()
-                val integrity = when {
-                    cert == null -> { problems.add(ct("core_sig_no_signer_cert")); Check.NOT_CHECKED }
-                    content == null -> Check.NOT_CHECKED
-                    else -> gm.verify(s, cert, content).also { if (it == Check.FAIL) problems.add(ct("core_sig_value_mismatch")) }
-                }
-                val n = if (content == null) mutableListOf(ct("core_sig_detached_needs_content")) else mutableListOf()
-                checks.evaluate(SignatureFormat.CADES, fileName ?: ct("core_signer_n", i + 1), AlgorithmNames.signature(s.signatureOid, s.digestOid), cert,
-                    gm.certificates, integrity, null, null, emptyList(), emptyList(), now, problems, n, coversWhole = content != null)
-            }
-            return base.copy(format = DocumentFormat.CMS_SIGNED, signatures = sigs, notes = listOf(ct("core_gm_signed_data")))
-        }
+        if (GmSignedData.isGm(bytes)) return GmSignedData.report(bytes, detached, fileName, base, checks.core, now)
         return SignedFileInspection.cms(bytes, detached, fileName, base, checks.core, now) { sniff(it, null) }
     }
 
@@ -281,45 +265,15 @@ actual object DocumentInspector {
         val files = Zip.read(bytes)
         val entries = files.keys.toList()
         return when {
-            "OFD.xml" in files -> {
-                val ofd = OfdSignatures(files, checks)
-                val pkg = runCatching { OfdPackage.read(files) }.getOrNull()
-                val doc = pkg?.documents?.firstOrNull()
-                val title = ofd.title() ?: doc?.let { d -> ChinaInvoice.parse(OfdText.extract(pkg, 1), d.tagValues())?.kind }
-                val attachments = pkg?.documents.orEmpty().flatMap { it.attachments }
-                val notes = buildList {
-                    if (attachments.isNotEmpty()) add(ct("core_ofd_attachments", attachments.joinToString(ct("core_sep_list")) { it.name }))
-                    if (pkg != null && pkg.documents.size > 1) add(ct("core_ofd_documents", pkg.documents.size))
-                    if (pkg != null && pkg.pages.any { it.repaired }) add(ct("core_ofd_repaired"))
-                }
-                base.copy(
-                    format = DocumentFormat.OFD, title = title, pages = pkg?.pageCount ?: ofd.pageCount(), signatures = ofd.verify(now),
-                    entries = entries, signaturePlacements = pkg?.let { ofdPlacements(it, ofd.stamps()) }.orEmpty(), notes = notes,
-                )
-            }
+            "OFD.xml" in files -> OfdInspection.report(files, base, checks.core, now)
             Asic.isAsic(files) -> base.copy(format = DocumentFormat.ASIC_E, signatures = Asic.verify(files, checks.core, now), entries = entries.filter { !it.startsWith("META-INF/") && it != "mimetype" })
             else -> base.copy(format = DocumentFormat.ZIP, entries = entries, notes = listOf(ct("core_zip_entries", entries.size)))
         }
     }
 
-    /** Each seal's place on its page, as fractions of the page (origin top left), for the frames over the preview. */
-    private fun ofdPlacements(pkg: OfdPackage, stamps: List<OfdStamp>): List<SignaturePlacementInfo> {
-        val pages = pkg.documents.firstOrNull()?.pages.orEmpty()
-        return stamps.mapNotNull { st ->
-            val page = pages.firstOrNull { it.id == st.pageId } ?: pages.getOrNull(st.pageId.toIntOrNull()?.minus(1) ?: -1) ?: return@mapNotNull null
-            val b = page.box
-            SignaturePlacementInfo(
-                st.label, page.index,
-                ((st.boundary.x - b.x) / b.w).toFloat().coerceIn(0f, 1f), ((st.boundary.y - b.y) / b.h).toFloat().coerceIn(0f, 1f),
-                ((st.boundary.x + st.boundary.w - b.x) / b.w).toFloat().coerceIn(0f, 1f), ((st.boundary.y + st.boundary.h - b.y) / b.h).toFloat().coerceIn(0f, 1f),
-                true,
-            )
-        }
-    }
-
     actual fun ofdStamps(bytes: ByteArray): List<OfdStamp> = runCatching {
         val files = Zip.read(bytes)
-        if ("OFD.xml" !in files) emptyList() else OfdSignatures(files).stamps()
+        OfdInspection.stamps(files)
     }.getOrDefault(emptyList())
 
     private fun openCerts(bytes: ByteArray, base: DocumentReport): DocumentReport {
