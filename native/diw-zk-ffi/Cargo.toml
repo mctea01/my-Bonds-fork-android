@@ -108,6 +108,26 @@ btleplug = { version = "=0.13.7", default-features = false }
 tokio = { version = "1", default-features = false, features = ["rt-multi-thread", "time", "sync"] }
 futures = { version = "0.3", default-features = false, features = ["std"] }
 uuid = { version = "1", default-features = false }
+# Cameras for the QR Code and machine readable zone scans (nokhwa, Apache-2.0; V4L2 on Linux, Media Foundation on
+# Windows, AVFoundation on macOS), with MJPEG frames decoded by zune-jpeg (MIT OR Apache-2.0 OR Zlib) instead of
+# nokhwa's mozjpeg, so no C JPEG library is built.
+nokhwa = { version = "=0.10.11", default-features = false }
+zune-jpeg = { version = "=0.5.19", default-features = false, features = ["std", "x86", "neon"] }
+
+[target.'cfg(target_os = "linux")'.dependencies.nokhwa]
+version = "=0.10.11"
+default-features = false
+features = ["input-v4l"]
+
+[target.'cfg(target_os = "windows")'.dependencies.nokhwa]
+version = "=0.10.11"
+default-features = false
+features = ["input-msmf"]
+
+[target.'cfg(target_os = "macos")'.dependencies.nokhwa]
+version = "=0.10.11"
+default-features = false
+features = ["input-avfoundation"]
 
 # libdbus (AFL-2.1 OR GPL-2.0-or-later, used under AFL-2.1) is built from source and linked statically, so the library
 # needs no libdbus at run time and a system without D-Bus only loses Bluetooth.

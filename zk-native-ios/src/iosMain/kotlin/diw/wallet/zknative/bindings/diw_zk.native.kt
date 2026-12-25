@@ -1626,6 +1626,16 @@ internal val UniffiVTableCallbackInterfaceZkTlsRevealChooserUniffiByValue.`uniff
 
 
 
+
+
+
+
+
+
+
+
+
+
 internal object UniffiLib {
     init {
             uniffiCallbackInterfaceZkProgress.register(this)
@@ -1766,6 +1776,36 @@ internal object UniffiLib {
         `value`,
         `withResponse`,
         `timeoutMs`,
+        uniffiCallStatus,
+    )
+    fun uniffi_diw_zk_fn_clone_camerastream(
+        `ptr`: Pointer?,
+        uniffiCallStatus: UniffiRustCallStatus,
+    ): Pointer? = diw_zk.cinterop.uniffi_diw_zk_fn_clone_camerastream(
+        `ptr`,
+        uniffiCallStatus,
+    )
+    fun uniffi_diw_zk_fn_free_camerastream(
+        `ptr`: Pointer?,
+        uniffiCallStatus: UniffiRustCallStatus,
+    ): Unit = diw_zk.cinterop.uniffi_diw_zk_fn_free_camerastream(
+        `ptr`,
+        uniffiCallStatus,
+    )
+    fun uniffi_diw_zk_fn_method_camerastream_frame(
+        `ptr`: Pointer?,
+        `timeoutMs`: Int,
+        uniffiCallStatus: UniffiRustCallStatus,
+    ): RustBufferByValue = diw_zk.cinterop.uniffi_diw_zk_fn_method_camerastream_frame(
+        `ptr`,
+        `timeoutMs`,
+        uniffiCallStatus,
+    )
+    fun uniffi_diw_zk_fn_method_camerastream_stop(
+        `ptr`: Pointer?,
+        uniffiCallStatus: UniffiRustCallStatus,
+    ): Unit = diw_zk.cinterop.uniffi_diw_zk_fn_method_camerastream_stop(
+        `ptr`,
         uniffiCallStatus,
     )
     fun uniffi_diw_zk_fn_clone_zkcanceltoken(
@@ -2129,6 +2169,22 @@ internal object UniffiLib {
     ): RustBufferByValue = diw_zk.cinterop.uniffi_diw_zk_fn_func_c2pa_fetch(
         `url`,
         `options`,
+        uniffiCallStatus,
+    )
+    fun uniffi_diw_zk_fn_func_camera_list(
+        uniffiCallStatus: UniffiRustCallStatus,
+    ): RustBufferByValue = diw_zk.cinterop.uniffi_diw_zk_fn_func_camera_list(
+        uniffiCallStatus,
+    )
+    fun uniffi_diw_zk_fn_func_camera_open(
+        `index`: Int,
+        `width`: Int,
+        `height`: Int,
+        uniffiCallStatus: UniffiRustCallStatus,
+    ): Pointer? = diw_zk.cinterop.uniffi_diw_zk_fn_func_camera_open(
+        `index`,
+        `width`,
+        `height`,
         uniffiCallStatus,
     )
     fun uniffi_diw_zk_fn_func_create_age_prepare_input(
@@ -3220,6 +3276,12 @@ internal object UniffiLib {
     fun uniffi_diw_zk_checksum_func_c2pa_fetch(
     ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_c2pa_fetch(
     )
+    fun uniffi_diw_zk_checksum_func_camera_list(
+    ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_camera_list(
+    )
+    fun uniffi_diw_zk_checksum_func_camera_open(
+    ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_camera_open(
+    )
     fun uniffi_diw_zk_checksum_func_create_age_prepare_input(
     ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_create_age_prepare_input(
     )
@@ -3450,6 +3512,12 @@ internal object UniffiLib {
     )
     fun uniffi_diw_zk_checksum_method_blecentral_write(
     ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_method_blecentral_write(
+    )
+    fun uniffi_diw_zk_checksum_method_camerastream_frame(
+    ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_method_camerastream_frame(
+    )
+    fun uniffi_diw_zk_checksum_method_camerastream_stop(
+    ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_method_camerastream_stop(
     )
     fun uniffi_diw_zk_checksum_method_zkcanceltoken_cancel(
     ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_method_zkcanceltoken_cancel(
@@ -4072,6 +4140,168 @@ public object FfiConverterTypeBleCentral: FfiConverter<BleCentral, Pointer> {
 
 
 
+/**
+ * An open camera, streaming until closed.
+ */
+public actual open class CameraStream: Disposable, CameraStreamInterface {
+
+    public constructor(pointer: Pointer) {
+        this.pointer = pointer
+        this.cleanable = UniffiLib.CLEANER.register(this, UniffiPointerDestroyer(pointer))
+    }
+
+    /**
+     * This constructor can be used to instantiate a fake object. Only used for tests. Any
+     * attempt to actually use an object constructed this way will fail as there is no
+     * connected Rust object.
+     */
+    public actual constructor(noPointer: NoPointer) {
+        this.pointer = null
+        this.cleanable = UniffiLib.CLEANER.register(this, UniffiPointerDestroyer(null))
+    }
+
+    protected val pointer: Pointer?
+    protected val cleanable: UniffiCleaner.Cleanable
+
+    private val wasDestroyed: kotlinx.atomicfu.AtomicBoolean = kotlinx.atomicfu.atomic(false)
+    private val callCounter: kotlinx.atomicfu.AtomicLong = kotlinx.atomicfu.atomic(1L)
+
+    private val lock = kotlinx.atomicfu.locks.ReentrantLock()
+
+    private fun <T> synchronized(block: () -> T): T {
+        lock.lock()
+        try {
+            return block()
+        } finally {
+            lock.unlock()
+        }
+    }
+
+    actual override fun destroy() {
+        // Only allow a single call to this method.
+        // TODO: maybe we should log a warning if called more than once?
+        if (this.wasDestroyed.compareAndSet(false, true)) {
+            // This decrement always matches the initial count of 1 given at creation time.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable.clean()
+            }
+        }
+    }
+
+    actual override fun close() {
+        synchronized { this.destroy() }
+    }
+
+    internal inline fun <R> callWithPointer(block: (ptr: Pointer) -> R): R {
+        // Check and increment the call counter, to keep the object alive.
+        // This needs a compare-and-set retry loop in case of concurrent updates.
+        do {
+            val c = this.callCounter.value
+            if (c == 0L) {
+                throw IllegalStateException("${this::class::simpleName} object has already been destroyed")
+            }
+            if (c == Long.MAX_VALUE) {
+                throw IllegalStateException("${this::class::simpleName} call counter would overflow")
+            }
+        } while (! this.callCounter.compareAndSet(c, c + 1L))
+        // Now we can safely do the method call without the pointer being freed concurrently.
+        try {
+            return block(this.uniffiClonePointer())
+        } finally {
+            // This decrement always matches the increment we performed above.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable.clean()
+            }
+        }
+    }
+
+    // Use a static inner class instead of a closure so as not to accidentally
+    // capture `this` as part of the cleanable's action.
+    private class UniffiPointerDestroyer(private val pointer: Pointer?) : Disposable {
+        override fun destroy() {
+            pointer?.let { ptr ->
+                uniffiRustCall { status ->
+                    UniffiLib.uniffi_diw_zk_fn_free_camerastream(ptr, status)
+                }
+            }
+        }
+    }
+
+    public fun uniffiClonePointer(): Pointer {
+        return uniffiRustCall { status ->
+            UniffiLib.uniffi_diw_zk_fn_clone_camerastream(pointer!!, status)
+        }!!
+    }
+
+    
+    /**
+     * The next frame not handed out yet, waiting at most `timeout_ms`.
+     */
+    @Throws(ZkException::class)
+    public actual override fun `frame`(`timeoutMs`: kotlin.UInt): CameraFrame {
+        return FfiConverterTypeCameraFrame.lift(callWithPointer {
+            uniffiRustCallWithError(ZkExceptionErrorHandler) { uniffiRustCallStatus ->
+                UniffiLib.uniffi_diw_zk_fn_method_camerastream_frame(
+                    it,
+                    FfiConverterUInt.lower(`timeoutMs`),
+                    uniffiRustCallStatus,
+                )
+            }
+        })
+    }
+
+    /**
+     * Stops the stream and releases the camera; later calls to `frame` fail.
+     */
+    public actual override fun `stop`() {
+        callWithPointer {
+            uniffiRustCall { uniffiRustCallStatus ->
+                UniffiLib.uniffi_diw_zk_fn_method_camerastream_stop(
+                    it,
+                    uniffiRustCallStatus,
+                )
+            }
+        }
+    }
+
+
+    
+    
+    public actual companion object
+    
+}
+
+
+
+
+
+public object FfiConverterTypeCameraStream: FfiConverter<CameraStream, Pointer> {
+
+    override fun lower(value: CameraStream): Pointer {
+        return value.uniffiClonePointer()
+    }
+
+    override fun lift(value: Pointer): CameraStream {
+        return CameraStream(value)
+    }
+
+    override fun read(buf: ByteBuffer): CameraStream {
+        // The Rust code always writes pointers as 8 bytes, and will
+        // fail to compile if they don't fit.
+        return lift(buf.getLong().toPointer())
+    }
+
+    override fun allocationSize(value: CameraStream): ULong = 8UL
+
+    override fun write(value: CameraStream, buf: ByteBuffer) {
+        // The Rust code always expects pointers written as 8 bytes,
+        // and will fail to compile if they don't fit.
+        buf.putLong(lower(value).toLong())
+    }
+}
+
+
+
 public actual open class ZkCancelToken: Disposable, ZkCancelTokenInterface {
 
     public constructor(pointer: Pointer) {
@@ -4558,6 +4788,53 @@ public object FfiConverterTypeC2paFetchResult: FfiConverterRustBuffer<C2paFetchR
     override fun write(value: C2paFetchResult, buf: ByteBuffer) {
         FfiConverterByteArray.write(value.`body`, buf)
         FfiConverterOptionalString.write(value.`contentType`, buf)
+    }
+}
+
+
+
+
+public object FfiConverterTypeCameraFrame: FfiConverterRustBuffer<CameraFrame> {
+    override fun read(buf: ByteBuffer): CameraFrame {
+        return CameraFrame(
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterByteArray.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: CameraFrame): ULong = (
+            FfiConverterUInt.allocationSize(value.`width`) +
+            FfiConverterUInt.allocationSize(value.`height`) +
+            FfiConverterByteArray.allocationSize(value.`rgba`)
+    )
+
+    override fun write(value: CameraFrame, buf: ByteBuffer) {
+        FfiConverterUInt.write(value.`width`, buf)
+        FfiConverterUInt.write(value.`height`, buf)
+        FfiConverterByteArray.write(value.`rgba`, buf)
+    }
+}
+
+
+
+
+public object FfiConverterTypeCameraInfo: FfiConverterRustBuffer<CameraInfo> {
+    override fun read(buf: ByteBuffer): CameraInfo {
+        return CameraInfo(
+            FfiConverterUInt.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: CameraInfo): ULong = (
+            FfiConverterUInt.allocationSize(value.`index`) +
+            FfiConverterString.allocationSize(value.`name`)
+    )
+
+    override fun write(value: CameraInfo, buf: ByteBuffer) {
+        FfiConverterUInt.write(value.`index`, buf)
+        FfiConverterString.write(value.`name`, buf)
     }
 }
 
@@ -6455,6 +6732,31 @@ public object FfiConverterSequenceTypeBleCharacteristicInfo: FfiConverterRustBuf
 
 
 
+public object FfiConverterSequenceTypeCameraInfo: FfiConverterRustBuffer<List<CameraInfo>> {
+    override fun read(buf: ByteBuffer): List<CameraInfo> {
+        val len = buf.getInt()
+        return List<CameraInfo>(len) {
+            FfiConverterTypeCameraInfo.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<CameraInfo>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.sumOf { FfiConverterTypeCameraInfo.allocationSize(it) }
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<CameraInfo>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeCameraInfo.write(it, buf)
+        }
+    }
+}
+
+
+
+
 public object FfiConverterSequenceTypePgpCertFacts: FfiConverterRustBuffer<List<PgpCertFacts>> {
     override fun read(buf: ByteBuffer): List<PgpCertFacts> {
         val len = buf.getInt()
@@ -7175,6 +7477,32 @@ public actual fun `c2paFetch`(`url`: kotlin.String, `options`: C2paFetchOptions)
             uniffiRustCallStatus,
         )
     })
+}
+
+/**
+ * The computer's cameras; empty when it has none or the platform keeps its own camera stack.
+ */
+public actual fun `cameraList`(): List<CameraInfo> {
+    return FfiConverterSequenceTypeCameraInfo.lift(uniffiRustCall { uniffiRustCallStatus ->
+        UniffiLib.uniffi_diw_zk_fn_func_camera_list(
+            uniffiRustCallStatus,
+        )
+    })
+}
+
+/**
+ * Opens camera `index` at the format closest to `width` x `height`.
+ */
+@Throws(ZkException::class)
+public actual fun `cameraOpen`(`index`: kotlin.UInt, `width`: kotlin.UInt, `height`: kotlin.UInt): CameraStream {
+    return FfiConverterTypeCameraStream.lift(uniffiRustCallWithError(ZkExceptionErrorHandler) { uniffiRustCallStatus ->
+        UniffiLib.uniffi_diw_zk_fn_func_camera_open(
+            FfiConverterUInt.lower(`index`),
+            FfiConverterUInt.lower(`width`),
+            FfiConverterUInt.lower(`height`),
+            uniffiRustCallStatus,
+        )
+    }!!)
 }
 
 @Throws(ZkException::class)

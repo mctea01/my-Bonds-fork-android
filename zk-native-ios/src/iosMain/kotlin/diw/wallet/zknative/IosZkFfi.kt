@@ -54,6 +54,10 @@ object IosZkFfi : diw.wallet.core.zk.ffi.ZkFfiApi {
 
     override fun `c2paFetch`(`url`: kotlin.String, `options`: diw.wallet.core.zk.ffi.C2paFetchOptions): diw.wallet.core.zk.ffi.C2paFetchResult = call { diw.wallet.zknative.bindings.`c2paFetch`(`url`, `options`.toB()).toM() }
 
+    override fun `cameraList`(): List<diw.wallet.core.zk.ffi.CameraInfo> = call { diw.wallet.zknative.bindings.`cameraList`().map { it.toM() } }
+
+    override fun `cameraOpen`(`index`: kotlin.UInt, `width`: kotlin.UInt, `height`: kotlin.UInt): diw.wallet.core.zk.ffi.CameraStream = call { CameraStreamWrap(diw.wallet.zknative.bindings.`cameraOpen`(`index`, `width`, `height`)) }
+
     override fun `createAgePrepareInput`(`documentsPath`: kotlin.String, `sdJwt`: kotlin.String, `issuerKeyX`: kotlin.String, `issuerKeyY`: kotlin.String): diw.wallet.core.zk.ffi.AgePrepareInput = call { diw.wallet.zknative.bindings.`createAgePrepareInput`(`documentsPath`, `sdJwt`, `issuerKeyX`, `issuerKeyY`).toM() }
 
     override fun `createAgeShowInput`(`documentsPath`: kotlin.String, `nonce`: kotlin.String, `deviceSignature`: kotlin.String, `claimName`: kotlin.String, `claimFormat`: kotlin.UByte, `cutoff`: kotlin.ULong) = call { diw.wallet.zknative.bindings.`createAgeShowInput`(`documentsPath`, `nonce`, `deviceSignature`, `claimName`, `claimFormat`, `cutoff`) }
@@ -214,6 +218,12 @@ internal class BleCentralWrap(val inner: diw.wallet.zknative.bindings.BleCentral
     override fun close() = inner.close()
 }
 
+internal class CameraStreamWrap(val inner: diw.wallet.zknative.bindings.CameraStream) : diw.wallet.core.zk.ffi.CameraStream {
+    override fun `frame`(`timeoutMs`: kotlin.UInt): diw.wallet.core.zk.ffi.CameraFrame = call { inner.`frame`(`timeoutMs`).toM() }
+    override fun `stop`() = call { inner.`stop`() }
+    override fun close() = inner.close()
+}
+
 internal class ZkCancelTokenWrap(val inner: diw.wallet.zknative.bindings.ZkCancelToken) : diw.wallet.core.zk.ffi.ZkCancelToken {
     override fun `cancel`() = call { inner.`cancel`() }
     override fun close() = inner.close()
@@ -245,6 +255,12 @@ internal fun diw.wallet.core.zk.ffi.C2paFetchOptions.toB(): diw.wallet.zknative.
 
 internal fun diw.wallet.zknative.bindings.C2paFetchResult.toM(): diw.wallet.core.zk.ffi.C2paFetchResult = diw.wallet.core.zk.ffi.C2paFetchResult(`body`, `contentType`)
 internal fun diw.wallet.core.zk.ffi.C2paFetchResult.toB(): diw.wallet.zknative.bindings.C2paFetchResult = diw.wallet.zknative.bindings.C2paFetchResult(`body`, `contentType`)
+
+internal fun diw.wallet.zknative.bindings.CameraFrame.toM(): diw.wallet.core.zk.ffi.CameraFrame = diw.wallet.core.zk.ffi.CameraFrame(`width`, `height`, `rgba`)
+internal fun diw.wallet.core.zk.ffi.CameraFrame.toB(): diw.wallet.zknative.bindings.CameraFrame = diw.wallet.zknative.bindings.CameraFrame(`width`, `height`, `rgba`)
+
+internal fun diw.wallet.zknative.bindings.CameraInfo.toM(): diw.wallet.core.zk.ffi.CameraInfo = diw.wallet.core.zk.ffi.CameraInfo(`index`, `name`)
+internal fun diw.wallet.core.zk.ffi.CameraInfo.toB(): diw.wallet.zknative.bindings.CameraInfo = diw.wallet.zknative.bindings.CameraInfo(`index`, `name`)
 
 internal fun diw.wallet.zknative.bindings.OpenAcProofResult.toM(): diw.wallet.core.zk.ffi.OpenAcProofResult = diw.wallet.core.zk.ffi.OpenAcProofResult(`prepMs`, `proveMs`, `totalMs`, `proofSizeBytes`, `commWShared`)
 internal fun diw.wallet.core.zk.ffi.OpenAcProofResult.toB(): diw.wallet.zknative.bindings.OpenAcProofResult = diw.wallet.zknative.bindings.OpenAcProofResult(`prepMs`, `proveMs`, `totalMs`, `proofSizeBytes`, `commWShared`)
