@@ -17,6 +17,10 @@ VERSIONS = {
            "6367ab71dbdf5d3362289ed1cf3dd4517a94c9e8113f5fed10378aa49a730873"),
     "v5": ("v5.0.0", "7aa2bd616d632801fe65d97ee8a4434f26886b40", None),
 }
+# Instruction sets for x86_64: v2 is the app's baseline, v3 the additional faster library for CPUs with AVX2 and BMI2.
+# zkpdf-prover/build.rs compiles the bridge with the same choice (ZKPDF_BB_X86). Barretenberg's own field assembly
+# stays off in both: it gained nothing over v3 (docs/research/native-dependencies/x86-avx2-benchmark.md).
+X86 = {"v2": "-march=x86-64-v2", "v3": "-march=x86-64-v3"}
 NATIVE = Path(__file__).resolve().parents[2]
 
 
@@ -31,6 +35,7 @@ def main():
     parser.add_argument("--build", type=Path, required=True)
     parser.add_argument("--target", required=True)
     parser.add_argument("--jobs", type=int, default=2)
+    parser.add_argument("--x86", choices=sorted(X86), default="v2")
     args = parser.parse_args()
     tag, revision, constants_sha256 = VERSIONS[args.version]
     default = "target/bb-source" if args.version == "v6" else "target/bb-" + args.version
@@ -54,14 +59,17 @@ def main():
     run(["git", "-C", source, "diff", "--exit-code", "--quiet", "HEAD", "--", "barretenberg"])
     # BB_LITE drops the server-side subsystems (lmdb, world state, IPC, Node module) and AVM=OFF the Aztec VM;
     # neither is reachable from the UltraHonk prove and verify calls the bridge makes.
+    if args.x86 != "v2" and not args.target.startswith("x86_64-"):
+        raise SystemExit("bb_x86_target")
+    march = X86[args.x86]
     flags = ["-DCMAKE_BUILD_TYPE=Release", "-DAVM=OFF", "-DBB_LITE=ON", "-DDISABLE_ASM=ON",
              "-DENABLE_PIC=ON", "-DCMAKE_POSITION_INDEPENDENT_CODE=ON", "-DCMAKE_POLICY_VERSION_MINIMUM=3.5",
              "-DCMAKE_CXX_FLAGS=-Wno-error=missing-field-initializers -Wno-error=array-bounds"]
     # Replaces the CMAKE_CXX_FLAGS above (the last -D wins) with the same warnings plus the baseline.
     archiver = "ar"
     portable = ["-DCMAKE_PROJECT_INCLUDE=" + str(Path(__file__).resolve().parent / "portable_x86_64.cmake"),
-                "-DCMAKE_C_FLAGS=-march=x86-64-v2",
-                "-DCMAKE_CXX_FLAGS=-march=x86-64-v2 -Wno-error=missing-field-initializers -Wno-error=array-bounds"]
+                "-DCMAKE_C_FLAGS=" + march,
+                "-DCMAKE_CXX_FLAGS=" + march + " -Wno-error=missing-field-initializers -Wno-error=array-bounds"]
     # Linux builds use clang, as upstream does. GCC 13 builds a backend that derives other verification keys for
     # circuits with the secp256r1 ECDSA black box (zkPassport's Android FaceMatch, this project's key attestation
     # circuits) than bb, clang builds and zkPassport's registry do; other circuits agree.

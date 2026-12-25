@@ -118,6 +118,24 @@ pub fn run_worker<T: Send + 'static>(
     result
 }
 
+/// 1 when this CPU and system run the "-v3" library (x86-64-v3: AVX2, BMI2 and what came with them), else 0. The
+/// loader asks the baseline library on Windows, which names these features to programs only in its newest versions.
+#[no_mangle]
+pub extern "C" fn diw_zk_cpu_v3() -> i32 {
+    #[cfg(target_arch = "x86_64")]
+    {
+        (is_x86_feature_detected!("avx2")
+            && is_x86_feature_detected!("bmi1")
+            && is_x86_feature_detected!("bmi2")
+            && is_x86_feature_detected!("f16c")
+            && is_x86_feature_detected!("fma")
+            && is_x86_feature_detected!("lzcnt")
+            && is_x86_feature_detected!("movbe")) as i32
+    }
+    #[cfg(not(target_arch = "x86_64"))]
+    0
+}
+
 #[uniffi::export]
 pub fn native_info() -> ZkNativeInfo {
     // Empty backend crates must never be advertised as usable proof engines.

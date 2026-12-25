@@ -11,8 +11,6 @@ required-features = ["bb"]
 [features]
 default = []
 bb = []
-# Measurement builds only; production retains two workers.
-bench-workers = ["bb"]
 
 [dependencies]
 acvm = { git = "https://github.com/noir-lang/noir.git", rev = "5a7ee9bf5ed8973076df7bb0d2b723024db09ae7", features = ["bn254"] }

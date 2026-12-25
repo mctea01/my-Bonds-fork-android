@@ -31,6 +31,8 @@ mod bbthread;
 #[cfg(feature = "bb")]
 mod runtime;
 #[cfg(feature = "bb")]
+pub mod workers;
+#[cfg(feature = "bb")]
 pub use runtime::{prove, prove_with_metrics, verify, SegmentMetrics};
 
 /// Build tooling: the verification key `bb write_vk` derives for a nargo artifact,
