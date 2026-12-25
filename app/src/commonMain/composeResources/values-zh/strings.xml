@@ -5616,7 +5616,7 @@
     <string name="core_bundle_name">姓名</string>
     <string name="core_bundle_full_name">姓名（拉丁文字）</string>
     <string name="core_bundle_english_name">英文姓名</string>
-    <string name="core_bundle_national_id_number">身分證統一編號</string>
+    <string name="core_bundle_national_id_number">國民身分號碼</string>
     <string name="core_bundle_household_address">戶籍地址</string>
     <string name="core_bundle_place_of_birth">出生地</string>
     <string name="core_bundle_personal_number">個人號碼（晶片）</string>
@@ -5946,4 +5946,21 @@
     <string name="core_script_other">其他文字</string>
     <string name="core_script_thai">泰文</string>
     <string name="files_derived_travel">旅行證件衍生憑證</string>
+    <string name="bundle_optin_note">社會保險與醫療保障號碼（例如美國社會安全號碼）和已過期的證件預設不勾選，需要時再勾選。日本 My Number、日本健保與年金號碼及韓國居民登錄號碼依當地法規不會放入憑證，只用來比對來源。</string>
+    <string name="core_bundle_driving_licence_number">駕照號碼</string>
+    <string name="core_bundle_foreign_residence_permit_number">居留許可號碼</string>
+    <string name="core_bundle_link_only_number">僅供比對來源的號碼</string>
+    <string name="core_bundle_number_value">%1$s（%2$s）</string>
+    <string name="core_bundle_scheme_cn_id">居民身分證號碼（中國大陸）</string>
+    <string name="core_bundle_scheme_pan">個人行政號碼（PID）</string>
+    <string name="core_bundle_scheme_ssn">美國社會安全號碼</string>
+    <string name="core_bundle_scheme_tw_id">身分證統一編號（臺灣）</string>
+    <string name="core_bundle_scheme_tw_resident">統一證號（臺灣居留證）</string>
+    <string name="core_bundle_visa_number">簽證號碼</string>
+    <string name="core_bundle_scheme_ca_sin">加拿大社會保險號碼</string>
+    <string name="core_bundle_scheme_cn_social">社會保障號碼（中國大陸）</string>
+    <string name="core_bundle_scheme_gb_nino">英國國民保險號碼</string>
+    <string name="core_bundle_scheme_tw_nhi">全民健康保險卡號（臺灣，換卡即變更）</string>
+    <string name="core_bundle_social_insurance_number">社會保險／醫療保障號碼</string>
+    <string name="core_bundle_scheme_cn_social_card">社會保障卡卡號（中國大陸，換卡即變更）</string>
 </resources>

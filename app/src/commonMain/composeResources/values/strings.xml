@@ -5616,7 +5616,7 @@
     <string name="core_bundle_name">Name</string>
     <string name="core_bundle_full_name">Name (Latin script)</string>
     <string name="core_bundle_english_name">Name in English</string>
-    <string name="core_bundle_national_id_number">National ID number (Taiwan)</string>
+    <string name="core_bundle_national_id_number">National identity number</string>
     <string name="core_bundle_household_address">Household registration address</string>
     <string name="core_bundle_place_of_birth">Place of birth</string>
     <string name="core_bundle_personal_number">Personal number (chip)</string>
@@ -5946,4 +5946,21 @@
     <string name="core_script_other">Other script</string>
     <string name="core_script_thai">Thai</string>
     <string name="files_derived_travel">Travel document derived credential</string>
+    <string name="bundle_optin_note">Social and health insurance numbers (such as a US Social Security number) and expired documents start unticked: tick a value to include it. Japan's My Number, health insurance and pension numbers and Korea's resident registration number never enter the credential: their laws let them only link your sources here.</string>
+    <string name="core_bundle_driving_licence_number">Driving licence number</string>
+    <string name="core_bundle_foreign_residence_permit_number">Residence permit number (foreign nationals)</string>
+    <string name="core_bundle_link_only_number">Number used only to link sources</string>
+    <string name="core_bundle_number_value">%1$s (%2$s)</string>
+    <string name="core_bundle_scheme_cn_id">Mainland resident identity card number</string>
+    <string name="core_bundle_scheme_pan">Personal administrative number (PID)</string>
+    <string name="core_bundle_scheme_ssn">US Social Security number</string>
+    <string name="core_bundle_scheme_tw_id">Taiwan national ID number</string>
+    <string name="core_bundle_scheme_tw_resident">Taiwan resident certificate number (UI number)</string>
+    <string name="core_bundle_visa_number">Visa number</string>
+    <string name="core_bundle_scheme_ca_sin">Canada Social Insurance Number</string>
+    <string name="core_bundle_scheme_cn_social">Mainland social security number</string>
+    <string name="core_bundle_scheme_gb_nino">UK National Insurance number</string>
+    <string name="core_bundle_scheme_tw_nhi">Taiwan National Health Insurance card number (changes with the card)</string>
+    <string name="core_bundle_social_insurance_number">Social or health insurance number</string>
+    <string name="core_bundle_scheme_cn_social_card">Mainland social security card number (changes with the card)</string>
 </resources>
