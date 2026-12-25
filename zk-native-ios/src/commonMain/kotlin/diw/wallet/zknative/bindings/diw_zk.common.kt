@@ -443,6 +443,60 @@ public data class BleCharacteristicInfo (
 
 
 
+public data class C2paFetchOptions (
+    /**
+     * The most decoded bytes.
+     */
+    var `maxBytes`: kotlin.ULong, 
+    /**
+     * One deadline for the whole operation, redirects included.
+     */
+    var `deadlineMillis`: kotlin.ULong, 
+    var `maxRedirects`: kotlin.UInt, 
+    /**
+     * Addresses the operator permits although the policy refuses them (an enterprise network), as IP literals.
+     */
+    var `allow`: List<kotlin.String>, 
+    /**
+     * For tests: DER certificates trusted instead of the platform's trust store.
+     */
+    var `roots`: List<kotlin.ByteArray>, 
+    /**
+     * For tests: `host=address` pairs answered instead of the system resolver.
+     */
+    var `resolve`: List<kotlin.String>
+) {
+    public companion object
+}
+
+
+
+
+public data class C2paFetchResult (
+    var `body`: kotlin.ByteArray, 
+    var `contentType`: kotlin.String?
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || this::class != other::class) return false
+
+        other as C2paFetchResult
+        if (!`body`.contentEquals(other.`body`)) return false
+        if (`contentType` != other.`contentType`) return false
+
+        return true
+    }
+    override fun hashCode(): Int {
+        var result = `body`.contentHashCode()
+        result = 31 * result + (`contentType`?.hashCode() ?: 0)
+        return result
+    }
+    public companion object
+}
+
+
+
+
 public data class OpenAcProofResult (
     var `prepMs`: kotlin.ULong, 
     var `proveMs`: kotlin.ULong, 
@@ -1707,6 +1761,12 @@ public expect fun `bleCentralOpen`(): BleCentral
  */
 @Throws(ZkException::class)
 public expect fun `brotliDecode`(`data`: kotlin.ByteArray, `limit`: kotlin.ULong): kotlin.ByteArray
+
+/**
+ * Retrieves `url` with the countermeasures above: at most `options.max_bytes` decoded bytes.
+ */
+@Throws(ZkException::class)
+public expect fun `c2paFetch`(`url`: kotlin.String, `options`: C2paFetchOptions): C2paFetchResult
 
 @Throws(ZkException::class)
 public expect fun `createAgePrepareInput`(`documentsPath`: kotlin.String, `sdJwt`: kotlin.String, `issuerKeyX`: kotlin.String, `issuerKeyY`: kotlin.String): AgePrepareInput

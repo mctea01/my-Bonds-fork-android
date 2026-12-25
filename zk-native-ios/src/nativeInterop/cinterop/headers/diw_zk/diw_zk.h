@@ -287,6 +287,8 @@ void * uniffi_diw_zk_fn_func_ble_central_open(UniffiRustCallStatus *_Nonnull out
 );
 RustBuffer uniffi_diw_zk_fn_func_brotli_decode(RustBuffer data, int64_t limit, UniffiRustCallStatus *_Nonnull out_status
 );
+RustBuffer uniffi_diw_zk_fn_func_c2pa_fetch(RustBuffer url, RustBuffer options, UniffiRustCallStatus *_Nonnull out_status
+);
 RustBuffer uniffi_diw_zk_fn_func_create_age_prepare_input(RustBuffer documentsPath, RustBuffer sdJwt, RustBuffer issuerKeyX, RustBuffer issuerKeyY, UniffiRustCallStatus *_Nonnull out_status
 );
 void uniffi_diw_zk_fn_func_create_age_show_input(RustBuffer documentsPath, RustBuffer nonce, RustBuffer deviceSignature, RustBuffer claimName, int8_t claimFormat, int64_t cutoff, UniffiRustCallStatus *_Nonnull out_status
@@ -573,6 +575,9 @@ int16_t uniffi_diw_zk_checksum_func_ble_central_open(void
     
 );
 int16_t uniffi_diw_zk_checksum_func_brotli_decode(void
+    
+);
+int16_t uniffi_diw_zk_checksum_func_c2pa_fetch(void
     
 );
 int16_t uniffi_diw_zk_checksum_func_create_age_prepare_input(void
