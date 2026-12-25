@@ -83,6 +83,7 @@ import org.multipaz.credential.Credential
 import org.multipaz.credential.SecureAreaBoundCredential
 import org.multipaz.document.Document
 import org.multipaz.document.DocumentStore
+import org.multipaz.mdoc.credential.KeyBoundMdocCredential
 import org.multipaz.mdoc.credential.MdocCredential
 import org.multipaz.sdjwt.credential.KeyBoundSdJwtVcCredential
 import org.multipaz.sdjwt.credential.KeylessSdJwtVcCredential
@@ -757,7 +758,7 @@ class Oid4vciClient(
         }
         return List(count) {
             when (config.format) {
-                CredentialFormatId.MSO_MDOC -> MdocCredential.create(
+                CredentialFormatId.MSO_MDOC -> KeyBoundMdocCredential.create(
                     document, null, CredentialDomains.MDOC, keys.secureArea,
                     config.docType ?: throw ProtocolException("invalid_issuer_metadata", "mso_mdoc configuration without doctype"),
                     settings,

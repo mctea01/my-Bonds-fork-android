@@ -187,7 +187,7 @@ class W3cVcCredential : Credential {
         super.clear()
     }
 
-    override suspend fun getClaims(documentTypeRepository: DocumentTypeRepository?): List<Claim> = emptyList()
+    override suspend fun getClaims(documentTypeRepository: DocumentTypeRepository?, locales: List<String>): List<Claim> = emptyList()
 
     override suspend fun extractValidityFromIssuerData(): Pair<Instant, Instant> {
         val (from, until) = W3cVc.validity(W3cVc.credentialObject(raw, encoding), W3cVc.jwtPayloadOrNull(raw, encoding))

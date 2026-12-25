@@ -41,9 +41,9 @@ import org.multipaz.mdoc.zkp.ZkSystem
 import org.multipaz.mdoc.zkp.ZkSystemSpec
 import org.multipaz.openid.OpenID4VP
 import org.multipaz.openid.dcql.DcqlQuery
-import org.multipaz.presentment.CredentialMatchSourceOpenID4VP
-import org.multipaz.presentment.CredentialPresentmentSetOptionMemberMatch
-import org.multipaz.presentment.CredentialSelection
+import org.multipaz.presentment.PresentmentCredentialMatchSourceOpenID4VP
+import org.multipaz.presentment.PresentmentCredentialMatch
+import org.multipaz.presentment.PresentmentSelection
 import org.multipaz.presentment.PresentmentSource
 import org.multipaz.presentment.PresentmentUnlockReason
 import org.multipaz.presentment.TransactionData
@@ -111,12 +111,12 @@ class ResponseBuilder(private val source: PresentmentSource) {
         return ResponseEncryption(EcPublicKey.fromJwk(candidate), candidate.str("kid"), enc)
     }
 
-    suspend fun build(request: ValidatedAuthorizationRequest, selection: CredentialSelection): BuiltResponse {
+    suspend fun build(request: ValidatedAuthorizationRequest, selection: PresentmentSelection): BuiltResponse {
         val encryption = selectEncryption(request)
         val vpTokens = linkedMapOf<String, MutableList<String>>()
         var usingZk = false
         for (match in selection.matches) {
-            val src = match.source as? CredentialMatchSourceOpenID4VP
+            val src = match.source as? PresentmentCredentialMatchSourceOpenID4VP
                 ?: throw ProtocolException("server_error", "Selection does not come from a DCQL query")
             val query = src.credentialQuery
             val presentation = when {
@@ -152,14 +152,14 @@ class ResponseBuilder(private val source: PresentmentSource) {
 
     private suspend fun presentMdoc(
         request: ValidatedAuthorizationRequest,
-        match: CredentialPresentmentSetOptionMemberMatch,
+        match: PresentmentCredentialMatch,
         encryption: ResponseEncryption?,
         zk: Boolean,
     ): String {
         if (zk && match.transactionData.isNotEmpty()) {
             throw ProtocolException("invalid_transaction_data", "ZK mdoc transaction authorizations are not supported")
         }
-        val src = match.source as CredentialMatchSourceOpenID4VP
+        val src = match.source as PresentmentCredentialMatchSourceOpenID4VP
         val thumbprint = encryption?.key?.toJwkThumbprint(Algorithm.SHA256)?.toByteArray()
         val handoverInfo = Cbor.encode(buildCborArray {
             if (request.responseMode.dcApi) {
@@ -182,16 +182,17 @@ class ResponseBuilder(private val source: PresentmentSource) {
                 add(Bstr(Crypto.digest(Algorithm.SHA256, handoverInfo)))
             }
         }
-        val credential = match.credential as MdocCredential
+        val base = match.credential
+        val credential = base as MdocCredential
         val transactionElements = mutableMapOf<String, MutableMap<String, org.multipaz.cbor.DataItem>>()
         for (transaction in match.transactionData) {
-            if (!transaction.isApplicable(credential)) {
+            if (!transaction.isApplicable(base)) {
                 throw ProtocolException("invalid_transaction_data", "Transaction type is not authorized for this credential")
             }
             val namespace = transaction.type.getMdocResponseNamespace(TransactionProtocol.OPENID4VP)
             val elements = try {
                 transaction.generateMdocResponseElements(
-                    credential,
+                    base,
                     match.transactionUserInput[transaction.type.identifier],
                     docRequestId = null,
                 )
@@ -224,7 +225,7 @@ class ResponseBuilder(private val source: PresentmentSource) {
         @Suppress("UNCHECKED_CAST")
         val document = MdocDocument.fromPresentment(
             sessionTranscript = sessionTranscript,
-            credential = credential,
+            credential = base,
             requestedClaims = src.credentialQuery.claims as List<MdocRequestedClaim>,
             deviceNamespaces = deviceNamespaces,
         )
@@ -236,12 +237,12 @@ class ResponseBuilder(private val source: PresentmentSource) {
                 addDocument(document)
             }
         }
-        credential.increaseUsageCount()
+        base.increaseUsageCount()
         return Cbor.encode(deviceResponse.toDataItem()).toBase64Url()
     }
 
-    private fun findZkSystem(match: CredentialPresentmentSetOptionMemberMatch): Pair<ZkSystem, ZkSystemSpec> {
-        val query = (match.source as CredentialMatchSourceOpenID4VP).credentialQuery
+    private fun findZkSystem(match: PresentmentCredentialMatch): Pair<ZkSystem, ZkSystemSpec> {
+        val query = (match.source as PresentmentCredentialMatchSourceOpenID4VP).credentialQuery
         val specs = (query.meta["zk_system_type"] as? JsonArray ?: JsonArray(emptyList())).map { entry ->
             val o = entry.jsonObject
             ZkSystemSpec(o["id"]!!.jsonPrimitive.content, o["system"]!!.jsonPrimitive.content).also { spec ->
@@ -267,9 +268,9 @@ class ResponseBuilder(private val source: PresentmentSource) {
 
     private suspend fun presentSdJwt(
         request: ValidatedAuthorizationRequest,
-        match: CredentialPresentmentSetOptionMemberMatch,
+        match: PresentmentCredentialMatch,
     ): String {
-        val src = match.source as CredentialMatchSourceOpenID4VP
+        val src = match.source as PresentmentCredentialMatchSourceOpenID4VP
         val credential = match.credential as SdJwtVcCredential
         @Suppress("UNCHECKED_CAST")
         val claims = src.credentialQuery.claims as List<JsonRequestedClaim>
