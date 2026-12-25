@@ -26,12 +26,20 @@ internal class LdToRdf(private val p: LdProcessor) {
 
     private fun graph(name: String) = nodeMap.getOrPut(name) { LinkedHashMap() }
 
-    @Suppress("UNCHECKED_CAST")
+    /** A property's values in order, with a set beside them so that adding a value only once stays linear. */
+    private class Values : ArrayList<JsonElement>() {
+        val seen = HashSet<JsonElement>()
+    }
+
     private fun values(node: LinkedHashMap<String, Any>, property: String): MutableList<JsonElement> =
-        node.getOrPut(property) { ArrayList<JsonElement>() } as MutableList<JsonElement>
+        node.getOrPut(property) { Values() } as Values
 
     private fun addUnique(list: MutableList<JsonElement>, value: JsonElement) {
-        if (value !in list) list.add(value)
+        if (list is Values) {
+            if (list.seen.add(value)) list.add(value)
+        } else if (value !in list) {
+            list.add(value)
+        }
     }
 
     private fun generate(element: JsonElement, activeGraph: String, activeSubject: Any?, activeProperty: String?, list: ListHolder?) {

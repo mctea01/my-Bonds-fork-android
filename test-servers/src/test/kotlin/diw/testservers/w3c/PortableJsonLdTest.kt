@@ -119,6 +119,25 @@ class PortableJsonLdTest {
     }
 
     @Test
+    fun largeArraysStayLinear() = runBlocking<Unit> {
+        // 32,000 values of one property: each step must not copy the growing array once per value.
+        val values = (1..32_000).joinToString(",")
+        val doc = Json.parseToJsonElement("""{"@context":{"p":"https://ex.org/p"},"@id":"https://ex.org/s","p":[$values]}""") as JsonObject
+        val started = System.nanoTime()
+        val expanded = jsonLd.expand(doc)
+        val t1 = System.nanoTime()
+        val compacted = jsonLd.compact(doc, doc.getValue("@context"))
+        val t2 = System.nanoTime()
+        val quads = jsonLd.toRdf(doc)
+        val seconds = (System.nanoTime() - started) / 1e9
+        println("JSON-LD 32,000 values: %.2f s (expand %.2f, compact %.2f)".format(seconds, (t1 - started) / 1e9, (t2 - t1) / 1e9))
+        assertEquals(32_000, (expanded[0] as JsonObject).getValue("https://ex.org/p").let { it as kotlinx.serialization.json.JsonArray }.size)
+        assertEquals(32_000, (compacted.getValue("p") as kotlinx.serialization.json.JsonArray).size)
+        assertEquals(32_000, quads.size)
+        assertTrue(seconds < 20, "took $seconds s")
+    }
+
+    @Test
     fun twoListsForOneListTermAreRefused() = runBlocking {
         // Both lists would compact to the one term with a @list container; the second must not replace the first.
         val doc = Json.parseToJsonElement(

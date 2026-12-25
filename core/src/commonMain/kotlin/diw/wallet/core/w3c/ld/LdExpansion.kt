@@ -349,7 +349,17 @@ internal class LdExpansion(private val p: LdProcessor) {
                 if (existing !is JsonArray) map[key] = JsonArray(listOfNotNull(existing))
             }
             if (value is JsonArray) {
-                for (v in value) addValue(map, key, v, asArray)
+                // All items at once: adding them one by one would copy the growing array for each item.
+                val out = ArrayList<JsonElement>()
+                val existing = map[key]
+                when (existing) {
+                    null -> {}
+                    is JsonArray -> out.addAll(existing)
+                    else -> out.add(existing)
+                }
+                flatten(value, out)
+                if (out.isEmpty()) return
+                map[key] = if (existing == null && out.size == 1) out[0] else JsonArray(out)
                 return
             }
             val existing = map[key]
@@ -358,6 +368,10 @@ internal class LdExpansion(private val p: LdProcessor) {
                 is JsonArray -> JsonArray(existing + value)
                 else -> JsonArray(listOf(existing, value))
             }
+        }
+
+        private fun flatten(value: JsonArray, out: MutableList<JsonElement>) {
+            for (v in value) if (v is JsonArray) flatten(v, out) else out.add(v)
         }
     }
 }
