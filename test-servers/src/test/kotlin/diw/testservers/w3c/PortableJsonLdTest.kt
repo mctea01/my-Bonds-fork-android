@@ -93,6 +93,8 @@ class PortableJsonLdTest {
         val doc = Json.parseToJsonElement(ROUND_TRIP.last()) as JsonObject
         val compacted = jsonLd.compact(doc, doc.getValue("@context"))
         for (key in listOf("a", "b", "c", "d")) assertEquals(doc.getValue(key), compacted[key], "$key in $compacted")
+        val objectDoc = Json.parseToJsonElement(ROUND_TRIP.first { "\"literal\"" in it }) as JsonObject
+        assertEquals(objectDoc.getValue("p"), jsonLd.compact(objectDoc, objectDoc.getValue("@context"))["p"])
     }
 
     @Test
@@ -215,6 +217,13 @@ class PortableJsonLdTest {
             """{"@context":{"l":"@list","g":"@graph","i":"@id","p":{"@id":"https://ex/p","@context":{"l":"https://ex/l"}},
                "q":{"@id":"https://ex/q","@context":{"g":"https://ex/g","i":"https://ex/i"}}},
                "p":{"@list":["v"]},"q":{"@id":"https://ex/n","@graph":{"@id":"https://ex/m","https://ex/r":"w"}}}""",
+            // Map containers whose term's scoped context redefines the outer aliases of @id and @type.
+            """{"@context":{"i":"@id","t":"@type","p":{"@id":"https://ex/p","@container":"@id","@context":{"i":"https://ex/i"}},
+               "q":{"@id":"https://ex/q","@container":"@type","@context":{"t":"https://ex/t"}}},
+               "p":{"https://ex/I":{"i":"keep"}},"q":{"https://ex/T":{"t":"keep"}}}""",
+            // JSON literal objects keep their keys, keywords and @vocab-like IRIs included.
+            """{"@context":{"@vocab":"https://ex/","i":"@id","p":{"@id":"https://ex/p","@type":"@json"}},
+               "p":{"@id":"literal","https://ex/k":1,"nested":{"@type":"x"}}}""",
             // The same with the alias only in the term's scoped context.
             """{"@context":{"p":{"@id":"https://ex.org/p","@container":"@language","@context":{"v":"@value"}}},
                "p":{"en":"hello","zh-Hant":["你好","哈囉"]}}""",
