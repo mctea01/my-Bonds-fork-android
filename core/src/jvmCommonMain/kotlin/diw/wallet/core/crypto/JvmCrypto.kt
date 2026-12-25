@@ -186,6 +186,22 @@ object JvmCrypto : CryptoBackend {
         return runCatching { signer.verifySignature(signature) }.getOrDefault(false)
     }
 
+    override fun mlDsaSign(level: Int, seed: ByteArray, message: ByteArray, sign: Boolean): ByteArray? {
+        val params = when (level) {
+            44 -> MLDSAParameters.ml_dsa_44
+            65 -> MLDSAParameters.ml_dsa_65
+            87 -> MLDSAParameters.ml_dsa_87
+            else -> return null
+        }
+        if (seed.size != 32) return null
+        val key = org.bouncycastle.crypto.params.MLDSAPrivateKeyParameters(params, seed)
+        if (!sign) return key.publicKeyParameters.encoded
+        val signer = MLDSASigner()
+        signer.init(true, key)
+        signer.update(message, 0, message.size)
+        return signer.generateSignature()
+    }
+
     private fun privateKey(curve: String, scalar: ByteArray): ECPrivateKeyParameters? {
         val x9 = curve(curve) ?: return null
         val d = BigInteger(1, scalar)
@@ -299,6 +315,7 @@ object JvmCrypto : CryptoBackend {
 
     override fun blockCipher(cipher: String, mode: String, encrypt: Boolean, key: ByteArray, iv: ByteArray?, data: ByteArray): ByteArray? {
         if (cipher.uppercase() == "RC2") return rc2(mode.uppercase(), encrypt, key, iv, data)
+        if (cipher.uppercase() == "SM4") return sm4(mode.uppercase(), encrypt, key, iv, data)
         val (algorithm, k) = when (cipher.uppercase()) {
             "AES" -> "AES" to key
             // A two-key 3DES key (K1 K2) is used as K1 K2 K1.
@@ -317,6 +334,24 @@ object JvmCrypto : CryptoBackend {
         val op = if (encrypt) Cipher.ENCRYPT_MODE else Cipher.DECRYPT_MODE
         if (m == "CBC") c.init(op, SecretKeySpec(k, algorithm), IvParameterSpec(iv ?: return null)) else c.init(op, SecretKeySpec(k, algorithm))
         return c.doFinal(data)
+    }
+
+    /** SM4 (GB/T 32907) in CBC or ECB without padding, through Bouncy Castle (the JDK has no SM4). */
+    private fun sm4(mode: String, encrypt: Boolean, key: ByteArray, iv: ByteArray?, data: ByteArray): ByteArray? {
+        if (key.size != 16 || data.size % 16 != 0) return null
+        val engine = org.bouncycastle.crypto.engines.SM4Engine()
+        val params = org.bouncycastle.crypto.params.KeyParameter(key)
+        val c: org.bouncycastle.crypto.BlockCipher = when (mode) {
+            "CBC" -> org.bouncycastle.crypto.modes.CBCBlockCipher.newInstance(engine).also {
+                it.init(encrypt, org.bouncycastle.crypto.params.ParametersWithIV(params, iv ?: return null))
+            }
+            "ECB" -> engine.also { it.init(encrypt, params) }
+            else -> return null
+        }
+        val out = ByteArray(data.size)
+        var i = 0
+        while (i < data.size) { c.processBlock(data, i, out, i); i += 16 }
+        return out
     }
 
     /** RC2 (RFC 2268) with the effective key size of the key itself, as PKCS #12 uses it. */

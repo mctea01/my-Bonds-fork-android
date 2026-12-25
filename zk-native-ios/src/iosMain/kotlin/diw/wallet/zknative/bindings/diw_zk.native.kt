@@ -1636,6 +1636,8 @@ internal val UniffiVTableCallbackInterfaceZkTlsRevealChooserUniffiByValue.`uniff
 
 
 
+
+
 internal object UniffiLib {
     init {
             uniffiCallbackInterfaceZkProgress.register(this)
@@ -2320,6 +2322,19 @@ internal object UniffiLib {
         `publicKey`,
         `message`,
         `signature`,
+        uniffiCallStatus,
+    )
+    fun uniffi_diw_zk_fn_func_crypto_ml_dsa_sign(
+        `level`: Int,
+        `seed`: RustBufferByValue,
+        `message`: RustBufferByValue,
+        `sign`: Byte,
+        uniffiCallStatus: UniffiRustCallStatus,
+    ): RustBufferByValue = diw_zk.cinterop.uniffi_diw_zk_fn_func_crypto_ml_dsa_sign(
+        `level`,
+        `seed`,
+        `message`,
+        `sign`,
         uniffiCallStatus,
     )
     fun uniffi_diw_zk_fn_func_crypto_ml_dsa_verify(
@@ -3314,6 +3329,9 @@ internal object UniffiLib {
     )
     fun uniffi_diw_zk_checksum_func_crypto_ed25519_verify(
     ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_crypto_ed25519_verify(
+    )
+    fun uniffi_diw_zk_checksum_func_crypto_ml_dsa_sign(
+    ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_crypto_ml_dsa_sign(
     )
     fun uniffi_diw_zk_checksum_func_crypto_ml_dsa_verify(
     ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_crypto_ml_dsa_verify(
@@ -7552,8 +7570,8 @@ public actual fun `cryptoAesGcm`(`encrypt`: kotlin.Boolean, `key`: kotlin.ByteAr
 }
 
 /**
- * A block cipher without padding: `cipher` AES (16, 24 or 32 byte key), DESede (16 or 24 byte key) or RC2 (1 to 128
- * byte key, effective key size that of the key), `mode` CBC
+ * A block cipher without padding: `cipher` AES (16, 24 or 32 byte key), DESede (16 or 24 byte key), RC2 (1 to 128
+ * byte key, effective key size that of the key) or SM4 (16 byte key), `mode` CBC
  * (with `iv`) or ECB; `data` is a whole number of blocks. Mode KW is AES Key Wrap (RFC 3394, default IV): `encrypt`
  * wraps, otherwise `data` is unwrapped and its integrity check must pass.
  */
@@ -7677,6 +7695,24 @@ public actual fun `cryptoEd25519Verify`(`publicKey`: kotlin.ByteArray, `message`
             FfiConverterByteArray.lower(`publicKey`),
             FfiConverterByteArray.lower(`message`),
             FfiConverterByteArray.lower(`signature`),
+            uniffiRustCallStatus,
+        )
+    })
+}
+
+/**
+ * ML-DSA (FIPS 204) signature of `message`, pure with an empty context and deterministic, for parameter set `level`
+ * 44, 65 or 87, with the key given by its 32-byte `seed` (RFC 9881's seed form; an expanded key alone is refused, as
+ * decoding one unchecked can panic). With `sign` false, returns the encoded public key instead.
+ */
+@Throws(ZkException::class)
+public actual fun `cryptoMlDsaSign`(`level`: kotlin.UInt, `seed`: kotlin.ByteArray, `message`: kotlin.ByteArray, `sign`: kotlin.Boolean): kotlin.ByteArray {
+    return FfiConverterByteArray.lift(uniffiRustCallWithError(ZkExceptionErrorHandler) { uniffiRustCallStatus ->
+        UniffiLib.uniffi_diw_zk_fn_func_crypto_ml_dsa_sign(
+            FfiConverterUInt.lower(`level`),
+            FfiConverterByteArray.lower(`seed`),
+            FfiConverterByteArray.lower(`message`),
+            FfiConverterBoolean.lower(`sign`),
             uniffiRustCallStatus,
         )
     })

@@ -10,8 +10,8 @@ import diw.wallet.core.pki.Signatures
 import diw.wallet.core.x509.Der
 
 /**
- * A [DocumentSigner] over a software key read from a key file ([Pkcs12]): RSA, ECDSA on P-256, P-384 and P-521, and
- * SM2. Signatures come from the crypto chain (EC and SM2 keys from the Rust library first; RSA keys from the
+ * A [DocumentSigner] over a software key read from a key file ([Pkcs12]): RSA, ECDSA on P-256, P-384 and P-521, SM2,
+ * and ML-DSA (COSE signatures only, as on the JVM). Signatures come from the crypto chain (EC and SM2 keys from the Rust library first; RSA keys from the
  * platform's provider, whose private operations are constant time) and each one is checked against the certificate
  * before it is returned.
  */
@@ -27,6 +27,7 @@ class SoftwareKeySigner(
         val fits = when (key) {
             is Pkcs12.PrivateKey.Rsa -> keyType == SignerKeyType.RSA
             is Pkcs12.PrivateKey.Ec -> CURVES[key.curveOid] == keyType
+            is Pkcs12.PrivateKey.MlDsa -> ML_DSA_TYPES[key.level] == keyType
         }
         if (!fits) throw SigningException(ct("core_jds_mismatch"))
     }
@@ -52,6 +53,14 @@ class SoftwareKeySigner(
 
     /** ES256/ESP256 on P-256, ES384/ESP384 on P-384 and ES512/ESP512 on P-521 (raw r||s); null for other pairs. */
     override suspend fun signCose(algorithm: Int, data: ByteArray): ByteArray? {
+        if (key is Pkcs12.PrivateKey.MlDsa) {
+            // ML-DSA-44, 65 and 87 are COSE -48, -49 and -50 (RFC 9964), pure with an empty context.
+            if (algorithm != ML_DSA_COSE[key.level]) return null
+            val signature = CryptoChain.mlDsaSign(key.level, key.seed, data, sign = true)
+                ?: throw SigningException(ct("core_jds_sign_failed") + "ML-DSA")
+            if (!CoseCrypto.verify(algorithm, signature, data, certificate)) throw SigningException(ct("core_jds_mismatch"))
+            return signature
+        }
         val digest = when {
             keyType == SignerKeyType.EC_P256 && (algorithm == -7 || algorithm == -9) -> "SHA-256"
             keyType == SignerKeyType.EC_P384 && (algorithm == -35 || algorithm == -51) -> "SHA-384"
@@ -82,6 +91,8 @@ class SoftwareKeySigner(
         private const val RSA_SHA256 = "1.2.840.113549.1.1.11"
         private const val ECDSA_SHA256 = "1.2.840.10045.4.3.2"
         private const val SM2_SM3 = "1.2.156.10197.1.501"
+        private val ML_DSA_TYPES = mapOf(44 to SignerKeyType.ML_DSA_44, 65 to SignerKeyType.ML_DSA_65, 87 to SignerKeyType.ML_DSA_87)
+        private val ML_DSA_COSE = mapOf(44 to -48, 65 to -49, 87 to -50)
         private val CURVES = mapOf(
             CurveOids.P256 to SignerKeyType.EC_P256, CurveOids.P384 to SignerKeyType.EC_P384,
             CurveOids.P521 to SignerKeyType.EC_P521, CurveOids.SM2 to SignerKeyType.SM2,
@@ -96,6 +107,7 @@ class SoftwareKeySigner(
                 Signatures.RSA -> SignerKeyType.RSA
                 Signatures.EC_PUBLIC_KEY, Signatures.SM2_KEY -> CURVES[curve ?: if (oid == Signatures.SM2_KEY) CurveOids.SM2 else ""]
                     ?: throw SigningException(ct("core_key_curve_unsupported", curve ?: "-"))
+                in Pkcs12.ML_DSA -> ML_DSA_TYPES.getValue(Pkcs12.ML_DSA.getValue(oid))
                 else -> throw SigningException(ct("core_key_type_unsupported", oid))
             }
         }

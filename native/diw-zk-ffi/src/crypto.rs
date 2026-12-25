@@ -266,6 +266,28 @@ pub fn crypto_ml_dsa_verify(level: u32, public_key: Vec<u8>, message: Vec<u8>, s
     })
 }
 
+/// ML-DSA (FIPS 204) signature of `message`, pure with an empty context and deterministic, for parameter set `level`
+/// 44, 65 or 87, with the key given by its 32-byte `seed` (RFC 9881's seed form; an expanded key alone is refused, as
+/// decoding one unchecked can panic). With `sign` false, returns the encoded public key instead.
+#[uniffi::export]
+pub fn crypto_ml_dsa_sign(level: u32, seed: Vec<u8>, message: Vec<u8>, sign: bool) -> Result<Vec<u8>, ZkError> {
+    fn run<P: ml_dsa::MlDsaParams>(seed: &[u8], message: &[u8], sign: bool) -> Result<Vec<u8>, ZkError> {
+        let seed = ml_dsa::B32::try_from(seed).map_err(|_| invalid("key"))?;
+        let key = ml_dsa::ExpandedSigningKey::<P>::from_seed(&seed);
+        if !sign {
+            return Ok(key.verifying_key().encode().to_vec());
+        }
+        let signature = key.sign_deterministic(message, &[]).map_err(|_| invalid("sign"))?;
+        Ok(signature.encode().to_vec())
+    }
+    match level {
+        44 => run::<ml_dsa::MlDsa44>(&seed, &message, sign),
+        65 => run::<ml_dsa::MlDsa65>(&seed, &message, sign),
+        87 => run::<ml_dsa::MlDsa87>(&seed, &message, sign),
+        _ => Err(unsupported("ml_dsa_level")),
+    }
+}
+
 /// ECDSA signature (raw r || s) over an already computed `hash` with the private scalar `scalar` (big-endian, the
 /// curve's size), deterministic (RFC 6979). Curves: P-256, P-384, P-521 by OID. The scalar is the one secret this file
 /// takes; it goes to constant-time crate code only.
@@ -418,8 +440,8 @@ pub fn crypto_aes_gcm(encrypt: bool, key: Vec<u8>, nonce: Vec<u8>, aad: Vec<u8>,
     }
 }
 
-/// A block cipher without padding: `cipher` AES (16, 24 or 32 byte key), DESede (16 or 24 byte key) or RC2 (1 to 128
-/// byte key, effective key size that of the key), `mode` CBC
+/// A block cipher without padding: `cipher` AES (16, 24 or 32 byte key), DESede (16 or 24 byte key), RC2 (1 to 128
+/// byte key, effective key size that of the key) or SM4 (16 byte key), `mode` CBC
 /// (with `iv`) or ECB; `data` is a whole number of blocks. Mode KW is AES Key Wrap (RFC 3394, default IV): `encrypt`
 /// wraps, otherwise `data` is unwrapped and its integrity check must pass.
 #[uniffi::export]
@@ -474,6 +496,7 @@ pub fn crypto_block_cipher(
         ("DESEDE", 24) => run!(TdesEde3, 8),
         // RC2 with the effective key size of the key itself (RFC 2268), as PKCS #12 uses it (40 or 128 bits).
         ("RC2", 1..=128) => run!(rc2::Rc2, 8),
+        ("SM4", 16) => run!(sm4::Sm4, 16),
         _ => Err(unsupported("cipher")),
     }
 }
@@ -505,6 +528,30 @@ fn key_wrap(wrap: bool, key: &[u8], data: &[u8]) -> Result<Vec<u8>, ZkError> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn ml_dsa_keys_sign_from_their_seed() {
+        for level in [44, 65, 87] {
+            let seed = vec![7u8; 32];
+            let pk = super::crypto_ml_dsa_sign(level, seed.clone(), Vec::new(), false).unwrap();
+            let sig = super::crypto_ml_dsa_sign(level, seed.clone(), b"message".to_vec(), true).unwrap();
+            assert!(super::crypto_ml_dsa_verify(level, pk.clone(), b"message".to_vec(), sig.clone()).unwrap());
+            assert!(!super::crypto_ml_dsa_verify(level, pk, b"other".to_vec(), sig).unwrap());
+        }
+        assert!(super::crypto_ml_dsa_sign(44, vec![0u8; 31], Vec::new(), true).is_err());
+    }
+
+    #[test]
+    fn sm4_matches_the_standard_vector() {
+        // GB/T 32907-2016 example 1.
+        let key = hex("0123456789abcdeffedcba9876543210");
+        let out = super::crypto_block_cipher("SM4".into(), "ECB".into(), true, key.clone(), None, key.clone()).unwrap();
+        assert_eq!(out, hex("681edf34d206965e86b3e94f536e4246"));
+        let iv = vec![0u8; 16];
+        let data = [key.clone(), key.clone()].concat();
+        let enc = super::crypto_block_cipher("SM4".into(), "CBC".into(), true, key.clone(), Some(iv.clone()), data.clone()).unwrap();
+        assert_eq!(super::crypto_block_cipher("SM4".into(), "CBC".into(), false, key, Some(iv), enc).unwrap(), data);
+    }
+
     #[test]
     fn aes_gcm_matches_the_nist_vector() {
         // NIST GCM test case 4 (AES-128, 60-byte plaintext, 20-byte AAD).

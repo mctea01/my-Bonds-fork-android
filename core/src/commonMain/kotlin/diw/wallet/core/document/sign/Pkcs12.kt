@@ -37,6 +37,9 @@ object Pkcs12 {
     private const val AES192_CBC = "2.16.840.1.101.3.4.1.22"
     private const val AES256_CBC = "2.16.840.1.101.3.4.1.42"
     private const val DES_EDE3_CBC = "1.2.840.113549.3.7"
+    private const val SM4_CBC = "1.2.156.10197.1.104.2"
+    /** ML-DSA-44, 65 and 87 (RFC 9881) by OID. */
+    internal val ML_DSA = mapOf("2.16.840.1.101.3.4.3.17" to 44, "2.16.840.1.101.3.4.3.18" to 65, "2.16.840.1.101.3.4.3.19" to 87)
     private const val RSA = "1.2.840.113549.1.1.1"
     private const val EC = "1.2.840.10045.2.1"
     private const val SHA256 = "2.16.840.1.101.3.4.2.1"
@@ -60,6 +63,8 @@ object Pkcs12 {
     sealed class PrivateKey {
         class Rsa(val pkcs1: ByteArray) : PrivateKey()
         class Ec(val curveOid: String, val scalar: ByteArray) : PrivateKey()
+        /** ML-DSA (FIPS 204) for parameter set [level], by its 32-byte seed; it signs only COSE signatures. */
+        class MlDsa(val level: Int, val seed: ByteArray) : PrivateKey()
     }
 
     /** What a PKCS #12 file holds: the key and its certificate chain, signer certificate first. */
@@ -74,7 +79,7 @@ object Pkcs12 {
     /**
      * Reads [p12] with [password]: checks the MAC, decrypts the bags and pairs the key with its certificate (by
      * localKeyId, else by public key). Throws [SigningException] for a wrong password, a file without a key or
-     * certificate, and keys or ciphers this code does not take (ML-DSA and Ed25519 keys, SM4).
+     * certificate, and keys this code does not take (Ed25519, ML-DSA given only as an expanded key).
      */
     fun read(p12: ByteArray, password: String): Contents {
         val pfx = try {
@@ -163,7 +168,10 @@ object Pkcs12 {
 
     private fun concatOctets(e: Der): ByteArray = DerWriter.concat(e.children().map { if (it.constructed) concatOctets(it) else it.content })
 
-    /** The key of a PrivateKeyInfo (RFC 5208, RFC 5958): RSA, or EC and SM2 on the curves the signer takes. */
+    /**
+     * The key of a PrivateKeyInfo (RFC 5208, RFC 5958): RSA, EC and SM2 on the curves the signer takes, and ML-DSA
+     * with its seed (RFC 9881: the seed alone or with the expanded key).
+     */
     private fun privateKey(der: ByteArray): PrivateKey {
         val pki = Der.parse(der).children()
         val alg = pki[1].children()
@@ -183,6 +191,18 @@ object Pkcs12 {
                 if (d.size > size) throw SigningException(ct("core_p12_open_failed"))
                 PrivateKey.Ec(curve, ByteArray(size - d.size) + d)
             }
+            in ML_DSA -> {
+                val level = ML_DSA.getValue(alg[0].oid())
+                val choice = Der.parse(inner)
+                val seed = when {
+                    choice.isContext(0) && !choice.constructed -> choice.content
+                    choice.isUniversal(Der.SEQUENCE) -> choice.children().firstOrNull()?.takeIf { it.isUniversal(Der.OCTET_STRING) }?.content
+                    // An expanded key alone cannot be checked before use; the seed form is the one RFC 9881 recommends.
+                    else -> null
+                }
+                if (seed == null || seed.size != 32) throw SigningException(ct("core_key_type_unsupported", "ML-DSA-$level"))
+                PrivateKey.MlDsa(level, seed)
+            }
             else -> throw SigningException(ct("core_key_type_unsupported", alg[0].oid()))
         }
     }
@@ -194,6 +214,10 @@ object Pkcs12 {
             is PrivateKey.Rsa -> {
                 val pub = Signatures.key(c.spki) as? Signatures.Key.Rsa ?: return false
                 Signatures.strip(Der.parse(key.pkcs1).children()[1].content).contentEquals(pub.modulus)
+            }
+            is PrivateKey.MlDsa -> {
+                if (ML_DSA[Der.parse(c.spki).children()[0].children()[0].oid()] != key.level) return false
+                CryptoChain.mlDsaSign(key.level, key.seed, ByteArray(0), sign = false)?.contentEquals(c.publicKeyBits) == true
             }
             is PrivateKey.Ec -> {
                 val point = CryptoChain.ecPublicKey(key.curveOid, key.scalar) ?: return false
@@ -265,6 +289,7 @@ object Pkcs12 {
         AES192_CBC -> "AES" to 24
         AES256_CBC -> "AES" to 32
         DES_EDE3_CBC -> "DESede" to 24
+        SM4_CBC -> "SM4" to 16
         else -> throw SigningException(ct("core_p12_open_failed"))
     }
 
