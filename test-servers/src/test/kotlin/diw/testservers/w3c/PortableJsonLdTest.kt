@@ -89,6 +89,13 @@ class PortableJsonLdTest {
     }
 
     @Test
+    fun jsonLiteralArraysKeepTheirShape() = runBlocking {
+        val doc = Json.parseToJsonElement(ROUND_TRIP.last()) as JsonObject
+        val compacted = jsonLd.compact(doc, doc.getValue("@context"))
+        for (key in listOf("a", "b", "c", "d")) assertEquals(doc.getValue(key), compacted[key], "$key in $compacted")
+    }
+
+    @Test
     fun remoteScopedContextsActLikeInlineOnes() = runBlocking {
         val scoped = """{"@context":{"a":"https://ex.org/other"}}"""
         // A property-scoped context redefines a protected term whether it is inline or loaded.
@@ -215,6 +222,10 @@ class PortableJsonLdTest {
                "p":[{"slot":[1,2],"q":"x"},{"slot":[{"@id":"https://ex.org/n"},"k"],"q":"y"},{"slot":["s",3],"q":"z"}]}""",
             """{"@context":{"@base":"https://example.org/","@vocab":"https://example.org/v#","link":{"@type":"@id"}},
                "@id":"https://example.org/a:b","link":["https://example.org/c:d/e","https://example.org/#f","https://example.org/?q"]}""",
+            // JSON literal arrays stay whole (jsonld.js flattens them and drops the outer array of one item).
+            """{"@context":{"a":{"@id":"https://ex/a","@type":"@json"},"b":{"@id":"https://ex/b","@type":"@json"},
+               "c":{"@id":"https://ex/c","@type":"@json"},"d":{"@id":"https://ex/d","@type":"@json","@container":"@set"}},
+               "a":[1],"b":[[1,2],[3,4]],"c":[],"d":["x"]}""",
         )
 
         /** Shapes the fixtures lack: language maps, lists, nested graphs, @json, reverse properties, numbers. */

@@ -231,6 +231,11 @@ internal class LdCompaction(private val p: LdProcessor) {
                         }
                     }
                     addToMap(nestResult, itemProperty, mapKey ?: compactIri(active, Kw.NONE, vocab = true), compactedItem, asArray)
+                } else if (itemObject?.get(Kw.TYPE) == JsonPrimitive(Kw.JSON) && itemDef?.type == Kw.JSON) {
+                    // A JSON literal compacted to its raw value is one value even when it is an array: expanding the
+                    // term reads the whole value back as the literal, so it is neither flattened nor wrapped.
+                    if (itemProperty !in nestResult) nestResult[itemProperty] = compactedItem
+                    else LdExpansion.addValue(nestResult, itemProperty, JsonArray(listOf(compactedItem)), asArray)
                 } else {
                     LdExpansion.addValue(nestResult, itemProperty, compactedItem, asArray)
                 }
