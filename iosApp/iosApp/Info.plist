@@ -99,6 +99,8 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>以藍牙與附近的查驗端或持有者交換憑證（Bonds 藍牙連線與 ISO/IEC 18013-5 近距離出示）。</string>
 	<key>NSCameraUsageDescription</key>
 	<string>掃描 QR Code 與證件時使用相機。</string>
 	<key>NSFaceIDUsageDescription</key>
