@@ -48,7 +48,7 @@ Kotlin 程式編成靜態 framework `DiwShared`，由 Xcode 的建置步驟呼�
 | 區網的 Bonds 連線；ISO 18013-5 的 NFC 啟動 | 區網連線尚未實作 iOS 版；NFC 需要 CoreNFC（見上一列） | 以 Network framework 移植區網連線 |
 | BLE（2026-12-25 加入，未經 iDroid 或實機驗證） | Bonds 藍牙連線的持有端與查驗端以 CoreBluetooth 實作（`IosBondsLink`、`IosBondsLinkCentral`）；ISO 18013-5 以 QR Code 啟動後走 Multipaz 的 CoreBluetooth 傳輸；持有端只在 App 位於前景時廣播 | 實機測試；iDroid 的藍牙支援沒有文件 |
 | 相機掃描 QR Code 與機讀區（2026-12-25 加入，未經 iDroid 或實機驗證） | 掃描畫面與 Android 共用；相機與 QR Code 偵測用 Multipaz compose（AVFoundation），機讀區用系統的 Vision 文字辨識，都在本機處理 | 實機測試；iDroid 的相機支援沒有文件 |
-| C2PA 的外部資料下載 | 安全下載（DNS 固定、位址限制）只有 JVM 版 | 以 ktor-network 移植；brob 與 `br` 內容編碼已改用共用的 Brotli 解碼 |
+| C2PA 的外部資料下載（2026-12-25 加入，未經 iDroid 或實機驗證） | 改由原生程式庫下載（`native/diw-zk-ffi/src/fetch.rs`：ureq 3.6、rustls 與 ring，憑證以系統的信任庫檢查），位址政策在解析時套用（只連到通過的位址），https、無帳密、轉址上限、內容編碼與位元組上限、整體期限都和 JVM 版相同；電腦版也優先走原生下載，JVM 版留作退回，Android 仍用 JVM 版；iOS 沒有退回，原生程式庫無法載入時回報無法下載 | 實機測試 |
 | Digital Credentials API、人臉比對 | iOS 的對應 API 不同 | 待評估 |
 
 ## 5. 以 iDroid 測試

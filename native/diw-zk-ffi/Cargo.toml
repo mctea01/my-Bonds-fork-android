@@ -86,6 +86,15 @@ brotli-decompressor = { version = "=6.4.2", default-features = false, features =
 # libbz2-rs-sys. Keys and messages are only parsed and verified here, the trust decisions stay in Kotlin.
 pgp = { version = "=0.23.1", default-features = false, features = ["bzip2"] }
 
+# C2PA external data retrieval (14.10.5.3) on computers and iOS: ureq (MIT OR Apache-2.0) over rustls (Apache-2.0 OR
+# ISC OR MIT) with ring and the platform's trust store (rustls-platform-verifier, MIT OR Apache-2.0); URLs with url
+# (MIT OR Apache-2.0); gzip and deflate with flate2 (MIT OR Apache-2.0, pure-Rust backend). Android keeps its JVM client.
+[target.'cfg(not(target_os = "android"))'.dependencies]
+ureq = { version = "=3.6.0", default-features = false, features = ["rustls-no-provider", "platform-verifier"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+url = "2"
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+
 # Bluetooth Low Energy as a GATT central on computers (btleplug, MIT/Apache-2.0/BSD-3-Clause; maintained by deviceplug):
 # BlueZ over D-Bus on Linux, WinRT on Windows, CoreBluetooth on macOS. Phones keep their platform stacks.
 [target.'cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))'.dependencies]

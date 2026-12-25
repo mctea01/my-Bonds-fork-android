@@ -22,7 +22,8 @@ import javax.net.ssl.SSLParameters
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.SSLSocketFactory
 
-actual fun secureExternalFetch(): C2paFetch = C2paSecureFetch()
+/** The native library's retrieval where it is loaded and offers it (computers), otherwise [C2paSecureFetch]. */
+actual fun secureExternalFetch(): C2paFetch = NativeC2paFetch(fallback = C2paSecureFetch())
 
 /**
  * Retrieval of external data with the countermeasures of C2PA 2.5 14.10.5.3, over its own HTTP/1.1 client so that

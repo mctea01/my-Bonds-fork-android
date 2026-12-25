@@ -6,6 +6,7 @@ import diw.wallet.core.document.c2pa.C2paCbor
 import diw.wallet.core.document.c2pa.C2paExternal
 import diw.wallet.core.document.c2pa.C2paExternalKind
 import diw.wallet.core.document.c2pa.C2paFetch
+import diw.wallet.core.document.c2pa.C2paFetchEngine
 import diw.wallet.core.document.c2pa.C2paFetchException
 import diw.wallet.core.document.c2pa.C2paFetched
 import diw.wallet.core.document.c2pa.C2paInfo
@@ -14,6 +15,9 @@ import diw.wallet.core.document.c2pa.C2paManifests
 import diw.wallet.core.document.c2pa.C2paSecureFetch
 import diw.wallet.core.document.c2pa.C2paStatus
 import diw.wallet.core.document.c2pa.C2paValidation
+import diw.wallet.core.document.c2pa.NativeC2paFetch
+import diw.wallet.core.zk.native.NativeC2paFetchEngine
+import diw.wallet.core.zk.native.ZkNative
 import kotlinx.coroutines.runBlocking
 import org.bouncycastle.asn1.x500.X500Name
 import org.bouncycastle.asn1.x509.Extension
@@ -244,7 +248,7 @@ class C2paExternalTest {
         allowed.forEach { assertTrue(C2paSecureFetch.isPublic(InetAddress.getByName(it)), it) }
     }
 
-    private class Server(val port: Int, val ssl: SSLContext, val stop: () -> Unit)
+    private class Server(val port: Int, val ssl: SSLContext, val cert: ByteArray, val stop: () -> Unit)
 
     /** An HTTPS server on 127.0.0.1 with a certificate for localhost; [routes] answer by path. */
     private fun server(routes: Map<String, (com.sun.net.httpserver.HttpExchange) -> Unit>): Server {
@@ -269,7 +273,7 @@ class C2paExternalTest {
             if (route == null) { ex.sendResponseHeaders(404, -1); ex.close() } else route(ex)
         }
         http.start()
-        return Server(http.address.port, clientSsl) { http.stop(0) }
+        return Server(http.address.port, clientSsl, cert.encoded) { http.stop(0) }
     }
 
     private fun send(ex: com.sun.net.httpserver.HttpExchange, body: ByteArray, type: String, chunked: Boolean = false, encoding: String? = null) {
@@ -280,6 +284,35 @@ class C2paExternalTest {
     }
 
     private fun gzip(x: ByteArray) = ByteArrayOutputStream().also { o -> GZIPOutputStream(o).use { it.write(x) } }.toByteArray()
+
+    private class Client(val name: String, val fetch: C2paFetch, val strict: C2paFetch, val otherName: C2paFetch)
+
+    /**
+     * The JVM client and, when the Rust library is built for this run (CI; locally with DIW_ZK_NATIVE_LIBRARY), the
+     * native one (native/diw-zk-ffi/src/fetch.rs), each permitted to reach the test server on loopback.
+     */
+    private fun clients(srv: Server): List<Client> {
+        val loopback = InetAddress.getLoopbackAddress()
+        val jvm = Client(
+            "jvm",
+            C2paSecureFetch(allow = { it.isLoopbackAddress }, ssl = srv.ssl.socketFactory, resolve = { listOf(loopback) }),
+            C2paSecureFetch(ssl = srv.ssl.socketFactory, resolve = { listOf(loopback) }),
+            C2paSecureFetch(allow = { true }, ssl = srv.ssl.socketFactory, resolve = { listOf(loopback) }),
+        )
+        val wanted = System.getProperty("diw.zkNative") == "require" || System.getenv("DIW_ZK_NATIVE_LIBRARY") != null ||
+            ZkNative::class.java.getResource("/zk/native") != null
+        if (!wanted) return listOf(jvm)
+        assertTrue(ZkNative.ensureLoaded(), "the Rust library does not load: ${ZkNative.loadFailure}")
+        C2paFetchEngine.native = NativeC2paFetchEngine
+        val names = listOf("localhost=${loopback.hostAddress}", "example.test=${loopback.hostAddress}")
+        val native = Client(
+            "native",
+            NativeC2paFetch(fallback = null, allow = listOf(loopback.hostAddress), roots = listOf(srv.cert), resolve = names),
+            NativeC2paFetch(fallback = null, roots = listOf(srv.cert), resolve = names),
+            NativeC2paFetch(fallback = null, allow = listOf(loopback.hostAddress), roots = listOf(srv.cert), resolve = names),
+        )
+        return listOf(jvm, native)
+    }
 
     @Test
     fun secureRetrieval() = runBlocking<Unit> {
@@ -297,28 +330,26 @@ class C2paExternalTest {
             "/downgrade" to { ex -> ex.responseHeaders.add("Location", "http://localhost/plain"); ex.sendResponseHeaders(301, -1); ex.close() },
         ))
         try {
-            val loopback = InetAddress.getLoopbackAddress()
-            val fetch = C2paSecureFetch(allow = { it.isLoopbackAddress }, ssl = srv.ssl.socketFactory, resolve = { listOf(loopback) })
-            val base = "https://localhost:${srv.port}"
-            for (path in listOf("/plain", "/chunked", "/gzip", "/br", "/redirect")) {
-                val got = fetch.fetch("$base$path", data.size.toLong())
-                assertContentEquals(data, got.bytes, path)
-                assertEquals("application/octet-stream", got.contentType, path)
+            for (c in clients(srv)) {
+                val base = "https://localhost:${srv.port}"
+                for (path in listOf("/plain", "/chunked", "/gzip", "/br", "/redirect")) {
+                    val got = c.fetch.fetch("$base$path", data.size.toLong())
+                    assertContentEquals(data, got.bytes, "${c.name} $path")
+                    assertEquals("application/octet-stream", got.contentType, "${c.name} $path")
+                }
+                assertTrue(assertFailsWith<C2paFetchException>(c.name) { c.fetch.fetch("$base/plain", 100) }.tooLarge)
+                assertTrue(assertFailsWith<C2paFetchException>(c.name) { c.fetch.fetch("$base/bomb", 1_000_000) }.tooLarge, "${c.name} decoded limit")
+                assertTrue(assertFailsWith<C2paFetchException>(c.name) { c.fetch.fetch("$base/brbomb", 1_000_000) }.tooLarge, "${c.name} decoded Brotli limit")
+                assertFalse(assertFailsWith<C2paFetchException>(c.name) { c.fetch.fetch("$base/brbad", 1_000_000) }.tooLarge, "${c.name} invalid Brotli")
+                assertFailsWith<C2paFetchException>(c.name) { c.fetch.fetch("$base/loop", 1000) }
+                assertFailsWith<C2paFetchException>(c.name) { c.fetch.fetch("$base/downgrade", 1000) }
+                assertFailsWith<C2paFetchException>(c.name) { c.fetch.fetch("http://localhost:${srv.port}/plain", 1000) }
+                assertFailsWith<C2paFetchException>(c.name) { c.fetch.fetch("https://user:pw@localhost:${srv.port}/plain", 1000) }
+                // Without the operator's permission the loopback address is refused before any connection.
+                assertTrue(assertFailsWith<C2paFetchException>(c.name) { c.strict.fetch("$base/plain", 10_000) }.message!!.contains("not allowed"), c.name)
+                // The certificate must name the host asked for.
+                assertFailsWith<Exception>(c.name) { c.otherName.fetch("https://example.test:${srv.port}/plain", 10_000) }
             }
-            assertTrue(assertFailsWith<C2paFetchException> { fetch.fetch("$base/plain", 100) }.tooLarge)
-            assertTrue(assertFailsWith<C2paFetchException> { fetch.fetch("$base/bomb", 1_000_000) }.tooLarge, "decoded limit")
-            assertTrue(assertFailsWith<C2paFetchException> { fetch.fetch("$base/brbomb", 1_000_000) }.tooLarge, "decoded Brotli limit")
-            assertFalse(assertFailsWith<C2paFetchException> { fetch.fetch("$base/brbad", 1_000_000) }.tooLarge, "invalid Brotli")
-            assertFailsWith<C2paFetchException> { fetch.fetch("$base/loop", 1000) }
-            assertFailsWith<C2paFetchException> { fetch.fetch("$base/downgrade", 1000) }
-            assertFailsWith<C2paFetchException> { fetch.fetch("http://localhost:${srv.port}/plain", 1000) }
-            assertFailsWith<C2paFetchException> { fetch.fetch("https://user:pw@localhost:${srv.port}/plain", 1000) }
-            // Without the operator's permission the loopback address is refused before any connection.
-            val strict = C2paSecureFetch(ssl = srv.ssl.socketFactory, resolve = { listOf(loopback) })
-            assertTrue(assertFailsWith<C2paFetchException> { strict.fetch("$base/plain", 10_000) }.message!!.contains("not allowed"))
-            // The certificate must name the host asked for.
-            val otherName = C2paSecureFetch(allow = { true }, ssl = srv.ssl.socketFactory, resolve = { listOf(loopback) })
-            assertFailsWith<Exception> { otherName.fetch("https://example.test:${srv.port}/plain", 10_000) }
         } finally {
             srv.stop()
         }

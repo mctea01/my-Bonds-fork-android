@@ -32,6 +32,7 @@ mod ble;
 mod brotli;
 mod crypto;
 mod facematch;
+mod fetch;
 mod image;
 mod openac;
 mod oprf;

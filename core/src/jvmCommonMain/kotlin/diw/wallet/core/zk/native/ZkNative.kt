@@ -71,6 +71,7 @@ object ZkNative {
             diw.wallet.core.document.pgp.PgpEngines.native = NativePgpEngine
             diw.wallet.core.util.brotli.Brotli.native = NativeBrotli
             diw.wallet.core.document.xml.XmlParser.native = NativeXml
+            diw.wallet.core.document.c2pa.C2paFetchEngine.native = NativeC2paFetchEngine
             ZkResult.Ok(status)
         } catch (e: LinkageError) {
             loadFailure = loadFailure ?: (e.message ?: e.javaClass.simpleName)

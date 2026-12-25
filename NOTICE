@@ -195,6 +195,16 @@ Bindings and common crates
   libdbus-sys crate and built statically into the native library), Copyright
   the D-Bus authors - Academic Free License 2.1 (chosen from AFL-2.1 OR
   GPL-2.0-or-later)
+- ureq 3.6.0 with ureq-proto, http and httparse (C2PA external data
+  retrieval on computers and iOS, diw-zk-ffi/src/fetch.rs) - MIT or Apache
+  License 2.0
+- rustls with ring, rustls-webpki and untrusted, and rustls-platform-verifier
+  with rustls-native-certs and openssl-probe (Linux), windows-sys (Windows)
+  and security-framework with core-foundation (Apple) - Apache License 2.0,
+  MIT or ISC as each crate states; ring - Apache License 2.0 AND ISC
+- url, idna and the ICU4X crates it uses (icu_normalizer, icu_properties,
+  zerovec and their data), and flate2 with miniz_oxide - MIT or Apache
+  License 2.0 (ICU4X: Unicode License v3)
 
 Age proof (OpenAC)
 

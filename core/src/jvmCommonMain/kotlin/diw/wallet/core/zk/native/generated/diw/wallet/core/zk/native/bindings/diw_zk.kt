@@ -1004,6 +1004,8 @@ internal open class UniffiVTableCallbackInterfaceZkTlsRevealChooser(
 
 
 
+
+
 // For large crates we prevent `MethodTooLargeException` (see #2340)
 // N.B. the name of the extension is very misleading, since it is 
 // rather `InterfaceTooLargeException`, caused by too many methods 
@@ -1056,6 +1058,8 @@ fun uniffi_diw_zk_checksum_func_bbs_verify(
 fun uniffi_diw_zk_checksum_func_ble_central_open(
 ): Short
 fun uniffi_diw_zk_checksum_func_brotli_decode(
+): Short
+fun uniffi_diw_zk_checksum_func_c2pa_fetch(
 ): Short
 fun uniffi_diw_zk_checksum_func_create_age_prepare_input(
 ): Short
@@ -1364,6 +1368,8 @@ fun uniffi_diw_zk_fn_func_ble_central_open(uniffi_out_err: UniffiRustCallStatus,
 ): Pointer
 fun uniffi_diw_zk_fn_func_brotli_decode(`data`: RustBuffer.ByValue,`limit`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
+fun uniffi_diw_zk_fn_func_c2pa_fetch(`url`: RustBuffer.ByValue,`options`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
 fun uniffi_diw_zk_fn_func_create_age_prepare_input(`documentsPath`: RustBuffer.ByValue,`sdJwt`: RustBuffer.ByValue,`issuerKeyX`: RustBuffer.ByValue,`issuerKeyY`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 fun uniffi_diw_zk_fn_func_create_age_show_input(`documentsPath`: RustBuffer.ByValue,`nonce`: RustBuffer.ByValue,`deviceSignature`: RustBuffer.ByValue,`claimName`: RustBuffer.ByValue,`claimFormat`: Byte,`cutoff`: Long,uniffi_out_err: UniffiRustCallStatus, 
@@ -1661,6 +1667,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_diw_zk_checksum_func_brotli_decode() != 52074.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_c2pa_fetch() != 48529.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_diw_zk_checksum_func_create_age_prepare_input() != 2782.toShort()) {
@@ -3392,6 +3401,101 @@ public object FfiConverterTypeBleCharacteristicInfo: FfiConverterRustBuffer<BleC
             FfiConverterString.write(value.`service`, buf)
             FfiConverterString.write(value.`uuid`, buf)
             FfiConverterUByte.write(value.`properties`, buf)
+    }
+}
+
+
+
+data class C2paFetchOptions (
+    /**
+     * The most decoded bytes.
+     */
+    var `maxBytes`: kotlin.ULong, 
+    /**
+     * One deadline for the whole operation, redirects included.
+     */
+    var `deadlineMillis`: kotlin.ULong, 
+    var `maxRedirects`: kotlin.UInt, 
+    /**
+     * Addresses the operator permits although the policy refuses them (an enterprise network), as IP literals.
+     */
+    var `allow`: List<kotlin.String>, 
+    /**
+     * For tests: DER certificates trusted instead of the platform's trust store.
+     */
+    var `roots`: List<kotlin.ByteArray>, 
+    /**
+     * For tests: `host=address` pairs answered instead of the system resolver.
+     */
+    var `resolve`: List<kotlin.String>
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeC2paFetchOptions: FfiConverterRustBuffer<C2paFetchOptions> {
+    override fun read(buf: ByteBuffer): C2paFetchOptions {
+        return C2paFetchOptions(
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterSequenceByteArray.read(buf),
+            FfiConverterSequenceString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: C2paFetchOptions) = (
+            FfiConverterULong.allocationSize(value.`maxBytes`) +
+            FfiConverterULong.allocationSize(value.`deadlineMillis`) +
+            FfiConverterUInt.allocationSize(value.`maxRedirects`) +
+            FfiConverterSequenceString.allocationSize(value.`allow`) +
+            FfiConverterSequenceByteArray.allocationSize(value.`roots`) +
+            FfiConverterSequenceString.allocationSize(value.`resolve`)
+    )
+
+    override fun write(value: C2paFetchOptions, buf: ByteBuffer) {
+            FfiConverterULong.write(value.`maxBytes`, buf)
+            FfiConverterULong.write(value.`deadlineMillis`, buf)
+            FfiConverterUInt.write(value.`maxRedirects`, buf)
+            FfiConverterSequenceString.write(value.`allow`, buf)
+            FfiConverterSequenceByteArray.write(value.`roots`, buf)
+            FfiConverterSequenceString.write(value.`resolve`, buf)
+    }
+}
+
+
+
+data class C2paFetchResult (
+    var `body`: kotlin.ByteArray, 
+    var `contentType`: kotlin.String?
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeC2paFetchResult: FfiConverterRustBuffer<C2paFetchResult> {
+    override fun read(buf: ByteBuffer): C2paFetchResult {
+        return C2paFetchResult(
+            FfiConverterByteArray.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: C2paFetchResult) = (
+            FfiConverterByteArray.allocationSize(value.`body`) +
+            FfiConverterOptionalString.allocationSize(value.`contentType`)
+    )
+
+    override fun write(value: C2paFetchResult, buf: ByteBuffer) {
+            FfiConverterByteArray.write(value.`body`, buf)
+            FfiConverterOptionalString.write(value.`contentType`, buf)
     }
 }
 
@@ -6509,6 +6613,19 @@ public object FfiConverterSequenceTypeZkTlsCommitment: FfiConverterRustBuffer<Li
     uniffiRustCallWithError(ZkException) { _status ->
     UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_brotli_decode(
         FfiConverterByteArray.lower(`data`),FfiConverterULong.lower(`limit`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Retrieves `url` with the countermeasures above: at most `options.max_bytes` decoded bytes.
+         */
+    @Throws(ZkException::class) fun `c2paFetch`(`url`: kotlin.String, `options`: C2paFetchOptions): C2paFetchResult {
+            return FfiConverterTypeC2paFetchResult.lift(
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_c2pa_fetch(
+        FfiConverterString.lower(`url`),FfiConverterTypeC2paFetchOptions.lower(`options`),_status)
 }
     )
     }
