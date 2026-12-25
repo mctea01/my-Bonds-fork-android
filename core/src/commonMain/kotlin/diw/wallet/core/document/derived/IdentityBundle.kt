@@ -488,7 +488,12 @@ object IdentityBundle {
     }
 
     /** What one value of a claim is compared by: a number's own digits and letters, else [valueKey]. */
-    private fun elementKey(e: JsonElement): String = (e as? JsonObject)?.str("number")?.let { normalize(it) } ?: valueKey(elementText(e))
+    private fun elementKey(e: JsonElement): String {
+        val o = e as? JsonObject
+        val n = o?.str("number") ?: return valueKey(elementText(e))
+        // Two states may issue the same number, so a number's key carries its issuing country and jurisdiction.
+        return listOf(normalize(n), o.str("country").orEmpty(), o.str("jurisdiction").orEmpty()).joinToString("\u0000")
+    }
 
     /** The elements of a claim: each of a [MULTI] claim's array, else its one value. */
     private fun elementsOf(claim: DerivedClaim): List<JsonElement> = (claim.json as? JsonArray)?.toList() ?: listOf(claim.element)

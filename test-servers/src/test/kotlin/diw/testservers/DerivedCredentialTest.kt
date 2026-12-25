@@ -822,6 +822,11 @@ class DerivedCredentialTest {
         ), "VALID", "T2", 0))
         val two = IdentityBundle.merge(emptyList(), listOf(licence("ca", "US-CA"), licence("ny", "US-NY")).map { IdentityBundle.Candidate(it, IdentityBundle.LinkStatus.LINKED, IdentityBundle.VIA_HOLDER) })
         assertEquals(listOf("US-CA", "US-NY"), (two.claims.first { it.name == IdentityBundle.DRIVING_LICENCE_NUMBER }.json as JsonArray).map { str(it as kotlinx.serialization.json.JsonObject, "jurisdiction") })
+        val licences = two.claims.first { it.name == IdentityBundle.DRIVING_LICENCE_NUMBER }
+        val keys = IdentityBundle.valueKeys(licences)
+        assertEquals(2, keys.toSet().size)
+        val onlyNy = IdentityBundle.pick(two, setOf(keys.first())).claims.first { it.name == IdentityBundle.DRIVING_LICENCE_NUMBER }
+        assertEquals(listOf("US-NY"), (onlyNy.json as JsonArray).map { str(it as kotlinx.serialization.json.JsonObject, "jurisdiction") })
         val evidence = assertNotNull(IdentityBundle.evidence(person, picked, setOf(IdentityBundle.PASSPORT_NUMBER, IdentityBundle.NATIONAL_ID_NUMBER), Instant.parse("2026-12-25T00:00:00Z")))
         assertTrue("AA0000001" !in evidence.toString() && "199506209999" !in evidence.toString())
         assertTrue("SE" in IdentityBundle.valuesOf(passports).single(), IdentityBundle.valuesOf(passports).toString())
