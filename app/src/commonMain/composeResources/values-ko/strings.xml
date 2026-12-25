@@ -5922,18 +5922,6 @@
     <string name="core_name_sep"> · </string>
     <string name="core_name_travel">%1$s(%2$s, 유효기간 %3$s까지)</string>
     <string name="core_name_valid_until">유효기간 %1$s까지</string>
-    <string name="core_script_arabic">아랍 문자</string>
-    <string name="core_script_cyrillic">키릴 문자</string>
-    <string name="core_script_devanagari">데바나가리</string>
-    <string name="core_script_greek">그리스 문자</string>
-    <string name="core_script_han">한자</string>
-    <string name="core_script_hangul">한글</string>
-    <string name="core_script_hebrew">히브리 문자</string>
-    <string name="core_script_kana">일본어 가나</string>
-    <string name="core_script_latin">라틴 문자</string>
-    <string name="core_script_other">기타 문자</string>
-    <string name="core_script_thai">태국 문자</string>
-    <string name="files_derived_travel">여행 증명서 파생 자격 증명</string>
     <string name="core_catalog_document">문서 파생 자격 증명</string>
     <string name="core_catalog_group_document">모든 문서 공통</string>
     <string name="core_catalog_group_entry_exit">출입국 날짜 증명서(타이완)</string>
@@ -6006,4 +5994,16 @@
     <string name="core_field_travel_permit">타이완 주민 대륙 왕래 통행증 번호</string>
     <string name="core_field_verification_code">검증 코드</string>
     <string name="core_field_verification_url">검증 URL</string>
+    <string name="core_script_arabic">아랍 문자</string>
+    <string name="core_script_cyrillic">키릴 문자</string>
+    <string name="core_script_devanagari">데바나가리</string>
+    <string name="core_script_greek">그리스 문자</string>
+    <string name="core_script_han">한자</string>
+    <string name="core_script_hangul">한글</string>
+    <string name="core_script_hebrew">히브리 문자</string>
+    <string name="core_script_kana">일본어 가나</string>
+    <string name="core_script_latin">라틴 문자</string>
+    <string name="core_script_other">기타 문자</string>
+    <string name="core_script_thai">태국 문자</string>
+    <string name="files_derived_travel">여행 증명서 파생 자격 증명</string>
 </resources>

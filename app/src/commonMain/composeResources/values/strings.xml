@@ -5936,18 +5936,6 @@
     <string name="core_name_sep"> · </string>
     <string name="core_name_travel">%1$s (%2$s, valid until %3$s)</string>
     <string name="core_name_valid_until">valid until %1$s</string>
-    <string name="core_script_arabic">Arabic script</string>
-    <string name="core_script_cyrillic">Cyrillic</string>
-    <string name="core_script_devanagari">Devanagari</string>
-    <string name="core_script_greek">Greek</string>
-    <string name="core_script_han">Han characters</string>
-    <string name="core_script_hangul">Hangul</string>
-    <string name="core_script_hebrew">Hebrew</string>
-    <string name="core_script_kana">Japanese kana</string>
-    <string name="core_script_latin">Latin script</string>
-    <string name="core_script_other">Other script</string>
-    <string name="core_script_thai">Thai</string>
-    <string name="files_derived_travel">Travel document derived credential</string>
     <string name="core_field_amount_gross">Total including tax</string>
     <string name="core_field_amount_net">Total excluding tax</string>
     <string name="core_field_amount_tax">Total tax</string>
@@ -6009,4 +5997,16 @@
     <string name="core_field_travel_permit">Mainland Travel Permit for Taiwan Residents number</string>
     <string name="core_field_verification_code">Verification code</string>
     <string name="core_field_verification_url">Verification address</string>
+    <string name="core_script_arabic">Arabic script</string>
+    <string name="core_script_cyrillic">Cyrillic</string>
+    <string name="core_script_devanagari">Devanagari</string>
+    <string name="core_script_greek">Greek</string>
+    <string name="core_script_han">Han characters</string>
+    <string name="core_script_hangul">Hangul</string>
+    <string name="core_script_hebrew">Hebrew</string>
+    <string name="core_script_kana">Japanese kana</string>
+    <string name="core_script_latin">Latin script</string>
+    <string name="core_script_other">Other script</string>
+    <string name="core_script_thai">Thai</string>
+    <string name="files_derived_travel">Travel document derived credential</string>
 </resources>

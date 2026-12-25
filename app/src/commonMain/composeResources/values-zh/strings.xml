@@ -5936,18 +5936,6 @@
     <string name="core_name_sep">・</string>
     <string name="core_name_travel">%1$s（%2$s，效期至 %3$s）</string>
     <string name="core_name_valid_until">效期至 %1$s</string>
-    <string name="core_script_arabic">阿拉伯字母</string>
-    <string name="core_script_cyrillic">西里爾字母</string>
-    <string name="core_script_devanagari">天城文</string>
-    <string name="core_script_greek">希臘字母</string>
-    <string name="core_script_han">漢字</string>
-    <string name="core_script_hangul">韓文</string>
-    <string name="core_script_hebrew">希伯來字母</string>
-    <string name="core_script_kana">日文假名</string>
-    <string name="core_script_latin">拉丁文字</string>
-    <string name="core_script_other">其他文字</string>
-    <string name="core_script_thai">泰文</string>
-    <string name="files_derived_travel">旅行證件衍生憑證</string>
     <string name="core_field_amount_gross">價稅合計</string>
     <string name="core_field_amount_net">合計金額</string>
     <string name="core_field_amount_tax">合計稅額</string>
@@ -6009,4 +5997,16 @@
     <string name="core_field_travel_permit">台灣居民來往大陸通行證號碼</string>
     <string name="core_field_verification_code">驗證密鑰</string>
     <string name="core_field_verification_url">驗證網址</string>
+    <string name="core_script_arabic">阿拉伯字母</string>
+    <string name="core_script_cyrillic">西里爾字母</string>
+    <string name="core_script_devanagari">天城文</string>
+    <string name="core_script_greek">希臘字母</string>
+    <string name="core_script_han">漢字</string>
+    <string name="core_script_hangul">韓文</string>
+    <string name="core_script_hebrew">希伯來字母</string>
+    <string name="core_script_kana">日文假名</string>
+    <string name="core_script_latin">拉丁文字</string>
+    <string name="core_script_other">其他文字</string>
+    <string name="core_script_thai">泰文</string>
+    <string name="files_derived_travel">旅行證件衍生憑證</string>
 </resources>

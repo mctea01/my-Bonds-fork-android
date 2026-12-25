@@ -196,6 +196,7 @@ object CoreStrings {
         "core_bundle_verdict_valid" to "簽章有效",
         "core_bundle_via_holder" to "持有人確認（出生日期相符）",
         "core_bundle_via_name" to "姓名與出生日期",
+        "core_bundle_visa_number" to "簽證號碼",
         "core_c14n_unsupported" to "不支援的標準化方法 %1\$s",
         "core_c2pa_action_ingredients" to "動作 %1\$s 的成分參照不正確",
         "core_c2pa_action_unnamed" to "第 %1\$s 個動作沒有 action",

@@ -5923,18 +5923,6 @@
     <string name="core_name_sep">・</string>
     <string name="core_name_travel">%1$s（%2$s、有効期限 %3$s）</string>
     <string name="core_name_valid_until">有効期限 %1$s</string>
-    <string name="core_script_arabic">アラビア文字</string>
-    <string name="core_script_cyrillic">キリル文字</string>
-    <string name="core_script_devanagari">デーヴァナーガリー</string>
-    <string name="core_script_greek">ギリシャ文字</string>
-    <string name="core_script_han">漢字</string>
-    <string name="core_script_hangul">ハングル</string>
-    <string name="core_script_hebrew">ヘブライ文字</string>
-    <string name="core_script_kana">かな</string>
-    <string name="core_script_latin">ラテン文字</string>
-    <string name="core_script_other">その他の文字</string>
-    <string name="core_script_thai">タイ文字</string>
-    <string name="files_derived_travel">渡航文書派生クレデンシャル</string>
     <string name="core_catalog_document">文書の派生クレデンシャル</string>
     <string name="core_catalog_group_document">すべての文書に共通</string>
     <string name="core_catalog_group_entry_exit">出入国日証明書（台湾）</string>
@@ -6007,4 +5995,16 @@
     <string name="core_field_travel_permit">台湾居民来往大陸通行証番号</string>
     <string name="core_field_verification_code">検証コード</string>
     <string name="core_field_verification_url">検証用 URL</string>
+    <string name="core_script_arabic">アラビア文字</string>
+    <string name="core_script_cyrillic">キリル文字</string>
+    <string name="core_script_devanagari">デーヴァナーガリー</string>
+    <string name="core_script_greek">ギリシャ文字</string>
+    <string name="core_script_han">漢字</string>
+    <string name="core_script_hangul">ハングル</string>
+    <string name="core_script_hebrew">ヘブライ文字</string>
+    <string name="core_script_kana">かな</string>
+    <string name="core_script_latin">ラテン文字</string>
+    <string name="core_script_other">その他の文字</string>
+    <string name="core_script_thai">タイ文字</string>
+    <string name="files_derived_travel">渡航文書派生クレデンシャル</string>
 </resources>
