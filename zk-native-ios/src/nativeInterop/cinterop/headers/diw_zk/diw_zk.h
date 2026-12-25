@@ -220,6 +220,14 @@ void uniffi_diw_zk_fn_method_blecentral_subscribe(void * ptr, RustBuffer service
 );
 void uniffi_diw_zk_fn_method_blecentral_write(void * ptr, RustBuffer service, RustBuffer characteristic, RustBuffer value, int8_t withResponse, int32_t timeoutMs, UniffiRustCallStatus *_Nonnull out_status
 );
+void * uniffi_diw_zk_fn_clone_camerastream(void * ptr, UniffiRustCallStatus *_Nonnull out_status
+);
+void uniffi_diw_zk_fn_free_camerastream(void * ptr, UniffiRustCallStatus *_Nonnull out_status
+);
+RustBuffer uniffi_diw_zk_fn_method_camerastream_frame(void * ptr, int32_t timeoutMs, UniffiRustCallStatus *_Nonnull out_status
+);
+void uniffi_diw_zk_fn_method_camerastream_stop(void * ptr, UniffiRustCallStatus *_Nonnull out_status
+);
 void * uniffi_diw_zk_fn_clone_zkcanceltoken(void * ptr, UniffiRustCallStatus *_Nonnull out_status
 );
 void uniffi_diw_zk_fn_free_zkcanceltoken(void * ptr, UniffiRustCallStatus *_Nonnull out_status
@@ -288,6 +296,11 @@ void * uniffi_diw_zk_fn_func_ble_central_open(UniffiRustCallStatus *_Nonnull out
 RustBuffer uniffi_diw_zk_fn_func_brotli_decode(RustBuffer data, int64_t limit, UniffiRustCallStatus *_Nonnull out_status
 );
 RustBuffer uniffi_diw_zk_fn_func_c2pa_fetch(RustBuffer url, RustBuffer options, UniffiRustCallStatus *_Nonnull out_status
+);
+RustBuffer uniffi_diw_zk_fn_func_camera_list(UniffiRustCallStatus *_Nonnull out_status
+    
+);
+void * uniffi_diw_zk_fn_func_camera_open(int32_t index, int32_t width, int32_t height, UniffiRustCallStatus *_Nonnull out_status
 );
 RustBuffer uniffi_diw_zk_fn_func_create_age_prepare_input(RustBuffer documentsPath, RustBuffer sdJwt, RustBuffer issuerKeyX, RustBuffer issuerKeyY, UniffiRustCallStatus *_Nonnull out_status
 );
@@ -594,6 +607,12 @@ int16_t uniffi_diw_zk_checksum_func_brotli_decode(void
 int16_t uniffi_diw_zk_checksum_func_c2pa_fetch(void
     
 );
+int16_t uniffi_diw_zk_checksum_func_camera_list(void
+    
+);
+int16_t uniffi_diw_zk_checksum_func_camera_open(void
+    
+);
 int16_t uniffi_diw_zk_checksum_func_create_age_prepare_input(void
     
 );
@@ -823,6 +842,12 @@ int16_t uniffi_diw_zk_checksum_method_blecentral_subscribe(void
     
 );
 int16_t uniffi_diw_zk_checksum_method_blecentral_write(void
+    
+);
+int16_t uniffi_diw_zk_checksum_method_camerastream_frame(void
+    
+);
+int16_t uniffi_diw_zk_checksum_method_camerastream_stop(void
     
 );
 int16_t uniffi_diw_zk_checksum_method_zkcanceltoken_cancel(void

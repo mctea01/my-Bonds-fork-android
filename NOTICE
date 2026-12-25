@@ -196,6 +196,14 @@ Bindings and common crates
   libdbus-sys crate and built statically into the native library), Copyright
   the D-Bus authors - Academic Free License 2.1 (chosen from AFL-2.1 OR
   GPL-2.0-or-later)
+- nokhwa 0.10.11 with nokhwa-core and nokhwa-bindings-linux, -windows and
+  -macos (camera for the QR Code scan on computers, diw-zk-ffi/src/camera.rs)
+  - Apache License 2.0; v4l and v4l2-sys-mit (V4L2 on Linux), objc and
+  core-media-sys (AVFoundation on macOS) - MIT License; flume - MIT or Apache
+  License 2.0; image, moxcms and pxfm (pixel types) - MIT, Apache License 2.0
+  or BSD 3-Clause License as each crate states
+- zune-jpeg 0.5.19 and zune-core (camera MJPEG frames) - MIT, Apache License
+  2.0 or Zlib License
 - ureq 3.6.0 with ureq-proto, http and httparse (C2PA external data
   retrieval on computers and iOS, diw-zk-ffi/src/fetch.rs) - MIT or Apache
   License 2.0

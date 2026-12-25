@@ -244,6 +244,63 @@ public expect open class BleCentral: Disposable, BleCentralInterface {
 
 
 
+/**
+ * An open camera, streaming until closed.
+ */
+public interface CameraStreamInterface {
+    
+    /**
+     * The next frame not handed out yet, waiting at most `timeout_ms`.
+     */
+    @Throws(ZkException::class)
+    public fun `frame`(`timeoutMs`: kotlin.UInt): CameraFrame
+    
+    /**
+     * Stops the stream and releases the camera; later calls to `frame` fail.
+     */
+    public fun `stop`()
+    
+    public companion object
+}
+
+
+/**
+ * An open camera, streaming until closed.
+ */
+public expect open class CameraStream: Disposable, CameraStreamInterface {
+    /**
+     * This constructor can be used to instantiate a fake object. Only used for tests. Any
+     * attempt to actually use an object constructed this way will fail as there is no
+     * connected Rust object.
+     */
+    @Suppress("ConvertSecondaryConstructorToPrimary")
+    public constructor(noPointer: NoPointer)
+
+    
+
+    override fun destroy()
+    override fun close()
+
+    
+    /**
+     * The next frame not handed out yet, waiting at most `timeout_ms`.
+     */
+    @Throws(ZkException::class)
+    public override fun `frame`(`timeoutMs`: kotlin.UInt): CameraFrame
+    
+    /**
+     * Stops the stream and releases the camera; later calls to `frame` fail.
+     */
+    public override fun `stop`()
+    
+
+    
+    public companion object
+}
+
+
+
+
 public interface ZkCancelTokenInterface {
     
     public fun `cancel`()
@@ -491,6 +548,50 @@ public data class C2paFetchResult (
         result = 31 * result + (`contentType`?.hashCode() ?: 0)
         return result
     }
+    public companion object
+}
+
+
+
+/**
+ * One frame: `rgba` holds `width` x `height` pixels, four bytes each, row by row from the top left.
+ */
+
+public data class CameraFrame (
+    var `width`: kotlin.UInt, 
+    var `height`: kotlin.UInt, 
+    var `rgba`: kotlin.ByteArray
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || this::class != other::class) return false
+
+        other as CameraFrame
+        if (`width` != other.`width`) return false
+        if (`height` != other.`height`) return false
+        if (!`rgba`.contentEquals(other.`rgba`)) return false
+
+        return true
+    }
+    override fun hashCode(): Int {
+        var result = `width`.hashCode()
+        result = 31 * result + `height`.hashCode()
+        result = 31 * result + `rgba`.contentHashCode()
+        return result
+    }
+    public companion object
+}
+
+
+
+/**
+ * One camera of the computer.
+ */
+
+public data class CameraInfo (
+    var `index`: kotlin.UInt, 
+    var `name`: kotlin.String
+) {
     public companion object
 }
 
@@ -1731,6 +1832,8 @@ public interface ZkTlsRevealChooser {
 
 
 
+
+
 /**
  * Proof for a blind signature. The committed messages (the holder_secret) stay hidden.
  */
@@ -1820,6 +1923,17 @@ public expect fun `brotliDecode`(`data`: kotlin.ByteArray, `limit`: kotlin.ULong
  */
 @Throws(ZkException::class)
 public expect fun `c2paFetch`(`url`: kotlin.String, `options`: C2paFetchOptions): C2paFetchResult
+
+/**
+ * The computer's cameras; empty when it has none or the platform keeps its own camera stack.
+ */
+public expect fun `cameraList`(): List<CameraInfo>
+
+/**
+ * Opens camera `index` at the format closest to `width` x `height`.
+ */
+@Throws(ZkException::class)
+public expect fun `cameraOpen`(`index`: kotlin.UInt, `width`: kotlin.UInt, `height`: kotlin.UInt): CameraStream
 
 @Throws(ZkException::class)
 public expect fun `createAgePrepareInput`(`documentsPath`: kotlin.String, `sdJwt`: kotlin.String, `issuerKeyX`: kotlin.String, `issuerKeyY`: kotlin.String): AgePrepareInput

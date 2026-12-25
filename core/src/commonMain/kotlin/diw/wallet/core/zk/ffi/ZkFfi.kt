@@ -127,6 +127,36 @@ public data class C2paFetchResult (
     }
 }
 
+public data class CameraFrame (
+    var `width`: kotlin.UInt, 
+    var `height`: kotlin.UInt, 
+    var `rgba`: kotlin.ByteArray
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || this::class != other::class) return false
+
+        other as CameraFrame
+        if (`width` != other.`width`) return false
+        if (`height` != other.`height`) return false
+        if (!`rgba`.contentEquals(other.`rgba`)) return false
+
+        return true
+    }
+    override fun hashCode(): Int {
+        var result = `width`.hashCode()
+        result = 31 * result + `height`.hashCode()
+        result = 31 * result + `rgba`.contentHashCode()
+        return result
+    }
+}
+
+public data class CameraInfo (
+    var `index`: kotlin.UInt, 
+    var `name`: kotlin.String
+) {
+}
+
 public data class OpenAcProofResult (
     var `prepMs`: kotlin.ULong, 
     var `proveMs`: kotlin.ULong, 
@@ -1017,6 +1047,11 @@ interface BleCentral : AutoCloseable {
     fun `write`(`service`: kotlin.String, `characteristic`: kotlin.String, `value`: kotlin.ByteArray, `withResponse`: kotlin.Boolean, `timeoutMs`: kotlin.UInt)
 }
 
+interface CameraStream : AutoCloseable {
+    fun `frame`(`timeoutMs`: kotlin.UInt): CameraFrame
+    fun `stop`()
+}
+
 interface ZkCancelToken : AutoCloseable {
     fun `cancel`()
 }
@@ -1054,6 +1089,8 @@ interface ZkFfiApi {
     fun `bleCentralOpen`(): BleCentral
     fun `brotliDecode`(`data`: kotlin.ByteArray, `limit`: kotlin.ULong): kotlin.ByteArray
     fun `c2paFetch`(`url`: kotlin.String, `options`: C2paFetchOptions): C2paFetchResult
+    fun `cameraList`(): List<CameraInfo>
+    fun `cameraOpen`(`index`: kotlin.UInt, `width`: kotlin.UInt, `height`: kotlin.UInt): CameraStream
     fun `createAgePrepareInput`(`documentsPath`: kotlin.String, `sdJwt`: kotlin.String, `issuerKeyX`: kotlin.String, `issuerKeyY`: kotlin.String): AgePrepareInput
     fun `createAgeShowInput`(`documentsPath`: kotlin.String, `nonce`: kotlin.String, `deviceSignature`: kotlin.String, `claimName`: kotlin.String, `claimFormat`: kotlin.UByte, `cutoff`: kotlin.ULong)
     fun `cryptoAesGcm`(`encrypt`: kotlin.Boolean, `key`: kotlin.ByteArray, `nonce`: kotlin.ByteArray, `aad`: kotlin.ByteArray, `data`: kotlin.ByteArray): kotlin.ByteArray
@@ -1141,6 +1178,8 @@ fun `bbsVerify`(`publicKeyBytes`: kotlin.ByteArray, `signature`: kotlin.ByteArra
 fun `bleCentralOpen`(): BleCentral = ZkFfi.require().`bleCentralOpen`()
 fun `brotliDecode`(`data`: kotlin.ByteArray, `limit`: kotlin.ULong): kotlin.ByteArray = ZkFfi.require().`brotliDecode`(`data`, `limit`)
 fun `c2paFetch`(`url`: kotlin.String, `options`: C2paFetchOptions): C2paFetchResult = ZkFfi.require().`c2paFetch`(`url`, `options`)
+fun `cameraList`(): List<CameraInfo> = ZkFfi.require().`cameraList`()
+fun `cameraOpen`(`index`: kotlin.UInt, `width`: kotlin.UInt, `height`: kotlin.UInt): CameraStream = ZkFfi.require().`cameraOpen`(`index`, `width`, `height`)
 fun `createAgePrepareInput`(`documentsPath`: kotlin.String, `sdJwt`: kotlin.String, `issuerKeyX`: kotlin.String, `issuerKeyY`: kotlin.String): AgePrepareInput = ZkFfi.require().`createAgePrepareInput`(`documentsPath`, `sdJwt`, `issuerKeyX`, `issuerKeyY`)
 fun `createAgeShowInput`(`documentsPath`: kotlin.String, `nonce`: kotlin.String, `deviceSignature`: kotlin.String, `claimName`: kotlin.String, `claimFormat`: kotlin.UByte, `cutoff`: kotlin.ULong) = ZkFfi.require().`createAgeShowInput`(`documentsPath`, `nonce`, `deviceSignature`, `claimName`, `claimFormat`, `cutoff`)
 fun `cryptoAesGcm`(`encrypt`: kotlin.Boolean, `key`: kotlin.ByteArray, `nonce`: kotlin.ByteArray, `aad`: kotlin.ByteArray, `data`: kotlin.ByteArray): kotlin.ByteArray = ZkFfi.require().`cryptoAesGcm`(`encrypt`, `key`, `nonce`, `aad`, `data`)

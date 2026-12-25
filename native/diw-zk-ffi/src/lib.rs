@@ -30,6 +30,7 @@ uniffi::setup_scaffolding!("diw_zk");
 mod bbs;
 mod ble;
 mod brotli;
+mod camera;
 mod crypto;
 mod facematch;
 mod fetch;
