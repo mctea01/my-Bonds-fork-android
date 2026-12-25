@@ -284,6 +284,8 @@ data class ZkPassportIncoming(
     val sdkVersion: String?,
     val devMode: Boolean,
     val link: String,
+    /** The bridge envelope version the link asks for (`bv`): 2 in links from current zkPassport SDKs, 1 without one. */
+    val bridgeEnvelopeVersion: Int = 1,
     /**
      * A room on a diw-wallet-server relay the requester also listens in, when the requester is this wallet (DIW
      * extension, [ZkPassportDiwRelay]); zkPassport's app ignores it and uses the bridge as before.
@@ -799,7 +801,7 @@ object ZkPassport {
         val config = Base64.encode(Json.encodeToString(JsonObject.serializer(), query(request)).encodeToByteArray())
         val service = Base64.encode(Json.encodeToString(JsonObject.serializer(), service(request)).encodeToByteArray())
         return "https://zkpassport.id/r?d=${normalizeDomain(request.domain)}&t=$bridgeId&c=${encode(config)}&s=${encode(service)}" +
-            "&p=$bridgeId&m=fast&v=$SDK_VERSION&dt=${nowSeconds - request.validitySeconds}&dev=${if (request.devMode) 1 else 0}" +
+            "&p=$bridgeId&m=fast&v=$SDK_VERSION&dt=${nowSeconds - request.validitySeconds}&dev=${if (request.devMode) 1 else 0}&bv=2" +
             (relay?.let { "&${ZkPassportDiwRelay.URL_PARAM}=${uriComponent(it.url)}&${ZkPassportDiwRelay.ROOM_PARAM}=${it.room}" } ?: "") +
             (nearby?.lan?.takeIf { it.isNotEmpty() }?.let { "&${ZkPassportDiwNearby.LAN_PARAM}=${uriComponent(it.joinToString(","))}" } ?: "") +
             (nearby?.ble?.let { "&${ZkPassportDiwNearby.BLE_PARAM}=$it" } ?: "")
@@ -873,6 +875,7 @@ object ZkPassport {
         return ZkPassportIncoming(
             domain = domain, verifierPublicKey = key, query = query, service = json("s") ?: JsonObject(emptyMap()),
             mode = p["m"]?.takeIf { it.isNotBlank() } ?: "fast", sdkVersion = p["v"], devMode = p["dev"] == "1", link = https,
+            bridgeEnvelopeVersion = if (p["bv"] == "2") 2 else 1,
             diwRelay = ZkPassportDiwRelay.parse(p[ZkPassportDiwRelay.URL_PARAM], p[ZkPassportDiwRelay.ROOM_PARAM]),
             diwNearby = ZkPassportDiwNearby.parse(p[ZkPassportDiwNearby.LAN_PARAM], p[ZkPassportDiwNearby.BLE_PARAM]),
         )

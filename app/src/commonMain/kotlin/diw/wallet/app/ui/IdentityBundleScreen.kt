@@ -50,6 +50,10 @@ fun IdentityBundleScreen(model: WalletModel) {
     var confirmed by remember { mutableStateOf(emptySet<String>()) }
     var included by remember { mutableStateOf(emptySet<String>()) }
     var chosen by remember { mutableStateOf(emptySet<String>()) }
+    // Values of a claim of several values the holder ticked off, and opt-in values (social insurance numbers,
+    // expired documents) the holder ticked on, by IdentityBundle.valueKeys.
+    var droppedValues by remember { mutableStateOf(emptySet<String>()) }
+    var optedIn by remember { mutableStateOf(emptySet<String>()) }
     var validDays by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(person) {
         sources = null
@@ -60,6 +64,7 @@ fun IdentityBundleScreen(model: WalletModel) {
     val used = candidates.filter { it.source.id in included && it.usable }
     val merged = remember(used) { IdentityBundle.merge(emptyList(), used) }
     val trust = remember(merged) { IdentityBundle.fieldTrust(merged).associateBy { it.name } }
+    val dropped = remember(merged, droppedValues, optedIn) { (IdentityBundle.optInKeys(merged) - optedIn) + droppedValues }
     ScreenColumn(spacing = 10.dp) {
         Text(stringResource(Res.string.bundle_intro), style = MaterialTheme.typography.bodyMedium)
 
@@ -70,7 +75,7 @@ fun IdentityBundleScreen(model: WalletModel) {
         OutlinedTextField(value = numbers, onValueChange = { numbers = it.take(200) }, label = { Text(stringResource(Res.string.bundle_person_numbers)) }, singleLine = true)
         val stated = FilesModel.BundlePerson(name.trim(), birth.trim(), numbers.trim())
         if (stated != person) {
-            OutlinedButton(onClick = { person = stated; included = emptySet(); confirmed = emptySet(); chosen = emptySet() }, enabled = busy == null) {
+            OutlinedButton(onClick = { person = stated; included = emptySet(); confirmed = emptySet(); chosen = emptySet(); droppedValues = emptySet(); optedIn = emptySet() }, enabled = busy == null) {
                 Text(stringResource(Res.string.bundle_person_apply))
             }
         }
@@ -123,6 +128,7 @@ fun IdentityBundleScreen(model: WalletModel) {
         SectionTitle(stringResource(Res.string.bundle_step_fields))
         if (merged.claims.isEmpty()) Text(stringResource(Res.string.bundle_no_fields), style = MaterialTheme.typography.bodySmall)
         if (merged.claims.any { it.name in IdentityBundle.MULTI }) Text(stringResource(Res.string.bundle_multi_note), style = MaterialTheme.typography.bodySmall)
+        if (merged.claims.any { it.name in IdentityBundle.NUMBERS }) Text(stringResource(Res.string.bundle_optin_note), style = MaterialTheme.typography.bodySmall)
         merged.claims.forEach { c ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = c.name in chosen, onCheckedChange = { on -> chosen = if (on) chosen + c.name else chosen - c.name })
@@ -131,10 +137,23 @@ fun IdentityBundleScreen(model: WalletModel) {
                     val values = IdentityBundle.valuesOf(c)
                     val valueSources = trust[c.name]?.values.orEmpty()
                     if (c.name in IdentityBundle.MULTI && valueSources.size == values.size) {
-                        // Each name or place with its script and the source it came from, the most trusted first.
+                        // Each value with the source it came from, the most trusted first; names and places with their
+                        // script. A value can be ticked off, and an opt-in value (a social insurance number, an expired
+                        // document) is off until ticked.
+                        val keys = IdentityBundle.valueKeys(c)
+                        val optIn = IdentityBundle.optIn(c)
                         values.forEachIndexed { i, v ->
                             val s = valueSources[i]
-                            Text(stringResource(Res.string.bundle_value_line, v, IdentityBundle.scriptOf(v).label), style = MaterialTheme.typography.bodySmall)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(checked = keys[i] !in dropped, onCheckedChange = { on ->
+                                    if (optIn[i]) optedIn = if (on) optedIn + keys[i] else optedIn - keys[i]
+                                    else droppedValues = if (on) droppedValues - keys[i] else droppedValues + keys[i]
+                                })
+                                Text(
+                                    if (c.name in IdentityBundle.SCRIPTED) stringResource(Res.string.bundle_value_line, v, IdentityBundle.scriptOf(v).label) else v,
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
                             Text(
                                 stringResource(Res.string.bundle_field_source, s.title, s.origin.label, s.trustTier ?: stringResource(Res.string.bundle_no_tier)),
                                 style = MaterialTheme.typography.labelSmall,
@@ -179,7 +198,7 @@ fun IdentityBundleScreen(model: WalletModel) {
         CscPromptPanel(model)
         val names = merged.claims.map { it.name }.filter { it in chosen }.toSet()
         Button(
-            onClick = { model.files.issueIdentityBundle(person, used, names, validDays, issuer ?: IssuerChoice.Wallet) },
+            onClick = { model.files.issueIdentityBundle(person, used, names, validDays, issuer ?: IssuerChoice.Wallet, dropped) },
             enabled = busy == null && names.isNotEmpty() && stated == person && issuer != null,
         ) { Text(stringResource(Res.string.bundle_make)) }
     }

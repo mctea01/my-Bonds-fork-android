@@ -62,6 +62,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -781,11 +782,18 @@ class WalletModelE2eTest {
         assertEquals(org.multipaz.revocation.RevocationCheckState.INVALID, again.statuses.value.getValue(id).status.state)
     }
 
-    /** A reader as an NFC tag: NDEF engagement goes to the wallet's helper, data transfer to its NFC transport. */
+    /**
+     * A reader as an NFC tag, routed by application as Android's HCE service does: NDEF engagement goes to the
+     * wallet's [helper], NFC CCE to [cce] (6A82 without one), data transfer to its NFC transport.
+     */
     private class LoopbackTag(
-        private val helper: org.multipaz.mdoc.nfc.MdocNfcEngagementHelper,
+        private val helper: org.multipaz.mdoc.nfc.MdocNfcEngagementHelper?,
         /** 261 is a reader limited to short APDUs, as PC/SC contactless readers are. */
         override val maxTransceiveLength: Int = 65536,
+        private val cce: org.multipaz.mdoc.nfc.MdocNfcCceEngagementHelper? = null,
+        /** The phone leaves the reader when the wallet takes longer than this to answer an APDU. */
+        private val leaveAfter: kotlin.time.Duration? = null,
+        private val onLeave: () -> Unit = {},
     ) : org.multipaz.nfc.NfcIsoTag() {
         private var selected: ByteString? = null
         // The phone leaves the field: the card emulation side drops its transport, as Android's HCE service does.
@@ -794,7 +802,19 @@ class WalletModelE2eTest {
         override suspend fun transceive(command: org.multipaz.nfc.CommandApdu): org.multipaz.nfc.ResponseApdu {
             val select = command.ins == org.multipaz.nfc.Nfc.INS_SELECT && command.p1 == org.multipaz.nfc.Nfc.INS_SELECT_P1_APPLICATION
             if (select) selected = command.payload
-            if (selected != org.multipaz.nfc.Nfc.ISO_MDOC_NFC_DATA_TRANSFER_APPLICATION_ID) return helper.processApdu(command)
+            if (selected == org.multipaz.nfc.Nfc.ISO_MDOC_NFC_CCE_APPLICATION_ID) {
+                val c = cce ?: return org.multipaz.nfc.ResponseApdu(org.multipaz.nfc.Nfc.RESPONSE_STATUS_ERROR_FILE_OR_APPLICATION_NOT_FOUND)
+                if (leaveAfter == null) return c.processApdu(command)
+                return withTimeoutOrNull(leaveAfter) { c.processApdu(command) } ?: run {
+                    c.processDeactivated(org.multipaz.nfc.NfcDeactivationReason.LINK_LOSS)
+                    onLeave()
+                    throw org.multipaz.nfc.NfcTagLostException("The phone left the reader")
+                }
+            }
+            if (selected == org.multipaz.nfc.Nfc.NDEF_APPLICATION_ID) {
+                return helper?.processApdu(command) ?: org.multipaz.nfc.ResponseApdu(org.multipaz.nfc.Nfc.RESPONSE_STATUS_ERROR_FILE_OR_APPLICATION_NOT_FOUND)
+            }
+            if (selected != org.multipaz.nfc.Nfc.ISO_MDOC_NFC_DATA_TRANSFER_APPLICATION_ID) return org.multipaz.nfc.ResponseApdu(org.multipaz.nfc.Nfc.RESPONSE_STATUS_ERROR_FILE_OR_APPLICATION_NOT_FOUND)
             // The wallet opens its NFC transport just after the handover; until then a SELECT finds no transport (6A82)
             // and is sent again. Any other APDU waits: NFC is half duplex, so the answer to the last ENVELOPE carries the
             // wallet's response, which comes after the user's consent.
@@ -830,16 +850,17 @@ class WalletModelE2eTest {
         m.proximity.open()
         assertEquals(Screen.Proximity, m.screen.value)
         val tag = LoopbackTag(assertNotNull(m.proximity.nfcEngagement(staticHandover = false)))
-        val nfc = org.multipaz.mdoc.connectionmethod.MdocConnectionMethodNfc(commandDataFieldMaxLength = 0xffff, responseDataFieldMaxLength = 0x10000)
-        val handover = assertNotNull(withTimeout(30.seconds) { org.multipaz.mdoc.nfc.mdocReaderNfcHandover(tag, listOf(nfc)) })
-        val method = handover.connectionMethods.single() as org.multipaz.mdoc.connectionmethod.MdocConnectionMethodNfc
+        val nfc = org.multipaz.mdoc.connectionmethod.MdocConnectionMethod.Nfc(commandDataFieldMaxLength = 0xffff, responseDataFieldMaxLength = 0x10000)
+        val handoverOnly = org.multipaz.mdoc.nfc.MdocReaderNfcHandoverOptions(engagementType = org.multipaz.mdoc.nfc.MdocReaderNfcEngagementType.NFC_CONNECTION_HANDOVER_ONLY)
+        val handover = assertNotNull(withTimeout(30.seconds) { org.multipaz.mdoc.nfc.mdocReaderNfcHandover(tag, listOf(nfc), handoverOnly) })
+        val method = handover.connectionMethods.single() as org.multipaz.mdoc.connectionmethod.MdocConnectionMethod.Nfc
 
         val eReaderKey = org.multipaz.crypto.Crypto.createEcPrivateKey(org.multipaz.crypto.EcCurve.P256)
         val reader = org.multipaz.mdoc.transport.NfcTransportMdocReader(org.multipaz.mdoc.role.MdocRole.MDOC_READER, org.multipaz.mdoc.transport.MdocTransportOptions(), method)
         reader.setTag(tag)
         // open() runs its I/O loop in the caller's scope, which therefore stays active until the reader is closed.
-        reader.open(eReaderKey.publicKey)
         val engagement = org.multipaz.mdoc.engagement.DeviceEngagement.fromDataItem(org.multipaz.cbor.Cbor.decode(handover.encodedDeviceEngagement.toByteArray()))
+        reader.open(engagement.eDeviceKeyBytes)
         val transcript = org.multipaz.cbor.buildCborArray {
             add(org.multipaz.cbor.Tagged(org.multipaz.cbor.Tagged.ENCODED_CBOR, org.multipaz.cbor.Bstr(handover.encodedDeviceEngagement.toByteArray())))
             add(org.multipaz.cbor.Tagged(org.multipaz.cbor.Tagged.ENCODED_CBOR, org.multipaz.cbor.Bstr(org.multipaz.cbor.Cbor.encode(eReaderKey.publicKey.toCoseKey().toDataItem()))))
@@ -898,7 +919,6 @@ class WalletModelE2eTest {
     private class LoopbackReader(private val tag: org.multipaz.nfc.NfcIsoTag) : org.multipaz.nfc.NfcTagReader {
         override val external = true
         override val dialogAlwaysShown = false
-        override val dialogNeverShown = true
         override suspend fun <T : Any> scan(
             message: String?,
             tagInteractionFunc: suspend (tag: org.multipaz.nfc.NfcIsoTag) -> T?,
@@ -909,6 +929,105 @@ class WalletModelE2eTest {
         } catch (e: Throwable) {
             tag.close()
             throw e
+        }
+    }
+
+    /** An NFC reader the phone is held to again and again: each tap is a new tag from [nextTap]. */
+    private class RetapReader(private val nextTap: suspend () -> org.multipaz.nfc.NfcIsoTag) : org.multipaz.nfc.NfcTagReader {
+        val taps = java.util.concurrent.atomic.AtomicInteger()
+        override val external = true
+        override val dialogAlwaysShown = false
+        override suspend fun <T : Any> scan(
+            message: String?,
+            tagInteractionFunc: suspend (tag: org.multipaz.nfc.NfcIsoTag) -> T?,
+            options: org.multipaz.nfc.NfcScanOptions,
+            context: kotlin.coroutines.CoroutineContext,
+        ): T {
+            repeat(3) {
+                taps.incrementAndGet()
+                val tag = nextTap()
+                tagInteractionFunc(tag)?.let { return it }
+            }
+            error("No answer after three taps")
+        }
+    }
+
+    /**
+     * Two wallets with NFC Concurrent Channel Engagement (ISO/IEC 18013-5 second edition), the data on NFC: the
+     * holder's phone leaves the reader once the request arrived and is tapped again while the consent is open; the
+     * response goes out on the second tap, bound to its engagement.
+     */
+    @Test
+    fun nfcCceReadWithRetap() = runBlocking<Unit> { cceRead(65536, retap = true) }
+
+    /** NFC CCE through a PC/SC reader limited to short APDUs, in one tap. */
+    @Test
+    fun nfcCceReadWithShortApdus() = runBlocking<Unit> { cceRead(261, retap = false) }
+
+    /** NFC CCE where both phones have Bluetooth: the holder chooses it and the response comes over Bluetooth. */
+    @Test
+    fun nfcCceWithBluetooth() = runBlocking<Unit> {
+        start()
+        val ble = LoopbackBle()
+        val (holder, _) = newWallet(bluetooth = true)
+        assertIs<IssuanceResult.Issued>(issue(holder, offer(listOf("mdl_mdoc")), null).single())
+        holder.refreshDocuments().join()
+        holder.proximity.transportFactory = ble
+        val (verifier, _) = newWallet(bluetooth = true)
+        verifier.reader.transportFactory = ble
+        holder.proximity.open()
+        val tag = LoopbackTag(null, 65536, cce = assertNotNull(holder.proximity.nfcCceEngagement()))
+        try {
+            // A phone's own antenna: after the tap the data may go over Bluetooth.
+            verifier.reader.start(NfcReaderOption("Loopback", external = false, reader = LoopbackReader(tag), bluetooth = true), ReaderRequest.MDL_IDENTITY, diw.wallet.core.status.RiskLevel.MEDIUM)
+            val consent = withTimeout(60.seconds) { holder.proximity.state.first { it is ProximityUi.Consent || it is ProximityUi.Failed } }
+            assertIs<ProximityUi.Consent>(consent, "consent: $consent; reader: ${verifier.reader.state.value}")
+            holder.proximity.approve(consent)
+            val result = withTimeout(60.seconds) { verifier.reader.state.first { it is ReaderUi.Result || it is ReaderUi.Failed } }
+            assertIs<ReaderUi.Result>(result, "result: $result")
+            assertNull(result.integrityError)
+            assertNotEquals("NFC", result.transport, "the holder chose Bluetooth")
+            assertEquals("行動駕照", result.documents.single().title)
+            withTimeout(30.seconds) { holder.proximity.state.first { it is ProximityUi.Done } }
+        } finally {
+            verifier.reader.close(); holder.proximity.close()
+        }
+    }
+
+    private suspend fun cceRead(maxTransceive: Int, retap: Boolean) {
+        start()
+        val (holder, _) = newWallet()
+        assertIs<IssuanceResult.Issued>(issue(holder, offer(listOf("mdl_mdoc")), null).single())
+        holder.refreshDocuments().join()
+        holder.proximity.open()
+        val (verifier, _) = newWallet()
+        var tapped = 0
+        val reader = RetapReader {
+            val tap = assertNotNull(holder.proximity.nfcCceEngagement())
+            // Only the first tap ends early: the phone is taken away while the holder reads the request.
+            val first = tapped++ == 0
+            LoopbackTag(null, maxTransceive, cce = tap, leaveAfter = if (first && retap) 3.seconds else null, onLeave = {
+                holder.proximity.nfcCceDeactivated(tap, org.multipaz.nfc.NfcDeactivationReason.LINK_LOSS)
+            })
+        }
+        try {
+            verifier.reader.start(NfcReaderOption("Loopback", external = true, reader = reader), ReaderRequest.MDL_IDENTITY, diw.wallet.core.status.RiskLevel.MEDIUM)
+            val consent = withTimeout(30.seconds) { holder.proximity.state.first { it is ProximityUi.Consent || it is ProximityUi.Failed } }
+            assertIs<ProximityUi.Consent>(consent, "consent: $consent; reader: ${verifier.reader.state.value}")
+            assertEquals(ProximityChannel.NFC, consent.channel)
+            if (retap) withTimeout(30.seconds) { while (reader.taps.get() < 2) kotlinx.coroutines.delay(100) }
+            holder.proximity.approve(consent)
+
+            val result = withTimeout(60.seconds) { verifier.reader.state.first { it is ReaderUi.Result || it is ReaderUi.Failed } }
+            assertIs<ReaderUi.Result>(result, "result: $result")
+            assertNull(result.integrityError)
+            assertEquals("NFC", result.transport)
+            assertEquals(if (retap) 2 else 1, reader.taps.get())
+            assertEquals("行動駕照", result.documents.single().title)
+            val done = withTimeout(30.seconds) { holder.proximity.state.first { it is ProximityUi.Done || it is ProximityUi.Failed } }
+            assertIs<ProximityUi.Done>(done, "holder: $done")
+        } finally {
+            verifier.reader.close(); holder.proximity.close()
         }
     }
 
@@ -1038,7 +1157,7 @@ class WalletModelE2eTest {
             reader.reader.start(NfcReaderOption("Loopback", external = true, reader = LoopbackReader(tag)),
                 ReaderRequest.AGE_OVER_18, diw.wallet.core.status.RiskLevel.MEDIUM, requireZk = true)
             val consent = withTimeout(30.seconds) { holder.proximity.state.first { it is ProximityUi.Consent || it is ProximityUi.Failed } }
-            assertTrue(consent is ProximityUi.Consent)
+            assertTrue(consent is ProximityUi.Consent, (consent as? ProximityUi.Failed)?.message + " / reader: " + reader.reader.state.value)
             holder.proximity.approve(consent)
             val result = withTimeout(180.seconds) { reader.reader.state.first { it is ReaderUi.Result || it is ReaderUi.Failed } }
             assertTrue(result is ReaderUi.Result)
@@ -1079,7 +1198,7 @@ class WalletModelE2eTest {
                 ReaderRequest.AGE_OVER_18, diw.wallet.core.status.RiskLevel.MEDIUM, requireZk = true)
             val state = withTimeout(30.seconds) { holder.proximity.state.first { it is ProximityUi.Consent || it is ProximityUi.Failed } }
             assertTrue(state is ProximityUi.Failed)
-            assertTrue(state.message.contains("Windows"))
+            assertTrue(state.message.contains("Windows"), state.message)
             assertFalse(reader.reader.state.value is ReaderUi.Result)
         } finally {
             tag.close(); reader.reader.close(); holder.proximity.close()

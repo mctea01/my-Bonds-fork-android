@@ -318,9 +318,17 @@ jobs:
           bash native/build.sh host
           ls -lR native/dist/resources
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        id: jdk
+        continue-on-error: true
         if: runner.os == 'macOS'
         with:
           distribution: temurin
+          java-version: 21
+      - name: Set up JDK 21 (Zulu, when the Temurin download fails)
+        if: steps.jdk.outcome == 'failure'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: zulu
           java-version: 21
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
         if: runner.os == 'macOS'
@@ -368,8 +376,16 @@ jobs:
           # The patch number counts commits (tools/app-version.sh), so the whole history is needed.
           fetch-depth: 0
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        id: jdk
+        continue-on-error: true
         with:
           distribution: temurin
+          java-version: 21
+      - name: Set up JDK 21 (Zulu, when the Temurin download fails)
+        if: steps.jdk.outcome == 'failure'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: zulu
           java-version: 21
       # Pull requests and other branches only read the Gradle cache; main writes it.
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
@@ -482,8 +498,16 @@ jobs:
           # The patch number counts commits (tools/app-version.sh), so the whole history is needed.
           fetch-depth: 0
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        id: jdk
+        continue-on-error: true
         with:
           distribution: temurin
+          java-version: 21
+      - name: Set up JDK 21 (Zulu, when the Temurin download fails)
+        if: steps.jdk.outcome == 'failure'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: zulu
           java-version: 21
       # Pull requests and other branches only read the Gradle cache; main writes it.
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
@@ -616,8 +640,16 @@ jobs:
           # The patch number counts commits (tools/app-version.sh), so the whole history is needed.
           fetch-depth: 0
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        id: jdk
+        continue-on-error: true
         with:
           distribution: temurin
+          java-version: 21
+      - name: Set up JDK 21 (Zulu, when the Temurin download fails)
+        if: steps.jdk.outcome == 'failure'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: zulu
           java-version: 21
       # Pull requests and other branches only read the Gradle cache; main writes it.
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
@@ -732,8 +764,16 @@ jobs:
           fetch-depth: 0
       # Gradle runs on Java 21 as in the other jobs; the tracing agent and native-image come from GRAALVM_HOME.
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        id: jdk
+        continue-on-error: true
         with:
           distribution: temurin
+          java-version: 21
+      - name: Set up JDK 21 (Zulu, when the Temurin download fails)
+        if: steps.jdk.outcome == 'failure'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: zulu
           java-version: 21
       - uses: graalvm/setup-graalvm@aa9f8f0403ea5923f3136e7d965d41f98c28ac37 # v1.6.11
         with:

@@ -137,8 +137,8 @@ import org.multipaz.document.buildDocumentStore
 import org.multipaz.documenttype.DocumentTypeRepository
 import org.multipaz.documenttype.knowntypes.DrivingLicense
 import org.multipaz.documenttype.knowntypes.EUPersonalID
-import org.multipaz.presentment.CredentialQueryResult
-import org.multipaz.presentment.CredentialSelection
+import org.multipaz.presentment.PresentmentData
+import org.multipaz.presentment.PresentmentSelection
 import org.multipaz.presentment.SimplePresentmentSource
 import org.multipaz.securearea.SecureAreaRepository
 import org.multipaz.storage.Storage
@@ -434,7 +434,7 @@ sealed class PresentationUi {
     data class Consent(
         val prepared: PreparedRequest,
         /** Credential choice for an OpenID4VP 1.0 request; null for requests the wallet's own engine matched. */
-        val selection: CredentialSelection?,
+        val selection: PresentmentSelection?,
         val items: List<ConsentItem>,
         /** Fields a TWDIW verifier asks the holder to fill in, sent with the presentation. */
         val fields: List<TwdiwCustomField> = emptyList(),
@@ -1871,7 +1871,7 @@ class WalletModel(val platform: PlatformServices) {
         prepared: PreparedRequest,
         fields: List<TwdiwCustomField> = emptyList(),
         offline: TwdiwOfflineSession? = null,
-        chosen: CredentialSelection? = null,
+        chosen: PresentmentSelection? = null,
         checkedAttestations: List<diw.wallet.core.oid4vp.VerifierAttestation>? = null,
         preselected: List<Document> = emptyList(),
     ): PresentationUi.Consent {
@@ -1967,14 +1967,13 @@ class WalletModel(val platform: PlatformServices) {
 
     /**
      * Other documents each selected match of an OpenID4VP 1.0 request could come from: the matches of the same credential
-     * set member, less documents already presented on another line.
+     * query in any solution, less documents already presented on another line.
      */
-    private fun standardAlternatives(result: CredentialQueryResult, selection: CredentialSelection): List<List<Document>> {
-        val members = result.credentialSets.flatMap { it.options }.flatMap { it.members }
+    private fun standardAlternatives(result: PresentmentData, selection: PresentmentSelection): List<List<Document>> {
+        val all = result.useCases.flatMap { it.solutions }.flatMap { it.matches }
         return selection.matches.mapIndexed { i, m ->
             val others = selection.matches.filterIndexed { j, _ -> j != i }.map { it.credential.document.identifier }.toSet()
-            val member = members.firstOrNull { mem -> mem.matches.any { it.credential.identifier == m.credential.identifier } }
-            member?.matches.orEmpty().map { it.credential.document }
+            all.filter { it.source == m.source }.map { it.credential.document }
                 .filter { it.identifier != m.credential.document.identifier && it.identifier !in others }
                 .distinctBy { it.identifier }
         }
@@ -2246,7 +2245,7 @@ class WalletModel(val platform: PlatformServices) {
     /**
      * Imports the certificates in [input] (PEM text, or an https address serving PEM): a self-issued root becomes the
      * user's own anchor for [roles] (T2, never official); an intermediate CA certificate joins the intermediates that
-     * complete chains (it never sets a tier); an end-entity certificate is refused.
+     * complete chains (it never sets a tier); an end-entity certificate issued by another is refused.
      */
     fun importAnchor(input: String, name: String, roles: Set<TrustRole>) = scope.launch {
         try {

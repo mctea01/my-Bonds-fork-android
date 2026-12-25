@@ -3208,6 +3208,7 @@
     <string name="prox_request_failed">요청을 처리할 수 없습니다: </string>
     <string name="prox_sending">자격 증명 데이터 보내는 중</string>
     <string name="prox_tapped">태그됨. 리더에 연결 중</string>
+    <string name="prox_retap">응답을 보내려면 휴대폰을 리더에 다시 태그하세요.</string>
     <string name="prox_unsupported">이 플랫폼은 근거리 전송(블루투스 또는 NFC)을 지원하지 않습니다</string>
     <string name="prox_use_qr"> 대신 QR Code 사용</string>
     <string name="prox_waiting">리더의 요청 대기 중</string>
@@ -3288,6 +3289,7 @@
     <string name="reader_tap_lost">태그가 중단되었습니다: 읽기가 끝날 때까지 상대방 휴대폰을 가까이 두세요.</string>
     <string name="reader_tap_or_link_lost">태그가 중단되었거나 연결에 실패했습니다: 읽기가 끝날 때까지 상대방 휴대폰을 가까이 두세요.</string>
     <string name="reader_tapped">태그되었습니다. 상대방에게 휴대폰에서 공유를 확인하도록 요청하고, 그동안 휴대폰을 가까이 두세요.</string>
+    <string name="reader_retap">계속하려면 상대방 휴대폰을 %1$s에 다시 태그하세요. 상대방은 그동안 공유 확인을 계속할 수 있습니다.</string>
     <string name="reader_tapped_ble">태그되었습니다. 블루투스로 연결 중입니다. 상대방에게 휴대폰에서 공유를 확인하도록 요청하세요.</string>
     <string name="reader_text">상대방 지갑에서 모바일 운전면허증 같은 mdoc 자격 증명(ISO/IEC 18013-5)을 NFC 태그로 읽거나, QR Code를 스캔한 후 블루투스로 읽습니다. 서명, 데이터 무결성, 보유자의 키를 여기서 확인하며, 온라인일 때는 상태도 확인합니다. 상대방의 정보는 보관하지 않으며 기록에는 항목 이름만 남습니다.</string>
     <string name="reader_this_credential">이 자격 증명.</string>
@@ -5610,7 +5612,7 @@
     <string name="core_bundle_name">이름</string>
     <string name="core_bundle_full_name">이름(라틴 문자)</string>
     <string name="core_bundle_english_name">영문 이름</string>
-    <string name="core_bundle_national_id_number">국민 신분증 번호(대만)</string>
+    <string name="core_bundle_national_id_number">국민 식별번호</string>
     <string name="core_bundle_household_address">호적 주소</string>
     <string name="core_bundle_place_of_birth">출생지</string>
     <string name="core_bundle_personal_number">개인 번호(칩)</string>
@@ -5940,4 +5942,21 @@
     <string name="core_script_other">기타 문자</string>
     <string name="core_script_thai">태국 문자</string>
     <string name="files_derived_travel">여행 증명서 파생 자격 증명</string>
+    <string name="bundle_optin_note">사회보험·의료보장 번호(미국 사회보장번호 등)와 만료된 증명서는 처음에 선택되지 않습니다. 필요하면 선택하세요. 일본 마이넘버, 일본 건강보험·연금 번호와 한국 주민등록번호는 각국 법령에 따라 증명서에 넣지 않고 출처 대조에만 사용합니다.</string>
+    <string name="core_bundle_driving_licence_number">운전면허 번호</string>
+    <string name="core_bundle_foreign_residence_permit_number">체류 허가 번호</string>
+    <string name="core_bundle_link_only_number">출처 대조에만 쓰는 번호</string>
+    <string name="core_bundle_number_value">%1$s(%2$s)</string>
+    <string name="core_bundle_scheme_cn_id">중국 대륙 주민신분증 번호</string>
+    <string name="core_bundle_scheme_pan">개인 행정번호(PID)</string>
+    <string name="core_bundle_scheme_ssn">미국 사회보장번호</string>
+    <string name="core_bundle_scheme_tw_id">대만 국민신분증 번호</string>
+    <string name="core_bundle_scheme_tw_resident">대만 거류증 통일번호</string>
+    <string name="core_bundle_visa_number">비자 번호</string>
+    <string name="core_bundle_scheme_ca_sin">캐나다 사회보험번호</string>
+    <string name="core_bundle_scheme_cn_social">중국 대륙 사회보장번호</string>
+    <string name="core_bundle_scheme_gb_nino">영국 국민보험번호</string>
+    <string name="core_bundle_scheme_tw_nhi">대만 전민건강보험 카드 번호(카드 교체 시 변경)</string>
+    <string name="core_bundle_social_insurance_number">사회보험·의료보장 번호</string>
+    <string name="core_bundle_scheme_cn_social_card">중국 대륙 사회보장카드 번호(카드 교체 시 변경)</string>
 </resources>

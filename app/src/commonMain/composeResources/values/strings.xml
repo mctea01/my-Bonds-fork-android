@@ -3218,6 +3218,7 @@
     <string name="prox_request_failed">Cannot handle the request: </string>
     <string name="prox_sending">Sending the credential data</string>
     <string name="prox_tapped">Tapped; connecting to the reader</string>
+    <string name="prox_retap">Tap the reader again to send the response.</string>
     <string name="prox_unsupported">This platform does not support proximity transfer (Bluetooth or NFC)</string>
     <string name="prox_use_qr"> Use a QR Code instead</string>
     <string name="prox_waiting">Waiting for the reader's request</string>
@@ -3298,6 +3299,7 @@
     <string name="reader_tap_lost">Tap interrupted: keep the other phone close until reading finishes.</string>
     <string name="reader_tap_or_link_lost">Tap interrupted or the connection failed: keep the other phone close until reading finishes.</string>
     <string name="reader_tapped">Tapped. Ask the other person to confirm sharing on their phone, and keep the phones close meanwhile.</string>
+    <string name="reader_retap">Ask the other person to hold their phone near %1$s again to continue; they can keep deciding meanwhile.</string>
     <string name="reader_tapped_ble">Tapped; connecting over Bluetooth. Ask the other person to confirm sharing on their phone.</string>
     <string name="reader_text">Read mdoc credentials such as a mobile driving licence from the other wallet (ISO/IEC 18013-5), by NFC tap or by scanning its QR code and reading over Bluetooth. Signatures, data integrity and the holder's key are checked here, and the status when online. Nothing of the other person is kept; the history keeps field names only.</string>
     <string name="reader_this_credential">this credential.</string>
@@ -5624,7 +5626,7 @@
     <string name="core_bundle_name">Name</string>
     <string name="core_bundle_full_name">Name (Latin script)</string>
     <string name="core_bundle_english_name">Name in English</string>
-    <string name="core_bundle_national_id_number">National ID number (Taiwan)</string>
+    <string name="core_bundle_national_id_number">National identity number</string>
     <string name="core_bundle_household_address">Household registration address</string>
     <string name="core_bundle_place_of_birth">Place of birth</string>
     <string name="core_bundle_personal_number">Personal number (chip)</string>
@@ -5954,4 +5956,21 @@
     <string name="core_script_other">Other script</string>
     <string name="core_script_thai">Thai</string>
     <string name="files_derived_travel">Travel document derived credential</string>
+    <string name="bundle_optin_note">Social and health insurance numbers (such as a US Social Security number) and expired documents start unticked: tick a value to include it. Japan's My Number, health insurance and pension numbers and Korea's resident registration number never enter the credential: their laws let them only link your sources here.</string>
+    <string name="core_bundle_driving_licence_number">Driving licence number</string>
+    <string name="core_bundle_foreign_residence_permit_number">Residence permit number (foreign nationals)</string>
+    <string name="core_bundle_link_only_number">Number used only to link sources</string>
+    <string name="core_bundle_number_value">%1$s (%2$s)</string>
+    <string name="core_bundle_scheme_cn_id">Mainland resident identity card number</string>
+    <string name="core_bundle_scheme_pan">Personal administrative number (PID)</string>
+    <string name="core_bundle_scheme_ssn">US Social Security number</string>
+    <string name="core_bundle_scheme_tw_id">Taiwan national ID number</string>
+    <string name="core_bundle_scheme_tw_resident">Taiwan resident certificate number (UI number)</string>
+    <string name="core_bundle_visa_number">Visa number</string>
+    <string name="core_bundle_scheme_ca_sin">Canada Social Insurance Number</string>
+    <string name="core_bundle_scheme_cn_social">Mainland social security number</string>
+    <string name="core_bundle_scheme_gb_nino">UK National Insurance number</string>
+    <string name="core_bundle_scheme_tw_nhi">Taiwan National Health Insurance card number (changes with the card)</string>
+    <string name="core_bundle_social_insurance_number">Social or health insurance number</string>
+    <string name="core_bundle_scheme_cn_social_card">Mainland social security card number (changes with the card)</string>
 </resources>

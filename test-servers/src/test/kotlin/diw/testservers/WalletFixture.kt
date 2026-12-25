@@ -32,6 +32,7 @@ import org.multipaz.document.buildDocumentStore
 import org.multipaz.documenttype.DocumentTypeRepository
 import org.multipaz.documenttype.knowntypes.DrivingLicense
 import org.multipaz.documenttype.knowntypes.EUPersonalID
+import org.multipaz.mdoc.credential.KeyBoundMdocCredential
 import org.multipaz.mdoc.credential.MdocCredential
 import org.multipaz.mdoc.issuersigned.buildIssuerNamespaces
 import org.multipaz.mdoc.mso.MobileSecurityObject
@@ -133,7 +134,7 @@ class WalletFixture(
             }
         }
         val doc = documentStore.createDocument(displayName = "mDL")
-        val cred = MdocCredential.create(doc, null, "mdoc", secureArea, DrivingLicense.MDL_DOCTYPE, SoftwareCreateKeySettings.Builder().build())
+        val cred = KeyBoundMdocCredential.create(doc, null, "mdoc", secureArea, DrivingLicense.MDL_DOCTYPE, SoftwareCreateKeySettings.Builder().build())
         val mso = MobileSecurityObject(
             version = "1.0", docType = DrivingLicense.MDL_DOCTYPE,
             signedAt = pki.validFrom, validFrom = pki.validFrom, validUntil = pki.validUntil, expectedUpdate = null,

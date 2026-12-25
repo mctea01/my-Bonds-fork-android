@@ -155,7 +155,7 @@ class WalletCredential(
                     put(name, buildJsonObject { for ((elem, item) in items) put(elem, cborToJson(item.dataElementValue)) })
                 }
             }
-            return WalletCredential(doc, c, CredentialFamily.MDOC, json, null, emptyList(), null, c.docType, null, null, null)
+            return WalletCredential(doc, c as Credential, CredentialFamily.MDOC, json, null, emptyList(), null, c.docType, null, null, null)
         }
 
         /** CBOR data element value as JSON for path evaluation and display (byte strings as base64url, full-date tags as text). */
