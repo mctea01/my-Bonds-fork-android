@@ -118,6 +118,24 @@ class PortableJsonLdTest {
         assertTrue("https://ex.org/c" in ab.toString(), ab.toString())
     }
 
+    @Test
+    fun twoListsForOneListTermAreRefused() = runBlocking {
+        // Both lists would compact to the one term with a @list container; the second must not replace the first.
+        val doc = Json.parseToJsonElement(
+            """{"@context":{"p":{"@id":"https://ex.org/p","@container":"@list"}},"https://ex.org/p":[{"@list":["first"]},{"@list":["second"]}]}""",
+        ) as JsonObject
+        val context = doc.getValue("@context")
+        val theirs = runCatching { Titanium.compact(doc, context) }
+        println("Titanium: ${theirs.getOrNull() ?: theirs.exceptionOrNull()?.message}")
+        val ours = runCatching { jsonLd.compact(doc, context) }
+        assertTrue(ours.isFailure, "compaction lost a list: ${ours.getOrNull()}")
+        if (theirs.isSuccess) assertTrue(!JsonLdCompare.same(jsonLd.expand(doc), jsonLd.expand(theirs.getOrThrow())), "Titanium kept both lists")
+        // One list still compacts to the term.
+        val one = Json.parseToJsonElement("""{"@context":{"p":{"@id":"https://ex.org/p","@container":"@list"}},"https://ex.org/p":{"@list":["a","b"]}}""") as JsonObject
+        val compacted = jsonLd.compact(one, one.getValue("@context"))
+        assertEquals("[\"a\",\"b\"]", compacted.getValue("p").toString())
+    }
+
     private fun canonical(quads: List<Quad>): String = Rdfc10.canonicalize(quads).text()
 
     /** Titanium with an explicit loader over the bundled contexts (no HTTP or file loader). */

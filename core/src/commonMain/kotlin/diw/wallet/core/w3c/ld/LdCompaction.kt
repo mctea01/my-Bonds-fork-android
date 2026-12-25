@@ -144,6 +144,9 @@ internal class LdCompaction(private val p: LdProcessor) {
                         itemObject!![Kw.INDEX]?.let { m[compactIri(active, Kw.INDEX, vocab = true)] = it }
                         LdExpansion.addValue(nestResult, itemProperty, JsonObject(m), asArray)
                     } else {
+                        // A term with a @list container holds one list: a second list chosen for the same term would
+                        // replace the first (JSON-LD 1.0 called this "compaction to list of lists").
+                        if (itemProperty in nestResult) throw JsonLdError("compaction to list of lists", itemProperty)
                         nestResult[itemProperty] = compactedItem
                     }
                 } else if (isGraph) {
