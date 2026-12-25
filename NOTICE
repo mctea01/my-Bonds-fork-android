@@ -166,7 +166,7 @@ Bindings and common crates
   Apache License 2.0 or MIT
 - RustCrypto rsa, p384, p521, bp256, bp384, sm2, sm3, md-5, ecdsa,
   primeorder, primefield, crypto-bigint, crypto-primes, signature,
-  aes, des, rc2, cbc, ecb, aes-kw, aes-gcm, ghash, polyval, cipher, ml-dsa,
+  aes, des, rc2, sm4, cbc, ecb, aes-kw, aes-gcm, ghash, polyval, cipher, ml-dsa,
   module-lattice, shake, hybrid-array (the crypto chain's native step,
   diw-zk-ffi/src/crypto.rs)
   - MIT or Apache License 2.0

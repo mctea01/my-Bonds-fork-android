@@ -1949,8 +1949,8 @@ public expect fun `createAgeShowInput`(`documentsPath`: kotlin.String, `nonce`: 
 public expect fun `cryptoAesGcm`(`encrypt`: kotlin.Boolean, `key`: kotlin.ByteArray, `nonce`: kotlin.ByteArray, `aad`: kotlin.ByteArray, `data`: kotlin.ByteArray): kotlin.ByteArray
 
 /**
- * A block cipher without padding: `cipher` AES (16, 24 or 32 byte key), DESede (16 or 24 byte key) or RC2 (1 to 128
- * byte key, effective key size that of the key), `mode` CBC
+ * A block cipher without padding: `cipher` AES (16, 24 or 32 byte key), DESede (16 or 24 byte key), RC2 (1 to 128
+ * byte key, effective key size that of the key) or SM4 (16 byte key), `mode` CBC
  * (with `iv`) or ECB; `data` is a whole number of blocks. Mode KW is AES Key Wrap (RFC 3394, default IV): `encrypt`
  * wraps, otherwise `data` is unwrapped and its integrity check must pass.
  */
@@ -2005,6 +2005,14 @@ public expect fun `cryptoEcdsaVerify`(`curve`: kotlin.String, `point`: kotlin.By
  */
 @Throws(ZkException::class)
 public expect fun `cryptoEd25519Verify`(`publicKey`: kotlin.ByteArray, `message`: kotlin.ByteArray, `signature`: kotlin.ByteArray): kotlin.Boolean
+
+/**
+ * ML-DSA (FIPS 204) signature of `message`, pure with an empty context and deterministic, for parameter set `level`
+ * 44, 65 or 87, with the key given by its 32-byte `seed` (RFC 9881's seed form; an expanded key alone is refused, as
+ * decoding one unchecked can panic). With `sign` false, returns the encoded public key instead.
+ */
+@Throws(ZkException::class)
+public expect fun `cryptoMlDsaSign`(`level`: kotlin.UInt, `seed`: kotlin.ByteArray, `message`: kotlin.ByteArray, `sign`: kotlin.Boolean): kotlin.ByteArray
 
 /**
  * ML-DSA (FIPS 204), pure with an empty context, for parameter set `level` 44, 65 or 87. A key or signature of the

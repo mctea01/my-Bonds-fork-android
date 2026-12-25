@@ -1030,6 +1030,8 @@ internal open class UniffiVTableCallbackInterfaceZkTlsRevealChooser(
 
 
 
+
+
 // For large crates we prevent `MethodTooLargeException` (see #2340)
 // N.B. the name of the extension is very misleading, since it is 
 // rather `InterfaceTooLargeException`, caused by too many methods 
@@ -1110,6 +1112,8 @@ fun uniffi_diw_zk_checksum_func_crypto_ecdsa_sign(
 fun uniffi_diw_zk_checksum_func_crypto_ecdsa_verify(
 ): Short
 fun uniffi_diw_zk_checksum_func_crypto_ed25519_verify(
+): Short
+fun uniffi_diw_zk_checksum_func_crypto_ml_dsa_sign(
 ): Short
 fun uniffi_diw_zk_checksum_func_crypto_ml_dsa_verify(
 ): Short
@@ -1450,6 +1454,8 @@ fun uniffi_diw_zk_fn_func_crypto_ecdsa_verify(`curve`: RustBuffer.ByValue,`point
 ): Byte
 fun uniffi_diw_zk_fn_func_crypto_ed25519_verify(`publicKey`: RustBuffer.ByValue,`message`: RustBuffer.ByValue,`signature`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): Byte
+fun uniffi_diw_zk_fn_func_crypto_ml_dsa_sign(`level`: Int,`seed`: RustBuffer.ByValue,`message`: RustBuffer.ByValue,`sign`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
 fun uniffi_diw_zk_fn_func_crypto_ml_dsa_verify(`level`: Int,`publicKey`: RustBuffer.ByValue,`message`: RustBuffer.ByValue,`signature`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): Byte
 fun uniffi_diw_zk_fn_func_crypto_rsa_pkcs1_verify(`modulus`: RustBuffer.ByValue,`exponent`: RustBuffer.ByValue,`digest`: RustBuffer.ByValue,`hash`: RustBuffer.ByValue,`signature`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1759,7 +1765,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_diw_zk_checksum_func_crypto_aes_gcm() != 50045.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_diw_zk_checksum_func_crypto_block_cipher() != 53171.toShort()) {
+    if (lib.uniffi_diw_zk_checksum_func_crypto_block_cipher() != 5883.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_diw_zk_checksum_func_crypto_digest() != 38897.toShort()) {
@@ -1781,6 +1787,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_diw_zk_checksum_func_crypto_ed25519_verify() != 28154.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_crypto_ml_dsa_sign() != 24995.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_diw_zk_checksum_func_crypto_ml_dsa_verify() != 62918.toShort()) {
@@ -7249,8 +7258,8 @@ public object FfiConverterSequenceTypeZkTlsCommitment: FfiConverterRustBuffer<Li
     
 
         /**
-         * A block cipher without padding: `cipher` AES (16, 24 or 32 byte key), DESede (16 or 24 byte key) or RC2 (1 to 128
-         * byte key, effective key size that of the key), `mode` CBC
+         * A block cipher without padding: `cipher` AES (16, 24 or 32 byte key), DESede (16 or 24 byte key), RC2 (1 to 128
+         * byte key, effective key size that of the key) or SM4 (16 byte key), `mode` CBC
          * (with `iv`) or ECB; `data` is a whole number of blocks. Mode KW is AES Key Wrap (RFC 3394, default IV): `encrypt`
          * wraps, otherwise `data` is unwrapped and its integrity check must pass.
          */
@@ -7357,6 +7366,21 @@ public object FfiConverterSequenceTypeZkTlsCommitment: FfiConverterRustBuffer<Li
     uniffiRustCallWithError(ZkException) { _status ->
     UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_crypto_ed25519_verify(
         FfiConverterByteArray.lower(`publicKey`),FfiConverterByteArray.lower(`message`),FfiConverterByteArray.lower(`signature`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * ML-DSA (FIPS 204) signature of `message`, pure with an empty context and deterministic, for parameter set `level`
+         * 44, 65 or 87, with the key given by its 32-byte `seed` (RFC 9881's seed form; an expanded key alone is refused, as
+         * decoding one unchecked can panic). With `sign` false, returns the encoded public key instead.
+         */
+    @Throws(ZkException::class) fun `cryptoMlDsaSign`(`level`: kotlin.UInt, `seed`: kotlin.ByteArray, `message`: kotlin.ByteArray, `sign`: kotlin.Boolean): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_crypto_ml_dsa_sign(
+        FfiConverterUInt.lower(`level`),FfiConverterByteArray.lower(`seed`),FfiConverterByteArray.lower(`message`),FfiConverterBoolean.lower(`sign`),_status)
 }
     )
     }

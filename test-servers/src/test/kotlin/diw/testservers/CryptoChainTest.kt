@@ -137,6 +137,16 @@ class CryptoChainTest {
             check("DESede ${size * 8}/CBC encrypt", expected) { it.blockCipher("DESede", "CBC", true, key, iv, data) }
             check("DESede ${size * 8}/CBC decrypt", data) { it.blockCipher("DESede", "CBC", false, key, iv, expected) }
         }
+        // SM4: the GB/T 32907 example, and CBC against Bouncy Castle (the JDK has no SM4).
+        val sm4Key = "0123456789abcdeffedcba9876543210".hexToByteArray()
+        check("SM4/ECB vector", "681edf34d206965e86b3e94f536e4246".hexToByteArray()) { it.blockCipher("SM4", "ECB", true, sm4Key, null, sm4Key) }
+        val sm4Iv = random.nextBytes(16)
+        val sm4Data = random.nextBytes(48)
+        val sm4Expected = Cipher.getInstance("SM4/CBC/NoPadding", BouncyCastleProvider()).run {
+            init(Cipher.ENCRYPT_MODE, SecretKeySpec(sm4Key, "SM4"), IvParameterSpec(sm4Iv)); doFinal(sm4Data)
+        }
+        check("SM4/CBC encrypt", sm4Expected) { it.blockCipher("SM4", "CBC", true, sm4Key, sm4Iv, sm4Data) }
+        check("SM4/CBC decrypt", sm4Data) { it.blockCipher("SM4", "CBC", false, sm4Key, sm4Iv, sm4Expected) }
         // AES Key Wrap (RFC 3394), as OpenPGP ECDH session keys use: compared with the JDK's AESWrap.
         for (size in listOf(16, 24, 32)) {
             val kek = random.nextBytes(size)
@@ -371,6 +381,32 @@ class CryptoChainTest {
             check("ML-DSA-$level as $other", false) { b -> b.mlDsaVerify(other, pub, message, sig) }
         }
         for (b in backends) assertEquals(null, ask(b) { it.mlDsaVerify(50, ByteArray(1312), ByteArray(0), ByteArray(2420)) }, "${b.name}: unknown level")
+    }
+
+    @Test
+    fun mlDsaSeedKeysSignLikeBouncyCastle() {
+        val bc = BouncyCastleProvider()
+        val oids = mapOf(44 to "2.16.840.1.101.3.4.3.17", 65 to "2.16.840.1.101.3.4.3.18", 87 to "2.16.840.1.101.3.4.3.19")
+        for (level in listOf(44, 65, 87)) {
+            val seed = random.nextBytes(32)
+            val params = when (level) {
+                44 -> org.bouncycastle.crypto.params.MLDSAParameters.ml_dsa_44
+                65 -> org.bouncycastle.crypto.params.MLDSAParameters.ml_dsa_65
+                else -> org.bouncycastle.crypto.params.MLDSAParameters.ml_dsa_87
+            }
+            val pub = org.bouncycastle.crypto.params.MLDSAPrivateKeyParameters(params, seed).publicKeyParameters.encoded
+            check("ML-DSA-$level public key", pub) { it.mlDsaSign(level, seed, ByteArray(0), false) }
+            val spki = org.bouncycastle.asn1.x509.SubjectPublicKeyInfo(
+                org.bouncycastle.asn1.x509.AlgorithmIdentifier(org.bouncycastle.asn1.ASN1ObjectIdentifier(oids.getValue(level))), pub,
+            )
+            val publicKey = java.security.KeyFactory.getInstance("ML-DSA-$level", bc).generatePublic(java.security.spec.X509EncodedKeySpec(spki.encoded))
+            val message = random.nextBytes(100)
+            for (b in backends) {
+                val sig = ask(b) { it.mlDsaSign(level, seed, message, true) } ?: continue.also { assertTrue(b === LibraryCrypto, "${b.name}: ML-DSA-$level sign") }
+                assertTrue(Signature.getInstance("ML-DSA-$level", bc).run { initVerify(publicKey); update(message); verify(sig) }, "${b.name}: ML-DSA-$level signature")
+            }
+        }
+        for (b in backends) assertEquals(null, ask(b) { it.mlDsaSign(44, ByteArray(31), ByteArray(0), false) }, "${b.name}: short seed")
     }
 
     @Test

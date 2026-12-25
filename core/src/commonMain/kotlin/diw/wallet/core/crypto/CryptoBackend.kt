@@ -75,6 +75,12 @@ interface CryptoBackend {
 
     /** HKDF (RFC 5869) over [digest] (SHA-256, SHA-384, SHA-512): [size] bytes. */
     fun hkdf(digest: String, ikm: ByteArray, salt: ByteArray, info: ByteArray, size: Int): ByteArray? = null
+
+    /**
+     * ML-DSA (FIPS 204, pure, empty context, deterministic) for parameter set [level] 44, 65 or 87 with the key's
+     * 32-byte [seed]: the signature of [message], or with [sign] false the encoded public key.
+     */
+    fun mlDsaSign(level: Int, seed: ByteArray, message: ByteArray, sign: Boolean): ByteArray? = null
 }
 
 /**
@@ -205,6 +211,8 @@ object CryptoChain {
     /** Throws when no backend offers AES-GCM and when the tag does not check. */
     fun aesGcm(encrypt: Boolean, key: ByteArray, nonce: ByteArray, aad: ByteArray, data: ByteArray): ByteArray =
         first { it.aesGcm(encrypt, key, nonce, aad, data) } ?: throw IllegalArgumentException(if (encrypt) "AES-GCM not available" else "gcm_tag")
+
+    fun mlDsaSign(level: Int, seed: ByteArray, message: ByteArray, sign: Boolean): ByteArray? = first { it.mlDsaSign(level, seed, message, sign) }
 
     fun hkdf(digest: String, ikm: ByteArray, salt: ByteArray, info: ByteArray, size: Int): ByteArray =
         first { it.hkdf(digest, ikm, salt, info, size) } ?: throw IllegalArgumentException("HKDF-$digest not available")

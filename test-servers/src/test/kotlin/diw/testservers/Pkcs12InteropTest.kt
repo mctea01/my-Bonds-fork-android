@@ -154,6 +154,58 @@ class Pkcs12InteropTest {
         return org.bouncycastle.asn1.pkcs.PBMAC1Params(org.bouncycastle.asn1.x509.AlgorithmIdentifier(PKCSObjectIdentifiers.id_PBKDF2, kdf), hmac)
     }
 
+    /** ML-DSA key files (Bouncy Castle, seed form) open with the Rust library and sign COSE signatures that check. */
+    @Test
+    fun mlDsaFilesSignCose() = runBlocking<Unit> {
+        org.junit.jupiter.api.Assumptions.assumeTrue(diw.wallet.core.zk.native.ZkNative.ensureLoaded(), "native library not loaded")
+        for ((name, cose) in listOf("ML-DSA-44" to -48, "ML-DSA-65" to -49, "ML-DSA-87" to -50)) {
+            val pair = KeyPairGenerator.getInstance(name, bc).generateKeyPair()
+            val subject = X500Name("CN=$name")
+            val now = System.currentTimeMillis()
+            val cert = JcaX509CertificateConverter().getCertificate(
+                JcaX509v3CertificateBuilder(subject, BigInteger.ONE, Date(now - 60_000), Date(now + 86_400_000), subject, pair.public)
+                    .build(JcaContentSignerBuilder(name).setProvider(bc).build(pair.private)),
+            )
+            val keyBag = JcaPKCS12SafeBagBuilder(pair.private, org.bouncycastle.pkcs.jcajce.JcePKCSPBEOutputEncryptorBuilder(
+                org.bouncycastle.asn1.nist.NISTObjectIdentifiers.id_aes256_CBC).setProvider(bc).build(password.toCharArray())).build()
+            val pfx = PKCS12PfxPduBuilder().addData(keyBag).addData(JcaPKCS12SafeBagBuilder(cert).build())
+                .build(BcPKCS12MacCalculatorBuilder(), password.toCharArray()).encoded
+            val signer = Pkcs12.signer(pfx, password)
+            assertEquals(SignerKeyType.valueOf(name.replace('-', '_')), signer.keyType)
+            val data = "COSE to be signed".encodeToByteArray()
+            val signature = signer.signCose(cose, data)!!
+            assertTrue(Signature.getInstance(name, bc).run { initVerify(cert); update(data); verify(signature) }, name)
+            assertEquals(null, signer.signCose(-7, data))
+            assertFailsWith<SigningException> { signer.sign(data) }
+        }
+    }
+
+    /** OpenSSL files whose key and certificates are encrypted with SM4-CBC (PBES2) open with the Rust library. */
+    @Test
+    fun sm4FilesOpen() = runBlocking<Unit> {
+        org.junit.jupiter.api.Assumptions.assumeTrue(diw.wallet.core.zk.native.ZkNative.ensureLoaded(), "native library not loaded")
+        val dir = kotlin.io.path.createTempDirectory("p12sm4").toFile()
+        try {
+            org.junit.jupiter.api.Assumptions.assumeTrue(openssl("version", dir = dir), "no openssl")
+            val pair = keyPair("secp256r1")
+            val cert = certificate(pair, "SM4")
+            File(dir, "key.pem").writeText(pem("PRIVATE KEY", pair.private.encoded))
+            File(dir, "cert.pem").writeText(pem("CERTIFICATE", cert.encoded))
+            val made = openssl("pkcs12", "-export", "-inkey", "key.pem", "-in", "cert.pem", "-out", "sm4.p12",
+                "-keypbe", "SM4-CBC", "-certpbe", "SM4-CBC", "-passout", "pass:$password", dir = dir)
+            org.junit.jupiter.api.Assumptions.assumeTrue(made, "openssl without SM4")
+            val p12 = File(dir, "sm4.p12").readBytes()
+            assertTrue("2a811ccf55016802".hexToByteArray().let { oid -> p12.toList().windowed(oid.size).any { it == oid.toList() } }, "SM4-CBC in the file")
+            val data = "sm4".encodeToByteArray()
+            assertTrue(verify(cert, "SHA256withECDSA", data, Pkcs12.signer(p12, password).sign(data)))
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    private fun pem(type: String, der: ByteArray) =
+        "-----BEGIN $type-----\n" + java.util.Base64.getMimeEncoder(64, "\n".toByteArray()).encodeToString(der) + "\n-----END $type-----\n"
+
     @Test
     fun wrongPasswordAndMissingKeyAreRefused() {
         val pair = keyPair("RSA")

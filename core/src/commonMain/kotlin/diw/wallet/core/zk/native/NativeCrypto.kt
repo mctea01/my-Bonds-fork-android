@@ -10,6 +10,7 @@ import diw.wallet.core.zk.ffi.cryptoEcPublicKey
 import diw.wallet.core.zk.ffi.cryptoEcUncompress
 import diw.wallet.core.zk.ffi.cryptoEcdsaSign
 import diw.wallet.core.zk.ffi.cryptoEcdsaVerify
+import diw.wallet.core.zk.ffi.cryptoMlDsaSign
 import diw.wallet.core.zk.ffi.cryptoEd25519Verify
 import diw.wallet.core.zk.ffi.cryptoMlDsaVerify
 import diw.wallet.core.zk.ffi.cryptoRsaPkcs1Verify
@@ -58,6 +59,9 @@ object NativeCrypto : CryptoBackend {
 
     override fun mlDsaVerify(level: Int, publicKey: ByteArray, message: ByteArray, signature: ByteArray): Boolean? =
         call { cryptoMlDsaVerify(level.toUInt(), publicKey, message, signature) }
+
+    override fun mlDsaSign(level: Int, seed: ByteArray, message: ByteArray, sign: Boolean): ByteArray? =
+        call { cryptoMlDsaSign(level.toUInt(), seed, message, sign) }
 
     override fun ecUncompress(curve: String, point: ByteArray): ByteArray? = call { cryptoEcUncompress(curve, point) }
 

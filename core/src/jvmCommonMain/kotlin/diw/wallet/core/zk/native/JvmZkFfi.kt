@@ -80,6 +80,8 @@ object JvmZkFfi : diw.wallet.core.zk.ffi.ZkFfiApi {
 
     override fun `cryptoEd25519Verify`(`publicKey`: kotlin.ByteArray, `message`: kotlin.ByteArray, `signature`: kotlin.ByteArray): kotlin.Boolean = call { diw.wallet.core.zk.native.bindings.`cryptoEd25519Verify`(`publicKey`, `message`, `signature`) }
 
+    override fun `cryptoMlDsaSign`(`level`: kotlin.UInt, `seed`: kotlin.ByteArray, `message`: kotlin.ByteArray, `sign`: kotlin.Boolean): kotlin.ByteArray = call { diw.wallet.core.zk.native.bindings.`cryptoMlDsaSign`(`level`, `seed`, `message`, `sign`) }
+
     override fun `cryptoMlDsaVerify`(`level`: kotlin.UInt, `publicKey`: kotlin.ByteArray, `message`: kotlin.ByteArray, `signature`: kotlin.ByteArray): kotlin.Boolean = call { diw.wallet.core.zk.native.bindings.`cryptoMlDsaVerify`(`level`, `publicKey`, `message`, `signature`) }
 
     override fun `cryptoRsaPkcs1Verify`(`modulus`: kotlin.ByteArray, `exponent`: kotlin.ByteArray, `digest`: kotlin.String, `hash`: kotlin.ByteArray, `signature`: kotlin.ByteArray): kotlin.Boolean = call { diw.wallet.core.zk.native.bindings.`cryptoRsaPkcs1Verify`(`modulus`, `exponent`, `digest`, `hash`, `signature`) }
