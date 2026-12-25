@@ -23,6 +23,7 @@ object ClaimSensitivity {
         "permanentresidenceidnumber", "residentidnumber", "entryexitrecords", "traveldocumentdg1", "traveldocumentdg2",
         // Identity bundles: the household address of the national ID card and the numbers other documents add.
         "householdaddress", "personalnumber", "othertraveldocumentnumber", "placeofbirthnative", "placeofbirthlatin",
+        "socialinsurancenumber", "drivinglicencenumber", "visanumber", "nationalidnumber", "otheridnumber",
     )
     private val HIGH_ZH = listOf("身分證", "身份證", "證號", "護照", "照片", "相片", "指紋", "地址", "住址", "戶籍", "出生地", "病", "健保", "帳號", "卡號")
 
@@ -34,7 +35,14 @@ object ClaimSensitivity {
     )
     private val MEDIUM_ZH = listOf("姓名", "姓", "名字", "生日", "出生", "性別", "國籍", "電話", "手機", "郵件", "信箱", "年齡")
 
-    fun of(path: List<String>): RiskLevel = of(path.lastOrNull { it.toIntOrNull() == null } ?: path.lastOrNull().orEmpty())
+    /**
+     * The risk of a claim path: the highest of its members, so that a part of a claim (nationalIdNumber.0.number, an
+     * address's locality) is as sensitive as the claim it belongs to. Array indexes are skipped.
+     */
+    fun of(path: List<String>): RiskLevel {
+        val members = path.filter { it.toIntOrNull() == null }.ifEmpty { listOf(path.lastOrNull().orEmpty()) }
+        return members.map { of(it) }.maxBy { it.ordinal }
+    }
 
     fun of(name: String): RiskLevel {
         val key = name.lowercase().filter { it.isLetterOrDigit() }

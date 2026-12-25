@@ -5605,7 +5605,7 @@
     <string name="core_bundle_name">氏名</string>
     <string name="core_bundle_full_name">氏名（ラテン文字）</string>
     <string name="core_bundle_english_name">英字氏名</string>
-    <string name="core_bundle_national_id_number">国民身分証番号（台湾）</string>
+    <string name="core_bundle_national_id_number">国民識別番号</string>
     <string name="core_bundle_household_address">戸籍の住所</string>
     <string name="core_bundle_place_of_birth">出生地</string>
     <string name="core_bundle_personal_number">個人番号（チップ）</string>
@@ -5935,4 +5935,21 @@
     <string name="core_script_other">その他の文字</string>
     <string name="core_script_thai">タイ文字</string>
     <string name="files_derived_travel">渡航文書派生クレデンシャル</string>
+    <string name="bundle_optin_note">社会保険・医療保険の番号（米国社会保障番号など）と期限切れの証明書は最初はチェックされていません。必要なときにチェックしてください。日本のマイナンバー、健康保険・年金の番号と韓国の住民登録番号は各国の法令により証明書には入れず、出典の照合にのみ使います。</string>
+    <string name="core_bundle_driving_licence_number">運転免許証番号</string>
+    <string name="core_bundle_foreign_residence_permit_number">在留許可の番号</string>
+    <string name="core_bundle_link_only_number">出典の照合にのみ使う番号</string>
+    <string name="core_bundle_number_value">%1$s（%2$s）</string>
+    <string name="core_bundle_scheme_cn_id">中国大陸の居民身分証番号</string>
+    <string name="core_bundle_scheme_pan">個人行政番号（PID）</string>
+    <string name="core_bundle_scheme_ssn">米国社会保障番号</string>
+    <string name="core_bundle_scheme_tw_id">台湾の国民身分証番号</string>
+    <string name="core_bundle_scheme_tw_resident">台湾居留証の統一番号</string>
+    <string name="core_bundle_visa_number">ビザ番号</string>
+    <string name="core_bundle_scheme_ca_sin">カナダ社会保険番号</string>
+    <string name="core_bundle_scheme_cn_social">中国大陸の社会保障番号</string>
+    <string name="core_bundle_scheme_gb_nino">英国国民保険番号</string>
+    <string name="core_bundle_scheme_tw_nhi">台湾の全民健康保険カード番号（カード更新で変わる）</string>
+    <string name="core_bundle_social_insurance_number">社会保険・医療保険の番号</string>
+    <string name="core_bundle_scheme_cn_social_card">中国大陸の社会保障カード番号（カード更新で変わる）</string>
 </resources>

@@ -423,10 +423,18 @@ class DerivedCredentialTest {
         assertEquals(listOf("n", "c", "l"), merged.valueSources.getValue(IdentityBundle.NAME_NATIVE).map { it.id })
         assertEquals(listOf("WANG HSIAO MING", "WANG XIAO MING"), IdentityBundle.valuesOf(merged.claims.first { it.name == IdentityBundle.NAME_LATIN }))
         assertEquals("臺北市測試路1號", values[IdentityBundle.HOUSEHOLD_ADDRESS])
-        assertEquals("12345678", values[IdentityBundle.TRAVEL_PERMIT_NUMBER])
-        assertEquals("830000199506200000", values[IdentityBundle.RESIDENCE_PERMIT_NUMBER])
-        assertEquals("2030-01-15", values[IdentityBundle.TRAVEL_PERMIT_EXPIRY])
-        assertEquals("300000001", values[IdentityBundle.PASSPORT_NUMBER])
+        // Numbers are arrays of objects: the number, its issuing country, and the document's expiry where it has one.
+        fun numbers(name: String) = (merged.claims.first { it.name == name }.json as JsonArray).map { it as kotlinx.serialization.json.JsonObject }
+        fun JsonObjectStr(o: kotlinx.serialization.json.JsonObject, k: String) = (o[k] as? JsonPrimitive)?.content
+        val permit = numbers(IdentityBundle.TRAVEL_PERMIT_NUMBER).single()
+        assertEquals(listOf("12345678", "CN", "2030-01-15"), listOf("number", "country", "validUntil").map { JsonObjectStr(permit, it) })
+        assertEquals("830000199506200000", JsonObjectStr(numbers(IdentityBundle.RESIDENCE_PERMIT_NUMBER).single(), "number"))
+        assertEquals("CN", JsonObjectStr(numbers(IdentityBundle.RESIDENCE_PERMIT_NUMBER).single(), "country"))
+        val passportNumber = numbers(IdentityBundle.PASSPORT_NUMBER).single()
+        assertEquals(listOf("300000001", "TW"), listOf("number", "country").map { JsonObjectStr(passportNumber, it) })
+        val nationalNumber = numbers(IdentityBundle.NATIONAL_ID_NUMBER).single()
+        assertEquals(listOf("A123456789", "TW", IdentityBundle.SCHEME_TW_ID), listOf("number", "country", "scheme").map { JsonObjectStr(nationalNumber, it) })
+        assertTrue(IdentityBundle.LEGACY.none { n -> merged.claims.any { it.name == n } }, "expiries now go with their numbers")
         assertEquals("n", merged.sourceOf.getValue(IdentityBundle.HOUSEHOLD_ADDRESS).id)
         assertTrue(merged.conflicts.none { it.name in IdentityBundle.MULTI }, merged.conflicts.toString())
         assertTrue(merged.claims.none { it.name in setOf("w", "x") })
@@ -448,8 +456,8 @@ class DerivedCredentialTest {
         assertEquals("T2", idEvidence["weakestTier"].toString().trim('"'), "a source that only confirms a value does not lower the trust")
         val idShown = DerivedEvidence.verify(buildJsonObject { put("evidence", JsonArray(listOf(idEvidence))) }, null, own = false,
             disclosed = mapOf(IdentityBundle.NATIONAL_ID_NUMBER to JsonPrimitive("A123456789")))
-        assertTrue(idShown.any { "身分證統一編號" in it.title && "另有 1 份來源寫法相同" in it.detail && "旅行證件晶片" in it.detail }, idShown.toString())
-        assertTrue(idShown.any { "寫法相同，確認：身分證統一編號" in it.detail }, idShown.toString())
+        assertTrue(idShown.any { "國民身分號碼" in it.title && "另有 1 份來源寫法相同" in it.detail && "旅行證件晶片" in it.detail }, idShown.toString())
+        assertTrue(idShown.any { "寫法相同，確認：國民身分號碼" in it.detail }, idShown.toString())
 
         val now = Instant.parse("2026-12-17T00:00:00Z")
         val names = setOf(IdentityBundle.NAME_NATIVE, IdentityBundle.PASSPORT_NUMBER, IdentityBundle.TRAVEL_PERMIT_NUMBER, IdentityBundle.RESIDENCE_PERMIT_NUMBER)
@@ -713,6 +721,129 @@ class DerivedCredentialTest {
         val field = (evidence["fields"] as JsonArray).map { it as kotlinx.serialization.json.JsonObject }.first { it["name"].toString().trim('"') == IdentityBundle.NAME_NATIVE }
         assertEquals(listOf("aa", "aa", "cc"), (field["values"] as JsonArray).map { (it as kotlinx.serialization.json.JsonObject)["source"].toString().trim('"') })
         assertTrue("300000002" !in evidence.toString())
+    }
+
+    @Test
+    fun identityBundleKeepsNumbersOfAnyState() {
+        // All made up. A Swedish passport whose DG11 personal number is Sweden's national number, an expired old
+        // passport of a second state, and a visa read from its chip.
+        fun td3(code: String, state: String, doc: String, expiry: String, personal: String?): MrtdDump {
+            val d = c(doc)
+            val b = c("950620")
+            val e = c(expiry)
+            val o = c("<".repeat(14))
+            val dg11 = personal?.let { BerTlv.encode(0x5F10, it.encodeToByteArray()) }
+            return chip("$code<${state}ERIKSSON<<ANNA<MARIA".padEnd(44, '<') + d + state + b + "F" + e + o + Mrz.checkDigit(d + b + e + o), dg11)
+        }
+        val swedish = assertNotNull(IdentityBundle.fromChip("se", "Pass", "a1", td3("P", "SWE", "AA0000001", "330101", "199506209999"), null, currentYear = 2026))
+        val old = assertNotNull(IdentityBundle.fromChip("fi", "Passi", "a2", td3("P", "FIN", "XP0000002", "200101", null), null, currentYear = 2026))
+        val visa = assertNotNull(IdentityBundle.fromChip("v", "Visa", "a3", td3("V", "JPN", "VS0000003", "270101", null), null, currentYear = 2026))
+        fun only(s: IdentityBundle.Source, name: String) = s.claims.single { it.name == name }.json as kotlinx.serialization.json.JsonObject
+        fun str(o: kotlinx.serialization.json.JsonObject, k: String) = (o[k] as? JsonPrimitive)?.content
+        val national = only(swedish, IdentityBundle.NATIONAL_ID_NUMBER)
+        assertEquals(listOf("199506209999", "SE", IdentityBundle.SCHEME_ICAO_PERSONAL), listOf("number", "country", "scheme").map { str(national, it) })
+        assertEquals(listOf("XP0000002", "FI", "2020-01-01", IdentityBundle.IDENTIFIES_DOCUMENT), listOf("number", "country", "validUntil", "identifies").map { str(only(old, IdentityBundle.PASSPORT_NUMBER), it) })
+        assertEquals(listOf("VS0000003", "JP"), listOf("number", "country").map { str(only(visa, IdentityBundle.VISA_NUMBER), it) })
+
+        // Documents read by their labels: a My Number and a Korean resident registration number only link; a US
+        // Social Security number, a Taiwan health insurance card and a UK National Insurance number are social
+        // insurance numbers; a mainland resident ID with a valid check character is the mainland's national number;
+        // a Japanese residence card is a residence permit for foreign nationals.
+        val letter = assertNotNull(IdentityBundle.fromClaims("l", "Letter", "b1", listOf(
+            claim("Name", "ERIKSSON ANNA MARIA"), claim("Date of birth", "1995-06-20"), claim("Passport No.", "AA0000001"),
+            claim("マイナンバー", "123456789012"), claim("주민등록번호", "9506202000000"), claim("SSN", "123-45-6789"),
+            claim("健保卡號", "000012345678"), claim("National Insurance number", "QQ123456C"), claim("公民身份号码", "11010519491231002X"),
+            claim("在留カード番号", "AB12345678CD"),
+        ), null))
+        val byName = letter.claims.groupBy({ it.name }, { it.value })
+        assertEquals(setOf("123456789012", "9506202000000"), byName[IdentityBundle.LINK_ONLY_NUMBER].orEmpty().toSet())
+        assertEquals(setOf("123456789", "000012345678", "QQ123456C"), byName[IdentityBundle.SOCIAL_INSURANCE_NUMBER].orEmpty().toSet())
+        assertEquals(listOf("11010519491231002X"), byName[IdentityBundle.NATIONAL_ID_NUMBER])
+        assertEquals(listOf("AB12345678CD"), byName[IdentityBundle.FOREIGN_RESIDENCE_PERMIT_NUMBER])
+        // A number says whether it is the person's for life or changes with the card: the SSN is the person's, the
+        // health insurance card number the card's; a mainland social security card's card number and number differ.
+        fun identifies(name: String, number: String) = str(letter.claims.first { it.name == name && it.value == number }.json as kotlinx.serialization.json.JsonObject, "identifies")
+        assertEquals(IdentityBundle.IDENTIFIES_PERSON, identifies(IdentityBundle.SOCIAL_INSURANCE_NUMBER, "123456789"))
+        assertEquals(IdentityBundle.IDENTIFIES_DOCUMENT, identifies(IdentityBundle.SOCIAL_INSURANCE_NUMBER, "000012345678"))
+        assertEquals(IdentityBundle.IDENTIFIES_PERSON, identifies(IdentityBundle.NATIONAL_ID_NUMBER, "11010519491231002X"))
+        val card = assertNotNull(IdentityBundle.fromClaims("s", "社会保障卡", "b2", listOf(
+            claim("姓名", "测试人员"), claim("出生日期", "1995-06-20"), claim("社会保障卡卡号", "A12345678"), claim("社会保障号码", "11010519491231002X"),
+        ), null))
+        assertEquals(listOf(IdentityBundle.SCHEME_CN_SOCIAL_CARD, IdentityBundle.SCHEME_CN_SOCIAL),
+            card.claims.filter { it.name == IdentityBundle.SOCIAL_INSURANCE_NUMBER }.map { str(it.json as kotlinx.serialization.json.JsonObject, "scheme") })
+        assertTrue(IdentityBundle.mainlandIdValid("11010519491231002X") && !IdentityBundle.mainlandIdValid("110105194912310021"))
+
+        // A PID gives its personal administrative number with its issuing country; an mDL its licence with the state.
+        val pid = assertNotNull(IdentityBundle.fromCredential("pid", "PID", "c1", listOf(
+            IdentityBundle.CredentialClaim(listOf("given_name"), "Anna Maria"), IdentityBundle.CredentialClaim(listOf("family_name"), "Eriksson"),
+            IdentityBundle.CredentialClaim(listOf("birth_date"), "1995-06-20"), IdentityBundle.CredentialClaim(listOf("issuing_country"), "SE"),
+            IdentityBundle.CredentialClaim(listOf("personal_administrative_number"), "199506209999"),
+        ), "VALID", "T2", 0))
+        assertEquals("SE", str(only(pid, IdentityBundle.NATIONAL_ID_NUMBER), "country"))
+        val mdl = assertNotNull(IdentityBundle.fromCredential("mdl", "mDL", "c2", listOf(
+            IdentityBundle.CredentialClaim(listOf("org.iso.18013.5.1", "given_name"), "ANNA"), IdentityBundle.CredentialClaim(listOf("org.iso.18013.5.1", "family_name"), "ERIKSSON"),
+            IdentityBundle.CredentialClaim(listOf("org.iso.18013.5.1", "birth_date"), "1995-06-20"),
+            IdentityBundle.CredentialClaim(listOf("org.iso.18013.5.1", "document_number"), "D1234567"),
+            IdentityBundle.CredentialClaim(listOf("org.iso.18013.5.1", "issuing_country"), "US"),
+            IdentityBundle.CredentialClaim(listOf("org.iso.18013.5.1", "issuing_jurisdiction"), "US-CA"),
+            IdentityBundle.CredentialClaim(listOf("org.iso.18013.5.1", "expiry_date"), "2031-06-20"),
+            IdentityBundle.CredentialClaim(listOf("org.iso.18013.5.1", "driving_privileges"), "[]"),
+        ), "VALID", "T2", 0))
+        assertEquals(listOf("D1234567", "US", "US-CA", "2031-06-20"), listOf("number", "country", "jurisdiction", "validUntil").map { str(only(mdl, IdentityBundle.DRIVING_LICENCE_NUMBER), it) })
+
+        // Naming an untyped number keeps every value of a claim with several, such as two social insurance numbers.
+        val untyped = assertNotNull(IdentityBundle.fromClaims("u", "Form", "b3", listOf(
+            claim("Name", "ERIKSSON ANNA MARIA"), claim("Date of birth", "1995-06-20"), claim("SSN", "123-45-6789"),
+            claim("健保卡號", "000012345678"), claim("證件號碼", "AA0000001"),
+        ), null))
+        assertTrue(untyped.claims.any { it.name == IdentityBundle.OTHER_ID_NUMBER })
+        val retyped = IdentityBundle.retype(swedish, listOf(IdentityBundle.Candidate(untyped, IdentityBundle.LinkStatus.LINKED, IdentityBundle.VIA_HOLDER))).single().source
+        assertEquals(listOf("AA0000001"), retyped.claims.filter { it.name == IdentityBundle.PASSPORT_NUMBER }.map { it.value })
+        assertEquals(2, retyped.claims.count { it.name == IdentityBundle.SOCIAL_INSURANCE_NUMBER })
+
+        val person = IdentityBundle.person(listOf("ERIKSSON ANNA MARIA"), "1995-06-20", listOf("AA0000001"))
+        val linked = IdentityBundle.link(person, listOf(swedish, old, visa, letter, pid, mdl))
+        val merged = IdentityBundle.merge(emptyList(), linked)
+        // Two passports of two states are both kept; nothing the law keeps out enters the credential.
+        assertEquals(listOf("AA0000001", "XP0000002"), (merged.claims.first { it.name == IdentityBundle.PASSPORT_NUMBER }.json as JsonArray).map { str(it as kotlinx.serialization.json.JsonObject, "number") })
+        assertTrue(merged.claims.none { it.name == IdentityBundle.LINK_ONLY_NUMBER } && "123456789012" !in merged.claims.toString())
+        assertTrue(IdentityBundle.LINK_ONLY_NUMBER !in IdentityBundle.labels)
+        assertEquals(listOf("199506209999", "11010519491231002X"), (merged.claims.first { it.name == IdentityBundle.NATIONAL_ID_NUMBER }.json as JsonArray).map { str(it as kotlinx.serialization.json.JsonObject, "number") })
+        // Social insurance numbers and the expired passport start unticked; the holder can tick them in.
+        val off = IdentityBundle.optInKeys(merged, today = "2026-12-25")
+        val picked = IdentityBundle.pick(merged, off)
+        assertTrue(picked.claims.none { it.name == IdentityBundle.SOCIAL_INSURANCE_NUMBER })
+        val passports = picked.claims.first { it.name == IdentityBundle.PASSPORT_NUMBER }
+        assertEquals(listOf("AA0000001"), (passports.json as JsonArray).map { str(it as kotlinx.serialization.json.JsonObject, "number") })
+        assertEquals(listOf("se"), picked.valueSources.getValue(IdentityBundle.PASSPORT_NUMBER).map { it.id })
+        val ssn = IdentityBundle.valueKeys(merged.claims.first { it.name == IdentityBundle.SOCIAL_INSURANCE_NUMBER }).first()
+        assertEquals(1, (IdentityBundle.pick(merged, off - ssn).claims.first { it.name == IdentityBundle.SOCIAL_INSURANCE_NUMBER }.json as JsonArray).size)
+        // The letter confirms the Swedish passport, which is kept; one that confirmed only a value left out is dropped.
+        assertEquals(listOf("l"), picked.alsoFrom[IdentityBundle.PASSPORT_NUMBER].orEmpty().map { it.id })
+        val onlyOld = IdentityBundle.pick(merged, off + IdentityBundle.valueKeys(passports).first())
+        assertTrue(onlyOld.claims.none { it.name == IdentityBundle.PASSPORT_NUMBER } && IdentityBundle.PASSPORT_NUMBER !in onlyOld.alsoFrom)
+        // The same number from two states is two documents, not one confirmed twice.
+        fun licence(id: String, state: String) = assertNotNull(IdentityBundle.fromCredential(id, "mDL", id, listOf(
+            IdentityBundle.CredentialClaim(listOf("org.iso.18013.5.1", "family_name"), "ERIKSSON"),
+            IdentityBundle.CredentialClaim(listOf("org.iso.18013.5.1", "birth_date"), "1995-06-20"),
+            IdentityBundle.CredentialClaim(listOf("org.iso.18013.5.1", "document_number"), "D1234567"),
+            IdentityBundle.CredentialClaim(listOf("org.iso.18013.5.1", "issuing_jurisdiction"), state),
+            IdentityBundle.CredentialClaim(listOf("org.iso.18013.5.1", "driving_privileges"), "[]"),
+        ), "VALID", "T2", 0))
+        val two = IdentityBundle.merge(emptyList(), listOf(licence("ca", "US-CA"), licence("ny", "US-NY")).map { IdentityBundle.Candidate(it, IdentityBundle.LinkStatus.LINKED, IdentityBundle.VIA_HOLDER) })
+        assertEquals(listOf("US-CA", "US-NY"), (two.claims.first { it.name == IdentityBundle.DRIVING_LICENCE_NUMBER }.json as JsonArray).map { str(it as kotlinx.serialization.json.JsonObject, "jurisdiction") })
+        val licences = two.claims.first { it.name == IdentityBundle.DRIVING_LICENCE_NUMBER }
+        val keys = IdentityBundle.valueKeys(licences)
+        assertEquals(2, keys.toSet().size)
+        val onlyNy = IdentityBundle.pick(two, setOf(keys.first())).claims.first { it.name == IdentityBundle.DRIVING_LICENCE_NUMBER }
+        assertEquals(listOf("US-NY"), (onlyNy.json as JsonArray).map { str(it as kotlinx.serialization.json.JsonObject, "jurisdiction") })
+        val evidence = assertNotNull(IdentityBundle.evidence(person, picked, setOf(IdentityBundle.PASSPORT_NUMBER, IdentityBundle.NATIONAL_ID_NUMBER), Instant.parse("2026-12-25T00:00:00Z")))
+        assertTrue("AA0000001" !in evidence.toString() && "199506209999" !in evidence.toString())
+        assertTrue("SE" in IdentityBundle.valuesOf(passports).single(), IdentityBundle.valuesOf(passports).toString())
+        // Numbers and parts of them are as sensitive as the claim.
+        for (n in listOf(IdentityBundle.NATIONAL_ID_NUMBER, IdentityBundle.SOCIAL_INSURANCE_NUMBER, IdentityBundle.DRIVING_LICENCE_NUMBER, IdentityBundle.VISA_NUMBER, IdentityBundle.FOREIGN_RESIDENCE_PERMIT_NUMBER)) {
+            assertEquals(diw.wallet.core.status.RiskLevel.HIGH, diw.wallet.core.credential.ClaimSensitivity.of(listOf(n, "0", "number")), n)
+        }
     }
 
     @Test

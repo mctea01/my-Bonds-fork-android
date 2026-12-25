@@ -5608,7 +5608,7 @@
     <string name="core_bundle_name">姓名</string>
     <string name="core_bundle_full_name">姓名（拉丁文字）</string>
     <string name="core_bundle_english_name">英文姓名</string>
-    <string name="core_bundle_national_id_number">身分证统一编号</string>
+    <string name="core_bundle_national_id_number">国民身分号码</string>
     <string name="core_bundle_household_address">户籍地址</string>
     <string name="core_bundle_place_of_birth">出生地</string>
     <string name="core_bundle_personal_number">个人号码（芯片）</string>
@@ -5948,4 +5948,21 @@
     <string name="core_script_other">其他文字</string>
     <string name="core_script_thai">泰文</string>
     <string name="files_derived_travel">旅行证件衍生凭证</string>
+    <string name="bundle_optin_note">社会保险与医疗保障号码（例如美国社会安全号码）和已过期的证件默认不勾选，需要时再勾选。日本 My Number、日本健保与年金号码及韩国居民登录号码依当地法规不会放入凭证，只用来比对来源。</string>
+    <string name="core_bundle_driving_licence_number">驾照号码</string>
+    <string name="core_bundle_foreign_residence_permit_number">居留许可号码</string>
+    <string name="core_bundle_link_only_number">仅供比对来源的号码</string>
+    <string name="core_bundle_number_value">%1$s（%2$s）</string>
+    <string name="core_bundle_scheme_cn_id">居民身分证号码（中国大陆）</string>
+    <string name="core_bundle_scheme_pan">个人行政号码（PID）</string>
+    <string name="core_bundle_scheme_ssn">美国社会安全号码</string>
+    <string name="core_bundle_scheme_tw_id">身分证统一编号（台湾）</string>
+    <string name="core_bundle_scheme_tw_resident">统一证号（台湾居留证）</string>
+    <string name="core_bundle_visa_number">签证号码</string>
+    <string name="core_bundle_scheme_ca_sin">加拿大社会保险号码</string>
+    <string name="core_bundle_scheme_cn_social">社会保障号码（中国大陆）</string>
+    <string name="core_bundle_scheme_gb_nino">英国国民保险号码</string>
+    <string name="core_bundle_scheme_tw_nhi">全民健康保险卡号（台湾，换卡即变更）</string>
+    <string name="core_bundle_social_insurance_number">社会保险／医疗保障号码</string>
+    <string name="core_bundle_scheme_cn_social_card">社会保障卡卡号（中国大陆，换卡即变更）</string>
 </resources>

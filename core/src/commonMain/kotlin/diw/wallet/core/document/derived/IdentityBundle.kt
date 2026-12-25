@@ -5,6 +5,7 @@ import diw.wallet.core.document.Check
 import diw.wallet.core.document.DocumentReport
 import diw.wallet.core.document.mrtd.Lds
 import diw.wallet.core.document.mrtd.LdsFile
+import diw.wallet.core.document.mrtd.MrtdCrypto
 import diw.wallet.core.document.mrtd.MrtdDump
 import diw.wallet.core.document.mrtd.Mrz
 import diw.wallet.core.i18n.ct
@@ -22,6 +23,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
+import kotlin.time.Clock
 import kotlin.time.Instant
 
 /**
@@ -45,6 +47,17 @@ import kotlin.time.Instant
  * do not contradict each other, so neither is dropped. Each of these claims is a JSON array of every distinct value,
  * the most trusted source's first, so a holder with several names in one script, or documents in more than two
  * languages, keeps them all; a holder whose names are written in Latin letters only has no native claim.
+ *
+ * Document and identity numbers ([NUMBERS]) are kept the same way, one claim per kind of document so that a verifier
+ * asking for a passport is not given every other number: each is a JSON array of objects with the number, the issuing
+ * country (ISO 3166-1 alpha-2) where known, the name of the number or document, a scheme where the wallet knows which
+ * national number it is, and the expiry where the document has one. [NATIONAL_ID_NUMBER] is any state's national
+ * identity number (Taiwan, the mainland, a chip's personal number, an EU PID's personal administrative number), not
+ * only Taiwan's. Numbers whose collection the issuing state's law limits to statutory procedures (Japan's My Number,
+ * Korea's resident registration number, Japan's health insurance and pension numbers) only link sources
+ * ([LINK_ONLY_NUMBER]) and never enter the credential. Social insurance and health insurance numbers
+ * ([SOCIAL_INSURANCE_NUMBER]) and expired documents are left out of a new bundle until the holder ticks them ([optIn],
+ * [pick]).
  */
 object IdentityBundle {
     /** Its own credential, every claim taken from a source and labelled with that source's trust. */
@@ -69,6 +82,8 @@ object IdentityBundle {
     const val NAME = "name"
     const val FULL_NAME = "fullName"
     const val ENGLISH_NAME = "englishName"
+
+    /** Every national identity number of any state, as an array of objects (number, country, name, scheme). */
     const val NATIONAL_ID_NUMBER = "nationalIdNumber"
     const val HOUSEHOLD_ADDRESS = "householdAddress"
     const val PLACE_OF_BIRTH = "placeOfBirth"
@@ -83,11 +98,84 @@ object IdentityBundle {
     const val OTHER_DOCUMENT_NUMBER = "otherTravelDocumentNumber"
     const val OTHER_DOCUMENT_EXPIRY = "otherTravelDocumentExpiryDate"
     const val OTHER_ID_NUMBER = "otherIdNumber"
+
+    /** Every driving licence, each with its issuing country and, where a state or province issues it, its jurisdiction. */
+    const val DRIVING_LICENCE_NUMBER = "drivingLicenceNumber"
+
+    /** Every visa, its country the state that issued the visa. */
+    const val VISA_NUMBER = "visaNumber"
+
+    /**
+     * Every residence permit a state issues to foreign nationals (an EU residence permit, a Taiwan resident
+     * certificate, a Japanese residence card). The mainland's residence permit for Hong Kong, Macao and Taiwan
+     * residents is no permission to stay but a card of residence, so it stays [RESIDENCE_PERMIT_NUMBER].
+     */
+    const val FOREIGN_RESIDENCE_PERMIT_NUMBER = "foreignResidencePermitNumber"
+
+    /**
+     * Every social insurance, social security or health insurance number (a US Social Security number, a Taiwan
+     * National Health Insurance card, a mainland social security number, a UK National Insurance number). The holder
+     * ticks each before it enters a bundle ([optIn]); Japan's health insurance and pension numbers only link sources.
+     */
+    const val SOCIAL_INSURANCE_NUMBER = "socialInsuranceNumber"
+
+    /**
+     * A number that links sources but never enters a credential: one whose collection the issuing state's law limits
+     * to statutory procedures ([linkOnlyCountries]: Japan's My Number, Korea's resident registration number).
+     */
+    const val LINK_ONLY_NUMBER = "linkOnlyNumber"
+
+    /** The [scheme][numberClaim] values the wallet writes for the national numbers it knows. */
+    const val SCHEME_TW_ID = "TW_NATIONAL_ID"
+    const val SCHEME_TW_RESIDENT = "TW_RESIDENT_ID"
+    const val SCHEME_CN_ID = "CN_RESIDENT_ID"
+    const val SCHEME_US_SSN = "US_SSN"
+    const val SCHEME_TW_NHI = "TW_NHI"
+    const val SCHEME_CN_SOCIAL = "CN_SOCIAL_SECURITY"
+    const val SCHEME_CN_SOCIAL_CARD = "CN_SOCIAL_SECURITY_CARD"
+    const val SCHEME_GB_NINO = "GB_NINO"
+    const val SCHEME_CA_SIN = "CA_SIN"
+    const val SCHEME_PID_PAN = "PID_PERSONAL_ADMINISTRATIVE_NUMBER"
+    const val SCHEME_ICAO_PERSONAL = "ICAO_PERSONAL_NUMBER"
+
+    /** National numbers whose collection the issuing state's law limits to statutory procedures. */
+    private val linkOnlyCountries = setOf("JP", "KR")
+
+    /**
+     * What a number identifies ([numberClaim]'s "identifies"): the person, for life (a national number, a Social
+     * Security number, a mainland travel permit's eight digit number, kept through every renewal), or one document,
+     * changed when it is issued again (a passport, a driving licence, a Taiwan health insurance card).
+     */
+    const val IDENTIFIES_PERSON = "person"
+    const val IDENTIFIES_DOCUMENT = "document"
+    private val personClaims = setOf(NATIONAL_ID_NUMBER, TRAVEL_PERMIT_NUMBER, RESIDENCE_PERMIT_NUMBER, "hkMacaoTravelPermitNumber", "hkMacaoResidencePermitNumber",
+        "residentIdNumber", "permanentResidenceIdNumber")
+    private val documentClaims = setOf(PASSPORT_NUMBER, DRIVING_LICENCE_NUMBER, VISA_NUMBER, FOREIGN_RESIDENCE_PERMIT_NUMBER, OTHER_DOCUMENT_NUMBER)
+    private val personSchemes = setOf(SCHEME_TW_ID, SCHEME_TW_RESIDENT, SCHEME_CN_ID, SCHEME_US_SSN, SCHEME_GB_NINO, SCHEME_CA_SIN, SCHEME_CN_SOCIAL, SCHEME_PID_PAN, SCHEME_ICAO_PERSONAL)
+    private val documentSchemes = setOf(SCHEME_TW_NHI, SCHEME_CN_SOCIAL_CARD)
+
+    /** Claims whose every value the holder ticks before it enters a new bundle. */
+    private val optInClaims = setOf(SOCIAL_INSURANCE_NUMBER)
     const val FORMER_NAME = DocumentFields.FORMER_NAME
     const val BIRTH_DATE = TravelDocumentFields.BIRTH_DATE
 
+    /** Names and places, told apart by the script they are written in. */
+    val SCRIPTED: Set<String> = setOf(NAME_NATIVE, NAME_LATIN, PLACE_OF_BIRTH_NATIVE, PLACE_OF_BIRTH_LATIN)
+
+    /** Document and identity numbers, each value an object with the number, its country, its name and its expiry. */
+    val NUMBERS: Set<String> = setOf(
+        NATIONAL_ID_NUMBER, PASSPORT_NUMBER, DRIVING_LICENCE_NUMBER, VISA_NUMBER, FOREIGN_RESIDENCE_PERMIT_NUMBER, SOCIAL_INSURANCE_NUMBER, TRAVEL_PERMIT_NUMBER, RESIDENCE_PERMIT_NUMBER, OTHER_DOCUMENT_NUMBER, OTHER_ID_NUMBER,
+        PERSONAL_NUMBER, "hkMacaoTravelPermitNumber", "hkMacaoResidencePermitNumber", "permanentResidenceIdNumber", "residentIdNumber",
+    )
+
     /** Claims holding every distinct value their sources give, as a JSON array, the most trusted source's first. */
-    val MULTI: Set<String> = setOf(NAME_NATIVE, NAME_LATIN, PLACE_OF_BIRTH_NATIVE, PLACE_OF_BIRTH_LATIN)
+    val MULTI: Set<String> = SCRIPTED + NUMBERS
+
+    /** Claims earlier bundles wrote and new ones do not: read only to show those credentials. */
+    val LEGACY: Set<String> = setOf(NAME, FULL_NAME, ENGLISH_NAME, PLACE_OF_BIRTH, PERSONAL_NUMBER, PASSPORT_EXPIRY, TRAVEL_PERMIT_EXPIRY, RESIDENCE_PERMIT_EXPIRY, OTHER_DOCUMENT_EXPIRY)
+
+    /** Documents issued by the mainland authorities, whose numbers are given the country CN. */
+    private val mainlandIssued = setOf(TRAVEL_PERMIT_NUMBER, RESIDENCE_PERMIT_NUMBER, "hkMacaoTravelPermitNumber", "hkMacaoResidencePermitNumber", "permanentResidenceIdNumber", "residentIdNumber")
 
     /** The claims a source names the holder by. */
     private val nameClaimNames = setOf(NAME_NATIVE, NAME_LATIN, NAME, FULL_NAME, ENGLISH_NAME)
@@ -230,12 +318,12 @@ object IdentityBundle {
         "hkMacaoResidencePermitNumber" to "core_bundle_hk_macao_residence_permit_number",
         "permanentResidenceIdNumber" to "core_bundle_permanent_residence_id_number",
         "residentIdNumber" to "core_bundle_resident_id_number",
-        OTHER_ID_NUMBER to "core_bundle_other_id_number", FORMER_NAME to "core_bundle_former_name", BIRTH_DATE to "core_bundle_birth_date",
+        OTHER_ID_NUMBER to "core_bundle_other_id_number", DRIVING_LICENCE_NUMBER to "core_bundle_driving_licence_number", VISA_NUMBER to "core_bundle_visa_number", FOREIGN_RESIDENCE_PERMIT_NUMBER to "core_bundle_foreign_residence_permit_number", SOCIAL_INSURANCE_NUMBER to "core_bundle_social_insurance_number", LINK_ONLY_NUMBER to "core_bundle_link_only_number", FORMER_NAME to "core_bundle_former_name", BIRTH_DATE to "core_bundle_birth_date",
         VIA_NAME to "core_bundle_via_name", VIA_HOLDER to "core_bundle_via_holder",
     )
 
     /** Readable names of the claims sources give, in the app's language. */
-    val labels: Map<String, String> get() = labelKeys.filterKeys { it != VIA_NAME && it != VIA_HOLDER }.mapValues { ct(it.value) }
+    val labels: Map<String, String> get() = labelKeys.filterKeys { it != VIA_NAME && it != VIA_HOLDER && it != LINK_ONLY_NUMBER }.mapValues { ct(it.value) }
 
     /** The readable name of a claim, or of how a source was linked ([VIA_NAME], [VIA_HOLDER]). */
     fun labelOf(name: String): String = labelKeys[name]?.let { ct(it) } ?: TravelDocumentFields.labels[name] ?: name
@@ -274,6 +362,196 @@ object IdentityBundle {
     }
 
     private fun claim(name: String, value: String) = DerivedClaim(name, value, labelKeys[name]?.let { ct(it) })
+
+    /**
+     * A number claim of a source: its value is the normalized number (sources link by it), and what the credential
+     * carries is an object with the number, the issuing [country] (ISO 3166-1 alpha-2), the [scheme] of a national
+     * number the wallet knows, the number's or document's readable [title], the document's expiry and, for a document a
+     * state or province issues (a US state's driving licence or ID card), its [jurisdiction] (ISO 3166-2, US-CA).
+     */
+    private fun numberClaim(
+        name: String, number: String, country: String? = null, scheme: String? = null, title: String? = null, validUntil: String? = null,
+        jurisdiction: String? = null,
+    ): DerivedClaim {
+        val n = normalize(number)
+        val region = jurisdiction?.trim()?.uppercase()?.takeIf { Regex("^[A-Z]{2}-[A-Z0-9]{1,3}$").matches(it) }
+        val o = buildJsonObject {
+            put("number", n)
+            (country ?: region?.take(2))?.takeIf { it.length == 2 }?.let { put("country", it.uppercase()) }
+            region?.let { put("jurisdiction", it) }
+            when {
+                scheme in personSchemes || name in personClaims -> put("identifies", IDENTIFIES_PERSON)
+                scheme in documentSchemes || name in documentClaims -> put("identifies", IDENTIFIES_DOCUMENT)
+            }
+            scheme?.let { put("scheme", it) }
+            title?.trim()?.takeIf { it.isNotEmpty() }?.let { put("name", it) }
+            validUntil?.takeIf { it.length == 10 && '?' !in it }?.let { put("validUntil", it) }
+        }
+        return DerivedClaim(name, n, labelKeys[name]?.let { ct(it) }, o)
+    }
+
+    private fun schemeName(scheme: String?): String? = when (scheme) {
+        SCHEME_TW_ID -> ct("core_bundle_scheme_tw_id")
+        SCHEME_TW_RESIDENT -> ct("core_bundle_scheme_tw_resident")
+        SCHEME_CN_ID -> ct("core_bundle_scheme_cn_id")
+        SCHEME_US_SSN -> ct("core_bundle_scheme_ssn")
+        SCHEME_TW_NHI -> ct("core_bundle_scheme_tw_nhi")
+        SCHEME_CN_SOCIAL -> ct("core_bundle_scheme_cn_social")
+        SCHEME_CN_SOCIAL_CARD -> ct("core_bundle_scheme_cn_social_card")
+        SCHEME_GB_NINO -> ct("core_bundle_scheme_gb_nino")
+        SCHEME_CA_SIN -> ct("core_bundle_scheme_ca_sin")
+        SCHEME_PID_PAN -> ct("core_bundle_scheme_pan")
+        SCHEME_ICAO_PERSONAL -> ct("core_bundle_personal_number")
+        else -> null
+    }
+
+    /** A national identity number of [country]; one the state's law keeps out of credentials only links sources. */
+    private fun nationalClaim(number: String, country: String?, scheme: String? = null, title: String? = null): DerivedClaim =
+        if (country?.uppercase() in linkOnlyCountries) DerivedClaim(LINK_ONLY_NUMBER, normalize(number), ct("core_bundle_link_only_number"))
+        else numberClaim(NATIONAL_ID_NUMBER, number, country, scheme, title ?: schemeName(scheme))
+
+    private fun taiwanClaim(n: String): DerivedClaim = nationalClaim(n, "TW", if (n.getOrNull(1) in setOf('8', '9')) SCHEME_TW_RESIDENT else SCHEME_TW_ID)
+
+    private val cnId = Regex("^\\d{17}[\\dX]$")
+
+    /** A mainland resident identity card number with a valid check character (GB 11643). */
+    fun mainlandIdValid(n: String): Boolean {
+        if (!cnId.matches(n)) return false
+        val w = intArrayOf(7, 9, 10, 5, 8, 4, 2, 1, 6, 3, 7, 9, 10, 5, 8, 4, 2)
+        return "10X98765432"[(0 until 17).sumOf { (n[it] - '0') * w[it] } % 11] == n[17]
+    }
+
+    private val myNumberLabels = listOf("マイナンバー", "個人番号", "MY NUMBER", "MYNUMBER", "INDIVIDUAL NUMBER")
+    private val rrnLabels = listOf("주민등록번호", "住民登録番号", "RESIDENT REGISTRATION")
+    private val ssnLabel = Regex("SOCIAL SECURITY|\\bSSN\\b")
+    private val nhiLabel = Regex("健保|健康保險|全民健康|\\bNHI\\b")
+    private val cnSocialLabels = listOf("社会保障", "社會保障", "社保")
+    private val jpInsuranceLabels = listOf("被保険者", "保険者番号", "保険証", "基礎年金", "年金番号")
+    private val healthLabels = listOf("HEALTH INSURANCE", "MEDICARE", "EHIC", "醫療保險", "医疗保险", "醫療保障", "医疗保障", "건강보험", "SOCIAL INSURANCE")
+
+    private fun social(n: String, country: String?, scheme: String?, title: String? = null) =
+        numberClaim(SOCIAL_INSURANCE_NUMBER, n, country, scheme, title ?: schemeName(scheme))
+    private val mainlandIdLabels = listOf("公民身份", "居民身份", "身份证号", "身份證號", "身分證號")
+
+    /**
+     * The claim of a national or otherwise known number [n] whose label (with its claim name, upper case) is [key]:
+     * a Taiwan national ID or resident certificate number by its form, a My Number or Korean resident registration
+     * number (link only), a US Social Security number, a mainland resident ID number by its label and check character,
+     * else null.
+     */
+    private fun knownIdClaim(key: String, n: String, label: String? = null): DerivedClaim? = when {
+        taiwanId.matches(n) -> taiwanClaim(n)
+        myNumberLabels.any { it in key } -> nationalClaim(n, "JP")
+        rrnLabels.any { it in key } -> nationalClaim(n, "KR")
+        // Japan's health insurance and pension numbers may not be asked for outside statutory purposes either.
+        jpInsuranceLabels.any { it in key } -> nationalClaim(n, "JP")
+        "NATIONAL INSURANCE" in key -> social(n, "GB", SCHEME_GB_NINO)
+        "SOCIAL INSURANCE NUMBER" in key -> social(n, "CA", SCHEME_CA_SIN)
+        ssnLabel.containsMatchIn(key) -> social(n, "US", SCHEME_US_SSN)
+        nhiLabel.containsMatchIn(key) -> social(n, "TW", SCHEME_TW_NHI)
+        // A mainland social security card carries its card number and the social security number, which is the person's.
+        cnSocialLabels.any { it in key } -> social(n, "CN", if ("卡号" in key || "卡號" in key) SCHEME_CN_SOCIAL_CARD else SCHEME_CN_SOCIAL)
+        healthLabels.any { it in key } -> social(n, null, null, label)
+        mainlandIdLabels.any { it in key } && mainlandIdValid(n) -> nationalClaim(n, "CN", SCHEME_CN_ID)
+        else -> null
+    }
+
+    /** One value of a claim as text: a name or place, or a number with its country, name and expiry. */
+    fun elementText(e: JsonElement): String = when (e) {
+        is JsonObject -> {
+            val number = e.str("number").orEmpty()
+            val details = listOfNotNull(e.str("jurisdiction") ?: e.str("country"), e.str("name") ?: schemeName(e.str("scheme")), e.str("validUntil")?.let { ct("core_name_valid_until", it) })
+            if (details.isEmpty()) number else ct("core_bundle_number_value", number, details.joinToString(ct("core_name_sep")))
+        }
+        is JsonPrimitive -> e.content
+        else -> e.toString()
+    }
+
+    /**
+     * Whether two values of the claim [name] are the same: names and places by [valueKey]; numbers by their digits and
+     * letters (a travel permit also with its issue count appended), and only when their issuing country and jurisdiction
+     * do not differ, since a number is not unique across states (two states' licences may both be D1234567). The scheme
+     * is not compared: the same person number reaches the bundle as a chip personal number and as a PID field.
+     */
+    private fun sameElement(name: String, a: JsonElement, b: JsonElement): Boolean {
+        if (name !in NUMBERS) return elementKey(a) == elementKey(b)
+        val oa = a as? JsonObject
+        val ob = b as? JsonObject
+        for (k in listOf("country", "jurisdiction")) {
+            val x = oa?.str(k)
+            val y = ob?.str(k)
+            if (x != null && y != null && x != y) return false
+        }
+        val na = normalize(oa?.str("number") ?: elementText(a))
+        val nb = normalize(ob?.str("number") ?: elementText(b))
+        return na == nb || sameNumber(na, nb, permits = name == TRAVEL_PERMIT_NUMBER)
+    }
+
+    /** What one value of a claim is compared by: a number's own digits and letters, else [valueKey]. */
+    private fun elementKey(e: JsonElement): String {
+        val o = e as? JsonObject
+        val n = o?.str("number") ?: return valueKey(elementText(e))
+        // Two states may issue the same number, so a number's key carries its issuing country and jurisdiction.
+        return listOf(normalize(n), o.str("country").orEmpty(), o.str("jurisdiction").orEmpty()).joinToString("\u0000")
+    }
+
+    /** The elements of a claim: each of a [MULTI] claim's array, else its one value. */
+    private fun elementsOf(claim: DerivedClaim): List<JsonElement> = (claim.json as? JsonArray)?.toList() ?: listOf(claim.element)
+
+    /** Keys of the values of [claim], in the order of [valuesOf], for the holder to leave a value out ([pick]). */
+    fun valueKeys(claim: DerivedClaim): List<String> = elementsOf(claim).map { claim.name + "\u0000" + elementKey(it) }
+
+    /**
+     * Whether each value of [claim] is one the holder must tick to include: a number not to be shown unless wanted (a
+     * US Social Security number) or a document expired before [today] (YYYY-MM-DD), such as an old passport.
+     */
+    fun optIn(claim: DerivedClaim, today: String = Clock.System.now().toString().take(10)): List<Boolean> = elementsOf(claim).map { e ->
+        val o = e as? JsonObject
+        claim.name in optInClaims || o?.str("validUntil")?.let { it < today } == true
+    }
+
+    /** The keys ([valueKeys]) of the values of [merged] left out until the holder ticks them. */
+    fun optInKeys(merged: Merged, today: String = Clock.System.now().toString().take(10)): Set<String> =
+        merged.claims.flatMap { c -> valueKeys(c).zip(optIn(c, today)).filter { it.second }.map { it.first } }.toSet()
+
+    /**
+     * [merged] without the values whose keys ([valueKeys]) are [dropped]: a claim left with no value goes, and a claim
+     * whose first value went takes the source of its new first value.
+     */
+    fun pick(merged: Merged, dropped: Set<String>): Merged {
+        if (dropped.isEmpty()) return merged
+        val valueSources = merged.valueSources.toMutableMap()
+        val sourceOf = merged.sourceOf.toMutableMap()
+        val claims = merged.claims.mapNotNull { c ->
+            val arr = c.json as? JsonArray
+            if (c.name !in MULTI || arr == null) return@mapNotNull c
+            val keys = valueKeys(c)
+            val keep = arr.indices.filter { keys[it] !in dropped }
+            if (keep.size == arr.size) return@mapNotNull c
+            val sources = merged.valueSources[c.name].orEmpty()
+            if (keep.isEmpty()) {
+                valueSources.remove(c.name)
+                sourceOf.remove(c.name)
+                return@mapNotNull null
+            }
+            if (sources.size == arr.size) {
+                valueSources[c.name] = keep.map { sources[it] }
+                sourceOf[c.name] = sources[keep.first()]
+            }
+            val els = keep.map { arr[it] }
+            DerivedClaim(c.name, els.joinToString(ct("core_sep_list")) { elementText(it) }, c.label, JsonArray(els))
+        }
+        val names = claims.map { it.name }.toSet()
+        // A source that confirmed only values now left out confirms nothing in the claim any more.
+        val alsoFrom = merged.alsoFrom.filterKeys { it in names }.mapValues { (n, list) ->
+            val kept = claims.first { it.name == n }
+            val els = (kept.json as? JsonArray)?.toList()
+            if (n !in MULTI || els == null) list
+            else list.filter { s -> s.claims.any { c -> c.name == n && els.any { sameElement(n, it, c.element) } } }
+        }.filterValues { it.isNotEmpty() }
+        val confirming = merged.confirming.filter { c -> alsoFrom.values.any { l -> l.any { it.id == c.source.id } } }
+        return merged.copy(claims = claims, sourceOf = sourceOf.filterKeys { it in names }, valueSources = valueSources.filterKeys { it in names }, alsoFrom = alsoFrom, confirming = confirming)
+    }
 
     private fun cjk(s: String) = s.any { it in '\u4e00'..'\u9fff' }
 
@@ -335,7 +613,7 @@ object IdentityBundle {
 
     /** [claims] without repeats: one claim per name, except [MULTI] claims, kept once per value. */
     private fun distinctClaims(claims: List<DerivedClaim>): List<DerivedClaim> =
-        claims.distinctBy { if (it.name in MULTI) it.name + "\u0000" + valueKey(it.value) else it.name }
+        claims.distinctBy { if (it.name in MULTI || it.name == LINK_ONLY_NUMBER) it.name + "\u0000" + elementKey(it.element) else it.name }
 
     private fun signature(report: DocumentReport?): Triple<String?, String?, Long?> {
         if (report == null) return Triple(null, null, null)
@@ -382,15 +660,20 @@ object IdentityBundle {
         val birth = dg11?.fullBirthDate?.takeIf { it.length == 8 && it.all(Char::isDigit) }?.let { "${it.take(4)}-${it.substring(4, 6)}-${it.substring(6)}" }
             ?: TravelDocumentFields.date(mrz.birthDate, false, currentYear).takeIf { it.length == 10 && '?' !in it }
         val zoneName = (mrz.primaryIdentifier + " " + mrz.secondaryIdentifier).replace('<', ' ').trim().replace(Regex("\\s+"), " ")
+        val state = mrz.issuingState.replace("<", "")
+        val country = MrtdCrypto.alpha2(state) ?: state.takeIf { it.length == 2 }
         val claims = buildList {
-            val (n, e) = when {
-                mrz.format == Mrz.Format.CN_PERMIT -> TRAVEL_PERMIT_NUMBER to TRAVEL_PERMIT_EXPIRY
-                mrz.documentCode.startsWith("P") -> PASSPORT_NUMBER to PASSPORT_EXPIRY
-                else -> OTHER_DOCUMENT_NUMBER to OTHER_DOCUMENT_EXPIRY
+            val expiry = TravelDocumentFields.date(mrz.expiryDate, true, currentYear)
+            when {
+                mrz.format == Mrz.Format.CN_PERMIT -> add(numberClaim(TRAVEL_PERMIT_NUMBER, number, country, validUntil = expiry))
+                mrz.documentCode.startsWith("P") -> add(numberClaim(PASSPORT_NUMBER, number, country, validUntil = expiry))
+                mrz.documentCode.startsWith("V") -> add(numberClaim(VISA_NUMBER, number, country, validUntil = expiry))
+                // A residence permit in the ID card format (the EU's IR and AR).
+                mrz.documentCode.length >= 2 && mrz.documentCode[0] in "IAC" && mrz.documentCode[1] == 'R' ->
+                    add(numberClaim(FOREIGN_RESIDENCE_PERMIT_NUMBER, number, country, validUntil = expiry))
+                else -> add(numberClaim(OTHER_DOCUMENT_NUMBER, number, country, title = DerivedNames.travelKind(mrz), validUntil = expiry))
             }
-            add(claim(n, number))
-            add(claim(e, TravelDocumentFields.date(mrz.expiryDate, true, currentYear)))
-            (taiwanIdIn(mrz.optionalData) ?: taiwanIdIn(mrz.optionalData2))?.let { add(claim(NATIONAL_ID_NUMBER, it)) }
+            (taiwanIdIn(mrz.optionalData) ?: taiwanIdIn(mrz.optionalData2))?.let { add(taiwanClaim(it)) }
             // DG11 writes the separator of name parts as a comma; a Chinese name is written without one. Its other
             // names (5F0F) are names of the holder too, in whatever script the state writes them.
             (listOfNotNull(dg11?.fullName) + dg11?.otherNames.orEmpty()).forEach { raw ->
@@ -401,10 +684,16 @@ object IdentityBundle {
             birth?.let { add(claim(BIRTH_DATE, it)) }
             mrz.nationality.replace("<", "").takeIf { it.isNotEmpty() }?.let { add(claim(NATIONALITY, it)) }
             dg11?.placeOfBirth?.let { birthPlaceClaim(it) }?.let { add(it) }
+            // The personal number of DG11 is a number of the issuing state's own choosing, mostly its national identity
+            // number; a mainland travel permit's is not the holder's state's, so it stays an other number.
             dg11?.personalNumber?.let { p ->
-                val tw = taiwanIdIn(p)
-                if (tw != null) add(claim(NATIONAL_ID_NUMBER, tw))
-                else normalize(p).takeIf { it.length >= 4 }?.let { add(claim(PERSONAL_NUMBER, it)) }
+                val n = normalize(p)
+                when {
+                    taiwanId.matches(n) -> add(taiwanClaim(n))
+                    n.length < 4 -> Unit
+                    mrz.format == Mrz.Format.CN_PERMIT -> add(numberClaim(OTHER_ID_NUMBER, n, country, title = ct("core_bundle_personal_number")))
+                    else -> add(nationalClaim(n, country, SCHEME_ICAO_PERSONAL))
+                }
             }
         }.let { distinctClaims(it) }
         val numbers = setOf(number) + claims.filter { it.name.endsWith("Number") }.map { normalize(it.value) }
@@ -430,7 +719,7 @@ object IdentityBundle {
         val unifiedNo = values["unifiedNo"]?.let { normalize(it) } ?: return null
         val claims = listOfNotNull(
             values["name"]?.let { nameClaim(it) },
-            claim(NATIONAL_ID_NUMBER, unifiedNo),
+            if (taiwanId.matches(unifiedNo)) taiwanClaim(unifiedNo) else numberClaim(NATIONAL_ID_NUMBER, unifiedNo, "TW", SCHEME_TW_ID, schemeName(SCHEME_TW_ID)),
             values["addressOfHousehold"]?.trim()?.takeIf { it.isNotEmpty() }?.let { claim(HOUSEHOLD_ADDRESS, it) },
         )
         val birth = values["birthdate"]?.let { RocDate.parse(it)?.gregorian?.toString() }
@@ -452,14 +741,8 @@ object IdentityBundle {
             val claims = buildList {
                 p.name?.let { nameClaim(it) }?.let { add(it) }
                 p.birthDate?.let { add(claim(BIRTH_DATE, it.toString())) }
-                p.travelPermit?.let { t ->
-                    add(claim(TRAVEL_PERMIT_NUMBER, normalize(t.number)))
-                    t.validUntil?.let { add(claim(TRAVEL_PERMIT_EXPIRY, it.toString())) }
-                }
-                p.residencePermit?.let { r ->
-                    add(claim(RESIDENCE_PERMIT_NUMBER, normalize(r.number)))
-                    r.validUntil?.let { add(claim(RESIDENCE_PERMIT_EXPIRY, it.toString())) }
-                }
+                p.travelPermit?.let { t -> add(numberClaim(TRAVEL_PERMIT_NUMBER, t.number, "CN", validUntil = t.validUntil?.toString())) }
+                p.residencePermit?.let { r -> add(numberClaim(RESIDENCE_PERMIT_NUMBER, r.number, "CN", validUntil = r.validUntil?.toString())) }
             }
             val permits = setOfNotNull(p.travelPermit?.let { normalize(it.number) })
             return Source(id, Kind.PERMIT_LINK, title, sha256, p.permits.map { normalize(it.number) }.toSet(), p.birthDate?.toString(), claims, verdict, tier, at, p.name?.let { nameKeys(it) }.orEmpty(), permits)
@@ -469,7 +752,14 @@ object IdentityBundle {
             val claims = buildList {
                 r.name?.let { nameClaim(it) }?.let { add(it) }
                 r.birthDate?.let { add(claim(BIRTH_DATE, it.toString())) }
-                if (kind != null && r.documentNumber != null) add(DerivedClaim(kind.claim, normalize(r.documentNumber), labelKeys[kind.claim]?.let { ct(it) } ?: kind.label))
+                if (kind != null && r.documentNumber != null) {
+                    val n = normalize(r.documentNumber)
+                    add(when {
+                        kind.claim == "residentIdNumber" -> nationalClaim(n, "CN", SCHEME_CN_ID.takeIf { mainlandIdValid(n) }, kind.label)
+                        kind.claim in labelKeys -> numberClaim(kind.claim, n, if (kind.claim in mainlandIssued) "CN" else null)
+                        else -> numberClaim(OTHER_ID_NUMBER, n, title = kind.label)
+                    })
+                }
             }
             val numbers = (listOfNotNull(r.documentNumber) + r.movements.mapNotNull { it.documentNumber }).map { normalize(it) }.toSet()
             val permits = if (kind?.claim == TRAVEL_PERMIT_NUMBER) numbers else emptySet()
@@ -480,7 +770,7 @@ object IdentityBundle {
                 c.name?.let { nameClaim(it) }?.let { add(it) }
                 c.englishName?.let { nameClaim(it) }?.let { add(it) }
                 c.birthDate?.let { add(claim(BIRTH_DATE, it.toString())) }
-                taiwanIdIn(c.idNumber)?.let { add(claim(NATIONAL_ID_NUMBER, it)) }
+                taiwanIdIn(c.idNumber)?.let { add(taiwanClaim(it)) }
             }
             val names = listOfNotNull(c.name, c.englishName).flatMap { nameKeys(it) }.toSet()
             return Source(id, Kind.TAIWAN_ENTRY_EXIT, title, sha256, setOfNotNull(c.idNumber?.let { normalize(it) }), c.birthDate?.toString(), claims, verdict, tier, at, names)
@@ -496,8 +786,11 @@ object IdentityBundle {
     private val romanLabels = listOf("羅馬", "罗马", "拼音", "ROMAN", "ENGLISH NAME", "英文姓名", "英文名")
     private val birthPlaceLabels = listOf("出生地", "PLACE OF BIRTH", "BIRTHPLACE")
     private val numberLabels = listOf("身分證", "身份證", "身份证", "統一編號", "統號", "證號", "证号", "證件號碼", "证件号码", "護照", "护照",
-        "公民身份", "居留", "通行證", "通行证", "台胞", "臺胞", "居住證", "居住证",
-        "PASSPORT", "ID NO", "IDNUMBER", "PERMIT NO", "PERSONNUMMER", "IDENTITY", "DOCUMENT NO", "DOCUMENTNUMBER", "PERMITNUMBER", "PERSONAL NO", "NATIONAL ID")
+        "公民身份", "居留", "簽證", "签证", "VISA", "通行證", "通行证", "台胞", "臺胞", "居住證", "居住证",
+        "マイナンバー", "個人番号", "주민등록번호", "PASSPORT", "ID NO", "IDNUMBER", "PERMIT NO", "PERSONNUMMER", "IDENTITY", "DOCUMENT NO",
+        "DOCUMENTNUMBER", "PERMITNUMBER", "PERSONAL NO", "NATIONAL ID", "MY NUMBER", "SOCIAL SECURITY", " SSN", "RESIDENT REGISTRATION",
+        "健保", "健康保險", "社会保障", "社會保障", "社保", "被保険者", "保険証", "年金番号", "건강보험", "NATIONAL INSURANCE", "SOCIAL INSURANCE",
+        "HEALTH INSURANCE", "MEDICARE", "EHIC", " NHI", "在留", "체류", "RESIDENCE PERMIT", "RESIDENCE CARD")
     private val dateLabels = listOf("日期", "效期", "有效", "期限", "DATE", "EXPIR", "VALID")
 
     /**
@@ -511,6 +804,8 @@ object IdentityBundle {
     /** Labels of a mainland travel permit, a residence permit and a passport number, which name the claim they give. */
     private val permitLabels = listOf("通行證", "通行证", "台胞", "臺胞", "PERMIT TO MAINLAND")
     private val residenceLabels = listOf("居住證", "居住证")
+    private val foreignResidenceLabels = listOf("居留證", "居留证", "居留許可", "居留许可", "在留カード", "체류", "RESIDENCE PERMIT", "RESIDENCE CARD", "RESIDENT CARD")
+    private val visaLabels = listOf("簽證", "签证", "ビザ", "査証", "비자", "VISA")
     private val passportLabels = listOf("護照", "护照", "PASSPORT")
     private val notPersonal = setOf(DerivedCredentials.CLAIM_FILE_NAME, DerivedCredentials.CLAIM_TITLE, DerivedCredentials.CLAIM_SIGNER, DerivedCredentials.CLAIM_SOURCE)
 
@@ -547,6 +842,8 @@ object IdentityBundle {
         return when {
             permitLabels.any { it in key } -> TRAVEL_PERMIT_NUMBER
             residenceLabels.any { it in key } -> RESIDENCE_PERMIT_NUMBER
+            foreignResidenceLabels.any { it in key } -> FOREIGN_RESIDENCE_PERMIT_NUMBER
+            visaLabels.any { it in key } -> VISA_NUMBER
             passportLabels.any { it in key } -> PASSPORT_NUMBER
             else -> null
         }
@@ -575,18 +872,20 @@ object IdentityBundle {
             .map { it to normalize(it.value) }.filter { (_, n) -> n.length in 6..20 && n.count { it.isDigit() } >= 2 }.distinctBy { it.second }
         val numbers = numbered.map { it.second }
         if (numbers.isEmpty() && (name == null || birth == null)) return null
-        val tw = numbers.firstOrNull { taiwanId.matches(it) }
-        val typed = numbered.filter { it.second != tw }.mapNotNull { (c, n) -> typedClaim(c)?.let { it to n } }.distinctBy { it.first }
-        val other = numbered.firstOrNull { (_, n) -> n != tw && typed.none { it.second == n } }
+        // National and otherwise known numbers first, then numbers named by their document, then the first other one.
+        val known = numbered.mapNotNull { (c, n) -> knownIdClaim(key(c), n, c.label ?: c.name)?.let { n to it } }
+        val knownNumbers = known.map { it.first }.toSet()
+        val typed = numbered.filter { it.second !in knownNumbers }.mapNotNull { (c, n) -> typedClaim(c)?.let { Triple(it, n, c) } }.distinctBy { it.first }
+        val other = numbered.firstOrNull { (_, n) -> n !in knownNumbers && typed.none { it.second == n } }
+
         val out = distinctClaims(listOfNotNull(
             name?.let { nameClaim(it) },
             former?.let { claim(FORMER_NAME, it) },
             romanised?.let { nameClaim(it) },
             birth?.let { claim(BIRTH_DATE, it) },
             birthPlace?.let { birthPlaceClaim(it) },
-            tw?.let { claim(NATIONAL_ID_NUMBER, it) },
-        ) + typed.map { (claimName, n) -> claim(claimName, n) } +
-            listOfNotNull(other?.let { (c, n) -> DerivedClaim(OTHER_ID_NUMBER, n, c.label ?: c.name) }))
+        ) + known.map { it.second } + typed.map { (claimName, n, _) -> numberClaim(claimName, n, if (claimName in mainlandIssued) "CN" else null) } +
+            listOfNotNull(other?.let { (c, n) -> numberClaim(OTHER_ID_NUMBER, n, title = c.label ?: c.name) }))
         val permits = typed.filter { it.first == TRAVEL_PERMIT_NUMBER }.map { it.second }.toSet()
         // A document made out under a former name still names the same person.
         val names = (listOfNotNull(name, romanised) + former?.split('、').orEmpty()).flatMap { nameKeys(it) }.toSet()
@@ -618,6 +917,15 @@ object IdentityBundle {
     private val credentialBirth = setOf("birthdate", "dateofbirth", "dob", "birthday")
     private val credentialIds = setOf("unifiedno", "nationalidnumber", "idnumber", "idno", "personalidnumber", "identitynumber", "身分證統一編號", "統一編號")
     private val credentialPersonal = setOf("personaladministrativenumber", "personalnumber")
+    /** Credential claims of social insurance numbers, with their country and scheme where the name says it. */
+    private val credentialSocial = mapOf(
+        "ssn" to ("US" to SCHEME_US_SSN), "socialsecuritynumber" to ("US" to SCHEME_US_SSN),
+        "nino" to ("GB" to SCHEME_GB_NINO), "nationalinsurancenumber" to ("GB" to SCHEME_GB_NINO),
+        "sin" to ("CA" to SCHEME_CA_SIN), "socialinsurancenumber" to ("CA" to SCHEME_CA_SIN),
+        "healthinsurancenumber" to (null to null), "nhinumber" to ("TW" to SCHEME_TW_NHI),
+    )
+    private val credentialMyNumber = setOf("mynumber", "individualnumber", "kojinbango")
+    private val credentialRrn = setOf("residentregistrationnumber", "rrn", "주민등록번호")
 
     /**
      * A credential the wallet holds as a source: [all] are its claims, of which only those about the holder
@@ -665,18 +973,50 @@ object IdentityBundle {
         v("placeofbirth", "birthplace")?.let { addAll(birthPlaceClaim(it)) }
         v("nationality", "nationalities")?.let { add(NATIONALITY, it) }
         v("addressofhousehold", "householdaddress")?.let { add(HOUSEHOLD_ADDRESS, it) }
+        // The issuing country of a PID (issuing_country) is the state that assigned its numbers.
+        val issuing = v("issuingcountry")?.uppercase()?.takeIf { it.length == 2 && it.all { c -> c in 'A'..'Z' } }
+        fun keyOf(c: CredentialClaim) = MyDataText.halfWidth((c.label ?: "") + " " + c.path.joinToString(" ")).uppercase()
         credentialIds.firstNotNullOfOrNull { k -> byKey[k] }?.let { c ->
             val n = normalize(c.value)
-            taiwanIdIn(n)?.let { add(NATIONAL_ID_NUMBER, it) } ?: if (n.length >= 6) add(OTHER_ID_NUMBER, n, c.label) else Unit
+            addAll(knownIdClaim(keyOf(c), n, c.label) ?: when {
+                n.length < 6 -> null
+                issuing != null -> nationalClaim(n, issuing, title = c.label)
+                else -> numberClaim(OTHER_ID_NUMBER, n, title = c.label ?: c.path.lastOrNull())
+            })
         }
         credentialPersonal.firstNotNullOfOrNull { k -> byKey[k] }?.let { c ->
             val n = normalize(c.value)
-            taiwanIdIn(n)?.let { add(NATIONAL_ID_NUMBER, it) } ?: if (n.length >= 4) add(PERSONAL_NUMBER, n) else Unit
+            addAll(when {
+                taiwanId.matches(n) -> taiwanClaim(n)
+                n.length < 4 -> null
+                issuing != null -> nationalClaim(n, issuing, SCHEME_PID_PAN)
+                else -> numberClaim(OTHER_ID_NUMBER, n, scheme = SCHEME_PID_PAN, title = schemeName(SCHEME_PID_PAN))
+            })
         }
-        v("passportnumber")?.let { add(PASSPORT_NUMBER, normalize(it)) }
-        byKey["documentnumber"]?.let { c ->
+        credentialSocial.forEach { (k, cs) ->
+            val c = byKey[k] ?: return@forEach
+            val n = normalize(c.value).takeIf { it.length >= 6 } ?: return@forEach
+            val (country, scheme) = cs
+            addAll(if ((country ?: issuing) == "JP") nationalClaim(n, "JP") else social(n, country ?: issuing, scheme, if (scheme == null) c.label else null))
+        }
+        credentialMyNumber.firstNotNullOfOrNull { k -> byKey[k] }?.let { addAll(nationalClaim(it.value, "JP")) }
+        credentialRrn.firstNotNullOfOrNull { k -> byKey[k] }?.let { addAll(nationalClaim(it.value, "KR")) }
+        val expiry = v("expirydate", "dateofexpiry", "expiry")?.let { d -> birthDateOf(d) }
+        v("passportnumber")?.let { addAll(numberClaim(PASSPORT_NUMBER, it, issuing, validUntil = expiry)) }
+        // An ISO 18013-5 document is a driving licence when it lists driving privileges, else an ID card of the same
+        // form (a US state ID); either may be issued by a state or province (issuing_jurisdiction).
+        val iso18013 = claims.any { it.path.firstOrNull() == "org.iso.18013.5.1" } || "drivingprivileges" in byKey
+        if (iso18013) byKey["documentnumber"]?.let { c ->
             val n = normalize(c.value)
-            if (n.length >= 6 && out.none { normalize(it.value) == n }) add(OTHER_ID_NUMBER, n, c.label)
+            val jurisdiction = v("issuingjurisdiction")
+            if (n.length >= 4) addAll(
+                if ("drivingprivileges" in byKey) numberClaim(DRIVING_LICENCE_NUMBER, n, issuing, validUntil = expiry, jurisdiction = jurisdiction)
+                else numberClaim(OTHER_DOCUMENT_NUMBER, n, issuing, title = ct("core_doc_id_card"), validUntil = expiry, jurisdiction = jurisdiction),
+            )
+        }
+        if (!iso18013) byKey["documentnumber"]?.let { c ->
+            val n = normalize(c.value)
+            if (n.length >= 6 && out.none { normalize(it.value) == n }) addAll(numberClaim(OTHER_ID_NUMBER, n, issuing, title = c.label ?: c.path.lastOrNull()))
         }
         // A credential whose claims carry other names (a TWDIW card in its own words) is read by labels, as a document.
         val asDocument = claims.map { DerivedClaim(it.path.joinToString("."), it.value, it.label) }
@@ -765,8 +1105,12 @@ object IdentityBundle {
         return candidates.map { c ->
             val s = c.source
             if (s.claims.none { it.name in untyped && typeOf(it.value) != null }) return@map c
-            val renamed = s.claims.map { cl -> if (cl.name in untyped) typeOf(cl.value)?.takeIf { t -> s.claims.none { it.name == t } }?.let { claim(it, normalize(cl.value)) } ?: cl else cl }
-                .distinctBy { it.name }
+            val renamedAll = s.claims.map { cl ->
+                if (cl.name in untyped) typeOf(cl.value)?.takeIf { t -> s.claims.none { it.name == t } }?.let { t ->
+                    DerivedClaim(t, normalize(cl.value), labelKeys[t]?.let { ct(it) }, if (t == LINK_ONLY_NUMBER) null else cl.json)
+                } ?: cl else cl
+            }
+            val renamed = distinctClaims(renamedAll)
             val permits = s.permits + renamed.filter { it.name == TRAVEL_PERMIT_NUMBER }.map { normalize(it.value) }
             val source = s.copy(claims = renamed, permits = permits)
             c.copy(source = source, via = c.via?.let { v -> if (v in untyped) renamed.firstOrNull { it.name.endsWith("Number") && s.claims.any { o -> o.name == v && normalize(o.value) == normalize(it.value) } }?.name ?: v else v })
@@ -788,10 +1132,12 @@ object IdentityBundle {
         val sourceOf = LinkedHashMap<String, Source>()
         val conflicts = ArrayList<Conflict>()
         val alsoFrom = LinkedHashMap<String, MutableList<Source>>()
-        val multi = LinkedHashMap<String, MutableList<Pair<String, Source>>>()
+        val multi = LinkedHashMap<String, MutableList<Pair<DerivedClaim, Source>>>()
         val used = chosen.filter { it.usable }.sortedWith(compareBy({ it.source.rank }, { it.source.kind.ordinal }))
         for (c in used) {
             for (claim in c.source.claims) {
+                // A number the issuing state's law keeps out of credentials only linked the source.
+                if (claim.name == LINK_ONLY_NUMBER) continue
                 if (claim.name in MULTI && claim.name !in taken) {
                     val values = multi.getOrPut(claim.name) {
                         // The claim takes its place among the others where its first value comes.
@@ -799,9 +1145,10 @@ object IdentityBundle {
                         sourceOf[claim.name] = c.source
                         ArrayList()
                     }
-                    val same = values.firstOrNull { valueKey(it.first) == valueKey(claim.value) }
+                    // A number is the same as another the way sources link (a travel permit with its issue count appended).
+                    val same = values.firstOrNull { sameElement(claim.name, it.first.element, claim.element) }
                     when {
-                        same == null -> values += claim.value to c.source
+                        same == null -> values += claim to c.source
                         same.second.id != c.source.id -> {
                             val list = alsoFrom.getOrPut(claim.name) { ArrayList() }
                             if (list.none { it.id == c.source.id }) list += c.source
@@ -824,7 +1171,7 @@ object IdentityBundle {
         val valueSources = multi.mapValues { (_, l) -> l.map { it.second } }
         val claims = (base + added).map { c ->
             val values = multi[c.name] ?: return@map c
-            DerivedClaim(c.name, values.joinToString(ct("core_sep_list")) { it.first }, c.label, JsonArray(values.map { JsonPrimitive(it.first) }))
+            DerivedClaim(c.name, values.joinToString(ct("core_sep_list")) { elementText(it.first.element) }, c.label, JsonArray(values.map { it.first.element }))
         }
         val givers = sourceOf.values + valueSources.values.flatten()
         val contributing = used.filter { c -> givers.any { it.id == c.source.id } }
@@ -832,9 +1179,8 @@ object IdentityBundle {
         return Merged(claims, sourceOf, conflicts, contributing, alsoFrom, confirming, valueSources)
     }
 
-    /** The values of a claim of a bundle: each element of a [MULTI] claim's array, else its one value. */
-    fun valuesOf(claim: DerivedClaim): List<String> =
-        (claim.json as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content } ?: listOf(claim.value)
+    /** The values of a claim of a bundle as text: each element of a [MULTI] claim's array, else its one value. */
+    fun valuesOf(claim: DerivedClaim): List<String> = (claim.json as? JsonArray)?.map { elementText(it) } ?: listOf(claim.value)
 
     /** The source and trust of each claim of [merged] that came from a source, in the order of the claims. */
     fun fieldTrust(merged: Merged): List<FieldTrust> =

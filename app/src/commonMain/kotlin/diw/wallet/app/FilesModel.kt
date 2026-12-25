@@ -3093,6 +3093,7 @@ class FilesModel(private val model: WalletModel) {
         names: Set<String>,
         validDays: Int?,
         issuer: IssuerChoice = IssuerChoice.Wallet,
+        dropped: Set<String> = emptySet(),
     ) = run(tr(Res.string.step_bundle)) {
         if (names.isEmpty()) throw SigningException(tr(Res.string.derive_choose_one))
         val base = person.source()
@@ -3108,8 +3109,10 @@ class FilesModel(private val model: WalletModel) {
         }
         if (fresh.size != ids.size || fresh.any { !it.usable } || moved) throw SigningException(tr(Res.string.bundle_changed))
         val now = Clock.System.now()
-        val evidence = IdentityBundle.evidence(base, merged, names, now) ?: throw SigningException(tr(Res.string.derive_choose_one))
-        val claims = merged.claims.filter { it.name in names }
+        // Values the holder left out (or did not tick in) go before the evidence is written, so it matches the claims.
+        val picked = IdentityBundle.pick(merged, dropped)
+        val evidence = IdentityBundle.evidence(base, picked, names, now) ?: throw SigningException(tr(Res.string.derive_choose_one))
+        val claims = picked.claims.filter { it.name in names }
         val validUntil = validDays?.let { now + it.days }
         val title = tr(Res.string.bundle_name)
         val doc = withContext(model.unlockProvider) {
