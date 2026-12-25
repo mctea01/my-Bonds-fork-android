@@ -11,6 +11,20 @@ config=${2:-}
 if [ "$(uname)" != Darwin ]; then echo "Building the iOS app needs macOS with Xcode" >&2; exit 1; fi
 command -v xcodegen >/dev/null || { echo "XcodeGen is missing: brew install xcodegen" >&2; exit 1; }
 
+# Multipaz 0.103 links IdentityDocumentServices APIs of the iOS 27.3 SDK (VerifiableCredentialRegistration). When the
+# selected Xcode has an older SDK and DEVELOPER_DIR is not set, the newest installed Xcode with a new enough SDK is used
+# (the xcode-27 runner image defaults to Xcode 27.1 and also carries 27.3).
+min_sdk=27.3
+sdk_at_least() { [ "$(printf '%s\n%s\n' "$min_sdk" "$1" | sort -V | head -n1)" = "$min_sdk" ]; }
+if [ -z "${DEVELOPER_DIR:-}" ] && ! sdk_at_least "$(xcrun --sdk iphoneos --show-sdk-version 2>/dev/null || echo 0)"; then
+    for candidate in $(ls -d /Applications/Xcode*.app 2>/dev/null | sort -rV); do
+        sdk=$(DEVELOPER_DIR="$candidate/Contents/Developer" xcrun --sdk iphoneos --show-sdk-version 2>/dev/null || echo 0)
+        if sdk_at_least "$sdk"; then export DEVELOPER_DIR="$candidate/Contents/Developer"; break; fi
+    done
+    if [ -z "${DEVELOPER_DIR:-}" ]; then echo "Building the iOS app needs an Xcode with the iOS $min_sdk SDK or later" >&2; exit 1; fi
+fi
+echo "Xcode: $(xcodebuild -version | head -n1) (iOS SDK $(xcrun --sdk iphoneos --show-sdk-version))"
+
 version=$(tools/app-version.sh | sed -n 's/^APP_VERSION=//p')
 base=${version%%-*}
 IFS=. read -r major minor patch <<< "$base"

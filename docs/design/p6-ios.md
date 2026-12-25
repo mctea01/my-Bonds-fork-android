@@ -18,7 +18,7 @@
 | `iosApp/` | SwiftUI 宿主、`Info.plist`、App 圖示、XcodeGen 的 `project.yml` |
 | `tools/ios-build.sh` | macOS 上建置：`device` 產生 ad-hoc 簽章、未加密的 arm64 `.ipa`，`simulator` 產生模擬器用的 `.app` |
 
-Kotlin 程式編成靜態 framework `DiwShared`，由 Xcode 的建置步驟呼叫 `:app:embedAndSignAppleFrameworkForXcode`，Compose 資源由同一步驟複製到 App 內。Xcode 專案不進 repo，由 XcodeGen 產生。
+Kotlin 程式編成靜態 framework `DiwShared`，由 Xcode 的建置步驟呼叫 `:app:embedAndSignAppleFrameworkForXcode`，Compose 資源由同一步驟複製到 App 內。Xcode 專案不進 repo，由 XcodeGen 產生。Multipaz 0.103 連結 iOS 27.3 SDK 才有的 IdentityDocumentServices API，所以要 Xcode 27.3 以上；`tools/ios-build.sh` 在目前的 Xcode 太舊且未設 `DEVELOPER_DIR` 時，自動改用已安裝且 SDK 夠新的 Xcode（xcode-27 runner 預設 27.1，另有 27.3）。
 
 ## 3. 平台服務
 
