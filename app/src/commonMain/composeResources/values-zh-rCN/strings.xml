@@ -420,7 +420,6 @@
     <string name="catalog_intro">向发行端申请证件，或用自己的文档与自然人凭证制作。发行端的 QR Code 请在「使用」扫描。</string>
     <string name="catalog_issuer_url">发行端网址</string>
     <string name="catalog_national_id_card">国民身分证卡（Bonds 自发卡）</string>
-    <string name="catalog_national_id_data">国民身分证数据</string>
     <string name="catalog_national_id_exists">已有身分证卡；从 MyData 重新下载可再制作</string>
     <string name="catalog_national_id_saved">用已保存的身分证数据制作</string>
     <string name="catalog_national_id_text">从 MyData 下载国民身分证数据，以自然人凭证签成卡片，可回应 Bonds 的自然人凭证自发卡查验</string>
@@ -431,6 +430,7 @@
     <string name="catalog_self_made">自己制作</string>
     <string name="catalog_self_made_text">内容来自你下载的官方文档，由你的自然人凭证签署，表示你本人声明；不是发证机关核发。</string>
     <string name="catalog_test_platform">测试平台：%1$s（结果不具效力）</string>
+    <string name="catalog_website">官方网站查验</string>
     <string name="category_government">政府皮夹卡片</string>
     <string name="category_identity">身分证件</string>
     <string name="category_organization">组织与会员卡</string>
@@ -2178,9 +2178,9 @@
     <string name="files_location">地点</string>
     <string name="files_main_document">本公文：%1$s</string>
     <string name="files_make_national_id">制作 Bonds 身分证卡</string>
-    <string name="files_make_national_id_text">这是 MyData 下载的国民身分证数据 PDF 时，可做成以自然人凭证签署的身分证卡</string>
+    <string name="files_make_national_id_text">把这份国民身分证数据做成以自然人凭证签署的身分证卡</string>
     <string name="files_make_zkpdf">产生 zkPDF 证明</string>
-    <string name="files_make_zkpdf_text">在衍生凭证附上零知识证明：证明字段出自 PDF 内的签章，不必交出整份文档；需有符合的文档版型</string>
+    <string name="files_make_zkpdf_text">在衍生凭证附上零知识证明：证明字段出自 PDF 内的签章，不必交出整份文档</string>
     <string name="files_make_zktls">产生网站查验证明（zkTLS）</string>
     <string name="files_make_zktls_text">到官方查验页查询，把结果存成这份文档的证据：透过查验主机产生 zkTLS 证明，或只用这支手机存为本机记录</string>
     <string name="files_more">另有 %1$s 个文件</string>
@@ -4380,6 +4380,7 @@
     <string name="zktls_disclosed_bytes">揭露的回应字节：</string>
     <string name="zktls_discloses">揭露：查询状态、</string>
     <string name="zktls_eligibility">资格确认</string>
+    <string name="zktls_entry_text">到官方查验页查询，把结果存成证件供之后出示；不需要先有文档</string>
     <string name="zktls_evidence">证据：网站查验证明（zkTLS）</string>
     <string name="zktls_expired">请求已过期</string>
     <string name="zktls_expired_no_presentation">请求已过期，没有收到出示。</string>

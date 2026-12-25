@@ -26,6 +26,12 @@ data class ZkTlsProfile(
     val limits: Limits = Limits(),
     val status: Status,
     val fields: List<Field>,
+    /**
+     * Tells the documents this page checks by their text (the title they print), matched on the text as it is, then
+     * with all white space taken out. A document's screen offers the page only for a document that [fits]; the page
+     * can be queried without any document either way.
+     */
+    val document: String? = null,
 ) {
     /**
      * What the holder fetches before the query, outside zkTLS (ZkTlsPrepare). With "captcha" the wallet opens [page]
@@ -103,6 +109,12 @@ data class ZkTlsProfile(
 
     fun field(name: String): Field? = fields.firstOrNull { it.name == name }
 
+    /** Whether this page checks the document printing [text]: by its [document] rule, else by a value it prints for an input. */
+    fun fits(text: String): Boolean {
+        val rule = Regex(document ?: return request.inputs.any { it.fromDocument(text) != null })
+        return rule.containsMatchIn(text) || rule.containsMatchIn(text.filterNot { it.isWhitespace() })
+    }
+
     /** Checks what a profile must hold before it is used: limits within the engine's bounds and compilable rules. */
     fun validated(): ZkTlsProfile {
         fun bad(why: String): Nothing = throw ProtocolException("invalid_profile", "Verification page $id: $why")
@@ -152,7 +164,7 @@ data class ZkTlsProfile(
             else -> bad("unsupported prepare type")
         }
         request.inputs.forEach { i -> i.document?.let { if (runCatching { capturingGroups(it) }.getOrDefault(0) < 1) bad("document rule of ${i.name} has no value group") } }
-        (request.inputs.map { it.pattern } + request.inputs.mapNotNull { it.document } + status.reveal + status.success + fields.map { it.reveal }).forEach {
+        (request.inputs.map { it.pattern } + request.inputs.mapNotNull { it.document } + listOfNotNull(document) + status.reveal + status.success + fields.map { it.reveal }).forEach {
             runCatching { Regex(it) }.getOrElse { bad("rule does not compile") }
         }
         fields.forEach { if (capturingGroups(it.reveal) < 1) bad("rule of ${it.name} has no value group") }

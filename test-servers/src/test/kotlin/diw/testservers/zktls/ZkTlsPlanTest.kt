@@ -128,6 +128,12 @@ class ZkTlsPlanTest {
         assertFailsWith<ProtocolException> { profile.copy(fields = listOf(ZkTlsProfile.Field("x", "x", "no-group"))).validated() }
         assertFailsWith<ProtocolException> { profile.copy(limits = ZkTlsProfile.Limits(maxSent = 8192)).validated() }
         assertFailsWith<ProtocolException> { profile.copy(request = profile.request.copy(query = "a={missing}")).validated() }
+        assertFailsWith<ProtocolException> { profile.copy(document = "(").validated() }
+        // Without a title rule a page fits the documents that print a value for one of its inputs.
+        val titled = profile.copy(document = "測試證明書").validated()
+        assertTrue(titled.fits("測 試 證\n明 書"))
+        assertFalse(titled.fits("其他文件"))
+        assertFalse(profile.copy(request = profile.request.copy(inputs = profile.request.inputs.map { it.copy(document = null) })).fits("測試證明書"))
     }
 
     @Test

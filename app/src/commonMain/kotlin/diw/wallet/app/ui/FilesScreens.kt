@@ -646,6 +646,17 @@ fun FileDetailScreen(model: WalletModel, screen: Screen.FileDetail) {
         }
 
         SectionTitle(stringResource(Res.string.files_credentials_proofs))
+        // Only what this file supports is offered. An opened preview means its password is known now, so it is read again.
+        val templates by model.zkTemplates.state.collectAsState()
+        val opened = previews[f.id] is FilePreview.Pages
+        val proofs by produceState(FilesModel.FileProofs(), f.id, report?.format, opened, templates.version, templates.testDocuments) {
+            value = FilesModel.FileProofs()
+            value = model.files.proofsOf(f)
+        }
+        val website by produceState(false, f.id, report?.format, opened, templates.version, templates.testPages) {
+            value = false
+            value = model.taiwan.zkTls.hasPageFor(f)
+        }
         if (derived != null) {
             ActionRow(WalletIcons.Card, derived.displayName ?: stringResource(Res.string.files_derived), stringResource(Res.string.files_derived_exists)) {
                 model.screen.value = Screen.DocumentDetail(derived.identifier, Screen.FileDetail(f.id))
@@ -713,12 +724,12 @@ fun FileDetailScreen(model: WalletModel, screen: Screen.FileDetail) {
             ActionRow(WalletIcons.Person, stringResource(Res.string.national_id_bonds), stringResource(Res.string.files_national_id_made)) {
                 model.screen.value = Screen.NationalId(f.id, Screen.FileDetail(f.id))
             }
-        } else if (report?.format == DocumentFormat.PDF) {
+        } else if (proofs.nationalId) {
             ActionRow(WalletIcons.Person, stringResource(Res.string.files_make_national_id), stringResource(Res.string.files_make_national_id_text)) {
                 model.screen.value = Screen.NationalIdCreate(f.id)
             }
         }
-        if (report?.format == DocumentFormat.PDF) {
+        if (proofs.zkPdf) {
             ActionRow(WalletIcons.Shield, stringResource(Res.string.files_make_zkpdf), stringResource(Res.string.files_make_zkpdf_text)) {
                 model.screen.value = Screen.FileDerive(f.id)
             }
@@ -728,9 +739,10 @@ fun FileDetailScreen(model: WalletModel, screen: Screen.FileDetail) {
                 model.screen.value = Screen.DocumentDetail(proof.identifier, Screen.FileDetail(f.id))
             }
         }
-        ActionRow(WalletIcons.Link, stringResource(Res.string.files_make_zktls),
-            stringResource(Res.string.files_make_zktls_text)) {
-            model.taiwan.zkTls.openSelf(f.id)
+        if (website) {
+            ActionRow(WalletIcons.Link, stringResource(Res.string.files_make_zktls), stringResource(Res.string.files_make_zktls_text)) {
+                model.taiwan.zkTls.openSelf(f.id)
+            }
         }
 
         CollapsibleSection(stringResource(Res.string.files_info), key = "file-info-${f.id}") {

@@ -420,7 +420,6 @@
     <string name="catalog_intro">Ask an issuer for a credential, or make one from your own documents and citizen digital certificate. Scan an issuer's QR Code in Use.</string>
     <string name="catalog_issuer_url">Issuer URL</string>
     <string name="catalog_national_id_card">National ID card (Bonds self-issued)</string>
-    <string name="catalog_national_id_data">National ID card data</string>
     <string name="catalog_national_id_exists">You already have an ID card; download again from MyData to make another</string>
     <string name="catalog_national_id_saved">Make it from the saved ID card data</string>
     <string name="catalog_national_id_text">Download the national ID card data from MyData and sign it into a card with your citizen digital certificate, to answer Bonds self-issued card checks</string>
@@ -431,6 +430,7 @@
     <string name="catalog_self_made">Make your own</string>
     <string name="catalog_self_made_text">The content comes from official documents you downloaded and is signed with your citizen digital certificate as your own statement; it is not issued by the authority.</string>
     <string name="catalog_test_platform">Test platform: %1$s (results have no legal effect)</string>
+    <string name="catalog_website">Official website checks</string>
     <string name="category_government">Government wallet cards</string>
     <string name="category_identity">Identity documents</string>
     <string name="category_organization">Organization and member cards</string>
@@ -2178,9 +2178,9 @@
     <string name="files_location">Location</string>
     <string name="files_main_document">This document: %1$s</string>
     <string name="files_make_national_id">Make a Bonds ID card</string>
-    <string name="files_make_national_id_text">When this is the national ID card data PDF downloaded from MyData, it can become an ID card signed with a citizen digital certificate</string>
+    <string name="files_make_national_id_text">Turn this national ID card data into an ID card signed with a citizen digital certificate</string>
     <string name="files_make_zkpdf">Make a zkPDF proof</string>
-    <string name="files_make_zkpdf_text">Attach a zero-knowledge proof to the derived credential: it proves the fields come from the signature in the PDF without giving the whole document; a matching document layout is needed</string>
+    <string name="files_make_zkpdf_text">Attach a zero-knowledge proof to the derived credential: it proves the fields come from the signature in the PDF without giving the whole document</string>
     <string name="files_make_zktls">Make a website check proof (zkTLS)</string>
     <string name="files_make_zktls_text">Query the official check page and save the result as evidence of this document: a zkTLS proof through a verification host, or a local record with this phone only</string>
     <string name="files_more">%1$s more files</string>
@@ -4384,6 +4384,7 @@
     <string name="zktls_disclosed_bytes">Disclosed response bytes: </string>
     <string name="zktls_discloses">Discloses: query status, </string>
     <string name="zktls_eligibility">Eligibility check</string>
+    <string name="zktls_entry_text">Query an official check page and keep the result as a credential you can present later; no document is needed</string>
     <string name="zktls_evidence">Evidence: website check proof (zkTLS)</string>
     <string name="zktls_expired">The request has expired</string>
     <string name="zktls_expired_no_presentation">The request expired before any presentation arrived.</string>

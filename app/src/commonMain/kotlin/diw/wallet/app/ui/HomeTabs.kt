@@ -236,6 +236,7 @@ fun UseTab(model: WalletModel, scan: ScanActions) {
         }
         SectionTitle(stringResource(Res.string.action_add_credential))
         ActionRow(WalletIcons.Document, stringResource(Res.string.screen_add_document), stringResource(Res.string.add_sheet_list_text)) { model.screen.value = Screen.AddDocument }
+        WebsiteCheckRow(model)
         // Without a camera the pasted link is the main way in, so it stays open there.
         CollapsibleSection(stringResource(Res.string.use_paste), initiallyExpanded = scan.camera == null, key = "use-paste") {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -250,6 +251,12 @@ fun UseTab(model: WalletModel, scan: ScanActions) {
             }
         }
     }
+}
+
+/** A website check (zkTLS) on its own, kept as a credential: no stored document is needed. */
+@Composable
+internal fun WebsiteCheckRow(model: WalletModel) {
+    ActionRow(WalletIcons.Link, stringResource(Res.string.files_make_zktls), stringResource(Res.string.zktls_entry_text)) { model.taiwan.zkTls.openSelf() }
 }
 
 /**

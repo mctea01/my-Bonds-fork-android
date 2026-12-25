@@ -423,7 +423,6 @@
     <string name="catalog_intro">発行者にクレデンシャルを申請するか、自分の文書と市民デジタル証明書で作成します。発行者の QR コードは「利用」でスキャンしてください。</string>
     <string name="catalog_issuer_url">発行者の URL</string>
     <string name="catalog_national_id_card">国民身分証カード（Bonds 自己発行カード）</string>
-    <string name="catalog_national_id_data">国民身分証データ</string>
     <string name="catalog_national_id_exists">身分証カードはすでにあります。MyData から再度ダウンロードすると別のカードを作成できます</string>
     <string name="catalog_national_id_saved">保存済みの身分証データから作成</string>
     <string name="catalog_national_id_text">MyData から国民身分証データをダウンロードし、市民デジタル証明書で署名してカードにします。Bonds の自己発行カードの確認に応答できます</string>
@@ -434,6 +433,7 @@
     <string name="catalog_self_made">自分で作成</string>
     <string name="catalog_self_made_text">内容はあなたがダウンロードした公式文書に基づき、本人の申告としてあなたの市民デジタル証明書で署名されます。発行機関が発行したものではありません。</string>
     <string name="catalog_test_platform">テストプラットフォーム：%1$s（結果に効力はありません）</string>
+    <string name="catalog_website">公式ウェブサイトでの検証</string>
     <string name="category_government">政府ウォレットのカード</string>
     <string name="category_identity">身分証明書類</string>
     <string name="category_organization">組織・会員カード</string>
@@ -2169,9 +2169,9 @@
     <string name="files_location">場所</string>
     <string name="files_main_document">この公文書：%1$s</string>
     <string name="files_make_national_id">Bonds 身分証カードを作成</string>
-    <string name="files_make_national_id_text">MyData からダウンロードした国民身分証データの PDF であれば、市民デジタル証明書で署名した身分証カードを作成できます</string>
+    <string name="files_make_national_id_text">この国民身分証データから、市民デジタル証明書で署名した身分証カードを作成します</string>
     <string name="files_make_zkpdf">zkPDF 証明を作成</string>
-    <string name="files_make_zkpdf_text">派生クレデンシャルにゼロ知識証明を添付します。文書全体を渡さずに、項目が PDF 内の署名に由来することを証明します。対応する文書レイアウトが必要です</string>
+    <string name="files_make_zkpdf_text">派生クレデンシャルにゼロ知識証明を添付します。文書全体を渡さずに、項目が PDF 内の署名に由来することを証明します</string>
     <string name="files_make_zktls">ウェブサイト検証証明（zkTLS）を作成</string>
     <string name="files_make_zktls_text">公式の照会ページで照会し、結果をこの文書の証拠として保存します。検証ホストを通じて zkTLS 証明を作成するか、このスマートフォンだけでローカル記録として保存します</string>
     <string name="files_more">ほか %1$s 件のファイル</string>
@@ -4374,6 +4374,7 @@
     <string name="zktls_disclosed_bytes">開示されたレスポンスのバイト：</string>
     <string name="zktls_discloses">開示：照会ステータス、</string>
     <string name="zktls_eligibility">資格確認</string>
+    <string name="zktls_entry_text">公式の検証ページで照会し、結果を後で提示できるクレデンシャルとして保存します。文書は必要ありません</string>
     <string name="zktls_evidence">証拠：ウェブサイト検証証明（zkTLS）</string>
     <string name="zktls_expired">リクエストの有効期限が切れました</string>
     <string name="zktls_expired_no_presentation">提示を受け取る前にリクエストの有効期限が切れました。</string>
