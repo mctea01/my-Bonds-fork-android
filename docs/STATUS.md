@@ -1,6 +1,6 @@
 # 專案現況
 
-最後更新：2026-12-25（新增 x86_64 加速版 Barretenberg 與執行緒數的證明時間量測，見第 4 節）。變更細節看 git 紀錄與各列備註。
+最後更新：2026-12-25（證明的執行緒數依可用 CPU 決定，Linux 與 Windows 另附 AVX2 版原生程式庫）。變更細節看 git 紀錄與各列備註。
 
 這一頁是專案狀態的唯一來源：各階段、各功能目前做到哪裡、還缺什麼、哪些等實機驗證。其他文件不再各自寫「目前狀態」，需要時連到這裡。
 
@@ -47,6 +47,7 @@ P4 之後合併的工作：
 | bbs-2023（含三種可選功能，PR #123） | 完成 | [bbs-2023.md](design/bbs-2023.md) |
 | 信任鏈完整顯示到根憑證、T3 根憑證審閱後加入自訂信任 | 完成：文件簽章、時戳、mdoc 發行端與讀卡機、電子護照 CSCA、憑證的簽發者與狀態清單、查驗方都經同一個憑證畫面補齊到根憑證；CSCA 的鏈結憑證（新金鑰由舊金鑰簽署、名稱相同）不當成根，繼續走到自簽的 CSCA（2026-11-20 修正，台灣護照原本顯示「找不到根憑證」）；其他項目未經實機驗證 | [AGENTS.md](../AGENTS.md) 規則 3 |
 | X.509 完整解析與金鑰、擴充限制 | 完成：憑證畫面顯示每個欄位與擴充（含未知擴充與 critical 旗標）；所有 X.509 判定都檢查終端憑證依用途的 keyUsage 與 extKeyUsage（TSA、OCSP 回應者、C2PA、mdoc 文件簽署者、文件簽章）、basicConstraints、pathLen、keyCertSign、nameConstraints（含錨點）、憑證政策樹、未知 critical 擴充與演算法強度；違規為 T4（`CERTIFICATE_CONSTRAINT`），SHA-1 與短 RSA 金鑰最高 T3（`WEAK_ALGORITHM`）；只有自動測試，未以真實憑證樣本逐一核對 | [x509-constraints.md](design/x509-constraints.md) |
+| 證明速度：依 CPU 數決定執行緒、AVX2 版原生程式庫（PR #258） | 進行中（PR 審查中）：電腦版與伺服器的 zkPDF、zkPassport 證明用可用 CPU 數（最多 8）的執行緒，手機維持 2；Linux 與 Windows 另附 `-v3` 版，CPU 支援時自動使用。4 vCPU 主機上，4 個執行緒讓整份 zkPDF 證明少約 33% 時間，AVX2 版再少約 7%；AMD、一般桌上型電腦與 zkPassport 電路尚未量測 | [x86-avx2-benchmark.md](research/native-dependencies/x86-avx2-benchmark.md) |
 | Linux 原生程式庫相容版與載入順序 | 完成：`linux-*-compat`（不含 Barretenberg，以 Zig 對 glibc 2.28 連結，基準指令集，不需 C++ 執行環境）；`ZkNative` 依 CPU 旗標與能否開啟選擇。完整版改用 Zig 與靜態 libc++（`DIW_ZK_LINUX_LIBCXX=1`）為選用，預設未開；該建置的 zkPDF 與 FaceMatch P-256 驗證金鑰已比對一致，Debian 10 可開啟；aarch64 相容版以 Zig 連結時去掉 rustc 的 `--fix-cortex-a53-843419`（Zig 不接受，cargo-zigbuild 0.20.1 沒濾掉） | [native/README.md](../native/README.md) |
 | 版本與發佈（版本線 0.5、穩定版發佈、Release 頁下載指引） | 腳本與文件在 main：`tools/stable-release.sh` 決定版本並推標籤，`tools/release-notes.py` 產生 Release 內文（下載指引放最上方一次，下面是上一個穩定版以來的變更）；`stable-release.yml` 與改過的 CI workflow 已由使用者貼上；`minor`、`major` 需要 secret `RELEASE_TOKEN` | [release.md](release.md) |
 | 桌面版 GraalVM 原生執行檔（PR #125） | 實驗：Linux、Windows 由 CI 建置並通過自我檢查，附在 nightly 與穩定版的「實驗版」；macOS 不支援。JVM 版仍是正式發行。2026-11-27 Windows 執行檔加入版本資源（檔案描述、產品名稱、版本、著作權與 Apache License 2.0）與 App 圖示，CI 以 Windows 讀回檢查；發佈資料夾附 `LICENSE`、`NOTICE`，`self-check.txt`、`smoke-stderr.txt` 改放 `native-check-<os>` Artifact。2026-12-11 起 UniFFI 綁定（JNA 回呼介面、結構、程式庫代理）的反射設定由 `:test-servers:uniffiNativeMetadata` 自綁定產生，放在 core 的 `META-INF/native-image/diw-wallet/core/reachability-metadata.json`，不再依賴測試有沒有走到；`UniffiNativeMetadataTest` 在 CI 檢查它與綁定一致 | [release.md](release.md)、[AGENTS.md](../AGENTS.md) 的零知識證明要點 |
@@ -145,7 +146,6 @@ P4 之後合併的工作：
 | France Identité 互通 | 協定已具備，缺合作夥伴登錄 | 使用者決定是否申請 |
 | 台灣 G2C | 尚無公開標準，只留接口 | 外部 |
 | AGP 10 前的模組調整 | AGP 9 以 `android.builtInKotlin=false`、`android.newDsl=false` 保留 KMP 模組直接套用 Android 外掛的結構；AGP 10 移除這兩個選項，屆時 `core` 改用 `com.android.kotlin.multiplatform.library`，`app` 的 Android 進入點拆成獨立模組 | AGP 10 發佈前排程 |
-| 電腦版與伺服器的證明速度 | 2026-12-25 量測：另做 AVX2 版 Barretenberg 只快 3% 到 9%，不建議；執行緒數由固定 2 個改為 4 個，整份 zkPDF 證明少約 33% 時間，見 [x86-avx2-benchmark.md](research/native-dependencies/x86-avx2-benchmark.md) | 使用者決定是否改為依 CPU 數決定執行緒數 |
 | Code scanning 剩餘告警 | 依規格必須使用的演算法（電子護照 BAC 的 3DES、安全通訊的 AES-ECB、RFC 3394 金鑰包裝、OpenPGP v4 指紋的 SHA-1；CodeQL 不認得的 RSASSA-PSS、SM3withSM2）、取件入口網頁必須的 JavaScript 與下載介面、zkPassport 證明器的憑證釘選，屬設計需要或誤報 | 使用者在 Code scanning 以 won't fix／false positive 關閉 |
 
 不規劃：Android HTTPS App Links、TWDIW 高安全皮夾、zkOFD、戶政司電子戶籍謄本的 zkTLS（查驗頁不回內容）。

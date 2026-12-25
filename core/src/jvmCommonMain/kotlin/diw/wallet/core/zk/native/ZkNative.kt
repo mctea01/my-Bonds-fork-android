@@ -17,9 +17,10 @@ object ZkNative {
     var directory: File? = null
 
     /**
-     * The resource directory under /zk/native the loaded library came from (linux-x86_64, linux-x86_64-compat, ...),
-     * or "external" for [LIBRARY_PROPERTY]; null before a desktop load succeeds. Companion libraries (diw_bb5) are
-     * taken from the same directory only, so a compatibility build never pairs with a library this host cannot run.
+     * The resource directory under /zk/native the loaded library came from (linux-x86_64-v3, linux-x86_64,
+     * linux-x86_64-compat, ...), or "external" for [LIBRARY_PROPERTY]; null before a desktop load succeeds. Companion
+     * libraries (diw_bb5) are taken from the same directory only (a "-v3" directory shares those of its baseline), so
+     * a compatibility build never pairs with a library this host cannot run.
      */
     @Volatile
     var variant: String? = null
@@ -89,7 +90,9 @@ object ZkNative {
             candidates().map { platform -> platform to { unpack(dataDirectory, "diw_zk", platform) } }
         }
         for ((name, file) in choices) {
-            val missing = cpuMissing(name)
+            // Not in this build (native/build.sh, DIW_ZK_X86_V3=0): nothing to report.
+            if (name.endsWith(V3) && !packaged(name, "diw_zk")) continue
+            val missing = cpuMissing(name, dataDirectory)
             if (missing.isNotEmpty()) {
                 reasons += "$name: CPU lacks ${missing.joinToString(" ")}"
                 continue
@@ -141,26 +144,51 @@ object ZkNative {
     }
 
     /**
-     * Resource directories to try, best first. Linux builds also carry "-compat" libraries: no Barretenberg (so no
+     * Resource directories to try, best first. x86_64 builds carry a "-v3" library whose Barretenberg uses AVX2 and
+     * BMI2 (faster proofs, otherwise the same). Linux builds also carry "-compat" libraries: no Barretenberg (so no
      * zkPDF or zkPassport), baseline instruction set, an old C library floor and no C++ runtime.
      */
     private fun candidates(): List<String> = when (val p = platform()) {
         null -> emptyList()
-        "linux-x86_64", "linux-aarch64" -> listOf(p, "$p-compat")
+        "linux-x86_64" -> listOf(p + V3, p, "$p-compat")
+        "linux-aarch64" -> listOf(p, "$p-compat")
+        "windows-x86_64" -> listOf(p + V3, p)
         else -> listOf(p)
     }
 
+    private const val V3 = "-v3"
+
     /**
-     * CPU flags the variant's code needs that this host lacks (Linux reads them from /proc/cpuinfo; elsewhere, or
-     * when it cannot be read, nothing is missing). Barretenberg in linux-x86_64 is built for x86-64-v2.
+     * CPU flags the variant's code needs that this host lacks. Linux reads them from /proc/cpuinfo; when it cannot be
+     * read, only "-v3" counts as missing. Windows asks its baseline library. Barretenberg in linux-x86_64 is built for
+     * x86-64-v2 and in the "-v3" libraries for x86-64-v3.
      */
-    private fun cpuMissing(variant: String): List<String> {
-        if (variant != "linux-x86_64") return emptyList()
-        val flags = cpuFlags ?: return emptyList()
-        return X86_64_V2.filter { it !in flags }
+    private fun cpuMissing(variant: String, dataDirectory: File): List<String> = when (variant) {
+        "linux-x86_64" -> cpuFlags?.let { flags -> X86_64_V2.filter { it !in flags } }.orEmpty()
+        "linux-x86_64$V3" -> missingV3(cpuFlags)
+        "windows-x86_64$V3" -> if (windowsV3(dataDirectory)) emptyList() else listOf("x86-64-v3")
+        else -> emptyList()
     }
 
     private val X86_64_V2 = listOf("cx16", "lahf_lm", "popcnt", "sse4_1", "sse4_2", "ssse3")
+    private val X86_64_V3 = X86_64_V2 + listOf("abm", "avx", "avx2", "bmi1", "bmi2", "f16c", "fma", "movbe", "xsave")
+
+    /** The x86-64-v3 flags absent from [flags]; all of them when the flags are unknown. */
+    private fun missingV3(flags: Set<String>?): List<String> = X86_64_V3.filter { it !in flags.orEmpty() }
+
+    /**
+     * IsProcessorFeaturePresent knows AVX2 on every Windows this app supports but BMI2 only on the newest ones, so a
+     * CPU with AVX2 is checked by the baseline library's own CPUID test (diw_zk_cpu_v3).
+     */
+    private fun windowsV3(dataDirectory: File): Boolean = try {
+        val pfAvx2 = 40
+        NativeLibrary.getInstance("kernel32").getFunction("IsProcessorFeaturePresent").invokeInt(arrayOf(pfAvx2)) != 0 &&
+            unpack(dataDirectory, "diw_zk", "windows-x86_64")?.let {
+                NativeLibrary.getInstance(it.absolutePath).getFunction("diw_zk_cpu_v3").invokeInt(emptyArray()) == 1
+            } == true
+    } catch (_: LinkageError) {
+        false
+    }
 
     private val cpuFlags: Set<String>? by lazy {
         try {
@@ -172,27 +200,28 @@ object ZkNative {
         }
     }
 
-    private fun fileName(platform: String, base: String) = when (platform) {
-        "windows-x86_64" -> "$base.dll"
-        "macos-aarch64" -> "lib$base.dylib"
+    private fun fileName(platform: String, base: String) = when {
+        platform.startsWith("windows-") -> "$base.dll"
+        platform.startsWith("macos-") -> "lib$base.dylib"
         else -> "lib$base.so"
     }
 
     /** Whether the desktop resources carry library [base] (diw_zk, diw_bb5) with its digest, in any variant. */
-    fun bundled(base: String): Boolean = candidates().any {
-        ZkNative::class.java.getResource("/zk/native/$it/${fileName(it, base)}.sha256") != null
-    }
+    fun bundled(base: String): Boolean = candidates().any { packaged(it, base) }
+
+    private fun packaged(platform: String, base: String): Boolean =
+        ZkNative::class.java.getResource("/zk/native/$platform/${fileName(platform, base)}.sha256") != null
 
     /**
      * Copies the desktop library [base] from the resources under [dataDirectory], in a folder named by its pinned
      * SHA-256, and returns it; null when this system has none. Companion libraries come from the directory diw_zk
-     * was loaded from (an external diw_zk has no companions).
+     * was loaded from, or its baseline for a "-v3" one (an external diw_zk has no companions).
      */
     @Synchronized
     fun unpack(dataDirectory: File, base: String): File? {
-        val from = variant ?: candidates().firstOrNull { cpuMissing(it).isEmpty() } ?: return null
+        val from = variant ?: candidates().firstOrNull { packaged(it, base) && cpuMissing(it, dataDirectory).isEmpty() } ?: return null
         if (from == "external") return null
-        return unpack(dataDirectory, base, from)
+        return unpack(dataDirectory, base, if (packaged(from, base)) from else from.removeSuffix(V3))
     }
 
     @Synchronized

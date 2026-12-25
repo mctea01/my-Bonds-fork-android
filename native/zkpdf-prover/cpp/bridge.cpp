@@ -3,6 +3,7 @@
 #include "barretenberg/srs/global_crs.hpp"
 #include "barretenberg/srs/factories/bn254_crs_data.hpp"
 #include "barretenberg/common/serialize.hpp"
+#include <atomic>
 #include <cstring>
 #include <stdexcept>
 
@@ -10,8 +11,11 @@ extern bool slow_low_memory;
 
 // Barretenberg's environment hooks must never emit private diagnostics.
 extern "C" void logstr(char const*) {}
-// Bound native worker fan-out on phones and resource-limited hosts.
-extern "C" uint32_t env_hardware_concurrency() { return ZKPDF_WORKERS; }
+// The threads one proof uses. The Rust caller sets the number (bbthread.rs) before its first call; every thread that
+// enters Barretenberg reads it once.
+static std::atomic<uint32_t> worker_count{ 2 };
+extern "C" void zkpdf_bb_set_workers(uint32_t count) noexcept { worker_count = count < 1 ? 1 : count; }
+extern "C" uint32_t env_hardware_concurrency() { return worker_count; }
 extern "C" [[noreturn]] void throw_or_abort_impl(char const*) { throw std::runtime_error("bb_failure"); }
 // The env module is not linked; memory checkpoints are never logged, and macOS rejects undefined symbols.
 std::size_t peak_rss_bytes() { return 0; }
