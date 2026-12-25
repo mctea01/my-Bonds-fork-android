@@ -3,6 +3,7 @@
   "title": "移民署入出國日期證明書驗證",
   "host": "ncp.immigration.gov.tw",
   "official": true,
+  "document": "入出國日期證明書",
   "prepare": {
     "type": "captcha",
     "page": "/NIA_OnlineApply_inter/entryexitQueryNew/entryexitQueryForm.action",
@@ -24,12 +25,14 @@
         "name": "checkNo",
         "label": "身分證字號／統一證號／護照號碼",
         "pattern": "^[A-Za-z0-9]{6,20}$",
+        "document": "(?:護照號碼或統一證號|統一證號|身分證統一編號)\\s*[:：]\\s*([A-Z0-9]{6,20})",
         "private": true
       },
       {
         "name": "serialNo",
         "label": "證明書序號",
         "pattern": "^[0-9]{8,20}$",
+        "document": "證明書序號\\s*(?:[(（]Serial\\s*Number[)）])?\\s*[:：]\\s*([0-9]{8,20})",
         "private": true
       },
       {

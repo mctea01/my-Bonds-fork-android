@@ -390,6 +390,10 @@ object MyDataFiles {
 
     fun recognize(name: String): MyDataItem? = items.firstOrNull { (keys, _) -> keys.any { name.contains(it, ignoreCase = true) } }?.second
 
+    /** Whether a file is the national ID item, by its [name] or its [source] label; null when neither names an item. */
+    fun isNationalId(name: String, source: String?): Boolean? =
+        listOfNotNull(name, source).firstNotNullOfOrNull { s -> recognize(s)?.takeIf { it.title != "MyData 個人文件" } }?.nationalId
+
     /** Mark of a source known only from a file name. */
     const val BY_NAME = "（依檔名判斷）"
 
@@ -1009,6 +1013,35 @@ class FilesModel(private val model: WalletModel) {
             DocumentFormat.OFD -> ofdPackage(data(f.id))?.let { OfdText.extract(it, FilePreview.PREVIEW_PAGES) }
             else -> null
         }?.takeIf { it.isNotBlank() }
+    }
+
+    /** What a stored file can be made into besides a derived credential, which every file can be. */
+    data class FileProofs(val nationalId: Boolean = false, val zkPdf: Boolean = false)
+
+    /**
+     * What the content of [f] supports: a Bonds national ID card for the national ID data of MyData, and a zkPDF proof
+     * when an installed template fits. A PDF that stays locked is told by its MyData name alone.
+     */
+    suspend fun proofsOf(f: StoredFile): FileProofs = withContext(Dispatchers.Default) {
+        if (f.report?.format != DocumentFormat.PDF) return@withContext FileProofs()
+        val text = try {
+            documentText(f)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+        FileProofs(isNationalIdData(f, text), zkPdfMatches(data(f.id)).isNotEmpty())
+    }
+
+    /** Whether [f] with the text layer [text] holds the national ID data; other records name the same fields too. */
+    private fun isNationalIdData(f: StoredFile, text: String?): Boolean {
+        val named = MyDataFiles.isNationalId(f.name, f.source)
+        if (named == false) return false
+        if (text == null) return named == true
+        val fields = BondsNationalId.parse(text) ?: return false
+        if (fields.unifiedNo == null || fields.name == null) return false
+        return named == true || (fields.birthdate != null && fields.addressOfHousehold != null && HouseholdTranscripts.parse(text) == null)
     }
 
     /** Another stored file that names the passport [f]: by number, and by surname as well when [sameName]. */

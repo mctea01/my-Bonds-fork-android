@@ -3,6 +3,7 @@
   "title": "學信網學籍在線驗證報告（英文版）",
   "host": "www.chsi.com.cn",
   "official": false,
+  "document": "Online\\s*Verification\\s*Report\\s*of\\s*Student\\s*Record",
   "prepare": {
     "type": "none"
   },
@@ -18,6 +19,7 @@
         "name": "vcode",
         "label": "在線驗證碼（英文版報告）",
         "pattern": "^[0-9A-Z]{12,16}$",
+        "document": "(?:Online\\s*Verification\\s*Code[:：]?\\s*|(?=(?:[AX][0-9A-Z]{15}|[0-9]{12})\\s*Online\\s*Verification\\s*Code))((?:[AX][0-9A-Z]{15}|[0-9]{12}))",
         "private": true
       }
     ]

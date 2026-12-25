@@ -494,7 +494,7 @@ class WalletModelE2eTest {
         screen("02-use", Screen.Home, HomeTab.USE, height = 1900)
         screen("03-history", Screen.Home, HomeTab.HISTORY)
         screen("04-document-detail", Screen.DocumentDetail(m.documents.value.first().identifier))
-        screen("07-add-document", Screen.AddDocument)
+        screen("07-add-document", Screen.AddDocument, height = 1500)
         screen("08-settings", Screen.Settings)
         screen("08b-settings-documents", Screen.SettingsPage(diw.wallet.app.SettingsSection.DOCUMENTS))
         screen("08c-settings-trust", Screen.SettingsPage(diw.wallet.app.SettingsSection.TRUST))
@@ -543,6 +543,7 @@ class WalletModelE2eTest {
         screen("16-file-derive", Screen.FileDerive(stored.id))
         m.files.import(PickedFile("idPhotoRev.pdf", nationalIdPdf()), FileOrigin.EXTRACTED, null).join()
         val idFile = m.files.files.value.first { it.name == "idPhotoRev.pdf" }
+        screen("14b-national-id-file", Screen.FileDetail(idFile.id), height = 1900)
         screen("18-national-id-open", Screen.NationalIdCreate(idFile.id))
         m.files.readNationalId(idFile, "A123456789").join()
         screen("19-national-id-confirm", Screen.NationalIdCreate(idFile.id))
@@ -3026,6 +3027,48 @@ class WalletModelE2eTest {
 
         m.taiwan.zkTls.leave(file.id)
         assertEquals(Screen.FileDetail(file.id), m.screen.value)
+    }
+
+    /** A file offers only what its content supports; a website check also starts on its own, without a file. */
+    @Test
+    fun proofsOfferedByContent() = runBlocking<Unit> {
+        servers = TestServers(base, TestPki.create(), zkTls = { true }).init()
+        server = servers.start(port, wait = false)
+        val (m, _) = newWallet()
+        val record = diw.testservers.zktls.ZkTlsRecordPage
+        suspend fun add(name: String, content: ByteArray): StoredFile {
+            val known = m.files.files.value.map { it.id }.toSet()
+            m.files.import(PickedFile(name, content), FileOrigin.IMPORTED, null).join()
+            return m.files.files.value.single { it.id !in known }
+        }
+        val study = add("study.pdf", diw.testservers.fixtures.PdfComposer.compose("在學證明", listOf(diw.testservers.fixtures.PdfComposer.Block.Heading("在學證明"))))
+        assertEquals(FilesModel.FileProofs(), m.files.proofsOf(study))
+        assertFalse(m.taiwan.zkTls.hasPageFor(study))
+        // The national ID data is told by its content under any name, but not under the name of another item.
+        assertTrue(m.files.proofsOf(add("scan.pdf", nationalIdPdf())).nationalId)
+        val other = nationalIdPdf() + "\n".encodeToByteArray()
+        assertFalse(m.files.proofsOf(add("個人所得資料.pdf", other)).nationalId)
+        val note = add("note.txt", "紀錄查詢單\n證號：${record.SERIAL}\n".encodeToByteArray())
+        assertEquals(FilesModel.FileProofs(), m.files.proofsOf(note))
+        assertTrue(m.taiwan.zkTls.hasPageFor(note))
+
+        m.screen.value = Screen.AddDocument
+        m.taiwan.zkTls.openSelf()
+        val pick = assertIs<OfflineUi.ZkTlsSelfPick>(withTimeout(30.seconds) {
+            m.taiwan.offline.first { it is OfflineUi.ZkTlsSelfPick || it is OfflineUi.Failed }
+        })
+        assertNull(pick.fileId)
+        assertEquals(Screen.Offline, m.screen.value)
+        m.taiwan.zkTls.selfDirect(pick, pick.pages.single { it.id == record.PROFILE_ID })
+        // A stored file's number is offered here too.
+        assertEquals(record.SERIAL, withTimeout(30.seconds) { m.taiwan.zkTls.documentValues.first { it.isNotEmpty() } }.single().value)
+        m.taiwan.zkTls.leave(null)
+        assertEquals(Screen.AddDocument, m.screen.value)
+        m.screen.value = Screen.Home
+        m.taiwan.zkTls.openSelf()
+        withTimeout(30.seconds) { m.taiwan.offline.first { it is OfflineUi.ZkTlsSelfPick || it is OfflineUi.Failed } }
+        m.taiwan.zkTls.leave(null)
+        assertEquals(Screen.Home, m.screen.value)
     }
 
     /** Templates imported from files: a signed pack must carry the release key, unsigned pages only serve testing. */

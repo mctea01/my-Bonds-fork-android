@@ -912,7 +912,8 @@ class WalletModel(val platform: PlatformServices) {
             Screen.Offline -> {
                 val file = taiwan.zkTls.queryFile
                 taiwan.closeOffline()
-                screen.value = file?.let { Screen.FileDetail(it) } ?: Screen.Home
+                // A website check is also opened from the list of credentials to add; other flows start on the home screen.
+                screen.value = file?.let { Screen.FileDetail(it) } ?: screen.previousOrNull().takeIf { it == Screen.AddDocument } ?: Screen.Home
             }
             Screen.MsIssuance -> {
                 ms.cancel()
