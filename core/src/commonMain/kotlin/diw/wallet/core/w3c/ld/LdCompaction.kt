@@ -12,6 +12,24 @@ import kotlinx.serialization.json.JsonPrimitive
  * Apache License 2.0), adapted to Kotlin; see NOTICE.
  */
 internal class LdCompaction(private val p: LdProcessor) {
+    private val expansion by lazy { LdExpansion(p) }
+
+    /**
+     * The key of a custom @index map for an item whose index property compacted to [compacted] with the term's own
+     * context. Expansion reads the key with the outer context [active], so the key must expand there to the item's
+     * first index value [expanded]: an IRI value is compacted again with the outer context when the index term is
+     * @id or @vocab typed there, and null (the value stays in the item under @none) when no key round-trips.
+     */
+    private fun indexMapKey(active: ActiveContext, indexKey: String, compacted: String, expanded: JsonElement?): String? {
+        if (expanded == null) return compacted
+        fun roundTrips(key: String) = expansion.expandValue(active, indexKey, JsonPrimitive(key)) == expanded
+        if (roundTrips(compacted)) return compacted
+        val id = (expanded as? JsonObject)?.takeIf { it.size == 1 }?.get(Kw.ID) as? JsonPrimitive ?: return null
+        val type = active.term(indexKey)?.type
+        if (type != Kw.ID && type != Kw.VOCAB) return null
+        return compactIri(active, id.content, vocab = type == Kw.VOCAB).takeIf(::roundTrips)
+    }
+
     private val compactArrays get() = p.options.compactArrays
     private val ordered get() = p.options.ordered
 
@@ -193,19 +211,23 @@ internal class LdCompaction(private val p: LdProcessor) {
                     } else if (Kw.INDEX in container && indexKey == Kw.INDEX) {
                         mapKey = (itemObject?.get(Kw.INDEX) as? JsonPrimitive)?.content
                     } else if (Kw.INDEX in container) {
-                        containerKey = compactIri(itemContext, p.expandIri(active, indexKey, vocab = true) ?: indexKey, vocab = true)
+                        val expandedIndexKey = p.expandIri(active, indexKey, vocab = true) ?: indexKey
+                        containerKey = compactIri(itemContext, expandedIndexKey, vocab = true)
                         val ci = compactedItem
                         if (ci is JsonObject && containerKey in ci) {
                             val cv = ci.getValue(containerKey)
                             val m = LinkedHashMap(ci)
+                            val firstExpanded = (itemObject?.get(expandedIndexKey) as? JsonArray)?.firstOrNull()
                             if (cv is JsonPrimitive && cv.isString) {
-                                mapKey = cv.content
-                                m.remove(containerKey)
+                                mapKey = indexMapKey(active, indexKey, cv.content, firstExpanded)
+                                if (mapKey != null) m.remove(containerKey)
                             } else if (cv is JsonArray && cv.isNotEmpty() && (cv[0] as? JsonPrimitive)?.isString == true) {
                                 // Only a string becomes the key (as jsonld.js); otherwise every value stays and @none is used.
-                                mapKey = (cv[0] as JsonPrimitive).content
-                                m.remove(containerKey)
-                                if (cv.size == 2) m[containerKey] = cv[1] else if (cv.size > 2) m[containerKey] = JsonArray(cv.drop(1))
+                                mapKey = indexMapKey(active, indexKey, (cv[0] as JsonPrimitive).content, firstExpanded)
+                                if (mapKey != null) {
+                                    m.remove(containerKey)
+                                    if (cv.size == 2) m[containerKey] = cv[1] else if (cv.size > 2) m[containerKey] = JsonArray(cv.drop(1))
+                                }
                             }
                             compactedItem = JsonObject(m)
                         }
