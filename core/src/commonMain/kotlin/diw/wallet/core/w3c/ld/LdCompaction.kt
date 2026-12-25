@@ -153,6 +153,24 @@ internal class LdCompaction(private val p: LdProcessor) {
                     isGraph -> itemObject!!.getValue(Kw.GRAPH)
                     else -> expandedItem
                 }
+                if (isList && itemDef?.type == Kw.JSON && Kw.LIST in container) {
+                    // Under a @json term the whole value is one JSON literal, so only a list holding one literal can
+                    // be written as that literal; any other list keeps the full IRI and its value objects.
+                    val items = inner.asList()
+                    val only = items.singleOrNull() as? JsonObject
+                    if (only != null && only.keys == setOf(Kw.VALUE, Kw.TYPE) && (only[Kw.TYPE] as? JsonPrimitive)?.content == Kw.JSON &&
+                        Kw.INDEX !in itemObject!!
+                    ) {
+                        if (itemProperty in nestResult) throw JsonLdError("compaction to list of lists", itemProperty)
+                        nestResult[itemProperty] = only.getValue(Kw.VALUE)
+                    } else {
+                        val m = LinkedHashMap<String, JsonElement>()
+                        m[compactIri(active, Kw.LIST, vocab = true)] = JsonArray(items.map { compact(active, expandedProperty, it) ?: JsonNull })
+                        itemObject!![Kw.INDEX]?.let { m[compactIri(active, Kw.INDEX, vocab = true)] = it }
+                        LdExpansion.addValue(result, expandedProperty, JsonObject(m), asArray)
+                    }
+                    continue
+                }
                 var compactedItem: JsonElement = compact(active, itemProperty, inner) ?: JsonNull
                 if (isList) {
                     compactedItem = JsonArray(compactedItem.asList())
