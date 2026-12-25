@@ -9,6 +9,7 @@ import diw.wallet.core.document.c2pa.C2paManifests
 import diw.wallet.core.document.c2pa.C2paStatus
 import diw.wallet.core.document.c2pa.C2paStore
 import diw.wallet.core.document.c2pa.C2paValidation
+import diw.wallet.core.pki.Cert
 import diw.wallet.core.trust.TrustRole
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -21,7 +22,7 @@ import kotlin.time.Instant
  * of the assertions, the structural rules of C2PA 2.5 ([C2paValidation]), the active manifest's hard binding over the
  * file, and CAWG identity assertions ([CawgIdentities]). Results use the C2PA and CAWG specifications' status codes.
  */
-internal class C2paSignatures(private val pki: PkiSupport, private val checks: CmsChecks, trust: DocumentTrustSource) {
+internal class C2paSignatures(private val pki: PkiCore, private val checks: CmsCore, trust: DocumentTrustSource) {
     private val cawg = CawgIdentities(pki, checks, trust)
 
 
@@ -70,7 +71,7 @@ internal class C2paSignatures(private val pki: PkiSupport, private val checks: C
     /** Whether [m]'s claim signature verifies with an allowed algorithm and a key of its kind (C2PA 12.3.1). */
     private fun claimValid(m: C2paManifest): Boolean {
         val cose = m.cose ?: return false
-        val signer = cose.chain.firstNotNullOfOrNull { Bc.holder(it) } ?: return false
+        val signer = cose.chain.firstNotNullOfOrNull { Cert.orNull(it) } ?: return false
         if (cose.payload != null && !cose.payload.contentEquals(m.claimBytes)) return false
         return cose.algorithm in CoseCrypto.ALLOWED && CoseCrypto.keyFits(cose.algorithm, signer) &&
             CoseCrypto.verify(cose.algorithm, cose.signature, C2paManifests.toBeSigned(cose.protectedBytes, m.claimBytes), signer)
@@ -85,7 +86,7 @@ internal class C2paSignatures(private val pki: PkiSupport, private val checks: C
         }
         val problems = ArrayList<String>()
         val notes = ArrayList<String>()
-        val holders = cose.chain.mapNotNull { Bc.holder(it) }
+        val holders = cose.chain.mapNotNull { Cert.orNull(it) }
         val signer = holders.firstOrNull()
         // The signature always covers the claim as parsed; an embedded payload that is not that claim is a mismatch.
         val payloadMismatch = cose.payload != null && !cose.payload.contentEquals(m.claimBytes)
@@ -111,7 +112,7 @@ internal class C2paSignatures(private val pki: PkiSupport, private val checks: C
         val tokens = cose.timestamps.groupBy { it.first }
         tokens.filterValues { it.size > 1 }.keys.forEach { statuses += C2paStatus("timeStamp.malformed", url, false, ct("core_c2pa_tst_multiple", it), informational = true) }
         val timestamp = tokens.values.firstOrNull { it.size == 1 }?.single()?.let { (header, token) ->
-            val tok = CmsChecks.tokenOf(token)
+            val tok = CmsCore.tokenOf(token)
             val covered = buildList {
                 if (header == "sigTst2") addAll(CoseCrypto.v2Covered(cose))
                 add(C2paManifests.counterSigned(cose.protectedBytes, m.claimBytes))

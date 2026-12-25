@@ -14,6 +14,9 @@ import diw.wallet.core.document.c2pa.C2paWriter
 import diw.wallet.core.document.c2pa.JumbfSuperbox
 import diw.wallet.core.i18n.ct
 import diw.wallet.core.jose.verifySignature
+import diw.wallet.core.pki.Cert
+import diw.wallet.core.pki.Names
+import diw.wallet.core.x509.Der
 import diw.wallet.core.status.W3cStatusEntry
 import diw.wallet.core.trust.TrustRole
 import diw.wallet.core.util.DiwJson
@@ -23,14 +26,6 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
-import org.bouncycastle.asn1.ASN1EncodableVector
-import org.bouncycastle.asn1.ASN1Integer
-import org.bouncycastle.asn1.DERSequence
-import org.bouncycastle.asn1.x509.CertificatePolicies
-import org.bouncycastle.asn1.x509.ExtendedKeyUsage
-import org.bouncycastle.asn1.x509.Extension
-import org.bouncycastle.cert.X509CertificateHolder
-import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter
 import org.multipaz.cbor.Bstr
 import org.multipaz.cbor.Cbor
 import org.multipaz.cbor.CborArray
@@ -40,102 +35,8 @@ import org.multipaz.cbor.DataItem
 import org.multipaz.cbor.Tagged
 import org.multipaz.cbor.Tstr
 import org.multipaz.revocation.RevocationCheckState
-import java.math.BigInteger
-import java.security.Signature
-import java.security.spec.MGF1ParameterSpec
-import java.security.spec.PSSParameterSpec
+import kotlin.io.encoding.Base64
 import kotlin.time.Instant
-
-/** COSE_Sign1 signature checks shared by C2PA claim signatures and CAWG identity assertions. */
-internal object CoseCrypto {
-    /**
-     * Algorithms C2PA 12.3.1 (2.5) allows: ES256/384/512, ESP256/384/512 (RFC 9864), PS256/384/512, Ed25519 and
-     * ML-DSA-44/65/87 (RFC 9964).
-     */
-    val ALLOWED = setOf(-7, -35, -36, -9, -51, -52, -37, -38, -39, -8, -48, -49, -50)
-
-    private const val EC = "1.2.840.10045.2.1"
-    private const val RSA = "1.2.840.113549.1.1.1"
-    private const val RSA_PSS = "1.2.840.113549.1.1.10"
-    private const val ED25519 = "1.3.101.112"
-    private val CURVES = mapOf(-9 to "1.2.840.10045.3.1.7", -51 to "1.3.132.0.34", -52 to "1.3.132.0.35")
-    private val ML_DSA = mapOf(-48 to "2.16.840.1.101.3.4.3.17", -49 to "2.16.840.1.101.3.4.3.18", -50 to "2.16.840.1.101.3.4.3.19")
-
-    /**
-     * True when the key of [signer] is of the kind [algorithm] needs (C2PA 12.3.1): an EC key for ECDSA, on the
-     * algorithm's own curve for ESP256/384/512 (any of P-256/384/521 for ES256/384/512, whose pairing validators may but
-     * need not enforce); RSA of at least 2048 bits for PSS; Ed25519 for EdDSA; the same ML-DSA parameter set.
-     */
-    fun keyFits(algorithm: Int?, signer: X509CertificateHolder): Boolean = runCatching {
-        val spki = signer.subjectPublicKeyInfo
-        val oid = spki.algorithm.algorithm.id
-        val curve = (spki.algorithm.parameters as? org.bouncycastle.asn1.ASN1ObjectIdentifier)?.id
-        when (algorithm) {
-            -7, -35, -36 -> oid == EC && curve in CURVES.values
-            -9, -51, -52 -> oid == EC && curve == CURVES[algorithm]
-            -37, -38, -39 -> (oid == RSA || oid == RSA_PSS) &&
-                org.bouncycastle.asn1.pkcs.RSAPublicKey.getInstance(spki.parsePublicKey()).modulus.bitLength() >= 2048
-            -8 -> oid == ED25519
-            -48, -49, -50 -> oid == ML_DSA[algorithm]
-            else -> false
-        }
-    }.getOrDefault(false)
-
-    /**
-     * Verifies a COSE signature (ECDSA raw r||s, RSASSA-PSS, Ed25519 or ML-DSA) with the key of [signer]; false, never an
-     * exception, when the key does not fit the algorithm ([keyFits]) or cannot be read.
-     */
-    fun verify(algorithm: Int?, signature: ByteArray, toBeSigned: ByteArray, signer: X509CertificateHolder): Boolean =
-        keyFits(algorithm, signer) && runCatching { check(algorithm, signature, toBeSigned, signer) }.getOrDefault(false)
-
-    private fun check(algorithm: Int?, signature: ByteArray, toBeSigned: ByteArray, signer: X509CertificateHolder): Boolean {
-        val key = JcaX509CertificateConverter().setProvider(Bc.provider).getCertificate(signer).publicKey
-        val (name, sig) = when (algorithm) {
-            -7, -9 -> "SHA256withECDSA" to der(signature)
-            -35, -51 -> "SHA384withECDSA" to der(signature)
-            -36, -52 -> "SHA512withECDSA" to der(signature)
-            -37, -38, -39 -> "RSASSA-PSS" to signature
-            -8 -> "Ed25519" to signature
-            -48 -> "ML-DSA-44" to signature
-            -49 -> "ML-DSA-65" to signature
-            -50 -> "ML-DSA-87" to signature
-            else -> return false
-        }
-        val s = Signature.getInstance(name, Bc.provider)
-        when (algorithm) {
-            -37 -> s.setParameter(PSSParameterSpec("SHA-256", "MGF1", MGF1ParameterSpec.SHA256, 32, 1))
-            -38 -> s.setParameter(PSSParameterSpec("SHA-384", "MGF1", MGF1ParameterSpec.SHA384, 48, 1))
-            -39 -> s.setParameter(PSSParameterSpec("SHA-512", "MGF1", MGF1ParameterSpec.SHA512, 64, 1))
-        }
-        s.initVerify(key)
-        s.update(toBeSigned)
-        return s.verify(sig)
-    }
-
-    private fun der(raw: ByteArray): ByteArray {
-        val half = raw.size / 2
-        val v = ASN1EncodableVector()
-        v.add(ASN1Integer(BigInteger(1, raw.copyOfRange(0, half))))
-        v.add(ASN1Integer(BigInteger(1, raw.copyOfRange(half, raw.size))))
-        return DERSequence(v).encoded
-    }
-
-    fun algorithmName(alg: Int?): String? = when (alg) {
-        -7 -> "ES256"; -35 -> "ES384"; -36 -> "ES512"; -9 -> "ESP256"; -51 -> "ESP384"; -52 -> "ESP512"
-        -37 -> "PS256"; -38 -> "PS384"; -39 -> "PS512"; -8 -> "EdDSA"; -48 -> "ML-DSA-44"; -49 -> "ML-DSA-65"; -50 -> "ML-DSA-87"
-        else -> alg?.let { "COSE $it" }
-    }
-
-    /**
-     * What a v2 time stamp (sigTst2) of a COSE signature may cover: the countersignature structure over the CBOR
-     * byte string of the signature (C2PA 10.3.2.5, as c2pa-rs writes it), over the bare signature value, or the value.
-     */
-    fun v2Covered(cose: C2paCose): List<ByteArray> = listOf(
-        C2paManifests.counterSigned(cose.protectedBytes, C2paCbor.bstr(cose.signature)),
-        C2paManifests.counterSigned(cose.protectedBytes, cose.signature),
-        cose.signature,
-    )
-}
 
 /**
  * Validates CAWG identity assertions (identity assertion 1.3): the CBOR structure and padding, the referenced
@@ -143,7 +44,7 @@ internal object CoseCrypto {
  * [TrustRole.DOCUMENT] and the CAWG trust model) or an identity claims aggregation credential (a W3C VC in a
  * COSE_Sign1 signed by the aggregator's DID). Results use the CAWG status codes with the assertion label as url.
  */
-internal class CawgIdentities(private val pki: PkiSupport, private val checks: CmsChecks, private val trust: DocumentTrustSource) {
+internal class CawgIdentities(private val pki: PkiCore, private val checks: CmsCore, private val trust: DocumentTrustSource) {
 
     private class Result(val label: String) {
         val statuses = ArrayList<C2paStatus>()
@@ -251,7 +152,7 @@ internal class CawgIdentities(private val pki: PkiSupport, private val checks: C
             r.fail("cawg.x509.algorithm.unsupported", ct("core_cawg_alg_unsupported", CoseCrypto.algorithmName(cose.algorithm) ?: "-"))
             return base
         }
-        val holders = cose.chain.mapNotNull { Bc.holder(it) }
+        val holders = cose.chain.mapNotNull { Cert.orNull(it) }
         val signer = holders.firstOrNull() ?: run {
             r.fail("cawg.x509.credential.untrusted", ct("core_c2pa_no_x5chain"))
             return base
@@ -288,7 +189,7 @@ internal class CawgIdentities(private val pki: PkiSupport, private val checks: C
             else -> r.ok("cawg.x509.ocsp.not_revoked", revocation.source)
         }
         val at = timestamp?.let { Instant.fromEpochSeconds(it.time) } ?: now
-        val inside = pki.buildChain(signer, holders).all { PkiSupport.validAt(it, at) }
+        val inside = pki.buildChain(signer, holders).all { it.validAt(at) }
         if (!inside) r.fail("cawg.x509.signature.outside_validity", ct("core_cawg_outside_validity"))
         else if (timestamp == null) r.ok("cawg.x509.signature.inside_validity")
 
@@ -296,23 +197,23 @@ internal class CawgIdentities(private val pki: PkiSupport, private val checks: C
         // validated certificates with id-kp-emailProtection.
         val profile = cawgProfile(signer, timestamp, now)
         if (!profile) r.detail.add(ct("core_cawg_profile_missing"))
-        val names = listOfNotNull(pki.cn(signer.subject), Bc.org(signer)).distinct()
+        val names = listOfNotNull(Names.cn(signer.subject), Names.first(signer.subject, "2.5.4.10")).distinct()
         return base.copy(
             names = names,
-            issuer = pki.cn(signer.issuer),
+            issuer = Names.cn(signer.issuer),
             x509 = info,
             trusted = chainTrusted && profile && valid,
         )
     }
 
-    private fun cawgProfile(signer: X509CertificateHolder, timestamp: TimestampInfo?, now: Instant): Boolean {
+    private fun cawgProfile(signer: Cert, timestamp: TimestampInfo?, now: Instant): Boolean {
         val ekus = runCatching {
-            ExtendedKeyUsage.getInstance(signer.getExtension(Extension.extendedKeyUsage)?.parsedValue ?: return false).usages.map { it.id }
+            Der.parse(signer.extension(EXTENDED_KEY_USAGE) ?: return false).children().map { it.oid() }
         }.getOrDefault(emptyList())
         if (DOCUMENT_SIGNING in ekus) return true
         if (EMAIL_PROTECTION !in ekus) return false
         val policies = runCatching {
-            CertificatePolicies.getInstance(signer.getExtension(Extension.certificatePolicies)?.parsedValue ?: return false).policyInformation.map { it.policyIdentifier.id }
+            Der.parse(signer.extension(CERTIFICATE_POLICIES) ?: return false).children().map { it.children()[0].oid() }
         }.getOrDefault(emptyList())
         if (policies.none { it in SMIME_POLICIES }) return false
         val issued = timestamp?.takeIf { it.trusted }?.time
@@ -321,7 +222,7 @@ internal class CawgIdentities(private val pki: PkiSupport, private val checks: C
 
     /** A sigTst2 token checked against the countersignature forms; null when it does not pass (codes say why). */
     private suspend fun timestamp(token: ByteArray, covered: List<ByteArray>, r: Result, prefix: String): TimestampInfo? {
-        val tok = CmsChecks.tokenOf(token)
+        val tok = CmsCore.tokenOf(token)
         val tries = covered.map { checks.timestamp(tok, it) }
         val best = tries.firstOrNull { it.imprint == Check.PASS } ?: tries.first()
         return when {
@@ -388,7 +289,7 @@ internal class CawgIdentities(private val pki: PkiSupport, private val checks: C
             }
             val decision = runCatching { trust.decideDid(did, TrustRole.ISSUER) }.getOrNull()
             issuerTrust = decision?.let { TrustSummary.of(it) }
-            trusted = decision != null && !PkiSupport.unknownAnchor(decision)
+            trusted = decision != null && !PkiCore.unknownAnchor(decision)
             if (!trusted) r.fail("cawg.ica.untrusted_issuer", ct("core_cawg_issuer_untrusted", did))
         }
 
@@ -564,7 +465,7 @@ internal class CawgIdentities(private val pki: PkiSupport, private val checks: C
     }
 
     private fun base64(s: String): ByteArray? =
-        runCatching { java.util.Base64.getDecoder().decode(s) }.recoverCatching { java.util.Base64.getUrlDecoder().decode(s) }.getOrNull()
+        runCatching { STANDARD.decode(s) }.recoverCatching { URL_SAFE.decode(s) }.getOrNull()
 
     private fun texts(e: JsonElement?): List<String> = when (e) {
         is JsonArray -> e.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
@@ -574,6 +475,10 @@ internal class CawgIdentities(private val pki: PkiSupport, private val checks: C
 
     companion object {
         const val ICA_SIG_TYPE = "cawg.identity_claims_aggregation"
+        private const val EXTENDED_KEY_USAGE = "2.5.29.37"
+        private const val CERTIFICATE_POLICIES = "2.5.29.32"
+        private val STANDARD = Base64.Default.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL)
+        private val URL_SAFE = Base64.UrlSafe.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL)
         private const val DOCUMENT_SIGNING = "1.3.6.1.5.5.7.3.36"
         private const val EMAIL_PROTECTION = "1.3.6.1.5.5.7.3.4"
         private val SMIME_POLICIES = setOf("2.23.140.1.5.2.2", "2.23.140.1.5.2.3", "2.23.140.1.5.3.2", "2.23.140.1.5.3.3", "2.23.140.1.5.4.2", "2.23.140.1.5.4.3")

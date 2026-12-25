@@ -1501,7 +1501,8 @@ public expect fun `createAgePrepareInput`(`documentsPath`: kotlin.String, `sdJwt
 public expect fun `createAgeShowInput`(`documentsPath`: kotlin.String, `nonce`: kotlin.String, `deviceSignature`: kotlin.String, `claimName`: kotlin.String, `claimFormat`: kotlin.UByte, `cutoff`: kotlin.ULong)
 
 /**
- * A block cipher without padding: `cipher` AES (16, 24 or 32 byte key) or DESede (16 or 24 byte key), `mode` CBC
+ * A block cipher without padding: `cipher` AES (16, 24 or 32 byte key), DESede (16 or 24 byte key) or RC2 (1 to 128
+ * byte key, effective key size that of the key), `mode` CBC
  * (with `iv`) or ECB; `data` is a whole number of blocks. Mode KW is AES Key Wrap (RFC 3394, default IV): `encrypt`
  * wraps, otherwise `data` is unwrapped and its integrity check must pass.
  */
@@ -1516,10 +1517,25 @@ public expect fun `cryptoBlockCipher`(`cipher`: kotlin.String, `mode`: kotlin.St
 public expect fun `cryptoDigest`(`algorithm`: kotlin.String, `data`: kotlin.ByteArray): kotlin.ByteArray
 
 /**
+ * The uncompressed SEC 1 public point of the private scalar `scalar` on P-256, P-384, P-521 or the SM2 curve (OIDs as
+ * in [crypto_ecdsa_verify], SM2 1.2.156.10197.1.301).
+ */
+@Throws(ZkException::class)
+public expect fun `cryptoEcPublicKey`(`curve`: kotlin.String, `scalar`: kotlin.ByteArray): kotlin.ByteArray
+
+/**
  * The uncompressed SEC 1 form of a point on a named curve (OID as in [crypto_ecdsa_verify]).
  */
 @Throws(ZkException::class)
 public expect fun `cryptoEcUncompress`(`curve`: kotlin.String, `point`: kotlin.ByteArray): kotlin.ByteArray
+
+/**
+ * ECDSA signature (raw r || s) over an already computed `hash` with the private scalar `scalar` (big-endian, the
+ * curve's size), deterministic (RFC 6979). Curves: P-256, P-384, P-521 by OID. The scalar is the one secret this file
+ * takes; it goes to constant-time crate code only.
+ */
+@Throws(ZkException::class)
+public expect fun `cryptoEcdsaSign`(`curve`: kotlin.String, `scalar`: kotlin.ByteArray, `hash`: kotlin.ByteArray): kotlin.ByteArray
 
 /**
  * ECDSA over an already computed `hash`. `curve` is the named-curve OID (P-256, P-384, P-521, secp256k1,
@@ -1533,6 +1549,13 @@ public expect fun `cryptoEcdsaVerify`(`curve`: kotlin.String, `point`: kotlin.By
  */
 @Throws(ZkException::class)
 public expect fun `cryptoEd25519Verify`(`publicKey`: kotlin.ByteArray, `message`: kotlin.ByteArray, `signature`: kotlin.ByteArray): kotlin.Boolean
+
+/**
+ * ML-DSA (FIPS 204), pure with an empty context, for parameter set `level` 44, 65 or 87. A key or signature of the
+ * wrong length for the set is a signature that does not verify.
+ */
+@Throws(ZkException::class)
+public expect fun `cryptoMlDsaVerify`(`level`: kotlin.UInt, `publicKey`: kotlin.ByteArray, `message`: kotlin.ByteArray, `signature`: kotlin.ByteArray): kotlin.Boolean
 
 /**
  * RSASSA-PKCS1-v1_5 over an already computed `hash` made with `digest`; the DigestInfo NULL may be absent.
@@ -1552,6 +1575,13 @@ public expect fun `cryptoRsaPssVerify`(`modulus`: kotlin.ByteArray, `exponent`: 
  */
 @Throws(ZkException::class)
 public expect fun `cryptoSecp256k1Recover`(`hash`: kotlin.ByteArray, `signature`: kotlin.ByteArray): kotlin.ByteArray?
+
+/**
+ * SM2 signature (GB/T 32918.2, raw r || s) over the message itself with the private scalar `scalar` and the signer's
+ * distinguishing identifier `id` (UTF-8), deterministic (RFC 6979 nonce).
+ */
+@Throws(ZkException::class)
+public expect fun `cryptoSm2Sign`(`scalar`: kotlin.ByteArray, `id`: kotlin.ByteArray, `message`: kotlin.ByteArray): kotlin.ByteArray
 
 /**
  * SM2 (GB/T 32918.2) over the message itself, with the signer's distinguishing identifier `id` (UTF-8).

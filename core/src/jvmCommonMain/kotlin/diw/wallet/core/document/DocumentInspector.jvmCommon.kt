@@ -70,13 +70,13 @@ actual object DocumentInspector {
                 DocumentFormat.EMRTD -> MrtdInspection.inspect(data, base, checks, pki, now)
                 DocumentFormat.OPENPGP -> OpenPgpInspection.inspect(data, detachedContent, base, trust, now)
                 DocumentFormat.OFFICE -> base.copy(format = DocumentFormat.OFFICE, notes = officeNotes(data, fileName))
-                DocumentFormat.IMAGE -> contentCredentials(data, base.copy(format = DocumentFormat.IMAGE, notes = listOfNotNull(imageNote(data))), pki, checks, trust, now, external = externalData, mediaType = fileName?.let(C2paContainers::mediaTypeFor))
-                else -> if (C2paManifests.isSidecar(data)) contentCredentials(data, base.copy(format = format), pki, checks, trust, now, detachedContent, externalData, fileName?.let(C2paContainers::mediaTypeFor))
+                DocumentFormat.IMAGE -> C2paInspection.contentCredentials(data, base.copy(format = DocumentFormat.IMAGE, notes = listOfNotNull(imageNote(data))), pki.core, checks.core, trust, now, external = externalData, mediaType = fileName?.let(C2paContainers::mediaTypeFor))
+                else -> if (C2paManifests.isSidecar(data)) C2paInspection.contentCredentials(data, base.copy(format = format), pki.core, checks.core, trust, now, detachedContent, externalData, fileName?.let(C2paContainers::mediaTypeFor))
                     else base.copy(format = format, notes = listOfNotNull(certificateNote(data)))
             }.let { r ->
                 // Other containers of C2PA (PDF, ZIP and Office files, SVG, audio and video): the store next to the
                 // format's own findings, with the claim signature after the document's signatures.
-                if (r.c2pa == null && format != DocumentFormat.IMAGE && C2paContainers.detect(data) != null) contentCredentials(data, r, pki, checks, trust, now, external = externalData, mediaType = fileName?.let(C2paContainers::mediaTypeFor)) else r
+                if (r.c2pa == null && format != DocumentFormat.IMAGE && C2paContainers.detect(data) != null) C2paInspection.contentCredentials(data, r, pki.core, checks.core, trust, now, external = externalData, mediaType = fileName?.let(C2paContainers::mediaTypeFor)) else r
             }
             if (decodedNote != null) report.copy(notes = listOf(decodedNote) + report.notes) else report
         } catch (e: Exception) {
@@ -196,53 +196,6 @@ actual object DocumentInspector {
         return ct("core_tiff_pages", pages.size, pages.first().describe())
     }
 
-    /**
-     * Adds the C2PA manifest store of a file (any container of C2paContainers, or a sidecar .c2pa file), when it has
-     * one, and what the file declares about AI generation and watermarks (C2PA actions, soft bindings, XMP), which is
-     * read without detecting anything. A file of another format without a store is returned unchanged.
-     */
-    private suspend fun contentCredentials(
-        b: ByteArray, report: DocumentReport, pki: PkiSupport, checks: CmsChecks, trust: DocumentTrustSource, now: Instant,
-        /** The file a sidecar manifest was made for, when the holder has it: the data hash is checked over it. */
-        sidecarAsset: ByteArray? = null,
-        external: C2paFetch? = null,
-        /** The media type by the file name: the comment syntax structured text may use around its manifest. */
-        mediaType: String? = null,
-    ): DocumentReport {
-        // A live media stream (an initialization segment and media segments, or one segment): every part is checked.
-        val stream = if (sidecarAsset != null) null else runCatching { C2paLive.split(b) }.getOrNull()?.takeIf { C2paLive.isLive(it) }
-        if (stream != null) {
-            val (info, signature) = C2paLiveInspection(pki, checks, trust).inspect(stream, now, external)
-            val live = info.live!!
-            val note = ct("core_c2pa_live_present", live.parts.count { !it.init }, live.failedParts)
-            val problems = if (signature == null && live.failedParts > 0) listOf(ct("core_c2pa_live_failed", live.failedParts, live.parts.size)) else emptyList()
-            return report.copy(c2pa = info, signatures = report.signatures + listOfNotNull(signature), title = report.title ?: info.manifests.firstOrNull()?.title,
-                notes = report.notes + note, problems = report.problems + problems)
-        }
-        val store = runCatching { C2paManifests.read(b, mediaType) }.getOrNull()?.let { s ->
-            if (s.asset == null && sidecarAsset != null) C2paStore(s.container, s.root, s.manifests, sidecarAsset, C2paContainers.detect(sidecarAsset)) else s
-        }
-        if (store == null) {
-            // A manifest store kept elsewhere (an HTML link, a text manifest block or checkpoint with a URI) is not fetched.
-            C2paContainers.externalReference(b)?.let { return report.copy(notes = report.notes + ct("core_c2pa_external_reference", it)) }
-            if (report.format != DocumentFormat.IMAGE) return report
-            val ai = if (report.format == DocumentFormat.IMAGE) runCatching { AiProvenanceReader.read(b, null) }.getOrNull() else null
-            return report.copy(aiProvenance = ai)
-        }
-        val (checked, checkedSignature) = C2paSignatures(pki, checks, trust).inspect(store, now)
-        val info = C2paExternal.apply(store, checked, external)
-        // Retrieved cloud data that does not match its label or fails as an embedded assertion rejects the claim.
-        val before = checked.manifests.firstOrNull { it.active }?.statuses.orEmpty().toSet()
-        val rejected = info.manifests.firstOrNull { it.active }?.statuses.orEmpty().any { it.failsIntegrity && it !in before }
-        val signature = if (rejected && checkedSignature != null) {
-            checkedSignature.copy(integrity = Check.FAIL, problems = checkedSignature.problems + ct("core_c2pa_ext_rejected"))
-        } else checkedSignature
-        val signed = info.manifests.filter { m -> m.statuses.any { it.code == "claimSignature.validated" } }.map { it.label }.toSet()
-        val ai = runCatching { AiProvenanceReader.read(store.asset, store, signed) }.getOrNull()
-        val note = ct("core_c2pa_present", info.manifests.size, store.container)
-        return report.copy(c2pa = info, aiProvenance = ai, signatures = report.signatures + listOfNotNull(signature), title = report.title ?: info.manifests.firstOrNull()?.title, notes = report.notes + note)
-    }
-
     private fun certificateNote(b: ByteArray): String? =
         Bc.holder(b)?.let { ct("core_x509_file", it.subject) }
 
@@ -263,23 +216,7 @@ actual object DocumentInspector {
 
     private suspend fun cms(bytes: ByteArray, detached: ByteArray?, fileName: String?, base: DocumentReport, checks: CmsChecks, now: Instant): DocumentReport {
         val notes = ArrayList<String>()
-        if (GmSignedData.isGm(bytes)) {
-            val gm = GmSignedData.parse(bytes)
-            val content = gm.content ?: detached
-            val sigs = gm.signers.mapIndexed { i, s ->
-                val cert = gm.signerCertificate(s)
-                val problems = ArrayList<String>()
-                val integrity = when {
-                    cert == null -> { problems.add(ct("core_sig_no_signer_cert")); Check.NOT_CHECKED }
-                    content == null -> Check.NOT_CHECKED
-                    else -> gm.verify(s, cert, content).also { if (it == Check.FAIL) problems.add(ct("core_sig_value_mismatch")) }
-                }
-                val n = if (content == null) mutableListOf(ct("core_sig_detached_needs_content")) else mutableListOf()
-                checks.evaluate(SignatureFormat.CADES, fileName ?: ct("core_signer_n", i + 1), AlgorithmNames.signature(s.signatureOid, s.digestOid), cert,
-                    gm.certificates, integrity, null, null, emptyList(), emptyList(), now, problems, n, coversWhole = content != null)
-            }
-            return base.copy(format = DocumentFormat.CMS_SIGNED, signatures = sigs, notes = listOf(ct("core_gm_signed_data")))
-        }
+        if (GmSignedData.isGm(bytes)) return GmSignedData.report(bytes, detached, fileName, base, checks.core, now)
         return SignedFileInspection.cms(bytes, detached, fileName, base, checks.core, now) { sniff(it, null) }
     }
 
@@ -328,45 +265,15 @@ actual object DocumentInspector {
         val files = Zip.read(bytes)
         val entries = files.keys.toList()
         return when {
-            "OFD.xml" in files -> {
-                val ofd = OfdSignatures(files, checks)
-                val pkg = runCatching { OfdPackage.read(files) }.getOrNull()
-                val doc = pkg?.documents?.firstOrNull()
-                val title = ofd.title() ?: doc?.let { d -> ChinaInvoice.parse(OfdText.extract(pkg, 1), d.tagValues())?.kind }
-                val attachments = pkg?.documents.orEmpty().flatMap { it.attachments }
-                val notes = buildList {
-                    if (attachments.isNotEmpty()) add(ct("core_ofd_attachments", attachments.joinToString(ct("core_sep_list")) { it.name }))
-                    if (pkg != null && pkg.documents.size > 1) add(ct("core_ofd_documents", pkg.documents.size))
-                    if (pkg != null && pkg.pages.any { it.repaired }) add(ct("core_ofd_repaired"))
-                }
-                base.copy(
-                    format = DocumentFormat.OFD, title = title, pages = pkg?.pageCount ?: ofd.pageCount(), signatures = ofd.verify(now),
-                    entries = entries, signaturePlacements = pkg?.let { ofdPlacements(it, ofd.stamps()) }.orEmpty(), notes = notes,
-                )
-            }
+            "OFD.xml" in files -> OfdInspection.report(files, base, checks.core, now)
             Asic.isAsic(files) -> base.copy(format = DocumentFormat.ASIC_E, signatures = Asic.verify(files, checks.core, now), entries = entries.filter { !it.startsWith("META-INF/") && it != "mimetype" })
             else -> base.copy(format = DocumentFormat.ZIP, entries = entries, notes = listOf(ct("core_zip_entries", entries.size)))
         }
     }
 
-    /** Each seal's place on its page, as fractions of the page (origin top left), for the frames over the preview. */
-    private fun ofdPlacements(pkg: OfdPackage, stamps: List<OfdStamp>): List<SignaturePlacementInfo> {
-        val pages = pkg.documents.firstOrNull()?.pages.orEmpty()
-        return stamps.mapNotNull { st ->
-            val page = pages.firstOrNull { it.id == st.pageId } ?: pages.getOrNull(st.pageId.toIntOrNull()?.minus(1) ?: -1) ?: return@mapNotNull null
-            val b = page.box
-            SignaturePlacementInfo(
-                st.label, page.index,
-                ((st.boundary.x - b.x) / b.w).toFloat().coerceIn(0f, 1f), ((st.boundary.y - b.y) / b.h).toFloat().coerceIn(0f, 1f),
-                ((st.boundary.x + st.boundary.w - b.x) / b.w).toFloat().coerceIn(0f, 1f), ((st.boundary.y + st.boundary.h - b.y) / b.h).toFloat().coerceIn(0f, 1f),
-                true,
-            )
-        }
-    }
-
     actual fun ofdStamps(bytes: ByteArray): List<OfdStamp> = runCatching {
         val files = Zip.read(bytes)
-        if ("OFD.xml" !in files) emptyList() else OfdSignatures(files).stamps()
+        OfdInspection.stamps(files)
     }.getOrDefault(emptyList())
 
     private fun openCerts(bytes: ByteArray, base: DocumentReport): DocumentReport {

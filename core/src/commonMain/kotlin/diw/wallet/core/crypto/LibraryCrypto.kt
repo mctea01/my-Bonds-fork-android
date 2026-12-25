@@ -122,6 +122,36 @@ object LibraryCrypto : CryptoBackend {
             .encodeToByteArrayBlocking(EC.PublicKey.Format.RAW)
     }
 
+    override fun ecdsaSign(curve: String, scalar: ByteArray, digest: String, message: ByteArray): ByteArray? {
+        val c = curve(curve) ?: return null
+        val id = digestId(digest) ?: return null
+        val ecdsa = provider?.getOrNull(ECDSA) ?: return null
+        val key = ecdsa.privateKeyDecoder(c).decodeFromByteArrayBlocking(EC.PrivateKey.Format.RAW, scalar)
+        return key.signatureGenerator(id, ECDSA.SignatureFormat.RAW).generateSignatureBlocking(message)
+    }
+
+    override fun rsaSign(privateKey: ByteArray, digest: String, pss: Boolean, message: ByteArray): ByteArray? {
+        val id = digestId(digest) ?: return null
+        val p = provider ?: return null
+        return if (pss) {
+            val size = BinarySizes.digest(digest) ?: return null
+            p.getOrNull(RSA.PSS)?.privateKeyDecoder(id)?.decodeFromByteArrayBlocking(RSA.PrivateKey.Format.DER.PKCS1, privateKey)
+                ?.signatureGenerator(size.bytes)?.generateSignatureBlocking(message)
+        } else {
+            p.getOrNull(RSA.PKCS1)?.privateKeyDecoder(id)?.decodeFromByteArrayBlocking(RSA.PrivateKey.Format.DER.PKCS1, privateKey)
+                ?.signatureGenerator()?.generateSignatureBlocking(message)
+        }
+    }
+
+    /** Output sizes of the digests RSASSA-PSS salts follow. */
+    private object BinarySizes {
+        fun digest(name: String): Int? = when (name) {
+            "SHA-1" -> 20; "SHA-224" -> 28; "SHA-256" -> 32; "SHA-384" -> 48; "SHA-512" -> 64
+            "SHA3-224" -> 28; "SHA3-256" -> 32; "SHA3-384" -> 48; "SHA3-512" -> 64
+            else -> null
+        }
+    }
+
     override fun blockCipher(cipher: String, mode: String, encrypt: Boolean, key: ByteArray, iv: ByteArray?, data: ByteArray): ByteArray? {
         if (cipher.uppercase() != "AES") return null
         val p = provider ?: return null

@@ -264,17 +264,25 @@ RustBuffer uniffi_diw_zk_fn_func_crypto_block_cipher(RustBuffer cipher, RustBuff
 );
 RustBuffer uniffi_diw_zk_fn_func_crypto_digest(RustBuffer algorithm, RustBuffer data, UniffiRustCallStatus *_Nonnull out_status
 );
+RustBuffer uniffi_diw_zk_fn_func_crypto_ec_public_key(RustBuffer curve, RustBuffer scalar, UniffiRustCallStatus *_Nonnull out_status
+);
 RustBuffer uniffi_diw_zk_fn_func_crypto_ec_uncompress(RustBuffer curve, RustBuffer point, UniffiRustCallStatus *_Nonnull out_status
+);
+RustBuffer uniffi_diw_zk_fn_func_crypto_ecdsa_sign(RustBuffer curve, RustBuffer scalar, RustBuffer hash, UniffiRustCallStatus *_Nonnull out_status
 );
 int8_t uniffi_diw_zk_fn_func_crypto_ecdsa_verify(RustBuffer curve, RustBuffer point, RustBuffer hash, RustBuffer signature, UniffiRustCallStatus *_Nonnull out_status
 );
 int8_t uniffi_diw_zk_fn_func_crypto_ed25519_verify(RustBuffer publicKey, RustBuffer message, RustBuffer signature, UniffiRustCallStatus *_Nonnull out_status
+);
+int8_t uniffi_diw_zk_fn_func_crypto_ml_dsa_verify(int32_t level, RustBuffer publicKey, RustBuffer message, RustBuffer signature, UniffiRustCallStatus *_Nonnull out_status
 );
 int8_t uniffi_diw_zk_fn_func_crypto_rsa_pkcs1_verify(RustBuffer modulus, RustBuffer exponent, RustBuffer digest, RustBuffer hash, RustBuffer signature, UniffiRustCallStatus *_Nonnull out_status
 );
 int8_t uniffi_diw_zk_fn_func_crypto_rsa_pss_verify(RustBuffer modulus, RustBuffer exponent, RustBuffer digest, RustBuffer mgfDigest, int32_t saltLength, RustBuffer hash, RustBuffer signature, UniffiRustCallStatus *_Nonnull out_status
 );
 RustBuffer uniffi_diw_zk_fn_func_crypto_secp256k1_recover(RustBuffer hash, RustBuffer signature, UniffiRustCallStatus *_Nonnull out_status
+);
+RustBuffer uniffi_diw_zk_fn_func_crypto_sm2_sign(RustBuffer scalar, RustBuffer id, RustBuffer message, UniffiRustCallStatus *_Nonnull out_status
 );
 int8_t uniffi_diw_zk_fn_func_crypto_sm2_verify(RustBuffer point, RustBuffer id, RustBuffer message, RustBuffer signature, UniffiRustCallStatus *_Nonnull out_status
 );
@@ -545,13 +553,22 @@ int16_t uniffi_diw_zk_checksum_func_crypto_block_cipher(void
 int16_t uniffi_diw_zk_checksum_func_crypto_digest(void
     
 );
+int16_t uniffi_diw_zk_checksum_func_crypto_ec_public_key(void
+    
+);
 int16_t uniffi_diw_zk_checksum_func_crypto_ec_uncompress(void
+    
+);
+int16_t uniffi_diw_zk_checksum_func_crypto_ecdsa_sign(void
     
 );
 int16_t uniffi_diw_zk_checksum_func_crypto_ecdsa_verify(void
     
 );
 int16_t uniffi_diw_zk_checksum_func_crypto_ed25519_verify(void
+    
+);
+int16_t uniffi_diw_zk_checksum_func_crypto_ml_dsa_verify(void
     
 );
 int16_t uniffi_diw_zk_checksum_func_crypto_rsa_pkcs1_verify(void
@@ -561,6 +578,9 @@ int16_t uniffi_diw_zk_checksum_func_crypto_rsa_pss_verify(void
     
 );
 int16_t uniffi_diw_zk_checksum_func_crypto_secp256k1_recover(void
+    
+);
+int16_t uniffi_diw_zk_checksum_func_crypto_sm2_sign(void
     
 );
 int16_t uniffi_diw_zk_checksum_func_crypto_sm2_verify(void

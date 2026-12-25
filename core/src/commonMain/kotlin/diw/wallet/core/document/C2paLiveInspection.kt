@@ -19,7 +19,7 @@ import kotlin.time.Instant
  * segment's (the first segment's when there is none); a failed part makes their claim signature fail as well, and the
  * weakest signer of any part (untrusted, expired or revoked) sets the trust and certificate validity of the whole.
  */
-internal class C2paLiveInspection(pki: PkiSupport, checks: CmsChecks, trust: DocumentTrustSource) {
+internal class C2paLiveInspection(pki: PkiCore, checks: CmsCore, trust: DocumentTrustSource) {
     private val signatures = C2paSignatures(pki, checks, trust)
 
     suspend fun inspect(stream: C2paLive.Stream, now: Instant, external: C2paFetch? = null): Pair<C2paInfo, SignatureInfo?> {
