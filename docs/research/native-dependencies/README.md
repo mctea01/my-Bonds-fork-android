@@ -19,6 +19,7 @@
 | 文件 | 內容 |
 |---|---|
 | [follow-up-implementation.md](follow-up-implementation.md) | 第八輪：落到正式建置的項目、量測與對先前研究的更正 |
+| [x86-avx2-benchmark.md](x86-avx2-benchmark.md) | 2026-12-25：x86_64 加速版（AVX2、組合語言）與執行緒數的證明時間量測；不建議另做 AVX2 版 |
 | [research-summary.md](research-summary.md) | 前七輪總結：固定版本清冊、工具鏈與 ABI 矩陣、缺口與後續清單 |
 | [dependency-graph.md](dependency-graph.md) | 用途分類與依賴圖（清冊為同資料夾的兩份 CSV） |
 | [native-abi-contracts.md](native-abi-contracts.md) | 原生 ABI 契約 |

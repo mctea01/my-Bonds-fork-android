@@ -1,6 +1,6 @@
 # 專案現況
 
-最後更新：2026-12-25（文件內容頁的「證件與證明」只列這份文件支援的項目：身分證卡依國民身分證資料的內容、zkPDF 依已安裝的版型、網站查驗證明（zkTLS）依查驗頁的 `document` 規則判斷；zkTLS 另在「使用」與「從清單選擇」有不需文件的獨立入口；三個查驗頁都加上從文件帶入驗證碼、證號與序號的規則）。變更細節看 git 紀錄與各列備註。
+最後更新：2026-12-25（新增 x86_64 加速版 Barretenberg 與執行緒數的證明時間量測，見第 4 節）。變更細節看 git 紀錄與各列備註。
 
 這一頁是專案狀態的唯一來源：各階段、各功能目前做到哪裡、還缺什麼、哪些等實機驗證。其他文件不再各自寫「目前狀態」，需要時連到這裡。
 
@@ -145,6 +145,7 @@ P4 之後合併的工作：
 | France Identité 互通 | 協定已具備，缺合作夥伴登錄 | 使用者決定是否申請 |
 | 台灣 G2C | 尚無公開標準，只留接口 | 外部 |
 | AGP 10 前的模組調整 | AGP 9 以 `android.builtInKotlin=false`、`android.newDsl=false` 保留 KMP 模組直接套用 Android 外掛的結構；AGP 10 移除這兩個選項，屆時 `core` 改用 `com.android.kotlin.multiplatform.library`，`app` 的 Android 進入點拆成獨立模組 | AGP 10 發佈前排程 |
+| 電腦版與伺服器的證明速度 | 2026-12-25 量測：另做 AVX2 版 Barretenberg 只快 3% 到 9%，不建議；執行緒數由固定 2 個改為 4 個，整份 zkPDF 證明少約 33% 時間，見 [x86-avx2-benchmark.md](research/native-dependencies/x86-avx2-benchmark.md) | 使用者決定是否改為依 CPU 數決定執行緒數 |
 | Code scanning 剩餘告警 | 依規格必須使用的演算法（電子護照 BAC 的 3DES、安全通訊的 AES-ECB、RFC 3394 金鑰包裝、OpenPGP v4 指紋的 SHA-1；CodeQL 不認得的 RSASSA-PSS、SM3withSM2）、取件入口網頁必須的 JavaScript 與下載介面、zkPassport 證明器的憑證釘選，屬設計需要或誤報 | 使用者在 Code scanning 以 won't fix／false positive 關閉 |
 
 不規劃：Android HTTPS App Links、TWDIW 高安全皮夾、zkOFD、戶政司電子戶籍謄本的 zkTLS（查驗頁不回內容）。
