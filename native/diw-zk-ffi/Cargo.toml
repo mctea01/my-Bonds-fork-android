@@ -79,6 +79,8 @@ des = { version = "=0.9.0", default-features = false }
 cbc = { version = "=0.2.1", default-features = false, features = ["alloc", "block-padding", "zeroize"] }
 ecb = { version = "=0.2.1", default-features = false, features = ["alloc", "block-padding", "zeroize"] }
 aes-kw = { version = "=0.3.1", default-features = false, features = ["zeroize"] }
+# AES-GCM for common code where the platform provider has none (cryptography-kotlin's Apple provider on iOS).
+aes-gcm = { version = "=0.11.1", default-features = false, features = ["aes", "alloc", "zeroize"] }
 # RC2 (RFC 2268) only to read the certificate bags of older PKCS #12 files: RustCrypto, Apache-2.0 OR MIT.
 rc2 = { version = "=0.9.0", default-features = false }
 # XML parsing with libxml2 (MIT), vendored and built statically; the Kotlin parser stays as the fallback.
@@ -89,14 +91,18 @@ brotli-decompressor = { version = "=6.4.2", default-features = false, features =
 # libbz2-rs-sys. Keys and messages are only parsed and verified here, the trust decisions stay in Kotlin.
 pgp = { version = "=0.23.1", default-features = false, features = ["bzip2"] }
 
+# gzip and deflate (MIT OR Apache-2.0, pure-Rust backend): zero-knowledge asset installation and C2PA external data.
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+
 # C2PA external data retrieval (14.10.5.3) on computers and iOS: ureq (MIT OR Apache-2.0) over rustls (Apache-2.0 OR
 # ISC OR MIT) with ring and the platform's trust store (rustls-platform-verifier, MIT OR Apache-2.0); URLs with url
-# (MIT OR Apache-2.0); gzip and deflate with flate2 (MIT OR Apache-2.0, pure-Rust backend). Android keeps its JVM client.
+# (MIT OR Apache-2.0); gzip and deflate with flate2 (see above). Android keeps its JVM client.
 [target.'cfg(not(target_os = "android"))'.dependencies]
 ureq = { version = "=3.6.0", default-features = false, features = ["rustls-no-provider", "platform-verifier"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 url = "2"
-flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+# The holder's own TLS query of a zkTLS page (tls.rs): rustls with the same platform verifier ureq uses.
+rustls-platform-verifier = "0.7"
 
 # Bluetooth Low Energy as a GATT central on computers (btleplug, MIT/Apache-2.0/BSD-3-Clause; maintained by deviceplug):
 # BlueZ over D-Bus on Linux, WinRT on Windows, CoreBluetooth on macOS. Phones keep their platform stacks.

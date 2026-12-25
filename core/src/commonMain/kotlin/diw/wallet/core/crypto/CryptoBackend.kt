@@ -66,6 +66,15 @@ interface CryptoBackend {
      * (RFC 3394), where [encrypt] wraps and an unwrap whose integrity check fails throws or answers null.
      */
     fun blockCipher(cipher: String, mode: String, encrypt: Boolean, key: ByteArray, iv: ByteArray?, data: ByteArray): ByteArray? = null
+
+    /** The uncompressed point [scalar] times the SEC 1 [point] on [curve] (P-256, P-384, secp256k1); ECDH keeps its X. */
+    fun ecMultiply(curve: String, scalar: ByteArray, point: ByteArray): ByteArray? = null
+
+    /** AES-GCM with a 16-byte tag after the ciphertext; a tag that does not check throws. */
+    fun aesGcm(encrypt: Boolean, key: ByteArray, nonce: ByteArray, aad: ByteArray, data: ByteArray): ByteArray? = null
+
+    /** HKDF (RFC 5869) over [digest] (SHA-256, SHA-384, SHA-512): [size] bytes. */
+    fun hkdf(digest: String, ikm: ByteArray, salt: ByteArray, info: ByteArray, size: Int): ByteArray? = null
 }
 
 /**
@@ -189,6 +198,16 @@ object CryptoChain {
     fun blockCipher(cipher: String, mode: String, encrypt: Boolean, key: ByteArray, iv: ByteArray?, data: ByteArray): ByteArray =
         first { it.blockCipher(cipher, mode, encrypt, key, iv, data) }
             ?: throw IllegalArgumentException("$cipher/$mode not available")
+
+    fun ecMultiply(curve: String, scalar: ByteArray, point: ByteArray): ByteArray =
+        first { it.ecMultiply(curve, scalar, point) } ?: throw IllegalArgumentException("EC point multiplication on $curve not available")
+
+    /** Throws when no backend offers AES-GCM and when the tag does not check. */
+    fun aesGcm(encrypt: Boolean, key: ByteArray, nonce: ByteArray, aad: ByteArray, data: ByteArray): ByteArray =
+        first { it.aesGcm(encrypt, key, nonce, aad, data) } ?: throw IllegalArgumentException(if (encrypt) "AES-GCM not available" else "gcm_tag")
+
+    fun hkdf(digest: String, ikm: ByteArray, salt: ByteArray, info: ByteArray, size: Int): ByteArray =
+        first { it.hkdf(digest, ikm, salt, info, size) } ?: throw IllegalArgumentException("HKDF-$digest not available")
 }
 
 /** Named-curve OIDs the chain understands. */

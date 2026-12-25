@@ -12,7 +12,7 @@ import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.TrustManagerFactory
 
-actual object ZkTlsDirect {
+actual object ZkTlsPlatformFetch {
     private const val TIMEOUT_MS = 30_000
 
     actual suspend fun fetch(profile: ZkTlsProfile, request: ByteArray, extraRoots: List<ByteArray>): ZkTlsFetched = withContext(Dispatchers.IO) {

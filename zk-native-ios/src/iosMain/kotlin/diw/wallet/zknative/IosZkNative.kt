@@ -33,11 +33,12 @@ import diw.wallet.zknative.bindings.nativeInfo
 object IosZkNative {
     fun install() {
         Bbs.engine = NativeBbs
-        CryptoChain.native = IosNativeCrypto
+        CryptoChain.native = diw.wallet.core.zk.native.NativeCrypto
         PgpEngines.native = IosNativePgpEngine
         diw.wallet.core.util.brotli.Brotli.native = IosNativeBrotli
         diw.wallet.core.document.xml.XmlParser.native = IosNativeXml
         diw.wallet.core.document.c2pa.C2paFetchEngine.native = IosNativeC2paFetch
+        IosZkFfi.install()
     }
 
     /** The library's version and features, or null when it does not answer. */

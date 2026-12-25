@@ -11,29 +11,26 @@ import diw.wallet.core.zk.ZkPdfStatement
 import diw.wallet.core.zk.ZkPdfVerifiedOutput
 import diw.wallet.core.zk.ZkPdfWitness
 import diw.wallet.core.zk.ZkResult
-import diw.wallet.core.zk.native.bindings.ZkCancelToken
-import diw.wallet.core.zk.native.bindings.ZkException
-import diw.wallet.core.zk.native.bindings.ZkPdfAnchorInput
-import diw.wallet.core.zk.native.bindings.ZkPdfAnchorPublic
-import diw.wallet.core.zk.native.bindings.ZkPdfBundle
-import diw.wallet.core.zk.native.bindings.ZkPdfDigitTable
-import diw.wallet.core.zk.native.bindings.ZkPdfPredicateInput
-import diw.wallet.core.zk.native.bindings.ZkPdfProveInput
-import diw.wallet.core.zk.native.bindings.ZkPdfRecord
-import diw.wallet.core.zk.native.bindings.ZkPdfSegmentProof
-import diw.wallet.core.zk.native.bindings.ZkPdfSlotInput
-import diw.wallet.core.zk.native.bindings.ZkPdfSlotPublic
-import diw.wallet.core.zk.native.bindings.ZkPdfVerifierSpec
-import diw.wallet.core.zk.native.bindings.ZkPdfWindowInput
-import diw.wallet.core.zk.native.bindings.ZkPdfWindowPublic
-import diw.wallet.core.zk.native.bindings.ZkProgress
-import diw.wallet.core.zk.native.bindings.zkpdfCheck
-import diw.wallet.core.zk.native.bindings.zkpdfProve
-import diw.wallet.core.zk.native.bindings.zkpdfVerify
+import diw.wallet.core.zk.ffi.ZkException
+import diw.wallet.core.zk.ffi.ZkPdfAnchorInput
+import diw.wallet.core.zk.ffi.ZkPdfAnchorPublic
+import diw.wallet.core.zk.ffi.ZkPdfBundle
+import diw.wallet.core.zk.ffi.ZkPdfDigitTable
+import diw.wallet.core.zk.ffi.ZkPdfPredicateInput
+import diw.wallet.core.zk.ffi.ZkPdfProveInput
+import diw.wallet.core.zk.ffi.ZkPdfRecord
+import diw.wallet.core.zk.ffi.ZkPdfSegmentProof
+import diw.wallet.core.zk.ffi.ZkPdfSlotInput
+import diw.wallet.core.zk.ffi.ZkPdfSlotPublic
+import diw.wallet.core.zk.ffi.ZkPdfVerifierSpec
+import diw.wallet.core.zk.ffi.ZkPdfWindowInput
+import diw.wallet.core.zk.ffi.ZkPdfWindowPublic
+import diw.wallet.core.zk.ffi.ZkProgress
+import diw.wallet.core.zk.ffi.zkpdfCheck
+import diw.wallet.core.zk.ffi.zkpdfProve
+import diw.wallet.core.zk.ffi.zkpdfVerify
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -58,11 +55,11 @@ class ZkPdfNativeEngine(
         ZkPdfAssets.required(composition, prover).let { ids -> if (verifyWithoutCrs && !prover) ids - ZkPdfAssets.CRS.toSet() else ids }
 
     override fun ready(composition: String, prover: Boolean): Boolean =
-        assets(composition, prover).all { store.installedFile(it) != null }
+        assets(composition, prover).all { store.installedPath(it) != null }
 
     private fun directory(composition: String, prover: Boolean): String? {
-        val files = assets(composition, prover).map { store.installedFile(it) ?: return null }
-        return files.first().parentFile.absolutePath
+        val files = assets(composition, prover).map { store.installedPath(it) ?: return null }
+        return ZkFiles.parent(files.first())
     }
 
     override suspend fun check(statement: ZkPdfStatement, witness: ZkPdfWitness): ZkResult<ZkPdfCost> = native {
@@ -76,7 +73,7 @@ class ZkPdfNativeEngine(
         progress: (String, Int, Int) -> Unit,
     ): ZkResult<ZkPdfProofOutput> = native {
         val assets = directory(statement.composition, true) ?: return@native MISSING_ASSETS
-        cancellable { token ->
+        ZkNativeCalls.cancellable { token ->
             val result = zkpdfProve(input(statement, witness, assets), token, object : ZkProgress {
                 override fun onProgress(kind: String, index: UInt, total: UInt) = progress(kind, index.toInt(), total.toInt())
             })
@@ -115,23 +112,9 @@ class ZkPdfNativeEngine(
             try {
                 block()
             } catch (e: ZkException) {
-                ZkNative.failure(e)
+                ZkNativeCalls.failure(e)
             } catch (_: IllegalArgumentException) {
                 ZkErrors.invalidInput
-            } catch (_: OutOfMemoryError) {
-                ZkErrors.resources
-            }
-        }
-    }
-
-    /** Cancelling the calling coroutine stops the native call through the token. */
-    private suspend fun <T> cancellable(block: (ZkCancelToken) -> T): T = ZkCancelToken().use { token ->
-        coroutineScope {
-            val watcher = launch { try { awaitCancellation() } finally { token.cancel() } }
-            try {
-                block(token)
-            } finally {
-                watcher.cancel()
             }
         }
     }

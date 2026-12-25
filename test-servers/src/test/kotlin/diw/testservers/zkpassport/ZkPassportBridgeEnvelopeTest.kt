@@ -1,5 +1,9 @@
 package diw.testservers.zkpassport
 
+import diw.wallet.core.crypto.CryptoChain
+import diw.wallet.core.zk.ffi.ZkFfi
+import diw.wallet.core.zk.native.NativeCrypto
+import diw.wallet.core.zk.native.ZkNative
 import diw.wallet.core.zkpassport.ZkPassport
 import diw.wallet.core.zkpassport.ZkPassportBridgeChannel
 import diw.wallet.core.zkpassport.ZkPassportBridgeProtocol
@@ -15,6 +19,7 @@ import org.bouncycastle.asn1.sec.SECNamedCurves
 import java.math.BigInteger
 import java.security.SecureRandom
 import java.util.Base64
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -28,11 +33,12 @@ import kotlin.test.assertTrue
  */
 class ZkPassportBridgeEnvelopeTest {
     private val curve = SECNamedCurves.getByName("secp256k1")
-    private val creatorKey = BigInteger(1, ByteArray(32) { 9 })
-    private val joinerKey = BigInteger(1, ByteArray(32) { 7 })
-    private val creatorPublic = curve.g.multiply(creatorKey).normalize().getEncoded(true)
-    private val joinerPublic = curve.g.multiply(joinerKey).normalize().getEncoded(true)
-    private val random = SecureRandom()
+    private val creatorKey = ByteArray(32) { 9 }
+    private val joinerKey = ByteArray(32) { 7 }
+    private val creatorPublic = curve.g.multiply(BigInteger(1, creatorKey)).normalize().getEncoded(true)
+    private val joinerPublic = curve.g.multiply(BigInteger(1, joinerKey)).normalize().getEncoded(true)
+    private val secure = SecureRandom()
+    private val random = { n: Int -> ByteArray(n).also(secure::nextBytes) }
 
     private fun hex(b: ByteArray) = ZkPassportBridgeProtocol.hex(b)
     private fun unhex(s: String) = ZkPassportBridgeProtocol.unhex(s)!!
@@ -116,5 +122,23 @@ class ZkPassportBridgeEnvelopeTest {
         assertTrue("&bv=2" in link, link)
         assertEquals(2, ZkPassport.parseLink(link)!!.bridgeEnvelopeVersion)
         assertEquals(1, ZkPassport.parseLink(link.replace("&bv=2", ""))!!.bridgeEnvelopeVersion)
+    }
+
+    /**
+     * The same vectors and a whole exchange with the Rust library first in the chain (secp256k1, AES-GCM, zlib), as iOS
+     * runs them; the runs above use whatever is loaded, the JVM providers when nothing is.
+     */
+    @Test
+    fun theRustLibraryRunsTheBridge() {
+        val wanted = System.getenv("DIW_ZK_NATIVE_LIBRARY") != null || ZkNative::class.java.getResource("/zk/native") != null
+        assumeTrue(wanted, "ZK native library not built")
+        assertTrue(ZkNative.ensureLoaded(), "the Rust library does not load: ${ZkNative.loadFailure}")
+        assertTrue(CryptoChain.native === NativeCrypto && ZkFfi.installed)
+        val packed = ZkPassportBridgeProtocol.deflate("hello".repeat(50).encodeToByteArray())
+        assertEquals("hello".repeat(50), java.util.zip.InflaterInputStream(packed.inputStream()).readBytes().decodeToString())
+        assertFailsWith<Exception> { ZkPassportBridgeProtocol.inflate(packed.copyOf(packed.size / 2)) }
+        theVectorsOpen()
+        versionOneMatchesTheBridge()
+        bothSidesTalkWithVersionTwo()
     }
 }

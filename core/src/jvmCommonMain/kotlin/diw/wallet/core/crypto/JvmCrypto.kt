@@ -214,9 +214,36 @@ object JvmCrypto : CryptoBackend {
     }
 
     override fun ecPublicKey(curve: String, scalar: ByteArray): ByteArray? {
-        if (curve !in setOf(CurveOids.P256, CurveOids.P384, CurveOids.P521, CurveOids.SM2)) return null
+        if (curve !in setOf(CurveOids.P256, CurveOids.P384, CurveOids.P521, CurveOids.SM2, CurveOids.SECP256K1)) return null
         val key = privateKey(curve, scalar) ?: return null
         return ECAlgorithms.referenceMultiply(key.parameters.g, key.d).normalize().getEncoded(false)
+    }
+
+    override fun ecMultiply(curve: String, scalar: ByteArray, point: ByteArray): ByteArray? {
+        if (curve !in setOf(CurveOids.P256, CurveOids.P384, CurveOids.SECP256K1)) return null
+        val key = privateKey(curve, scalar) ?: return null
+        val product = publicKey(curve, point)?.q?.multiply(key.d)?.normalize() ?: return null
+        require(!product.isInfinity) { "ec_point" }
+        return product.getEncoded(false)
+    }
+
+    override fun aesGcm(encrypt: Boolean, key: ByteArray, nonce: ByteArray, aad: ByteArray, data: ByteArray): ByteArray? =
+        javax.crypto.Cipher.getInstance("AES/GCM/NoPadding").run {
+            init(
+                if (encrypt) javax.crypto.Cipher.ENCRYPT_MODE else javax.crypto.Cipher.DECRYPT_MODE,
+                javax.crypto.spec.SecretKeySpec(key, "AES"), javax.crypto.spec.GCMParameterSpec(128, nonce),
+            )
+            updateAAD(aad)
+            doFinal(data)
+        }
+
+    override fun hkdf(digest: String, ikm: ByteArray, salt: ByteArray, info: ByteArray, size: Int): ByteArray? {
+        val d = bcDigest(digest) ?: return null
+        return ByteArray(size).also {
+            org.bouncycastle.crypto.generators.HKDFBytesGenerator(d).apply {
+                init(org.bouncycastle.crypto.params.HKDFParameters(ikm, salt, info))
+            }.generateBytes(it, 0, size)
+        }
     }
 
     override fun rsaSign(privateKey: ByteArray, digest: String, pss: Boolean, message: ByteArray): ByteArray? {

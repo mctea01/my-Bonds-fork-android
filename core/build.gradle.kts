@@ -90,6 +90,23 @@ val zkAssetResources = tasks.register("zkAssetResources") {
     }
 }
 
+// iOS has no class-path resources: the same pinned bytes as a Kotlin constant (FileZkAssetStore.ios.kt).
+val zkAssetSource = tasks.register("zkAssetSource") {
+    val source = rootProject.file("native/assets.json")
+    val destination = layout.buildDirectory.dir("generated/zkAssetsKotlin")
+    inputs.file(source)
+    outputs.dir(destination)
+    doLast {
+        val text = source.readText().replace("\r\n", "\n")
+        require(!text.contains("$") && !text.contains("\"\"\"")) { "assets.json cannot be a raw string" }
+        destination.get().file("diw/wallet/core/zk/native/ZkAssetsJson.kt").asFile.apply {
+            parentFile.mkdirs()
+            writeText("// Generated from native/assets.json; do not edit.\npackage diw.wallet.core.zk.native\n\n" +
+                "internal const val ZK_ASSETS_JSON = \"\"\"" + text + "\"\"\"\n")
+        }
+    }
+}
+
 kotlin {
     androidTarget { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
     jvm { compilerOptions { jvmTarget.set(JvmTarget.JVM_21) } }
@@ -108,6 +125,7 @@ kotlin {
         val iosMain = create("iosMain") { dependsOn(commonMain.get()) }
         getByName("iosArm64Main").dependsOn(iosMain)
         getByName("iosSimulatorArm64Main").dependsOn(iosMain)
+        iosMain.kotlin.srcDir(zkAssetSource)
         commonMain.get().resources.srcDir(zkAssetResources)
         jvmMain.get().resources.srcDir(buildZkDesktop.map { rootProject.file("native/dist/resources") })
 

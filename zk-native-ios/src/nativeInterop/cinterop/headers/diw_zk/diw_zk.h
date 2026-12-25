@@ -293,9 +293,13 @@ RustBuffer uniffi_diw_zk_fn_func_create_age_prepare_input(RustBuffer documentsPa
 );
 void uniffi_diw_zk_fn_func_create_age_show_input(RustBuffer documentsPath, RustBuffer nonce, RustBuffer deviceSignature, RustBuffer claimName, int8_t claimFormat, int64_t cutoff, UniffiRustCallStatus *_Nonnull out_status
 );
+RustBuffer uniffi_diw_zk_fn_func_crypto_aes_gcm(int8_t encrypt, RustBuffer key, RustBuffer nonce, RustBuffer aad, RustBuffer data, UniffiRustCallStatus *_Nonnull out_status
+);
 RustBuffer uniffi_diw_zk_fn_func_crypto_block_cipher(RustBuffer cipher, RustBuffer mode, int8_t encrypt, RustBuffer key, RustBuffer iv, RustBuffer data, UniffiRustCallStatus *_Nonnull out_status
 );
 RustBuffer uniffi_diw_zk_fn_func_crypto_digest(RustBuffer algorithm, RustBuffer data, UniffiRustCallStatus *_Nonnull out_status
+);
+RustBuffer uniffi_diw_zk_fn_func_crypto_ec_multiply(RustBuffer curve, RustBuffer scalar, RustBuffer point, UniffiRustCallStatus *_Nonnull out_status
 );
 RustBuffer uniffi_diw_zk_fn_func_crypto_ec_public_key(RustBuffer curve, RustBuffer scalar, UniffiRustCallStatus *_Nonnull out_status
 );
@@ -318,6 +322,10 @@ RustBuffer uniffi_diw_zk_fn_func_crypto_secp256k1_recover(RustBuffer hash, RustB
 RustBuffer uniffi_diw_zk_fn_func_crypto_sm2_sign(RustBuffer scalar, RustBuffer id, RustBuffer message, UniffiRustCallStatus *_Nonnull out_status
 );
 int8_t uniffi_diw_zk_fn_func_crypto_sm2_verify(RustBuffer point, RustBuffer id, RustBuffer message, RustBuffer signature, UniffiRustCallStatus *_Nonnull out_status
+);
+RustBuffer uniffi_diw_zk_fn_func_file_gunzip(RustBuffer source, RustBuffer target, int64_t limit, void * cancel, UniffiRustCallStatus *_Nonnull out_status
+);
+RustBuffer uniffi_diw_zk_fn_func_file_sha256(RustBuffer path, UniffiRustCallStatus *_Nonnull out_status
 );
 RustBuffer uniffi_diw_zk_fn_func_generate_shared_blinds(RustBuffer documentsPath, void * cancel, UniffiRustCallStatus *_Nonnull out_status
 );
@@ -369,6 +377,8 @@ RustBuffer uniffi_diw_zk_fn_func_reblind_show(RustBuffer documentsPath, void * c
 int8_t uniffi_diw_zk_fn_func_self_test(UniffiRustCallStatus *_Nonnull out_status
     
 );
+RustBuffer uniffi_diw_zk_fn_func_tls_fetch(RustBuffer host, int16_t port, RustBuffer request, int64_t maxRecv, RustBuffer extraRoots, int64_t timeoutMillis, UniffiRustCallStatus *_Nonnull out_status
+);
 int8_t uniffi_diw_zk_fn_func_verify_age_presentation(RustBuffer documentsPath, RustBuffer nonce, RustBuffer claimName, int8_t claimFormat, int64_t cutoff, RustBuffer expectedIssuerKeyX, RustBuffer expectedIssuerKeyY, void * cancel, UniffiRustCallStatus *_Nonnull out_status
 );
 RustBuffer uniffi_diw_zk_fn_func_xml_parse(RustBuffer text, UniffiRustCallStatus *_Nonnull out_status
@@ -407,6 +417,10 @@ RustBuffer uniffi_diw_zk_fn_func_zkpdf_verify(RustBuffer spec, RustBuffer bundle
 RustBuffer uniffi_diw_zk_fn_func_zktls_prove(int64_t channel, RustBuffer request, int64_t choose, void * cancel, RustBuffer requestHash, RustBuffer verifierStaticPublic, RustBuffer extraRootsDer, UniffiRustCallStatus *_Nonnull out_status
 );
 RustBuffer uniffi_diw_zk_fn_func_zktls_verify(int64_t channel, RustBuffer expectedHost, int16_t port, int32_t maxSent, int32_t maxRecv, RustBuffer mode, void * cancel, RustBuffer requestHash, RustBuffer verifierStaticPrivate, RustBuffer extraRootsDer, int64_t issuer, UniffiRustCallStatus *_Nonnull out_status
+);
+RustBuffer uniffi_diw_zk_fn_func_zlib_compress(RustBuffer data, UniffiRustCallStatus *_Nonnull out_status
+);
+RustBuffer uniffi_diw_zk_fn_func_zlib_decompress(RustBuffer data, int64_t limit, UniffiRustCallStatus *_Nonnull out_status
 );
 RustBuffer ffi_diw_zk_rustbuffer_alloc(int64_t size, UniffiRustCallStatus *_Nonnull out_status
 );
@@ -586,10 +600,16 @@ int16_t uniffi_diw_zk_checksum_func_create_age_prepare_input(void
 int16_t uniffi_diw_zk_checksum_func_create_age_show_input(void
     
 );
+int16_t uniffi_diw_zk_checksum_func_crypto_aes_gcm(void
+    
+);
 int16_t uniffi_diw_zk_checksum_func_crypto_block_cipher(void
     
 );
 int16_t uniffi_diw_zk_checksum_func_crypto_digest(void
+    
+);
+int16_t uniffi_diw_zk_checksum_func_crypto_ec_multiply(void
     
 );
 int16_t uniffi_diw_zk_checksum_func_crypto_ec_public_key(void
@@ -623,6 +643,12 @@ int16_t uniffi_diw_zk_checksum_func_crypto_sm2_sign(void
     
 );
 int16_t uniffi_diw_zk_checksum_func_crypto_sm2_verify(void
+    
+);
+int16_t uniffi_diw_zk_checksum_func_file_gunzip(void
+    
+);
+int16_t uniffi_diw_zk_checksum_func_file_sha256(void
     
 );
 int16_t uniffi_diw_zk_checksum_func_generate_shared_blinds(void
@@ -697,6 +723,9 @@ int16_t uniffi_diw_zk_checksum_func_reblind_show(void
 int16_t uniffi_diw_zk_checksum_func_self_test(void
     
 );
+int16_t uniffi_diw_zk_checksum_func_tls_fetch(void
+    
+);
 int16_t uniffi_diw_zk_checksum_func_verify_age_presentation(void
     
 );
@@ -752,6 +781,12 @@ int16_t uniffi_diw_zk_checksum_func_zktls_prove(void
     
 );
 int16_t uniffi_diw_zk_checksum_func_zktls_verify(void
+    
+);
+int16_t uniffi_diw_zk_checksum_func_zlib_compress(void
+    
+);
+int16_t uniffi_diw_zk_checksum_func_zlib_decompress(void
     
 );
 int16_t uniffi_diw_zk_checksum_method_blecentral_connect(void
