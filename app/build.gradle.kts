@@ -347,6 +347,8 @@ kotlin {
         }
         iosMain.dependencies {
             implementation(libs.ktor.client.darwin)
+            // The camera, its permission and the QR Code detector for scanning (AVFoundation underneath).
+            implementation(libs.multipaz.compose)
             if (iosNativeBindings) api(project(":zk-native-ios"))
         }
         getByName("desktopMain") {

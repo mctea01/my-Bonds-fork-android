@@ -1,5 +1,7 @@
 package diw.wallet.app.ios
 
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.window.ComposeUIViewController
 import diw.wallet.app.FileOrigin
 import diw.wallet.app.WalletModel
@@ -8,9 +10,12 @@ import diw.wallet.app.res.app_init_failed
 import diw.wallet.app.res.main_file_unreadable
 import diw.wallet.app.res.main_other_app
 import diw.wallet.app.tr
+import diw.wallet.app.ui.MrzScanRequest
+import diw.wallet.app.ui.ScanRequest
 import diw.wallet.app.ui.WalletApp
 import diw.wallet.app.ui.WalletTheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -58,6 +63,21 @@ object IosApp {
         }
     }
 
+    /** The camera scan on screen, if any: one at a time, closed when its result is in. */
+    internal val scanRequest = MutableStateFlow<ScanRequest?>(null)
+    internal val mrzRequest = MutableStateFlow<MrzScanRequest?>(null)
+
+    suspend fun scan(request: ScanRequest): String? {
+        scanRequest.value = request
+        return try { request.result.await() } finally { scanRequest.value = null }
+    }
+
+    suspend fun scanMrz(): String? {
+        val request = MrzScanRequest()
+        mrzRequest.value = request
+        return try { request.result.await() } finally { mrzRequest.value = null }
+    }
+
     fun onPause() = model.onAppPaused()
 
     fun onResume() = model.onAppResumed()
@@ -68,7 +88,16 @@ fun MainViewController(): UIViewController {
     IosApp.start()
     return ComposeUIViewController {
         WalletTheme(IosApp.model) {
-            WalletApp(IosApp.model)
+            WalletApp(
+                IosApp.model,
+                scanQr = { IosApp.scan(ScanRequest(null)) },
+                scanQrStream = { onCode -> IosApp.scan(ScanRequest(onCode)) },
+                scanMrz = { IosApp.scanMrz() },
+            )
+            val scan by IosApp.scanRequest.collectAsState()
+            scan?.let { IosQrScanDialog(it) { IosApp.model.qrFromImage() } }
+            val mrz by IosApp.mrzRequest.collectAsState()
+            mrz?.let { IosMrzScanDialog(it) }
         }
     }
 }
