@@ -1010,6 +1010,8 @@ internal open class UniffiVTableCallbackInterfaceZkTlsRevealChooser(
 
 
 
+
+
 // For large crates we prevent `MethodTooLargeException` (see #2340)
 // N.B. the name of the extension is very misleading, since it is 
 // rather `InterfaceTooLargeException`, caused by too many methods 
@@ -1146,6 +1148,8 @@ fun uniffi_diw_zk_checksum_func_reblind_jwt(
 fun uniffi_diw_zk_checksum_func_reblind_show(
 ): Short
 fun uniffi_diw_zk_checksum_func_self_test(
+): Short
+fun uniffi_diw_zk_checksum_func_tls_fetch(
 ): Short
 fun uniffi_diw_zk_checksum_func_verify_age_presentation(
 ): Short
@@ -1460,6 +1464,8 @@ fun uniffi_diw_zk_fn_func_reblind_show(`documentsPath`: RustBuffer.ByValue,`canc
 ): RustBuffer.ByValue
 fun uniffi_diw_zk_fn_func_self_test(uniffi_out_err: UniffiRustCallStatus, 
 ): Byte
+fun uniffi_diw_zk_fn_func_tls_fetch(`host`: RustBuffer.ByValue,`port`: Short,`request`: RustBuffer.ByValue,`maxRecv`: Long,`extraRoots`: RustBuffer.ByValue,`timeoutMillis`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
 fun uniffi_diw_zk_fn_func_verify_age_presentation(`documentsPath`: RustBuffer.ByValue,`nonce`: RustBuffer.ByValue,`claimName`: RustBuffer.ByValue,`claimFormat`: Byte,`cutoff`: Long,`expectedIssuerKeyX`: RustBuffer.ByValue,`expectedIssuerKeyY`: RustBuffer.ByValue,`cancel`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
 ): Byte
 fun uniffi_diw_zk_fn_func_xml_parse(`text`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1805,6 +1811,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_diw_zk_checksum_func_self_test() != 49179.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_tls_fetch() != 50329.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_diw_zk_checksum_func_verify_age_presentation() != 383.toShort()) {
@@ -4075,6 +4084,58 @@ public object FfiConverterTypeRgbaImage: FfiConverterRustBuffer<RgbaImage> {
             FfiConverterUInt.write(value.`width`, buf)
             FfiConverterUInt.write(value.`height`, buf)
             FfiConverterByteArray.write(value.`rgba`, buf)
+    }
+}
+
+
+
+data class TlsFetchResult (
+    /**
+     * The whole response, at most `max_recv + 1` bytes (more means the page is over the profile's limit).
+     */
+    var `received`: kotlin.ByteArray, 
+    /**
+     * The server's certificates, leaf first, DER.
+     */
+    var `certChain`: List<kotlin.ByteArray>, 
+    /**
+     * IANA name of the negotiated suite (TLS_AES_128_GCM_SHA256), as JSSE reports it.
+     */
+    var `cipherSuite`: kotlin.String?, 
+    /**
+     * TLSv1.2 or TLSv1.3.
+     */
+    var `protocol`: kotlin.String?
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeTlsFetchResult: FfiConverterRustBuffer<TlsFetchResult> {
+    override fun read(buf: ByteBuffer): TlsFetchResult {
+        return TlsFetchResult(
+            FfiConverterByteArray.read(buf),
+            FfiConverterSequenceByteArray.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: TlsFetchResult) = (
+            FfiConverterByteArray.allocationSize(value.`received`) +
+            FfiConverterSequenceByteArray.allocationSize(value.`certChain`) +
+            FfiConverterOptionalString.allocationSize(value.`cipherSuite`) +
+            FfiConverterOptionalString.allocationSize(value.`protocol`)
+    )
+
+    override fun write(value: TlsFetchResult, buf: ByteBuffer) {
+            FfiConverterByteArray.write(value.`received`, buf)
+            FfiConverterSequenceByteArray.write(value.`certChain`, buf)
+            FfiConverterOptionalString.write(value.`cipherSuite`, buf)
+            FfiConverterOptionalString.write(value.`protocol`, buf)
     }
 }
 
@@ -7190,6 +7251,20 @@ public object FfiConverterSequenceTypeZkTlsCommitment: FfiConverterRustBuffer<Li
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_self_test(
         _status)
+}
+    )
+    }
+    
+
+        /**
+         * Sends `request` to `host:port` over TLS and reads the response until the server closes or more than `max_recv`
+         * bytes came. `extra_roots` (DER) are tried only when the platform's trust store refuses the site.
+         */
+    @Throws(ZkException::class) fun `tlsFetch`(`host`: kotlin.String, `port`: kotlin.UShort, `request`: kotlin.ByteArray, `maxRecv`: kotlin.ULong, `extraRoots`: List<kotlin.ByteArray>, `timeoutMillis`: kotlin.ULong): TlsFetchResult {
+            return FfiConverterTypeTlsFetchResult.lift(
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_tls_fetch(
+        FfiConverterString.lower(`host`),FfiConverterUShort.lower(`port`),FfiConverterByteArray.lower(`request`),FfiConverterULong.lower(`maxRecv`),FfiConverterSequenceByteArray.lower(`extraRoots`),FfiConverterULong.lower(`timeoutMillis`),_status)
 }
     )
     }

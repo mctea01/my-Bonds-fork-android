@@ -34,6 +34,7 @@ mod crypto;
 mod facematch;
 mod fetch;
 mod files;
+mod tls;
 mod image;
 mod openac;
 mod oprf;

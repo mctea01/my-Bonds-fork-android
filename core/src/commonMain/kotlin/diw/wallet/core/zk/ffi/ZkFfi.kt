@@ -426,6 +426,33 @@ public data class RgbaImage (
     }
 }
 
+public data class TlsFetchResult (
+    var `received`: kotlin.ByteArray, 
+    var `certChain`: List<kotlin.ByteArray>, 
+    var `cipherSuite`: kotlin.String?, 
+    var `protocol`: kotlin.String?
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || this::class != other::class) return false
+
+        other as TlsFetchResult
+        if (!`received`.contentEquals(other.`received`)) return false
+        if (`certChain` != other.`certChain`) return false
+        if (`cipherSuite` != other.`cipherSuite`) return false
+        if (`protocol` != other.`protocol`) return false
+
+        return true
+    }
+    override fun hashCode(): Int {
+        var result = `received`.contentHashCode()
+        result = 31 * result + `certChain`.hashCode()
+        result = 31 * result + (`cipherSuite`?.hashCode() ?: 0)
+        result = 31 * result + (`protocol`?.hashCode() ?: 0)
+        return result
+    }
+}
+
 public data class ZkGunzipResult (
     var `bytes`: kotlin.ULong, 
     var `sha256`: kotlin.String
@@ -1068,6 +1095,7 @@ interface ZkFfiApi {
     fun `reblindJwt`(`documentsPath`: kotlin.String, `cancel`: ZkCancelToken): OpenAcProofResult
     fun `reblindShow`(`documentsPath`: kotlin.String, `cancel`: ZkCancelToken): OpenAcProofResult
     fun `selfTest`(): kotlin.Boolean
+    fun `tlsFetch`(`host`: kotlin.String, `port`: kotlin.UShort, `request`: kotlin.ByteArray, `maxRecv`: kotlin.ULong, `extraRoots`: List<kotlin.ByteArray>, `timeoutMillis`: kotlin.ULong): TlsFetchResult
     fun `verifyAgePresentation`(`documentsPath`: kotlin.String, `nonce`: kotlin.String, `claimName`: kotlin.String, `claimFormat`: kotlin.UByte, `cutoff`: kotlin.ULong, `expectedIssuerKeyX`: kotlin.String, `expectedIssuerKeyY`: kotlin.String, `cancel`: ZkCancelToken): kotlin.Boolean
     fun `xmlParse`(`text`: kotlin.ByteArray): kotlin.ByteArray
     fun `zkpassportCertificates`(`packageJson`: kotlin.String): kotlin.String
@@ -1150,6 +1178,7 @@ fun `readPublicSignals`(`documentsPath`: kotlin.String, `cancel`: ZkCancelToken)
 fun `reblindJwt`(`documentsPath`: kotlin.String, `cancel`: ZkCancelToken): OpenAcProofResult = ZkFfi.require().`reblindJwt`(`documentsPath`, `cancel`)
 fun `reblindShow`(`documentsPath`: kotlin.String, `cancel`: ZkCancelToken): OpenAcProofResult = ZkFfi.require().`reblindShow`(`documentsPath`, `cancel`)
 fun `selfTest`(): kotlin.Boolean = ZkFfi.require().`selfTest`()
+fun `tlsFetch`(`host`: kotlin.String, `port`: kotlin.UShort, `request`: kotlin.ByteArray, `maxRecv`: kotlin.ULong, `extraRoots`: List<kotlin.ByteArray>, `timeoutMillis`: kotlin.ULong): TlsFetchResult = ZkFfi.require().`tlsFetch`(`host`, `port`, `request`, `maxRecv`, `extraRoots`, `timeoutMillis`)
 fun `verifyAgePresentation`(`documentsPath`: kotlin.String, `nonce`: kotlin.String, `claimName`: kotlin.String, `claimFormat`: kotlin.UByte, `cutoff`: kotlin.ULong, `expectedIssuerKeyX`: kotlin.String, `expectedIssuerKeyY`: kotlin.String, `cancel`: ZkCancelToken): kotlin.Boolean = ZkFfi.require().`verifyAgePresentation`(`documentsPath`, `nonce`, `claimName`, `claimFormat`, `cutoff`, `expectedIssuerKeyX`, `expectedIssuerKeyY`, `cancel`)
 fun `xmlParse`(`text`: kotlin.ByteArray): kotlin.ByteArray = ZkFfi.require().`xmlParse`(`text`)
 fun `zkpassportCertificates`(`packageJson`: kotlin.String): kotlin.String = ZkFfi.require().`zkpassportCertificates`(`packageJson`)

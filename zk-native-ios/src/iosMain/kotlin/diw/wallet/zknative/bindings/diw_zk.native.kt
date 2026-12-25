@@ -1616,6 +1616,8 @@ internal val UniffiVTableCallbackInterfaceZkTlsRevealChooserUniffiByValue.`uniff
 
 
 
+
+
 internal object UniffiLib {
     init {
             uniffiCallbackInterfaceZkProgress.register(this)
@@ -2530,6 +2532,23 @@ internal object UniffiLib {
     ): Byte = diw_zk.cinterop.uniffi_diw_zk_fn_func_self_test(
         uniffiCallStatus,
     )
+    fun uniffi_diw_zk_fn_func_tls_fetch(
+        `host`: RustBufferByValue,
+        `port`: Short,
+        `request`: RustBufferByValue,
+        `maxRecv`: Long,
+        `extraRoots`: RustBufferByValue,
+        `timeoutMillis`: Long,
+        uniffiCallStatus: UniffiRustCallStatus,
+    ): RustBufferByValue = diw_zk.cinterop.uniffi_diw_zk_fn_func_tls_fetch(
+        `host`,
+        `port`,
+        `request`,
+        `maxRecv`,
+        `extraRoots`,
+        `timeoutMillis`,
+        uniffiCallStatus,
+    )
     fun uniffi_diw_zk_fn_func_verify_age_presentation(
         `documentsPath`: RustBufferByValue,
         `nonce`: RustBufferByValue,
@@ -3273,6 +3292,9 @@ internal object UniffiLib {
     )
     fun uniffi_diw_zk_checksum_func_self_test(
     ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_self_test(
+    )
+    fun uniffi_diw_zk_checksum_func_tls_fetch(
+    ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_tls_fetch(
     )
     fun uniffi_diw_zk_checksum_func_verify_age_presentation(
     ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_verify_age_presentation(
@@ -4833,6 +4855,34 @@ public object FfiConverterTypeRgbaImage: FfiConverterRustBuffer<RgbaImage> {
         FfiConverterUInt.write(value.`width`, buf)
         FfiConverterUInt.write(value.`height`, buf)
         FfiConverterByteArray.write(value.`rgba`, buf)
+    }
+}
+
+
+
+
+public object FfiConverterTypeTlsFetchResult: FfiConverterRustBuffer<TlsFetchResult> {
+    override fun read(buf: ByteBuffer): TlsFetchResult {
+        return TlsFetchResult(
+            FfiConverterByteArray.read(buf),
+            FfiConverterSequenceByteArray.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: TlsFetchResult): ULong = (
+            FfiConverterByteArray.allocationSize(value.`received`) +
+            FfiConverterSequenceByteArray.allocationSize(value.`certChain`) +
+            FfiConverterOptionalString.allocationSize(value.`cipherSuite`) +
+            FfiConverterOptionalString.allocationSize(value.`protocol`)
+    )
+
+    override fun write(value: TlsFetchResult, buf: ByteBuffer) {
+        FfiConverterByteArray.write(value.`received`, buf)
+        FfiConverterSequenceByteArray.write(value.`certChain`, buf)
+        FfiConverterOptionalString.write(value.`cipherSuite`, buf)
+        FfiConverterOptionalString.write(value.`protocol`, buf)
     }
 }
 
@@ -7636,6 +7686,25 @@ public actual fun `reblindShow`(`documentsPath`: kotlin.String, `cancel`: ZkCanc
 public actual fun `selfTest`(): kotlin.Boolean {
     return FfiConverterBoolean.lift(uniffiRustCall { uniffiRustCallStatus ->
         UniffiLib.uniffi_diw_zk_fn_func_self_test(
+            uniffiRustCallStatus,
+        )
+    })
+}
+
+/**
+ * Sends `request` to `host:port` over TLS and reads the response until the server closes or more than `max_recv`
+ * bytes came. `extra_roots` (DER) are tried only when the platform's trust store refuses the site.
+ */
+@Throws(ZkException::class)
+public actual fun `tlsFetch`(`host`: kotlin.String, `port`: kotlin.UShort, `request`: kotlin.ByteArray, `maxRecv`: kotlin.ULong, `extraRoots`: List<kotlin.ByteArray>, `timeoutMillis`: kotlin.ULong): TlsFetchResult {
+    return FfiConverterTypeTlsFetchResult.lift(uniffiRustCallWithError(ZkExceptionErrorHandler) { uniffiRustCallStatus ->
+        UniffiLib.uniffi_diw_zk_fn_func_tls_fetch(
+            FfiConverterString.lower(`host`),
+            FfiConverterUShort.lower(`port`),
+            FfiConverterByteArray.lower(`request`),
+            FfiConverterULong.lower(`maxRecv`),
+            FfiConverterSequenceByteArray.lower(`extraRoots`),
+            FfiConverterULong.lower(`timeoutMillis`),
             uniffiRustCallStatus,
         )
     })

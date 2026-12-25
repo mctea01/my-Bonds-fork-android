@@ -136,6 +136,8 @@ object JvmZkFfi : diw.wallet.core.zk.ffi.ZkFfiApi {
 
     override fun `selfTest`(): kotlin.Boolean = call { diw.wallet.core.zk.native.bindings.`selfTest`() }
 
+    override fun `tlsFetch`(`host`: kotlin.String, `port`: kotlin.UShort, `request`: kotlin.ByteArray, `maxRecv`: kotlin.ULong, `extraRoots`: List<kotlin.ByteArray>, `timeoutMillis`: kotlin.ULong): diw.wallet.core.zk.ffi.TlsFetchResult = call { diw.wallet.core.zk.native.bindings.`tlsFetch`(`host`, `port`, `request`, `maxRecv`, `extraRoots`, `timeoutMillis`).toM() }
+
     override fun `verifyAgePresentation`(`documentsPath`: kotlin.String, `nonce`: kotlin.String, `claimName`: kotlin.String, `claimFormat`: kotlin.UByte, `cutoff`: kotlin.ULong, `expectedIssuerKeyX`: kotlin.String, `expectedIssuerKeyY`: kotlin.String, `cancel`: diw.wallet.core.zk.ffi.ZkCancelToken): kotlin.Boolean = call { diw.wallet.core.zk.native.bindings.`verifyAgePresentation`(`documentsPath`, `nonce`, `claimName`, `claimFormat`, `cutoff`, `expectedIssuerKeyX`, `expectedIssuerKeyY`, (`cancel` as ZkCancelTokenWrap).inner) }
 
     override fun `xmlParse`(`text`: kotlin.ByteArray): kotlin.ByteArray = call { diw.wallet.core.zk.native.bindings.`xmlParse`(`text`) }
@@ -268,6 +270,9 @@ internal fun diw.wallet.core.zk.ffi.PgpSigFacts.toB(): diw.wallet.core.zk.native
 
 internal fun diw.wallet.core.zk.native.bindings.RgbaImage.toM(): diw.wallet.core.zk.ffi.RgbaImage = diw.wallet.core.zk.ffi.RgbaImage(`width`, `height`, `rgba`)
 internal fun diw.wallet.core.zk.ffi.RgbaImage.toB(): diw.wallet.core.zk.native.bindings.RgbaImage = diw.wallet.core.zk.native.bindings.RgbaImage(`width`, `height`, `rgba`)
+
+internal fun diw.wallet.core.zk.native.bindings.TlsFetchResult.toM(): diw.wallet.core.zk.ffi.TlsFetchResult = diw.wallet.core.zk.ffi.TlsFetchResult(`received`, `certChain`, `cipherSuite`, `protocol`)
+internal fun diw.wallet.core.zk.ffi.TlsFetchResult.toB(): diw.wallet.core.zk.native.bindings.TlsFetchResult = diw.wallet.core.zk.native.bindings.TlsFetchResult(`received`, `certChain`, `cipherSuite`, `protocol`)
 
 internal fun diw.wallet.core.zk.native.bindings.ZkGunzipResult.toM(): diw.wallet.core.zk.ffi.ZkGunzipResult = diw.wallet.core.zk.ffi.ZkGunzipResult(`bytes`, `sha256`)
 internal fun diw.wallet.core.zk.ffi.ZkGunzipResult.toB(): diw.wallet.core.zk.native.bindings.ZkGunzipResult = diw.wallet.core.zk.native.bindings.ZkGunzipResult(`bytes`, `sha256`)

@@ -96,6 +96,8 @@ flate2 = { version = "1", default-features = false, features = ["rust_backend"] 
 ureq = { version = "=3.6.0", default-features = false, features = ["rustls-no-provider", "platform-verifier"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 url = "2"
+# The holder's own TLS query of a zkTLS page (tls.rs): rustls with the same platform verifier ureq uses.
+rustls-platform-verifier = "0.7"
 
 # Bluetooth Low Energy as a GATT central on computers (btleplug, MIT/Apache-2.0/BSD-3-Clause; maintained by deviceplug):
 # BlueZ over D-Bus on Linux, WinRT on Windows, CoreBluetooth on macOS. Phones keep their platform stacks.

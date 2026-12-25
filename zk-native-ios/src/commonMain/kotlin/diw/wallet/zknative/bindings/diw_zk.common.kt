@@ -893,6 +893,49 @@ public data class RgbaImage (
 
 
 
+public data class TlsFetchResult (
+    /**
+     * The whole response, at most `max_recv + 1` bytes (more means the page is over the profile's limit).
+     */
+    var `received`: kotlin.ByteArray, 
+    /**
+     * The server's certificates, leaf first, DER.
+     */
+    var `certChain`: List<kotlin.ByteArray>, 
+    /**
+     * IANA name of the negotiated suite (TLS_AES_128_GCM_SHA256), as JSSE reports it.
+     */
+    var `cipherSuite`: kotlin.String?, 
+    /**
+     * TLSv1.2 or TLSv1.3.
+     */
+    var `protocol`: kotlin.String?
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || this::class != other::class) return false
+
+        other as TlsFetchResult
+        if (!`received`.contentEquals(other.`received`)) return false
+        if (`certChain` != other.`certChain`) return false
+        if (`cipherSuite` != other.`cipherSuite`) return false
+        if (`protocol` != other.`protocol`) return false
+
+        return true
+    }
+    override fun hashCode(): Int {
+        var result = `received`.contentHashCode()
+        result = 31 * result + `certChain`.hashCode()
+        result = 31 * result + (`cipherSuite`?.hashCode() ?: 0)
+        result = 31 * result + (`protocol`?.hashCode() ?: 0)
+        return result
+    }
+    public companion object
+}
+
+
+
+
 public data class ZkGunzipResult (
     var `bytes`: kotlin.ULong, 
     var `sha256`: kotlin.String
@@ -2005,6 +2048,13 @@ public expect fun `reblindJwt`(`documentsPath`: kotlin.String, `cancel`: ZkCance
 public expect fun `reblindShow`(`documentsPath`: kotlin.String, `cancel`: ZkCancelToken): OpenAcProofResult
 
 public expect fun `selfTest`(): kotlin.Boolean
+
+/**
+ * Sends `request` to `host:port` over TLS and reads the response until the server closes or more than `max_recv`
+ * bytes came. `extra_roots` (DER) are tried only when the platform's trust store refuses the site.
+ */
+@Throws(ZkException::class)
+public expect fun `tlsFetch`(`host`: kotlin.String, `port`: kotlin.UShort, `request`: kotlin.ByteArray, `maxRecv`: kotlin.ULong, `extraRoots`: List<kotlin.ByteArray>, `timeoutMillis`: kotlin.ULong): TlsFetchResult
 
 @Throws(ZkException::class)
 public expect fun `verifyAgePresentation`(`documentsPath`: kotlin.String, `nonce`: kotlin.String, `claimName`: kotlin.String, `claimFormat`: kotlin.UByte, `cutoff`: kotlin.ULong, `expectedIssuerKeyX`: kotlin.String, `expectedIssuerKeyY`: kotlin.String, `cancel`: ZkCancelToken): kotlin.Boolean
