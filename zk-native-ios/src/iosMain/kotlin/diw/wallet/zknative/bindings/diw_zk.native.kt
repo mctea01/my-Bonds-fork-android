@@ -8100,8 +8100,8 @@ public actual fun `zlibCompress`(`data`: kotlin.ByteArray): kotlin.ByteArray {
 }
 
 /**
- * The zlib stream `data` decompressed; more than `limit` bytes is ResourceExhausted "too_large", a stream that
- * stops early or is damaged is InvalidInput "truncated".
+ * The zlib stream `data` decompressed, or a gzip one (it starts 1f 8b; members are joined); more than `limit` bytes
+ * is ResourceExhausted "too_large", a stream that stops early or is damaged is InvalidInput "truncated".
  */
 @Throws(ZkException::class)
 public actual fun `zlibDecompress`(`data`: kotlin.ByteArray, `limit`: kotlin.ULong): kotlin.ByteArray {

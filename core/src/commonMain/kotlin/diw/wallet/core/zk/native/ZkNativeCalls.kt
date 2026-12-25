@@ -87,7 +87,7 @@ object ZkNativeCalls {
         return ZkFs.zlib(data, compress = true, limit = 0)
     }
 
-    /** A zlib stream of at most [limit] bytes; a damaged or cut stream, or more than [limit], throws. */
+    /** A zlib or gzip stream of at most [limit] bytes; a damaged or cut stream, or more than [limit], throws. */
     fun zlibDecompress(data: ByteArray, limit: Int): ByteArray {
         if (ZkFfi.installed) {
             try {

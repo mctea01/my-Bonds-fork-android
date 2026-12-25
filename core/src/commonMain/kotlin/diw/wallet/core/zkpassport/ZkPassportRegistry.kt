@@ -20,9 +20,14 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
-import java.io.File
-import java.io.IOException
-import java.util.zip.GZIPInputStream
+import diw.wallet.core.crypto.CryptoChain
+import diw.wallet.core.zk.native.ZkDir
+import diw.wallet.core.zk.native.ZkFiles
+import diw.wallet.core.zk.native.ZkNativeCalls
+import diw.wallet.core.zk.native.zkDirPath
+import io.ktor.http.Url
+import kotlinx.io.IOException
+import kotlin.time.Clock
 
 /**
  * zkPassport's registries: circuit manifests and packaged circuits from its CDN, and root validity from the root
@@ -31,8 +36,11 @@ import java.util.zip.GZIPInputStream
  * For offline use (docs/design/zkpassport.md 5.8) the registry's answers are recorded too: a root found valid, and
  * the latest certificate root, with the time of the check. When the node cannot be reached, [rootStatus] and
  * [latestRoot] fall back to that record and say how old it is; a root never found valid is never taken from it.
+ * Common code; [cacheDirectory] is a java.io.File on the JVM.
  */
-class ZkPassportRegistry(private val http: HttpClient, private val cache: File) {
+class ZkPassportRegistry(private val http: HttpClient, cacheDirectory: ZkDir) {
+    private val cache = zkDirPath(cacheDirectory)
+
     class Unreachable(val code: String) : IOException(code)
 
     private fun base(chain: Long) = if (chain == ZkPassport.MAINNET) MAINNET_CIRCUITS else TESTNET_CIRCUITS
@@ -46,16 +54,12 @@ class ZkPassportRegistry(private val http: HttpClient, private val cache: File) 
         if (raw.size > MAX_DOWNLOAD) throw Unreachable(code)
         // The CDN stores gzip objects and sends them compressed whether or not the client asked for it.
         return if (raw.size > 2 && raw[0] == 0x1f.toByte() && raw[1] == 0x8b.toByte()) {
-            GZIPInputStream(raw.inputStream()).use { input ->
-                val out = java.io.ByteArrayOutputStream()
-                val buffer = ByteArray(65536)
-                while (true) {
-                    val n = input.read(buffer)
-                    if (n < 0) break
-                    out.write(buffer, 0, n)
-                    if (out.size() > MAX_DOWNLOAD) throw Unreachable(code)
-                }
-                out.toByteArray()
+            try {
+                ZkNativeCalls.zlibDecompress(raw, MAX_DOWNLOAD)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                throw Unreachable(code)
             }
         } else raw
     }
@@ -78,7 +82,18 @@ class ZkPassportRegistry(private val http: HttpClient, private val cache: File) 
         throw Unreachable(code)
     }
 
-    private fun cached(name: String): File = File(cache, name).also { cache.mkdirs() }
+    /** A file kept under the cache directory, by its path. */
+    private class Cached(val path: String) {
+        val isFile: Boolean get() = ZkFiles.isFile(path)
+
+        fun readText(): String = ZkFiles.readText(path)
+
+        fun writeText(text: String) = ZkFiles.writeText(path, text)
+
+        fun delete() = ZkFiles.delete(path)
+    }
+
+    private fun cached(name: String): Cached = Cached(ZkFiles.path(cache, name)).also { ZkFiles.mkdirs(cache) }
 
     /** The manifest of circuit [version], reduced to the version, root and key hash of each circuit. */
     suspend fun manifest(chain: Long, version: String): JsonObject {
@@ -142,7 +157,7 @@ class ZkPassportRegistry(private val http: HttpClient, private val cache: File) 
      * and packaged circuits by key hash, so a copy never goes stale. Only zkPassport's own HTTPS hosts are fetched.
      */
     suspend fun file(url: String, code: String): String {
-        val host = runCatching { java.net.URI(url) }.getOrNull()?.takeIf { it.scheme == "https" }?.host.orEmpty()
+        val host = runCatching { Url(url) }.getOrNull()?.takeIf { it.protocol.name == "https" && url.startsWith("https://", ignoreCase = true) }?.host.orEmpty()
         if (host != "zkpassport.id" && !host.endsWith(".zkpassport.id")) throw Unreachable(code)
         val file = fileFor(url)
         if (file.isFile) runCatching { return file.readText() }
@@ -151,10 +166,7 @@ class ZkPassportRegistry(private val http: HttpClient, private val cache: File) 
         return text
     }
 
-    private fun fileFor(url: String): File = cached(
-        "file-" + java.security.MessageDigest.getInstance("SHA-256").digest(url.encodeToByteArray())
-            .joinToString("") { "%02x".format(it.toInt() and 255) },
-    )
+    private fun fileFor(url: String): Cached = cached("file-" + CryptoChain.digest("SHA-256", url.encodeToByteArray()).toHexString())
 
     /**
      * A packaged FaceMatch circuit of this project by [name], from the project's release and cached by name. The
@@ -247,12 +259,15 @@ class ZkPassportRegistry(private val http: HttpClient, private val cache: File) 
      * again. Kept per build version: an update of the app tries them afresh.
      */
     fun unsupported(chain: Long): Set<String> =
-        runCatching { unsupportedFile(chain).takeIf { it.isFile }?.readLines()?.map { it.trim() }?.filter { VERSION.matches(it) }?.toSet() }
+        runCatching { unsupportedFile(chain).takeIf { it.isFile }?.readText()?.lines()?.map { it.trim() }?.filter { VERSION.matches(it) }?.toSet() }
             .getOrNull().orEmpty()
 
     fun markUnsupported(chain: Long, version: String) {
         if (!VERSION.matches(version) || version in unsupported(chain)) return
-        runCatching { unsupportedFile(chain).appendText(version + "\n") }
+        runCatching {
+            val file = unsupportedFile(chain)
+            file.writeText((if (file.isFile) file.readText() else "") + version + "\n")
+        }
     }
 
     private fun word(hex: String) = hex.removePrefix("0x").lowercase().padStart(64, '0')
@@ -275,20 +290,21 @@ class ZkPassportRegistry(private val http: HttpClient, private val cache: File) 
             val at = record?.takeIf { it.isFile }?.let { runCatching { it.readText().trim().toLong() }.getOrNull() } ?: throw e
             return Answer(true, at)
         }
-        val valid = result.removePrefix("0x").toBigIntegerOrNull(16)?.let { it == java.math.BigInteger.ONE } == true
+        val digits = result.removePrefix("0x")
+        val valid = digits.isNotEmpty() && digits.all { it.digitToIntOrNull(16) != null } && digits.trimStart('0') == "1"
         if (record != null) runCatching { if (valid) record.writeText(nowSeconds.toString()) else record.delete() }
         return Answer(valid)
     }
 
     /** The recorded latest root and the time it was read. */
-    private fun recorded(file: File): Pair<String, Long>? = runCatching {
+    private fun recorded(file: Cached): Pair<String, Long>? = runCatching {
         if (!file.isFile) return null
         val (root, at) = file.readText().trim().split(' ').takeIf { it.size == 2 } ?: return null
         if (!Regex("0x[0-9a-f]{64}").matches(root)) return null
         root to at.toLong()
     }.getOrNull()
 
-    private fun now() = System.currentTimeMillis() / 1000
+    private fun now() = Clock.System.now().epochSeconds
 
     /**
      * What this device has recorded for offline use on [chain]: the latest certificate root and its time, whether
@@ -296,14 +312,15 @@ class ZkPassportRegistry(private val http: HttpClient, private val cache: File) 
      */
     fun offlineRecord(chain: Long): OfflineRecord {
         val latest = recorded(cached("latest-$chain-$CERTIFICATE_REGISTRY.txt"))
-        val files = cache.listFiles().orEmpty()
+        val files = ZkFiles.list(cache)
+        val names = files.map(ZkFiles::name)
         return OfflineRecord(
             latestRoot = latest?.first,
             latestAt = latest?.second,
-            certificates = latest?.first?.let { File(cache, "certificates-$chain-$it.json").isFile } == true,
-            manifests = files.mapNotNull { f -> f.name.removePrefix("manifest-$chain-").takeIf { it != f.name }?.removeSuffix(".json") }.sorted(),
-            files = files.count { it.name.startsWith("file-") },
-            bytes = files.sumOf { it.length() },
+            certificates = latest?.first?.let { ZkFiles.isFile(ZkFiles.path(cache, "certificates-$chain-$it.json")) } == true,
+            manifests = names.mapNotNull { n -> n.removePrefix("manifest-$chain-").takeIf { it != n }?.removeSuffix(".json") }.sorted(),
+            files = names.count { it.startsWith("file-") },
+            bytes = files.sumOf { ZkFiles.size(it) },
         )
     }
 
@@ -319,7 +336,7 @@ class ZkPassportRegistry(private val http: HttpClient, private val cache: File) 
 
     /** Deletes everything kept here, the offline record included. */
     fun clear() {
-        cache.listFiles().orEmpty().forEach { runCatching { it.delete() } }
+        ZkFiles.list(cache).forEach { ZkFiles.delete(it) }
     }
 
     /** An `eth_call` to the root registry; the hex result. */

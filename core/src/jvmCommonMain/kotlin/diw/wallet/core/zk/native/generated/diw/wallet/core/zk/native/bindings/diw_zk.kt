@@ -1906,7 +1906,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_diw_zk_checksum_func_zlib_compress() != 55562.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_diw_zk_checksum_func_zlib_decompress() != 56114.toShort()) {
+    if (lib.uniffi_diw_zk_checksum_func_zlib_decompress() != 3274.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_diw_zk_checksum_method_blecentral_connect() != 2293.toShort()) {
@@ -7598,8 +7598,8 @@ public object FfiConverterSequenceTypeZkTlsCommitment: FfiConverterRustBuffer<Li
     
 
         /**
-         * The zlib stream `data` decompressed; more than `limit` bytes is ResourceExhausted "too_large", a stream that
-         * stops early or is damaged is InvalidInput "truncated".
+         * The zlib stream `data` decompressed, or a gzip one (it starts 1f 8b; members are joined); more than `limit` bytes
+         * is ResourceExhausted "too_large", a stream that stops early or is damaged is InvalidInput "truncated".
          */
     @Throws(ZkException::class) fun `zlibDecompress`(`data`: kotlin.ByteArray, `limit`: kotlin.ULong): kotlin.ByteArray {
             return FfiConverterByteArray.lift(

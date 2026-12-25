@@ -37,7 +37,10 @@ internal expect object ZkFs {
     /** Sets the modification time to now. */
     fun touch(path: String)
 
-    /** zlib (RFC 1950) compression, or decompression of at most [limit] bytes (more, or a damaged stream, throws). */
+    /**
+     * zlib (RFC 1950) compression, or decompression of a zlib or gzip stream of at most [limit] bytes (more, or a
+     * damaged stream, throws).
+     */
     fun zlib(data: ByteArray, compress: Boolean, limit: Int): ByteArray
 }
 

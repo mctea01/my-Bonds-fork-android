@@ -95,13 +95,17 @@ pub fn zlib_compress(data: Vec<u8>) -> Result<Vec<u8>, ZkError> {
     encoder.finish().map_err(|e| io("deflate", e))
 }
 
-/// The zlib stream `data` decompressed; more than `limit` bytes is ResourceExhausted "too_large", a stream that
-/// stops early or is damaged is InvalidInput "truncated".
+/// The zlib stream `data` decompressed, or a gzip one (it starts 1f 8b; members are joined); more than `limit` bytes
+/// is ResourceExhausted "too_large", a stream that stops early or is damaged is InvalidInput "truncated".
 #[uniffi::export]
 pub fn zlib_decompress(data: Vec<u8>, limit: u64) -> Result<Vec<u8>, ZkError> {
-    let mut decoder = flate2::read::ZlibDecoder::new(&data[..]).take(limit.saturating_add(1));
+    let reader: Box<dyn Read + '_> = if data.starts_with(&[0x1f, 0x8b]) {
+        Box::new(flate2::read::MultiGzDecoder::new(&data[..]))
+    } else {
+        Box::new(flate2::read::ZlibDecoder::new(&data[..]))
+    };
     let mut out = Vec::new();
-    decoder.read_to_end(&mut out).map_err(|_| ZkError::InvalidInput { reason: "truncated".into() })?;
+    reader.take(limit.saturating_add(1)).read_to_end(&mut out).map_err(|_| ZkError::InvalidInput { reason: "truncated".into() })?;
     if out.len() as u64 > limit {
         return Err(ZkError::ResourceExhausted { reason: "too_large".into() });
     }
@@ -118,6 +122,9 @@ mod tests {
         assert_eq!(super::zlib_decompress(packed.clone(), data.len() as u64).unwrap(), data);
         assert!(matches!(super::zlib_decompress(packed.clone(), 10), Err(crate::ZkError::ResourceExhausted { .. })));
         assert!(matches!(super::zlib_decompress(packed[..packed.len() / 2].to_vec(), 1 << 20), Err(crate::ZkError::InvalidInput { .. })));
+        let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+        gz.write_all(&data).unwrap();
+        assert_eq!(super::zlib_decompress(gz.finish().unwrap(), data.len() as u64).unwrap(), data);
     }
 
     use super::*;

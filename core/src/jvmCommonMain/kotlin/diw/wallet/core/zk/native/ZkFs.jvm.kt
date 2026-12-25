@@ -94,6 +94,21 @@ internal actual object ZkFs {
             }
             return out.toByteArray()
         }
+        if (data.size > 2 && data[0] == 0x1f.toByte() && data[1] == 0x8b.toByte()) {
+            try {
+                java.util.zip.GZIPInputStream(data.inputStream()).use { input ->
+                    while (true) {
+                        val n = input.read(buffer)
+                        if (n < 0) break
+                        out.write(buffer, 0, n)
+                        if (out.size() > limit) throw IllegalArgumentException("too_large")
+                    }
+                }
+            } catch (e: java.io.IOException) {
+                throw IllegalArgumentException("truncated", e)
+            }
+            return out.toByteArray()
+        }
         val i = java.util.zip.Inflater()
         try {
             i.setInput(data)
