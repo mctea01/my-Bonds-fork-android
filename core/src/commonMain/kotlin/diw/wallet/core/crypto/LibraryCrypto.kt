@@ -10,6 +10,7 @@ import dev.whyoleg.cryptography.algorithms.Digest
 import dev.whyoleg.cryptography.algorithms.EC
 import dev.whyoleg.cryptography.algorithms.ECDSA
 import dev.whyoleg.cryptography.algorithms.EdDSA
+import dev.whyoleg.cryptography.algorithms.HKDF
 import dev.whyoleg.cryptography.algorithms.MD5
 import dev.whyoleg.cryptography.algorithms.RSA
 import dev.whyoleg.cryptography.algorithms.SHA1
@@ -167,6 +168,17 @@ object LibraryCrypto : CryptoBackend {
             }
             else -> null
         }
+    }
+
+    // The JDK providers have AES-GCM; the Apple provider (CommonCrypto) has none, so iOS takes it from the Rust library.
+    override fun aesGcm(encrypt: Boolean, key: ByteArray, nonce: ByteArray, aad: ByteArray, data: ByteArray): ByteArray? {
+        val c = provider?.getOrNull(AES.GCM)?.keyDecoder()?.decodeFromByteArrayBlocking(AES.Key.Format.RAW, key)?.cipher() ?: return null
+        return if (encrypt) c.encryptWithIvBlocking(nonce, data, aad) else c.decryptWithIvBlocking(nonce, data, aad)
+    }
+
+    override fun hkdf(digest: String, ikm: ByteArray, salt: ByteArray, info: ByteArray, size: Int): ByteArray? {
+        val id = digestId(digest) ?: return null
+        return provider?.getOrNull(HKDF)?.secretDerivation(id, size.bytes, salt, info)?.deriveSecretToByteArrayBlocking(ikm)
     }
 }
 

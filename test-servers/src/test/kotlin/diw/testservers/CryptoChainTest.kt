@@ -390,4 +390,42 @@ class CryptoChainTest {
             assertContentEquals(keccak.copyOfRange(12, 32), DocCrypto.ecRecoverAddress(hash, right))
         }
     }
+
+    /** ECDH points, AES-GCM and HKDF, which zkPassport's bridge runs in common code (Rust on iOS). */
+    @Test
+    fun pointsGcmAndHkdfMatchBouncyCastle() {
+        for (name in listOf("secp256k1", "secp256r1", "secp384r1")) {
+            val oid = CurveOids.byName(name)!!
+            val x9 = x9(name)
+            val a = BigInteger(x9.n.bitLength() - 1, java.util.Random(random.nextLong()))
+            val b = BigInteger(x9.n.bitLength() - 1, java.util.Random(random.nextLong()))
+            val size = CurveOids.size(oid)!!
+            val pointB = x9.g.multiply(b).normalize()
+            val expected = pointB.multiply(a).normalize().getEncoded(false)
+            val scalar = org.bouncycastle.util.BigIntegers.asUnsignedByteArray(size, a)
+            check("$name multiply", expected) { it.ecMultiply(oid, scalar, pointB.getEncoded(true)) }
+            check("$name public key", x9.g.multiply(a).normalize().getEncoded(false), { it === LibraryCrypto }) { it.ecPublicKey(oid, scalar) }
+        }
+        for (size in listOf(16, 32)) {
+            val key = random.nextBytes(size)
+            val nonce = random.nextBytes(12)
+            val aad = random.nextBytes(20)
+            val data = random.nextBytes(70)
+            val expected = Cipher.getInstance("AES/GCM/NoPadding").run {
+                init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), javax.crypto.spec.GCMParameterSpec(128, nonce)); updateAAD(aad); doFinal(data)
+            }
+            check("AES-${size * 8}/GCM seal", expected) { it.aesGcm(true, key, nonce, aad, data) }
+            check("AES-${size * 8}/GCM open", data) { it.aesGcm(false, key, nonce, aad, expected) }
+            for (b in backends) assertEquals(null, ask(b) { it.aesGcm(false, key, nonce, aad, flip(expected, 5)) }, "${b.name}: GCM tag")
+        }
+        val ikm = random.nextBytes(32)
+        val salt = random.nextBytes(66)
+        val info = "obsidion-bridge v2 creator-to-joiner".encodeToByteArray()
+        val expected = ByteArray(32).also {
+            org.bouncycastle.crypto.generators.HKDFBytesGenerator(SHA256Digest()).apply {
+                init(org.bouncycastle.crypto.params.HKDFParameters(ikm, salt, info))
+            }.generateBytes(it, 0, 32)
+        }
+        check("HKDF-SHA-256", expected, { it !== JvmCrypto && it !== LibraryCrypto }) { it.hkdf("SHA-256", ikm, salt, info, 32) }
+    }
 }

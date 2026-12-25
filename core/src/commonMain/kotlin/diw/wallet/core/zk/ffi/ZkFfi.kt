@@ -1056,8 +1056,10 @@ interface ZkFfiApi {
     fun `c2paFetch`(`url`: kotlin.String, `options`: C2paFetchOptions): C2paFetchResult
     fun `createAgePrepareInput`(`documentsPath`: kotlin.String, `sdJwt`: kotlin.String, `issuerKeyX`: kotlin.String, `issuerKeyY`: kotlin.String): AgePrepareInput
     fun `createAgeShowInput`(`documentsPath`: kotlin.String, `nonce`: kotlin.String, `deviceSignature`: kotlin.String, `claimName`: kotlin.String, `claimFormat`: kotlin.UByte, `cutoff`: kotlin.ULong)
+    fun `cryptoAesGcm`(`encrypt`: kotlin.Boolean, `key`: kotlin.ByteArray, `nonce`: kotlin.ByteArray, `aad`: kotlin.ByteArray, `data`: kotlin.ByteArray): kotlin.ByteArray
     fun `cryptoBlockCipher`(`cipher`: kotlin.String, `mode`: kotlin.String, `encrypt`: kotlin.Boolean, `key`: kotlin.ByteArray, `iv`: kotlin.ByteArray?, `data`: kotlin.ByteArray): kotlin.ByteArray
     fun `cryptoDigest`(`algorithm`: kotlin.String, `data`: kotlin.ByteArray): kotlin.ByteArray
+    fun `cryptoEcMultiply`(`curve`: kotlin.String, `scalar`: kotlin.ByteArray, `point`: kotlin.ByteArray): kotlin.ByteArray
     fun `cryptoEcPublicKey`(`curve`: kotlin.String, `scalar`: kotlin.ByteArray): kotlin.ByteArray
     fun `cryptoEcUncompress`(`curve`: kotlin.String, `point`: kotlin.ByteArray): kotlin.ByteArray
     fun `cryptoEcdsaSign`(`curve`: kotlin.String, `scalar`: kotlin.ByteArray, `hash`: kotlin.ByteArray): kotlin.ByteArray
@@ -1115,6 +1117,8 @@ interface ZkFfiApi {
     fun `zkpdfVerify`(`spec`: ZkPdfVerifierSpec, `bundle`: ZkPdfBundle, `assetsDir`: kotlin.String): ZkPdfVerified
     fun `zktlsProve`(`channel`: ZkTlsChannel, `request`: ZkTlsRequest, `choose`: ZkTlsRevealChooser, `cancel`: ZkCancelToken, `requestHash`: kotlin.ByteArray, `verifierStaticPublic`: kotlin.ByteArray, `extraRootsDer`: List<kotlin.ByteArray>): ZkTlsTranscript
     fun `zktlsVerify`(`channel`: ZkTlsChannel, `expectedHost`: kotlin.String, `port`: kotlin.UShort, `maxSent`: kotlin.UInt, `maxRecv`: kotlin.UInt, `mode`: kotlin.String, `cancel`: ZkCancelToken, `requestHash`: kotlin.ByteArray, `verifierStaticPrivate`: kotlin.ByteArray, `extraRootsDer`: List<kotlin.ByteArray>, `issuer`: ZkTlsReceiptIssuer): ZkTlsVerified
+    fun `zlibCompress`(`data`: kotlin.ByteArray): kotlin.ByteArray
+    fun `zlibDecompress`(`data`: kotlin.ByteArray, `limit`: kotlin.ULong): kotlin.ByteArray
 }
 
 fun `bbsBlindProofGen`(`publicKeyBytes`: kotlin.ByteArray, `signature`: kotlin.ByteArray, `header`: kotlin.ByteArray, `presentationHeader`: kotlin.ByteArray, `messages`: List<kotlin.ByteArray>, `committedMessages`: List<kotlin.ByteArray>, `disclosedIndexes`: List<kotlin.ULong>, `secretProverBlind`: kotlin.ByteArray): kotlin.ByteArray = ZkFfi.require().`bbsBlindProofGen`(`publicKeyBytes`, `signature`, `header`, `presentationHeader`, `messages`, `committedMessages`, `disclosedIndexes`, `secretProverBlind`)
@@ -1139,8 +1143,10 @@ fun `brotliDecode`(`data`: kotlin.ByteArray, `limit`: kotlin.ULong): kotlin.Byte
 fun `c2paFetch`(`url`: kotlin.String, `options`: C2paFetchOptions): C2paFetchResult = ZkFfi.require().`c2paFetch`(`url`, `options`)
 fun `createAgePrepareInput`(`documentsPath`: kotlin.String, `sdJwt`: kotlin.String, `issuerKeyX`: kotlin.String, `issuerKeyY`: kotlin.String): AgePrepareInput = ZkFfi.require().`createAgePrepareInput`(`documentsPath`, `sdJwt`, `issuerKeyX`, `issuerKeyY`)
 fun `createAgeShowInput`(`documentsPath`: kotlin.String, `nonce`: kotlin.String, `deviceSignature`: kotlin.String, `claimName`: kotlin.String, `claimFormat`: kotlin.UByte, `cutoff`: kotlin.ULong) = ZkFfi.require().`createAgeShowInput`(`documentsPath`, `nonce`, `deviceSignature`, `claimName`, `claimFormat`, `cutoff`)
+fun `cryptoAesGcm`(`encrypt`: kotlin.Boolean, `key`: kotlin.ByteArray, `nonce`: kotlin.ByteArray, `aad`: kotlin.ByteArray, `data`: kotlin.ByteArray): kotlin.ByteArray = ZkFfi.require().`cryptoAesGcm`(`encrypt`, `key`, `nonce`, `aad`, `data`)
 fun `cryptoBlockCipher`(`cipher`: kotlin.String, `mode`: kotlin.String, `encrypt`: kotlin.Boolean, `key`: kotlin.ByteArray, `iv`: kotlin.ByteArray?, `data`: kotlin.ByteArray): kotlin.ByteArray = ZkFfi.require().`cryptoBlockCipher`(`cipher`, `mode`, `encrypt`, `key`, `iv`, `data`)
 fun `cryptoDigest`(`algorithm`: kotlin.String, `data`: kotlin.ByteArray): kotlin.ByteArray = ZkFfi.require().`cryptoDigest`(`algorithm`, `data`)
+fun `cryptoEcMultiply`(`curve`: kotlin.String, `scalar`: kotlin.ByteArray, `point`: kotlin.ByteArray): kotlin.ByteArray = ZkFfi.require().`cryptoEcMultiply`(`curve`, `scalar`, `point`)
 fun `cryptoEcPublicKey`(`curve`: kotlin.String, `scalar`: kotlin.ByteArray): kotlin.ByteArray = ZkFfi.require().`cryptoEcPublicKey`(`curve`, `scalar`)
 fun `cryptoEcUncompress`(`curve`: kotlin.String, `point`: kotlin.ByteArray): kotlin.ByteArray = ZkFfi.require().`cryptoEcUncompress`(`curve`, `point`)
 fun `cryptoEcdsaSign`(`curve`: kotlin.String, `scalar`: kotlin.ByteArray, `hash`: kotlin.ByteArray): kotlin.ByteArray = ZkFfi.require().`cryptoEcdsaSign`(`curve`, `scalar`, `hash`)
@@ -1198,3 +1204,5 @@ fun `zkpdfProve`(`input`: ZkPdfProveInput, `cancel`: ZkCancelToken, `progress`: 
 fun `zkpdfVerify`(`spec`: ZkPdfVerifierSpec, `bundle`: ZkPdfBundle, `assetsDir`: kotlin.String): ZkPdfVerified = ZkFfi.require().`zkpdfVerify`(`spec`, `bundle`, `assetsDir`)
 fun `zktlsProve`(`channel`: ZkTlsChannel, `request`: ZkTlsRequest, `choose`: ZkTlsRevealChooser, `cancel`: ZkCancelToken, `requestHash`: kotlin.ByteArray, `verifierStaticPublic`: kotlin.ByteArray, `extraRootsDer`: List<kotlin.ByteArray>): ZkTlsTranscript = ZkFfi.require().`zktlsProve`(`channel`, `request`, `choose`, `cancel`, `requestHash`, `verifierStaticPublic`, `extraRootsDer`)
 fun `zktlsVerify`(`channel`: ZkTlsChannel, `expectedHost`: kotlin.String, `port`: kotlin.UShort, `maxSent`: kotlin.UInt, `maxRecv`: kotlin.UInt, `mode`: kotlin.String, `cancel`: ZkCancelToken, `requestHash`: kotlin.ByteArray, `verifierStaticPrivate`: kotlin.ByteArray, `extraRootsDer`: List<kotlin.ByteArray>, `issuer`: ZkTlsReceiptIssuer): ZkTlsVerified = ZkFfi.require().`zktlsVerify`(`channel`, `expectedHost`, `port`, `maxSent`, `maxRecv`, `mode`, `cancel`, `requestHash`, `verifierStaticPrivate`, `extraRootsDer`, `issuer`)
+fun `zlibCompress`(`data`: kotlin.ByteArray): kotlin.ByteArray = ZkFfi.require().`zlibCompress`(`data`)
+fun `zlibDecompress`(`data`: kotlin.ByteArray, `limit`: kotlin.ULong): kotlin.ByteArray = ZkFfi.require().`zlibDecompress`(`data`, `limit`)

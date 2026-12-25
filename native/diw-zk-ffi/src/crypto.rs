@@ -301,8 +301,8 @@ pub fn crypto_sm2_sign(scalar: Vec<u8>, id: Vec<u8>, message: Vec<u8>) -> Result
     Ok(sig.to_bytes().to_vec())
 }
 
-/// The uncompressed SEC 1 public point of the private scalar `scalar` on P-256, P-384, P-521 or the SM2 curve (OIDs as
-/// in [crypto_ecdsa_verify], SM2 1.2.156.10197.1.301).
+/// The uncompressed SEC 1 public point of the private scalar `scalar` on P-256, P-384, P-521, secp256k1 or the SM2
+/// curve (OIDs as in [crypto_ecdsa_verify], SM2 1.2.156.10197.1.301).
 #[uniffi::export]
 pub fn crypto_ec_public_key(curve: String, scalar: Vec<u8>) -> Result<Vec<u8>, ZkError> {
     macro_rules! public {
@@ -315,10 +315,34 @@ pub fn crypto_ec_public_key(curve: String, scalar: Vec<u8>) -> Result<Vec<u8>, Z
         "1.2.840.10045.3.1.7" => public!(p256::NistP256),
         "1.3.132.0.34" => public!(p384::NistP384),
         "1.3.132.0.35" => public!(p521::NistP521),
+        "1.3.132.0.10" => public!(k256::Secp256k1),
         "1.2.156.10197.1.301" => {
             let secret = sm2::SecretKey::from_slice(&scalar).map_err(|_| invalid("ec_scalar"))?;
             Ok(sm2::elliptic_curve::sec1::ToSec1Point::to_sec1_point(&secret.public_key(), false).as_bytes().to_vec())
         }
+        _ => Err(unsupported("curve")),
+    }
+}
+
+/// The uncompressed SEC 1 point `scalar` times `point` (a SEC 1 point) on P-256, P-384 or secp256k1 (OIDs as in
+/// [crypto_ecdsa_verify]): plain ECDH (SEC 1 3.3.1) is its X coordinate; protocols that key on the compressed shared
+/// point (zkPassport's bridge) need its Y too.
+#[uniffi::export]
+pub fn crypto_ec_multiply(curve: String, scalar: Vec<u8>, point: Vec<u8>) -> Result<Vec<u8>, ZkError> {
+    macro_rules! multiply {
+        ($c:ident) => {{
+            use $c::elliptic_curve::sec1::ToSec1Point;
+            let secret = $c::SecretKey::from_slice(&scalar).map_err(|_| invalid("ec_scalar"))?;
+            let public = $c::PublicKey::from_sec1_bytes(&point).map_err(|_| invalid("ec_point"))?;
+            let product = (public.to_projective() * *secret.to_nonzero_scalar()).to_affine();
+            let shared = $c::PublicKey::from_affine(product).map_err(|_| invalid("ec_point"))?;
+            Ok(shared.to_sec1_point(false).as_bytes().to_vec())
+        }};
+    }
+    match curve.as_str() {
+        "1.2.840.10045.3.1.7" => multiply!(p256),
+        "1.3.132.0.34" => multiply!(p384),
+        "1.3.132.0.10" => multiply!(k256),
         _ => Err(unsupported("curve")),
     }
 }
@@ -364,6 +388,34 @@ pub fn crypto_secp256k1_recover(hash: Vec<u8>, signature: Vec<u8>) -> Result<Opt
     Ok(k256::ecdsa::VerifyingKey::recover_from_prehash(&hash, &sig, id)
         .ok()
         .map(|k| k.to_sec1_point(false).as_bytes().to_vec()))
+}
+
+/// AES-GCM with a 16-byte tag (NIST SP 800-38D), a 16, 24 or 32 byte `key` and a 12-byte `nonce`: `encrypt` returns
+/// ciphertext || tag; otherwise `data` is ciphertext || tag and a tag that does not check is InvalidInput "gcm_tag".
+#[uniffi::export]
+pub fn crypto_aes_gcm(encrypt: bool, key: Vec<u8>, nonce: Vec<u8>, aad: Vec<u8>, data: Vec<u8>) -> Result<Vec<u8>, ZkError> {
+    use aes_gcm::aead::{Aead, KeyInit, Payload};
+    if nonce.len() != 12 {
+        return Err(invalid("gcm_nonce"));
+    }
+    macro_rules! run {
+        ($c:ty) => {{
+            let cipher = <$c>::new_from_slice(&key).map_err(|_| invalid("aes_key"))?;
+            let n = aes_gcm::Nonce::<aes_gcm::aead::consts::U12>::try_from(&nonce[..]).map_err(|_| invalid("gcm_nonce"))?;
+            let payload = Payload { msg: &data, aad: &aad };
+            if encrypt {
+                cipher.encrypt(&n, payload).map_err(|_| invalid("gcm"))
+            } else {
+                cipher.decrypt(&n, payload).map_err(|_| invalid("gcm_tag"))
+            }
+        }};
+    }
+    match key.len() {
+        16 => run!(aes_gcm::Aes128Gcm),
+        24 => run!(aes_gcm::AesGcm<aes::Aes192, aes_gcm::aead::consts::U12>),
+        32 => run!(aes_gcm::Aes256Gcm),
+        _ => Err(invalid("aes_key")),
+    }
 }
 
 /// A block cipher without padding: `cipher` AES (16, 24 or 32 byte key), DESede (16 or 24 byte key) or RC2 (1 to 128
@@ -453,6 +505,35 @@ fn key_wrap(wrap: bool, key: &[u8], data: &[u8]) -> Result<Vec<u8>, ZkError> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn aes_gcm_matches_the_nist_vector() {
+        // NIST GCM test case 4 (AES-128, 60-byte plaintext, 20-byte AAD).
+        let key = hex("feffe9928665731c6d6a8f9467308308");
+        let iv = hex("cafebabefacedbaddecaf888");
+        let aad = hex("feedfacedeadbeeffeedfacedeadbeefabaddad2");
+        let plain = hex("d9313225f88406e5a55909c5aff5269a86a7a9531534f7da2e4c303d8a318a721c3c0c95956809532fcf0e2449a6b525b16aedf5aa0de657ba637b39");
+        let sealed = super::crypto_aes_gcm(true, key.clone(), iv.clone(), aad.clone(), plain.clone()).unwrap();
+        assert_eq!(sealed, hex("42831ec2217774244b7221b784d0d49ce3aa212f2c02a4e035c17e2329aca12e21d514b25466931c7d8f6a5aac84aa051ba30b396a0aac973d58e0915bc94fbc3221a5db94fae95ae7121a47"));
+        assert_eq!(super::crypto_aes_gcm(false, key.clone(), iv.clone(), aad.clone(), sealed.clone()).unwrap(), plain);
+        let mut bad = sealed;
+        bad[0] ^= 1;
+        assert!(super::crypto_aes_gcm(false, key, iv, aad, bad).is_err());
+    }
+
+    #[test]
+    fn ec_multiply_agrees_on_every_curve() {
+        for (curve, size) in [("1.2.840.10045.3.1.7", 32), ("1.3.132.0.34", 48), ("1.3.132.0.10", 32)] {
+            let a = vec![3u8; size];
+            let b = vec![5u8; size];
+            let pa = super::crypto_ec_public_key(curve.into(), a.clone()).unwrap();
+            let pb = super::crypto_ec_public_key(curve.into(), b.clone()).unwrap();
+            let ab = super::crypto_ec_multiply(curve.into(), a, pb).unwrap();
+            assert_eq!(ab.len(), 1 + 2 * size);
+            assert_eq!(ab, super::crypto_ec_multiply(curve.into(), b, pa).unwrap());
+        }
+        assert!(super::crypto_ec_multiply("1.3.132.0.10".into(), vec![1; 32], vec![4; 65]).is_err());
+    }
+
     use super::*;
 
     fn hex(s: &str) -> Vec<u8> {

@@ -70,9 +70,10 @@ class ZkPassportHolderBridge(
 
     init {
         val remote = unhex(bridgeId)?.takeIf { it.size == 33 } ?: throw IllegalArgumentException("verifier key")
-        val (d, pub) = ZkPassportBridgeChannel.keyPair(random)
+        val bytes = { n: Int -> ByteArray(n).also(random::nextBytes) }
+        val (d, pub) = ZkPassportBridgeChannel.keyPair(bytes)
         publicKey = pub
-        channel = ZkPassportBridgeChannel.create(envelopeVersion, remote, d, pub, creator = false, random)
+        channel = ZkPassportBridgeChannel.create(envelopeVersion, remote, d, pub, creator = false, bytes)
             ?: throw IllegalArgumentException("verifier key or bridge envelope version")
     }
 

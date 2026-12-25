@@ -48,4 +48,9 @@ internal actual object ZkFs {
     actual fun touch(path: String) {
         files.setAttributes(mapOf<Any?, Any?>(NSFileModificationDate to NSDate()), ofItemAtPath = path, error = null)
     }
+
+    // The Rust library is linked into the app, so this is reached only when it is not installed.
+    actual fun zlib(data: ByteArray, compress: Boolean, limit: Int): ByteArray = diw.wallet.core.ios.iosUnsupported("zlib")
 }
+
+internal actual fun isLinkageError(e: Throwable): Boolean = false

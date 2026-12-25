@@ -1012,6 +1012,14 @@ internal open class UniffiVTableCallbackInterfaceZkTlsRevealChooser(
 
 
 
+
+
+
+
+
+
+
+
 // For large crates we prevent `MethodTooLargeException` (see #2340)
 // N.B. the name of the extension is very misleading, since it is 
 // rather `InterfaceTooLargeException`, caused by too many methods 
@@ -1071,9 +1079,13 @@ fun uniffi_diw_zk_checksum_func_create_age_prepare_input(
 ): Short
 fun uniffi_diw_zk_checksum_func_create_age_show_input(
 ): Short
+fun uniffi_diw_zk_checksum_func_crypto_aes_gcm(
+): Short
 fun uniffi_diw_zk_checksum_func_crypto_block_cipher(
 ): Short
 fun uniffi_diw_zk_checksum_func_crypto_digest(
+): Short
+fun uniffi_diw_zk_checksum_func_crypto_ec_multiply(
 ): Short
 fun uniffi_diw_zk_checksum_func_crypto_ec_public_key(
 ): Short
@@ -1188,6 +1200,10 @@ fun uniffi_diw_zk_checksum_func_zkpdf_verify(
 fun uniffi_diw_zk_checksum_func_zktls_prove(
 ): Short
 fun uniffi_diw_zk_checksum_func_zktls_verify(
+): Short
+fun uniffi_diw_zk_checksum_func_zlib_compress(
+): Short
+fun uniffi_diw_zk_checksum_func_zlib_decompress(
 ): Short
 fun uniffi_diw_zk_checksum_method_blecentral_connect(
 ): Short
@@ -1386,9 +1402,13 @@ fun uniffi_diw_zk_fn_func_create_age_prepare_input(`documentsPath`: RustBuffer.B
 ): RustBuffer.ByValue
 fun uniffi_diw_zk_fn_func_create_age_show_input(`documentsPath`: RustBuffer.ByValue,`nonce`: RustBuffer.ByValue,`deviceSignature`: RustBuffer.ByValue,`claimName`: RustBuffer.ByValue,`claimFormat`: Byte,`cutoff`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): Unit
+fun uniffi_diw_zk_fn_func_crypto_aes_gcm(`encrypt`: Byte,`key`: RustBuffer.ByValue,`nonce`: RustBuffer.ByValue,`aad`: RustBuffer.ByValue,`data`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
 fun uniffi_diw_zk_fn_func_crypto_block_cipher(`cipher`: RustBuffer.ByValue,`mode`: RustBuffer.ByValue,`encrypt`: Byte,`key`: RustBuffer.ByValue,`iv`: RustBuffer.ByValue,`data`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 fun uniffi_diw_zk_fn_func_crypto_digest(`algorithm`: RustBuffer.ByValue,`data`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_diw_zk_fn_func_crypto_ec_multiply(`curve`: RustBuffer.ByValue,`scalar`: RustBuffer.ByValue,`point`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 fun uniffi_diw_zk_fn_func_crypto_ec_public_key(`curve`: RustBuffer.ByValue,`scalar`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
@@ -1503,6 +1523,10 @@ fun uniffi_diw_zk_fn_func_zkpdf_verify(`spec`: RustBuffer.ByValue,`bundle`: Rust
 fun uniffi_diw_zk_fn_func_zktls_prove(`channel`: Long,`request`: RustBuffer.ByValue,`choose`: Long,`cancel`: Pointer,`requestHash`: RustBuffer.ByValue,`verifierStaticPublic`: RustBuffer.ByValue,`extraRootsDer`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 fun uniffi_diw_zk_fn_func_zktls_verify(`channel`: Long,`expectedHost`: RustBuffer.ByValue,`port`: Short,`maxSent`: Int,`maxRecv`: Int,`mode`: RustBuffer.ByValue,`cancel`: Pointer,`requestHash`: RustBuffer.ByValue,`verifierStaticPrivate`: RustBuffer.ByValue,`extraRootsDer`: RustBuffer.ByValue,`issuer`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_diw_zk_fn_func_zlib_compress(`data`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_diw_zk_fn_func_zlib_decompress(`data`: RustBuffer.ByValue,`limit`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 fun ffi_diw_zk_rustbuffer_alloc(`size`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
@@ -1696,13 +1720,19 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_diw_zk_checksum_func_create_age_show_input() != 60068.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_diw_zk_checksum_func_crypto_aes_gcm() != 50045.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_diw_zk_checksum_func_crypto_block_cipher() != 53171.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_diw_zk_checksum_func_crypto_digest() != 38897.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_diw_zk_checksum_func_crypto_ec_public_key() != 44515.toShort()) {
+    if (lib.uniffi_diw_zk_checksum_func_crypto_ec_multiply() != 30586.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_crypto_ec_public_key() != 49380.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_diw_zk_checksum_func_crypto_ec_uncompress() != 64937.toShort()) {
@@ -1871,6 +1901,12 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_diw_zk_checksum_func_zktls_verify() != 53425.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_zlib_compress() != 55562.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_zlib_decompress() != 56114.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_diw_zk_checksum_method_blecentral_connect() != 2293.toShort()) {
@@ -6762,6 +6798,20 @@ public object FfiConverterSequenceTypeZkTlsCommitment: FfiConverterRustBuffer<Li
     
 
         /**
+         * AES-GCM with a 16-byte tag (NIST SP 800-38D), a 16, 24 or 32 byte `key` and a 12-byte `nonce`: `encrypt` returns
+         * ciphertext || tag; otherwise `data` is ciphertext || tag and a tag that does not check is InvalidInput "gcm_tag".
+         */
+    @Throws(ZkException::class) fun `cryptoAesGcm`(`encrypt`: kotlin.Boolean, `key`: kotlin.ByteArray, `nonce`: kotlin.ByteArray, `aad`: kotlin.ByteArray, `data`: kotlin.ByteArray): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_crypto_aes_gcm(
+        FfiConverterBoolean.lower(`encrypt`),FfiConverterByteArray.lower(`key`),FfiConverterByteArray.lower(`nonce`),FfiConverterByteArray.lower(`aad`),FfiConverterByteArray.lower(`data`),_status)
+}
+    )
+    }
+    
+
+        /**
          * A block cipher without padding: `cipher` AES (16, 24 or 32 byte key), DESede (16 or 24 byte key) or RC2 (1 to 128
          * byte key, effective key size that of the key), `mode` CBC
          * (with `iv`) or ECB; `data` is a whole number of blocks. Mode KW is AES Key Wrap (RFC 3394, default IV): `encrypt`
@@ -6792,8 +6842,23 @@ public object FfiConverterSequenceTypeZkTlsCommitment: FfiConverterRustBuffer<Li
     
 
         /**
-         * The uncompressed SEC 1 public point of the private scalar `scalar` on P-256, P-384, P-521 or the SM2 curve (OIDs as
-         * in [crypto_ecdsa_verify], SM2 1.2.156.10197.1.301).
+         * The uncompressed SEC 1 point `scalar` times `point` (a SEC 1 point) on P-256, P-384 or secp256k1 (OIDs as in
+         * [crypto_ecdsa_verify]): plain ECDH (SEC 1 3.3.1) is its X coordinate; protocols that key on the compressed shared
+         * point (zkPassport's bridge) need its Y too.
+         */
+    @Throws(ZkException::class) fun `cryptoEcMultiply`(`curve`: kotlin.String, `scalar`: kotlin.ByteArray, `point`: kotlin.ByteArray): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_crypto_ec_multiply(
+        FfiConverterString.lower(`curve`),FfiConverterByteArray.lower(`scalar`),FfiConverterByteArray.lower(`point`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * The uncompressed SEC 1 public point of the private scalar `scalar` on P-256, P-384, P-521, secp256k1 or the SM2
+         * curve (OIDs as in [crypto_ecdsa_verify], SM2 1.2.156.10197.1.301).
          */
     @Throws(ZkException::class) fun `cryptoEcPublicKey`(`curve`: kotlin.String, `scalar`: kotlin.ByteArray): kotlin.ByteArray {
             return FfiConverterByteArray.lift(
@@ -7514,6 +7579,33 @@ public object FfiConverterSequenceTypeZkTlsCommitment: FfiConverterRustBuffer<Li
     uniffiRustCallWithError(ZkException) { _status ->
     UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_zktls_verify(
         FfiConverterTypeZkTlsChannel.lower(`channel`),FfiConverterString.lower(`expectedHost`),FfiConverterUShort.lower(`port`),FfiConverterUInt.lower(`maxSent`),FfiConverterUInt.lower(`maxRecv`),FfiConverterString.lower(`mode`),FfiConverterTypeZkCancelToken.lower(`cancel`),FfiConverterByteArray.lower(`requestHash`),FfiConverterByteArray.lower(`verifierStaticPrivate`),FfiConverterSequenceByteArray.lower(`extraRootsDer`),FfiConverterTypeZkTlsReceiptIssuer.lower(`issuer`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * zlib (RFC 1950) compression of `data` at the default level, as java.util.zip.Deflater writes it.
+         */
+    @Throws(ZkException::class) fun `zlibCompress`(`data`: kotlin.ByteArray): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_zlib_compress(
+        FfiConverterByteArray.lower(`data`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * The zlib stream `data` decompressed; more than `limit` bytes is ResourceExhausted "too_large", a stream that
+         * stops early or is damaged is InvalidInput "truncated".
+         */
+    @Throws(ZkException::class) fun `zlibDecompress`(`data`: kotlin.ByteArray, `limit`: kotlin.ULong): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_zlib_decompress(
+        FfiConverterByteArray.lower(`data`),FfiConverterULong.lower(`limit`),_status)
 }
     )
     }

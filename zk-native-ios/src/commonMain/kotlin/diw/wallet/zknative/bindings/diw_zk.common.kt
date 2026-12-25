@@ -1828,6 +1828,13 @@ public expect fun `createAgePrepareInput`(`documentsPath`: kotlin.String, `sdJwt
 public expect fun `createAgeShowInput`(`documentsPath`: kotlin.String, `nonce`: kotlin.String, `deviceSignature`: kotlin.String, `claimName`: kotlin.String, `claimFormat`: kotlin.UByte, `cutoff`: kotlin.ULong)
 
 /**
+ * AES-GCM with a 16-byte tag (NIST SP 800-38D), a 16, 24 or 32 byte `key` and a 12-byte `nonce`: `encrypt` returns
+ * ciphertext || tag; otherwise `data` is ciphertext || tag and a tag that does not check is InvalidInput "gcm_tag".
+ */
+@Throws(ZkException::class)
+public expect fun `cryptoAesGcm`(`encrypt`: kotlin.Boolean, `key`: kotlin.ByteArray, `nonce`: kotlin.ByteArray, `aad`: kotlin.ByteArray, `data`: kotlin.ByteArray): kotlin.ByteArray
+
+/**
  * A block cipher without padding: `cipher` AES (16, 24 or 32 byte key), DESede (16 or 24 byte key) or RC2 (1 to 128
  * byte key, effective key size that of the key), `mode` CBC
  * (with `iv`) or ECB; `data` is a whole number of blocks. Mode KW is AES Key Wrap (RFC 3394, default IV): `encrypt`
@@ -1844,8 +1851,16 @@ public expect fun `cryptoBlockCipher`(`cipher`: kotlin.String, `mode`: kotlin.St
 public expect fun `cryptoDigest`(`algorithm`: kotlin.String, `data`: kotlin.ByteArray): kotlin.ByteArray
 
 /**
- * The uncompressed SEC 1 public point of the private scalar `scalar` on P-256, P-384, P-521 or the SM2 curve (OIDs as
- * in [crypto_ecdsa_verify], SM2 1.2.156.10197.1.301).
+ * The uncompressed SEC 1 point `scalar` times `point` (a SEC 1 point) on P-256, P-384 or secp256k1 (OIDs as in
+ * [crypto_ecdsa_verify]): plain ECDH (SEC 1 3.3.1) is its X coordinate; protocols that key on the compressed shared
+ * point (zkPassport's bridge) need its Y too.
+ */
+@Throws(ZkException::class)
+public expect fun `cryptoEcMultiply`(`curve`: kotlin.String, `scalar`: kotlin.ByteArray, `point`: kotlin.ByteArray): kotlin.ByteArray
+
+/**
+ * The uncompressed SEC 1 public point of the private scalar `scalar` on P-256, P-384, P-521, secp256k1 or the SM2
+ * curve (OIDs as in [crypto_ecdsa_verify], SM2 1.2.156.10197.1.301).
  */
 @Throws(ZkException::class)
 public expect fun `cryptoEcPublicKey`(`curve`: kotlin.String, `scalar`: kotlin.ByteArray): kotlin.ByteArray
@@ -2171,4 +2186,17 @@ public expect fun `zktlsProve`(`channel`: ZkTlsChannel, `request`: ZkTlsRequest,
 
 @Throws(ZkException::class)
 public expect fun `zktlsVerify`(`channel`: ZkTlsChannel, `expectedHost`: kotlin.String, `port`: kotlin.UShort, `maxSent`: kotlin.UInt, `maxRecv`: kotlin.UInt, `mode`: kotlin.String, `cancel`: ZkCancelToken, `requestHash`: kotlin.ByteArray, `verifierStaticPrivate`: kotlin.ByteArray, `extraRootsDer`: List<kotlin.ByteArray>, `issuer`: ZkTlsReceiptIssuer): ZkTlsVerified
+
+/**
+ * zlib (RFC 1950) compression of `data` at the default level, as java.util.zip.Deflater writes it.
+ */
+@Throws(ZkException::class)
+public expect fun `zlibCompress`(`data`: kotlin.ByteArray): kotlin.ByteArray
+
+/**
+ * The zlib stream `data` decompressed; more than `limit` bytes is ResourceExhausted "too_large", a stream that
+ * stops early or is damaged is InvalidInput "truncated".
+ */
+@Throws(ZkException::class)
+public expect fun `zlibDecompress`(`data`: kotlin.ByteArray, `limit`: kotlin.ULong): kotlin.ByteArray
 

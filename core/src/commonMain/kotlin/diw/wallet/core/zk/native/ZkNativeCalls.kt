@@ -74,4 +74,32 @@ object ZkNativeCalls {
         val context = currentCoroutineContext()
         return ZkFs.gunzip(source, target, limit) { context.ensureActive() }
     }
+
+    /** zlib (RFC 1950) at the default level: the Rust library first, the platform when it is not loaded. */
+    fun zlibCompress(data: ByteArray): ByteArray {
+        if (ZkFfi.installed) {
+            try {
+                return diw.wallet.core.zk.ffi.zlibCompress(data)
+            } catch (_: ZkException) {
+                // A library without the export: the platform below.
+            }
+        }
+        return ZkFs.zlib(data, compress = true, limit = 0)
+    }
+
+    /** A zlib stream of at most [limit] bytes; a damaged or cut stream, or more than [limit], throws. */
+    fun zlibDecompress(data: ByteArray, limit: Int): ByteArray {
+        if (ZkFfi.installed) {
+            try {
+                return diw.wallet.core.zk.ffi.zlibDecompress(data, limit.toULong())
+            } catch (e: ZkException.ResourceExhausted) {
+                throw IllegalArgumentException("too_large", e)
+            } catch (e: ZkException.InvalidInput) {
+                throw IllegalArgumentException("truncated", e)
+            } catch (_: ZkException) {
+                // A library without the export: the platform below.
+            }
+        }
+        return ZkFs.zlib(data, compress = false, limit = limit)
+    }
 }

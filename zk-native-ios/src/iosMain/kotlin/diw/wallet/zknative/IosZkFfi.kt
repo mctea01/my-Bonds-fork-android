@@ -58,9 +58,13 @@ object IosZkFfi : diw.wallet.core.zk.ffi.ZkFfiApi {
 
     override fun `createAgeShowInput`(`documentsPath`: kotlin.String, `nonce`: kotlin.String, `deviceSignature`: kotlin.String, `claimName`: kotlin.String, `claimFormat`: kotlin.UByte, `cutoff`: kotlin.ULong) = call { diw.wallet.zknative.bindings.`createAgeShowInput`(`documentsPath`, `nonce`, `deviceSignature`, `claimName`, `claimFormat`, `cutoff`) }
 
+    override fun `cryptoAesGcm`(`encrypt`: kotlin.Boolean, `key`: kotlin.ByteArray, `nonce`: kotlin.ByteArray, `aad`: kotlin.ByteArray, `data`: kotlin.ByteArray): kotlin.ByteArray = call { diw.wallet.zknative.bindings.`cryptoAesGcm`(`encrypt`, `key`, `nonce`, `aad`, `data`) }
+
     override fun `cryptoBlockCipher`(`cipher`: kotlin.String, `mode`: kotlin.String, `encrypt`: kotlin.Boolean, `key`: kotlin.ByteArray, `iv`: kotlin.ByteArray?, `data`: kotlin.ByteArray): kotlin.ByteArray = call { diw.wallet.zknative.bindings.`cryptoBlockCipher`(`cipher`, `mode`, `encrypt`, `key`, `iv`, `data`) }
 
     override fun `cryptoDigest`(`algorithm`: kotlin.String, `data`: kotlin.ByteArray): kotlin.ByteArray = call { diw.wallet.zknative.bindings.`cryptoDigest`(`algorithm`, `data`) }
+
+    override fun `cryptoEcMultiply`(`curve`: kotlin.String, `scalar`: kotlin.ByteArray, `point`: kotlin.ByteArray): kotlin.ByteArray = call { diw.wallet.zknative.bindings.`cryptoEcMultiply`(`curve`, `scalar`, `point`) }
 
     override fun `cryptoEcPublicKey`(`curve`: kotlin.String, `scalar`: kotlin.ByteArray): kotlin.ByteArray = call { diw.wallet.zknative.bindings.`cryptoEcPublicKey`(`curve`, `scalar`) }
 
@@ -175,6 +179,10 @@ object IosZkFfi : diw.wallet.core.zk.ffi.ZkFfiApi {
     override fun `zktlsProve`(`channel`: diw.wallet.core.zk.ffi.ZkTlsChannel, `request`: diw.wallet.core.zk.ffi.ZkTlsRequest, `choose`: diw.wallet.core.zk.ffi.ZkTlsRevealChooser, `cancel`: diw.wallet.core.zk.ffi.ZkCancelToken, `requestHash`: kotlin.ByteArray, `verifierStaticPublic`: kotlin.ByteArray, `extraRootsDer`: List<kotlin.ByteArray>): diw.wallet.core.zk.ffi.ZkTlsTranscript = call { diw.wallet.zknative.bindings.`zktlsProve`(`channel`.toB(), `request`.toB(), `choose`.toB(), (`cancel` as ZkCancelTokenWrap).inner, `requestHash`, `verifierStaticPublic`, `extraRootsDer`).toM() }
 
     override fun `zktlsVerify`(`channel`: diw.wallet.core.zk.ffi.ZkTlsChannel, `expectedHost`: kotlin.String, `port`: kotlin.UShort, `maxSent`: kotlin.UInt, `maxRecv`: kotlin.UInt, `mode`: kotlin.String, `cancel`: diw.wallet.core.zk.ffi.ZkCancelToken, `requestHash`: kotlin.ByteArray, `verifierStaticPrivate`: kotlin.ByteArray, `extraRootsDer`: List<kotlin.ByteArray>, `issuer`: diw.wallet.core.zk.ffi.ZkTlsReceiptIssuer): diw.wallet.core.zk.ffi.ZkTlsVerified = call { diw.wallet.zknative.bindings.`zktlsVerify`(`channel`.toB(), `expectedHost`, `port`, `maxSent`, `maxRecv`, `mode`, (`cancel` as ZkCancelTokenWrap).inner, `requestHash`, `verifierStaticPrivate`, `extraRootsDer`, `issuer`.toB()).toM() }
+
+    override fun `zlibCompress`(`data`: kotlin.ByteArray): kotlin.ByteArray = call { diw.wallet.zknative.bindings.`zlibCompress`(`data`) }
+
+    override fun `zlibDecompress`(`data`: kotlin.ByteArray, `limit`: kotlin.ULong): kotlin.ByteArray = call { diw.wallet.zknative.bindings.`zlibDecompress`(`data`, `limit`) }
 
 }
 

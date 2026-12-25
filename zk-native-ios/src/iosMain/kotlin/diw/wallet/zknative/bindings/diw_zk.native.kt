@@ -1618,6 +1618,14 @@ internal val UniffiVTableCallbackInterfaceZkTlsRevealChooserUniffiByValue.`uniff
 
 
 
+
+
+
+
+
+
+
+
 internal object UniffiLib {
     init {
             uniffiCallbackInterfaceZkProgress.register(this)
@@ -2153,6 +2161,21 @@ internal object UniffiLib {
         `cutoff`,
         uniffiCallStatus,
     )
+    fun uniffi_diw_zk_fn_func_crypto_aes_gcm(
+        `encrypt`: Byte,
+        `key`: RustBufferByValue,
+        `nonce`: RustBufferByValue,
+        `aad`: RustBufferByValue,
+        `data`: RustBufferByValue,
+        uniffiCallStatus: UniffiRustCallStatus,
+    ): RustBufferByValue = diw_zk.cinterop.uniffi_diw_zk_fn_func_crypto_aes_gcm(
+        `encrypt`,
+        `key`,
+        `nonce`,
+        `aad`,
+        `data`,
+        uniffiCallStatus,
+    )
     fun uniffi_diw_zk_fn_func_crypto_block_cipher(
         `cipher`: RustBufferByValue,
         `mode`: RustBufferByValue,
@@ -2177,6 +2200,17 @@ internal object UniffiLib {
     ): RustBufferByValue = diw_zk.cinterop.uniffi_diw_zk_fn_func_crypto_digest(
         `algorithm`,
         `data`,
+        uniffiCallStatus,
+    )
+    fun uniffi_diw_zk_fn_func_crypto_ec_multiply(
+        `curve`: RustBufferByValue,
+        `scalar`: RustBufferByValue,
+        `point`: RustBufferByValue,
+        uniffiCallStatus: UniffiRustCallStatus,
+    ): RustBufferByValue = diw_zk.cinterop.uniffi_diw_zk_fn_func_crypto_ec_multiply(
+        `curve`,
+        `scalar`,
+        `point`,
         uniffiCallStatus,
     )
     fun uniffi_diw_zk_fn_func_crypto_ec_public_key(
@@ -2742,6 +2776,22 @@ internal object UniffiLib {
         `issuer`,
         uniffiCallStatus,
     )
+    fun uniffi_diw_zk_fn_func_zlib_compress(
+        `data`: RustBufferByValue,
+        uniffiCallStatus: UniffiRustCallStatus,
+    ): RustBufferByValue = diw_zk.cinterop.uniffi_diw_zk_fn_func_zlib_compress(
+        `data`,
+        uniffiCallStatus,
+    )
+    fun uniffi_diw_zk_fn_func_zlib_decompress(
+        `data`: RustBufferByValue,
+        `limit`: Long,
+        uniffiCallStatus: UniffiRustCallStatus,
+    ): RustBufferByValue = diw_zk.cinterop.uniffi_diw_zk_fn_func_zlib_decompress(
+        `data`,
+        `limit`,
+        uniffiCallStatus,
+    )
     fun ffi_diw_zk_rustbuffer_alloc(
         `size`: Long,
         uniffiCallStatus: UniffiRustCallStatus,
@@ -3176,11 +3226,17 @@ internal object UniffiLib {
     fun uniffi_diw_zk_checksum_func_create_age_show_input(
     ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_create_age_show_input(
     )
+    fun uniffi_diw_zk_checksum_func_crypto_aes_gcm(
+    ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_crypto_aes_gcm(
+    )
     fun uniffi_diw_zk_checksum_func_crypto_block_cipher(
     ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_crypto_block_cipher(
     )
     fun uniffi_diw_zk_checksum_func_crypto_digest(
     ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_crypto_digest(
+    )
+    fun uniffi_diw_zk_checksum_func_crypto_ec_multiply(
+    ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_crypto_ec_multiply(
     )
     fun uniffi_diw_zk_checksum_func_crypto_ec_public_key(
     ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_crypto_ec_public_key(
@@ -3352,6 +3408,12 @@ internal object UniffiLib {
     )
     fun uniffi_diw_zk_checksum_func_zktls_verify(
     ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_zktls_verify(
+    )
+    fun uniffi_diw_zk_checksum_func_zlib_compress(
+    ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_zlib_compress(
+    )
+    fun uniffi_diw_zk_checksum_func_zlib_decompress(
+    ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_zlib_decompress(
     )
     fun uniffi_diw_zk_checksum_method_blecentral_connect(
     ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_method_blecentral_connect(
@@ -7144,6 +7206,24 @@ public actual fun `createAgeShowInput`(`documentsPath`: kotlin.String, `nonce`: 
 }
 
 /**
+ * AES-GCM with a 16-byte tag (NIST SP 800-38D), a 16, 24 or 32 byte `key` and a 12-byte `nonce`: `encrypt` returns
+ * ciphertext || tag; otherwise `data` is ciphertext || tag and a tag that does not check is InvalidInput "gcm_tag".
+ */
+@Throws(ZkException::class)
+public actual fun `cryptoAesGcm`(`encrypt`: kotlin.Boolean, `key`: kotlin.ByteArray, `nonce`: kotlin.ByteArray, `aad`: kotlin.ByteArray, `data`: kotlin.ByteArray): kotlin.ByteArray {
+    return FfiConverterByteArray.lift(uniffiRustCallWithError(ZkExceptionErrorHandler) { uniffiRustCallStatus ->
+        UniffiLib.uniffi_diw_zk_fn_func_crypto_aes_gcm(
+            FfiConverterBoolean.lower(`encrypt`),
+            FfiConverterByteArray.lower(`key`),
+            FfiConverterByteArray.lower(`nonce`),
+            FfiConverterByteArray.lower(`aad`),
+            FfiConverterByteArray.lower(`data`),
+            uniffiRustCallStatus,
+        )
+    })
+}
+
+/**
  * A block cipher without padding: `cipher` AES (16, 24 or 32 byte key), DESede (16 or 24 byte key) or RC2 (1 to 128
  * byte key, effective key size that of the key), `mode` CBC
  * (with `iv`) or ECB; `data` is a whole number of blocks. Mode KW is AES Key Wrap (RFC 3394, default IV): `encrypt`
@@ -7180,8 +7260,25 @@ public actual fun `cryptoDigest`(`algorithm`: kotlin.String, `data`: kotlin.Byte
 }
 
 /**
- * The uncompressed SEC 1 public point of the private scalar `scalar` on P-256, P-384, P-521 or the SM2 curve (OIDs as
- * in [crypto_ecdsa_verify], SM2 1.2.156.10197.1.301).
+ * The uncompressed SEC 1 point `scalar` times `point` (a SEC 1 point) on P-256, P-384 or secp256k1 (OIDs as in
+ * [crypto_ecdsa_verify]): plain ECDH (SEC 1 3.3.1) is its X coordinate; protocols that key on the compressed shared
+ * point (zkPassport's bridge) need its Y too.
+ */
+@Throws(ZkException::class)
+public actual fun `cryptoEcMultiply`(`curve`: kotlin.String, `scalar`: kotlin.ByteArray, `point`: kotlin.ByteArray): kotlin.ByteArray {
+    return FfiConverterByteArray.lift(uniffiRustCallWithError(ZkExceptionErrorHandler) { uniffiRustCallStatus ->
+        UniffiLib.uniffi_diw_zk_fn_func_crypto_ec_multiply(
+            FfiConverterString.lower(`curve`),
+            FfiConverterByteArray.lower(`scalar`),
+            FfiConverterByteArray.lower(`point`),
+            uniffiRustCallStatus,
+        )
+    })
+}
+
+/**
+ * The uncompressed SEC 1 public point of the private scalar `scalar` on P-256, P-384, P-521, secp256k1 or the SM2
+ * curve (OIDs as in [crypto_ecdsa_verify], SM2 1.2.156.10197.1.301).
  */
 @Throws(ZkException::class)
 public actual fun `cryptoEcPublicKey`(`curve`: kotlin.String, `scalar`: kotlin.ByteArray): kotlin.ByteArray {
@@ -7984,6 +8081,34 @@ public actual fun `zktlsVerify`(`channel`: ZkTlsChannel, `expectedHost`: kotlin.
             FfiConverterByteArray.lower(`verifierStaticPrivate`),
             FfiConverterSequenceByteArray.lower(`extraRootsDer`),
             FfiConverterTypeZkTlsReceiptIssuer.lower(`issuer`),
+            uniffiRustCallStatus,
+        )
+    })
+}
+
+/**
+ * zlib (RFC 1950) compression of `data` at the default level, as java.util.zip.Deflater writes it.
+ */
+@Throws(ZkException::class)
+public actual fun `zlibCompress`(`data`: kotlin.ByteArray): kotlin.ByteArray {
+    return FfiConverterByteArray.lift(uniffiRustCallWithError(ZkExceptionErrorHandler) { uniffiRustCallStatus ->
+        UniffiLib.uniffi_diw_zk_fn_func_zlib_compress(
+            FfiConverterByteArray.lower(`data`),
+            uniffiRustCallStatus,
+        )
+    })
+}
+
+/**
+ * The zlib stream `data` decompressed; more than `limit` bytes is ResourceExhausted "too_large", a stream that
+ * stops early or is damaged is InvalidInput "truncated".
+ */
+@Throws(ZkException::class)
+public actual fun `zlibDecompress`(`data`: kotlin.ByteArray, `limit`: kotlin.ULong): kotlin.ByteArray {
+    return FfiConverterByteArray.lift(uniffiRustCallWithError(ZkExceptionErrorHandler) { uniffiRustCallStatus ->
+        UniffiLib.uniffi_diw_zk_fn_func_zlib_decompress(
+            FfiConverterByteArray.lower(`data`),
+            FfiConverterULong.lower(`limit`),
             uniffiRustCallStatus,
         )
     })

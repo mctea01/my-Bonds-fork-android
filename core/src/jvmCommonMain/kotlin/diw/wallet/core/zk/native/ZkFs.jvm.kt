@@ -80,5 +80,38 @@ internal actual object ZkFs {
         runCatching { Files.setLastModifiedTime(Paths.get(path), FileTime.fromMillis(System.currentTimeMillis())) }
     }
 
+    actual fun zlib(data: ByteArray, compress: Boolean, limit: Int): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        if (compress) {
+            val d = java.util.zip.Deflater()
+            try {
+                d.setInput(data)
+                d.finish()
+                while (!d.finished()) out.write(buffer, 0, d.deflate(buffer))
+            } finally {
+                d.end()
+            }
+            return out.toByteArray()
+        }
+        val i = java.util.zip.Inflater()
+        try {
+            i.setInput(data)
+            while (!i.finished()) {
+                val n = i.inflate(buffer)
+                if (n == 0 && (i.needsInput() || i.needsDictionary())) throw IllegalArgumentException("truncated")
+                out.write(buffer, 0, n)
+                if (out.size() > limit) throw IllegalArgumentException("too_large")
+            }
+        } catch (e: java.util.zip.DataFormatException) {
+            throw IllegalArgumentException("truncated", e)
+        } finally {
+            i.end()
+        }
+        return out.toByteArray()
+    }
+
     private fun hex(bytes: ByteArray) = bytes.joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
 }
+
+internal actual fun isLinkageError(e: Throwable): Boolean = e is LinkageError

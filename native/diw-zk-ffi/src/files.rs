@@ -87,8 +87,39 @@ pub fn file_gunzip(
     })
 }
 
+/// zlib (RFC 1950) compression of `data` at the default level, as java.util.zip.Deflater writes it.
+#[uniffi::export]
+pub fn zlib_compress(data: Vec<u8>) -> Result<Vec<u8>, ZkError> {
+    let mut encoder = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
+    encoder.write_all(&data).map_err(|e| io("deflate", e))?;
+    encoder.finish().map_err(|e| io("deflate", e))
+}
+
+/// The zlib stream `data` decompressed; more than `limit` bytes is ResourceExhausted "too_large", a stream that
+/// stops early or is damaged is InvalidInput "truncated".
+#[uniffi::export]
+pub fn zlib_decompress(data: Vec<u8>, limit: u64) -> Result<Vec<u8>, ZkError> {
+    let mut decoder = flate2::read::ZlibDecoder::new(&data[..]).take(limit.saturating_add(1));
+    let mut out = Vec::new();
+    decoder.read_to_end(&mut out).map_err(|_| ZkError::InvalidInput { reason: "truncated".into() })?;
+    if out.len() as u64 > limit {
+        return Err(ZkError::ResourceExhausted { reason: "too_large".into() });
+    }
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn zlib_round_trip_and_limit() {
+        let data = b"zkpassport bridge payload ".repeat(100);
+        let packed = super::zlib_compress(data.clone()).unwrap();
+        assert_eq!(packed[0], 0x78);
+        assert_eq!(super::zlib_decompress(packed.clone(), data.len() as u64).unwrap(), data);
+        assert!(matches!(super::zlib_decompress(packed.clone(), 10), Err(crate::ZkError::ResourceExhausted { .. })));
+        assert!(matches!(super::zlib_decompress(packed[..packed.len() / 2].to_vec(), 1 << 20), Err(crate::ZkError::InvalidInput { .. })));
+    }
+
     use super::*;
     use flate2::write::GzEncoder;
     use flate2::Compression;
