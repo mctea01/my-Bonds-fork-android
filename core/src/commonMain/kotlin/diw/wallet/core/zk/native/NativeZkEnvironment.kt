@@ -30,7 +30,7 @@ class NativeZkEnvironment(
     private val http: HttpClient,
     private val info: () -> ZkPlatformInfo,
 ) : ZkEnvironment, AutoCloseable {
-    private val opened = lazy { runCatching { FileZkAssetStore.bundled(ZkFiles.path(dataDirectory, "zk-assets"), http) }.getOrNull() }
+    private val opened = lazy { runCatching { FileZkAssetStore.bundled(zkDir(ZkFiles.path(dataDirectory, "zk-assets")), http) }.getOrNull() }
     private val store: FileZkAssetStore? by opened
     private var loaded: ZkNativeStatus? = null
 
@@ -61,10 +61,10 @@ class NativeZkEnvironment(
     override val assets: ZkAssetStore? get() = store
 
     override val ageProver: OpenAcAgeProver? by lazy {
-        store?.let { OpenAcAgeNativeProver(it, ZkFiles.path(dataDirectory, "zk-work"), ZkFiles.path(dataDirectory, "zk-cache")) }
+        store?.let { OpenAcAgeNativeProver(it, zkDir(ZkFiles.path(dataDirectory, "zk-work")), zkDir(ZkFiles.path(dataDirectory, "zk-cache"))) }
     }
 
-    override val ageVerifier: OpenAcAgeVerifier? by lazy { store?.let { OpenAcAgeNativeVerifier(it, ZkFiles.path(dataDirectory, "zk-verify")) } }
+    override val ageVerifier: OpenAcAgeVerifier? by lazy { store?.let { OpenAcAgeNativeVerifier(it, zkDir(ZkFiles.path(dataDirectory, "zk-verify"))) } }
 
     override val pdf: ZkPdfEngine? by lazy { store?.let { ZkPdfNativeEngine(it) } }
 

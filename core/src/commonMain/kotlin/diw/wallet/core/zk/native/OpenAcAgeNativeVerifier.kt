@@ -25,8 +25,9 @@ import kotlin.uuid.Uuid
 @OptIn(ExperimentalUuidApi::class)
 class OpenAcAgeNativeVerifier(
     private val store: FileZkAssetStore,
-    private val workDirectory: String,
+    work: ZkDir,
 ) : OpenAcAgeVerifier {
+    private val workDirectory = zkDirPath(work)
     private val lock = Mutex()
 
     /** The newest profile whose verifying keys are installed, so a server never asks for a proof it cannot check. */

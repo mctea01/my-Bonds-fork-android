@@ -2,7 +2,6 @@ package diw.testservers.zk
 
 import diw.wallet.core.zk.*
 import diw.wallet.core.zk.native.FileZkAssetStore
-import diw.wallet.core.zk.native.bundled
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.*
 import io.ktor.http.*

@@ -41,9 +41,12 @@ import kotlin.uuid.Uuid
 @OptIn(ExperimentalUuidApi::class)
 class OpenAcAgeNativeProver(
     private val store: FileZkAssetStore,
-    private val workDirectory: String,
-    private val cacheDirectory: String,
+    work: ZkDir,
+    cache: ZkDir,
 ) : OpenAcAgeProver {
+    private val workDirectory = zkDirPath(work)
+    private val cacheDirectory = zkDirPath(cache)
+
     override suspend fun prove(input: OpenAcAgeInput, step: (String) -> Unit): ZkResult<OpenAcAgeProof> = withContext(Dispatchers.IO) {
         val sources = LAYOUT.mapKeys { input.profile.assetId(it.key) }
             .mapValues { (id, _) -> store.installedPath(id) ?: return@withContext missingAssets(input.profile) }

@@ -38,6 +38,18 @@ internal expect object ZkFs {
     fun touch(path: String)
 }
 
+/**
+ * A directory as the platform names one: java.io.File on the JVM and Android (so existing callers, the server among
+ * them, pass their File unchanged), a path on iOS.
+ */
+expect class ZkDir
+
+/** The path of [dir]. */
+internal expect fun zkDirPath(dir: ZkDir): String
+
+/** A [ZkDir] for [path]. */
+expect fun zkDir(path: String): ZkDir
+
 /** kotlinx-io for the rest, so the store and the provers read the same on every platform. */
 internal object ZkFiles {
     fun path(parent: String, child: String): String = Path(parent, child).toString()

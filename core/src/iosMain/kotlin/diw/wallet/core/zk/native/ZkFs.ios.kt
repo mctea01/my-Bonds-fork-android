@@ -8,6 +8,12 @@ import platform.Foundation.NSFileModificationDate
 import platform.Foundation.timeIntervalSince1970
 import platform.posix.rename
 
+actual class ZkDir(val path: String)
+
+internal actual fun zkDirPath(dir: ZkDir): String = dir.path
+
+actual fun zkDir(path: String): ZkDir = ZkDir(path)
+
 /**
  * Foundation and POSIX for links, renames and times. Hashing and gzip have no fallback here: the Rust library is
  * linked into the app, so [ZkFiles] always reaches it first.

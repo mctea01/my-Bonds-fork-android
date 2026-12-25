@@ -9,6 +9,12 @@ import java.nio.file.attribute.FileTime
 import java.security.MessageDigest
 import java.util.zip.GZIPInputStream
 
+actual typealias ZkDir = File
+
+internal actual fun zkDirPath(dir: ZkDir): String = dir.path
+
+actual fun zkDir(path: String): ZkDir = File(path)
+
 /** java.nio: the fallback when the Rust library is not loaded, and the links, renames and times. */
 internal actual object ZkFs {
     actual fun sha256(path: String): String? = runCatching {

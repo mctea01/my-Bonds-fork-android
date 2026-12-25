@@ -41,10 +41,11 @@ internal expect fun bundledZkManifest(): ByteArray?
  * pins, and atomic replacement. The caller owns the HTTP client; this store owns only its redirect-disabled child.
  */
 class FileZkAssetStore(
-    private val directory: String,
+    root: ZkDir,
     client: HttpClient,
     val assets: List<ZkAsset>,
 ) : ZkAssetStore, AutoCloseable {
+    private val directory = zkDirPath(root)
     private val http = client.config { followRedirects = false; expectSuccess = false }
     private val catalog = assets.associateBy { it.id }
     private val locks = catalog.keys.associateWith { Mutex() }
@@ -66,7 +67,7 @@ class FileZkAssetStore(
 
     companion object {
         /** Production uses only the hash-pinned list; the constructor also supports synthetic test catalogs. */
-        fun bundled(directory: String, client: HttpClient): FileZkAssetStore {
+        fun bundled(directory: ZkDir, client: HttpClient): FileZkAssetStore {
             val bytes = bundledZkManifest() ?: error("Asset manifest unavailable")
             require(DocCryptoUtil.hex(CryptoChain.digest("SHA-256", bytes)) == ZkAssetManifest.SHA256) {
                 "Asset manifest integrity check failed"
