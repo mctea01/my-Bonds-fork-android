@@ -28,8 +28,8 @@ targets:
         # The Gradle step below writes the Kotlin framework here (Kotlin embedAndSignAppleFrameworkForXcode).
         FRAMEWORK_SEARCH_PATHS: ["$(inherited)", "$(SRCROOT)/../app/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"]
         # The static Kotlin framework brings no link flags of its own: androidx.sqlite (Multipaz storage) needs the
-        # system SQLite.
-        OTHER_LDFLAGS: ["$(inherited)", "-framework", "DiwShared", "-lsqlite3", "-ldiw_zk", "-framework", "Security"]
+        # system SQLite. The Rust library needs Security (trust store) and, with zkPDF, the C++ library (Barretenberg).
+        OTHER_LDFLAGS: ["$(inherited)", "-framework", "DiwShared", "-lsqlite3", "-ldiw_zk", "-framework", "Security", "-lc++"]
         # The Rust library (native/ios-staticlib.sh, run below) that the Kotlin/Native bindings in zk-native-ios call.
         "LIBRARY_SEARCH_PATHS[sdk=iphoneos*]": ["$(inherited)", "$(SRCROOT)/../native/target/aarch64-apple-ios/release"]
         "LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]": ["$(inherited)", "$(SRCROOT)/../native/target/aarch64-apple-ios-sim/release"]

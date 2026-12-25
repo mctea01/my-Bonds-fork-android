@@ -26,6 +26,7 @@ import diw.wallet.core.env.TrustEnvironment
 import diw.wallet.core.trust.*
 import diw.wallet.core.zk.*
 import diw.wallet.core.zk.native.FileZkAssetStore
+import diw.wallet.core.zk.native.bundled
 import diw.wallet.core.zk.native.ZkNative
 import diw.wallet.core.zk.native.ZkPdfNativeEngine
 import diw.wallet.core.zk.native.bindings.nativeInfo

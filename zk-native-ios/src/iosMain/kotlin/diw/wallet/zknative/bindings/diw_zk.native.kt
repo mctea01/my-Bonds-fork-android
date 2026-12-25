@@ -1612,6 +1612,10 @@ internal val UniffiVTableCallbackInterfaceZkTlsRevealChooserUniffiByValue.`uniff
 
 
 
+
+
+
+
 internal object UniffiLib {
     init {
             uniffiCallbackInterfaceZkProgress.register(this)
@@ -2304,6 +2308,26 @@ internal object UniffiLib {
         `id`,
         `message`,
         `signature`,
+        uniffiCallStatus,
+    )
+    fun uniffi_diw_zk_fn_func_file_gunzip(
+        `source`: RustBufferByValue,
+        `target`: RustBufferByValue,
+        `limit`: Long,
+        `cancel`: Pointer?,
+        uniffiCallStatus: UniffiRustCallStatus,
+    ): RustBufferByValue = diw_zk.cinterop.uniffi_diw_zk_fn_func_file_gunzip(
+        `source`,
+        `target`,
+        `limit`,
+        `cancel`,
+        uniffiCallStatus,
+    )
+    fun uniffi_diw_zk_fn_func_file_sha256(
+        `path`: RustBufferByValue,
+        uniffiCallStatus: UniffiRustCallStatus,
+    ): RustBufferByValue = diw_zk.cinterop.uniffi_diw_zk_fn_func_file_sha256(
+        `path`,
         uniffiCallStatus,
     )
     fun uniffi_diw_zk_fn_func_generate_shared_blinds(
@@ -3171,6 +3195,12 @@ internal object UniffiLib {
     )
     fun uniffi_diw_zk_checksum_func_crypto_sm2_verify(
     ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_crypto_sm2_verify(
+    )
+    fun uniffi_diw_zk_checksum_func_file_gunzip(
+    ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_file_gunzip(
+    )
+    fun uniffi_diw_zk_checksum_func_file_sha256(
+    ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_file_sha256(
     )
     fun uniffi_diw_zk_checksum_func_generate_shared_blinds(
     ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_generate_shared_blinds(
@@ -4803,6 +4833,28 @@ public object FfiConverterTypeRgbaImage: FfiConverterRustBuffer<RgbaImage> {
         FfiConverterUInt.write(value.`width`, buf)
         FfiConverterUInt.write(value.`height`, buf)
         FfiConverterByteArray.write(value.`rgba`, buf)
+    }
+}
+
+
+
+
+public object FfiConverterTypeZkGunzipResult: FfiConverterRustBuffer<ZkGunzipResult> {
+    override fun read(buf: ByteBuffer): ZkGunzipResult {
+        return ZkGunzipResult(
+            FfiConverterULong.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ZkGunzipResult): ULong = (
+            FfiConverterULong.allocationSize(value.`bytes`) +
+            FfiConverterString.allocationSize(value.`sha256`)
+    )
+
+    override fun write(value: ZkGunzipResult, buf: ByteBuffer) {
+        FfiConverterULong.write(value.`bytes`, buf)
+        FfiConverterString.write(value.`sha256`, buf)
     }
 }
 
@@ -7250,6 +7302,36 @@ public actual fun `cryptoSm2Verify`(`point`: kotlin.ByteArray, `id`: kotlin.Byte
             FfiConverterByteArray.lower(`id`),
             FfiConverterByteArray.lower(`message`),
             FfiConverterByteArray.lower(`signature`),
+            uniffiRustCallStatus,
+        )
+    })
+}
+
+/**
+ * Decompresses the gzip file `source` (every member) into `target`, which is created or truncated. Fails with
+ * ResourceExhausted once more than `limit` bytes come out; the target is then left for the caller to delete.
+ */
+@Throws(ZkException::class)
+public actual fun `fileGunzip`(`source`: kotlin.String, `target`: kotlin.String, `limit`: kotlin.ULong, `cancel`: ZkCancelToken): ZkGunzipResult {
+    return FfiConverterTypeZkGunzipResult.lift(uniffiRustCallWithError(ZkExceptionErrorHandler) { uniffiRustCallStatus ->
+        UniffiLib.uniffi_diw_zk_fn_func_file_gunzip(
+            FfiConverterString.lower(`source`),
+            FfiConverterString.lower(`target`),
+            FfiConverterULong.lower(`limit`),
+            FfiConverterTypeZkCancelToken.lower(`cancel`),
+            uniffiRustCallStatus,
+        )
+    })
+}
+
+/**
+ * Hex SHA-256 of a file, read in chunks.
+ */
+@Throws(ZkException::class)
+public actual fun `fileSha256`(`path`: kotlin.String): kotlin.String {
+    return FfiConverterString.lift(uniffiRustCallWithError(ZkExceptionErrorHandler) { uniffiRustCallStatus ->
+        UniffiLib.uniffi_diw_zk_fn_func_file_sha256(
+            FfiConverterString.lower(`path`),
             uniffiRustCallStatus,
         )
     })

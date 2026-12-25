@@ -33,6 +33,7 @@ mod brotli;
 mod crypto;
 mod facematch;
 mod fetch;
+mod files;
 mod image;
 mod openac;
 mod oprf;

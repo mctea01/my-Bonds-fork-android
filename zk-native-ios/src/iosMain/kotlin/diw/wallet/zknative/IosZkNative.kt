@@ -38,6 +38,7 @@ object IosZkNative {
         diw.wallet.core.util.brotli.Brotli.native = IosNativeBrotli
         diw.wallet.core.document.xml.XmlParser.native = IosNativeXml
         diw.wallet.core.document.c2pa.C2paFetchEngine.native = IosNativeC2paFetch
+        IosZkFfi.install()
     }
 
     /** The library's version and features, or null when it does not answer. */

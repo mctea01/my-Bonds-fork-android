@@ -2,6 +2,7 @@ package diw.prover
 
 import diw.wallet.core.zk.ZkResult
 import diw.wallet.core.zk.native.FileZkAssetStore
+import diw.wallet.core.zk.native.bundled
 import diw.wallet.core.zk.native.ZkNative
 import diw.wallet.core.zk.native.ZkPdfNativeEngine
 import io.ktor.client.HttpClient

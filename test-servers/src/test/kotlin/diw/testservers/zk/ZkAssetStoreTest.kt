@@ -2,6 +2,7 @@ package diw.testservers.zk
 
 import diw.wallet.core.zk.*
 import diw.wallet.core.zk.native.FileZkAssetStore
+import diw.wallet.core.zk.native.bundled
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.*
 import io.ktor.http.*
@@ -54,6 +55,38 @@ class ZkAssetStoreTest {
                 assertEquals(2, verifier.maxPackageVersion)
             }
         } finally { client.close(); directory.deleteRecursively() }
+    }
+
+    /**
+     * Hashing and gzip go through the Rust library when it is loaded (CI builds it; locally DIW_ZK_NATIVE_LIBRARY can
+     * name one) and through java.util.zip otherwise: both install the same bytes and refuse an oversized stream.
+     */
+    @Test fun installsThroughNativeAndPlatform() = runBlocking<Unit> {
+        val wanted = System.getProperty("diw.zkNative") == "require" || System.getenv("DIW_ZK_NATIVE_LIBRARY") != null ||
+            diw.wallet.core.zk.native.ZkNative::class.java.getResource("/zk/native") != null
+        val saved = diw.wallet.core.zk.ffi.ZkFfi.api
+        val apis = mutableListOf<diw.wallet.core.zk.ffi.ZkFfiApi?>(null)
+        if (wanted) {
+            assertTrue(diw.wallet.core.zk.native.ZkNative.ensureLoaded(), "the Rust library does not load: ${diw.wallet.core.zk.native.ZkNative.loadFailure}")
+            apis += diw.wallet.core.zk.native.JvmZkFfi
+        }
+        try {
+            for (api in apis) {
+                diw.wallet.core.zk.ffi.ZkFfi.api = api
+                fixture { store, _ ->
+                    assertIs<ZkResult.Ok<Unit>>(store.download(asset.id) { _, _ -> })
+                    assertContentEquals(plain, File(assertNotNull(store.path(asset.id))).readBytes())
+                }
+                // The pin says one byte less than the stream holds.
+                val short = asset.copy(installedBytes = plain.size - 1L)
+                fixture(entry = short) { store, directory ->
+                    assertIs<ZkResult.Failed>(store.download(short.id) { _, _ -> })
+                    assertTrue(directory.listFiles()!!.isEmpty())
+                }
+            }
+        } finally {
+            diw.wallet.core.zk.ffi.ZkFfi.api = saved
+        }
     }
 
     @Test fun installVerifyTamperAndDelete() = runBlocking<Unit> {

@@ -893,6 +893,16 @@ public data class RgbaImage (
 
 
 
+public data class ZkGunzipResult (
+    var `bytes`: kotlin.ULong, 
+    var `sha256`: kotlin.String
+) {
+    public companion object
+}
+
+
+
+
 public data class ZkNativeInfo (
     var `crateVersion`: kotlin.String, 
     var `features`: List<kotlin.String>, 
@@ -1862,6 +1872,19 @@ public expect fun `cryptoSm2Sign`(`scalar`: kotlin.ByteArray, `id`: kotlin.ByteA
  */
 @Throws(ZkException::class)
 public expect fun `cryptoSm2Verify`(`point`: kotlin.ByteArray, `id`: kotlin.ByteArray, `message`: kotlin.ByteArray, `signature`: kotlin.ByteArray): kotlin.Boolean
+
+/**
+ * Decompresses the gzip file `source` (every member) into `target`, which is created or truncated. Fails with
+ * ResourceExhausted once more than `limit` bytes come out; the target is then left for the caller to delete.
+ */
+@Throws(ZkException::class)
+public expect fun `fileGunzip`(`source`: kotlin.String, `target`: kotlin.String, `limit`: kotlin.ULong, `cancel`: ZkCancelToken): ZkGunzipResult
+
+/**
+ * Hex SHA-256 of a file, read in chunks.
+ */
+@Throws(ZkException::class)
+public expect fun `fileSha256`(`path`: kotlin.String): kotlin.String
 
 @Throws(ZkException::class)
 public expect fun `generateSharedBlinds`(`documentsPath`: kotlin.String, `cancel`: ZkCancelToken): kotlin.String

@@ -319,6 +319,10 @@ RustBuffer uniffi_diw_zk_fn_func_crypto_sm2_sign(RustBuffer scalar, RustBuffer i
 );
 int8_t uniffi_diw_zk_fn_func_crypto_sm2_verify(RustBuffer point, RustBuffer id, RustBuffer message, RustBuffer signature, UniffiRustCallStatus *_Nonnull out_status
 );
+RustBuffer uniffi_diw_zk_fn_func_file_gunzip(RustBuffer source, RustBuffer target, int64_t limit, void * cancel, UniffiRustCallStatus *_Nonnull out_status
+);
+RustBuffer uniffi_diw_zk_fn_func_file_sha256(RustBuffer path, UniffiRustCallStatus *_Nonnull out_status
+);
 RustBuffer uniffi_diw_zk_fn_func_generate_shared_blinds(RustBuffer documentsPath, void * cancel, UniffiRustCallStatus *_Nonnull out_status
 );
 RustBuffer uniffi_diw_zk_fn_func_jpeg2000_decode(RustBuffer data, UniffiRustCallStatus *_Nonnull out_status
@@ -623,6 +627,12 @@ int16_t uniffi_diw_zk_checksum_func_crypto_sm2_sign(void
     
 );
 int16_t uniffi_diw_zk_checksum_func_crypto_sm2_verify(void
+    
+);
+int16_t uniffi_diw_zk_checksum_func_file_gunzip(void
+    
+);
+int16_t uniffi_diw_zk_checksum_func_file_sha256(void
     
 );
 int16_t uniffi_diw_zk_checksum_func_generate_shared_blinds(void

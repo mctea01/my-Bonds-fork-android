@@ -1,0 +1,78 @@
+package diw.wallet.core.zk.native
+
+import java.io.File
+import java.nio.file.Files
+import java.nio.file.LinkOption
+import java.nio.file.Paths
+import java.nio.file.StandardCopyOption
+import java.nio.file.attribute.FileTime
+import java.security.MessageDigest
+import java.util.zip.GZIPInputStream
+
+/** java.nio: the fallback when the Rust library is not loaded, and the links, renames and times. */
+internal actual object ZkFs {
+    actual fun sha256(path: String): String? = runCatching {
+        val digest = MessageDigest.getInstance("SHA-256")
+        File(path).inputStream().buffered().use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        hex(digest.digest())
+    }.getOrNull()
+
+    actual fun gunzip(source: String, target: String, limit: Long, check: () -> Unit): Pair<Long, String> {
+        var written = 0L
+        val digest = MessageDigest.getInstance("SHA-256")
+        GZIPInputStream(File(source).inputStream().buffered()).use { input ->
+            File(target).outputStream().buffered().use { output ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    check()
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    if (count.toLong() > limit - written) throw ZkFsTooLarge()
+                    output.write(buffer, 0, count)
+                    digest.update(buffer, 0, count)
+                    written += count
+                }
+            }
+        }
+        return written to hex(digest.digest())
+    }
+
+    actual fun link(source: String, target: String) {
+        val from = Paths.get(source)
+        val to = Paths.get(target)
+        try {
+            Files.createSymbolicLink(to, from)
+        } catch (_: Exception) {
+            try {
+                Files.createLink(to, from)
+            } catch (_: Exception) {
+                Files.copy(from, to, StandardCopyOption.REPLACE_EXISTING)
+            }
+        }
+    }
+
+    actual fun replace(source: String, target: String): Boolean = runCatching {
+        Files.move(Paths.get(source), Paths.get(target), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+    }.isSuccess
+
+    actual fun deleteRecursively(path: String) {
+        val p = Paths.get(path)
+        if (Files.isDirectory(p, LinkOption.NOFOLLOW_LINKS)) Files.list(p).use { entries -> entries.toList() }.forEach { deleteRecursively(it.toString()) }
+        Files.deleteIfExists(p)
+    }
+
+    actual fun modified(path: String): Long = runCatching { Files.getLastModifiedTime(Paths.get(path)).toMillis() }.getOrDefault(0L)
+
+    actual fun touch(path: String) {
+        runCatching { Files.setLastModifiedTime(Paths.get(path), FileTime.fromMillis(System.currentTimeMillis())) }
+    }
+
+    private fun hex(bytes: ByteArray) = bytes.joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
+}

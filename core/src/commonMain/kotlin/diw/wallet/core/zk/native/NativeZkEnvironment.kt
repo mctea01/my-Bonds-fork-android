@@ -1,0 +1,74 @@
+package diw.wallet.core.zk.native
+
+import diw.wallet.core.zk.LongfellowNative
+import diw.wallet.core.zk.OpenAcAgeProver
+import diw.wallet.core.zk.OpenAcAgeVerifier
+import diw.wallet.core.zk.ZkAsset
+import diw.wallet.core.zk.ZkAssetStore
+import diw.wallet.core.zk.ZkBackend
+import diw.wallet.core.zk.ZkEnvironment
+import diw.wallet.core.zk.ZkErrors
+import diw.wallet.core.zk.ZkNativeStatus
+import diw.wallet.core.zk.ZkPdfEngine
+import diw.wallet.core.zk.ZkPlatformInfo
+import diw.wallet.core.zk.ZkResult
+import diw.wallet.core.zk.ffi.ZkException
+import diw.wallet.core.zk.ffi.ZkFfi
+import diw.wallet.core.zk.ffi.nativeInfo
+import io.ktor.client.HttpClient
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.withContext
+
+/**
+ * The zero-knowledge environment where the Rust library is linked into the app and reached through the common
+ * interface (iOS, and a Kotlin/Native computer build): asset store, OpenAC age proofs and their checks, and zkPDF.
+ * zkTLS and zkPassport still run only in the JVM environment.
+ */
+class NativeZkEnvironment(
+    private val dataDirectory: String,
+    private val http: HttpClient,
+    private val info: () -> ZkPlatformInfo,
+) : ZkEnvironment, AutoCloseable {
+    private val opened = lazy { runCatching { FileZkAssetStore.bundled(ZkFiles.path(dataDirectory, "zk-assets"), http) }.getOrNull() }
+    private val store: FileZkAssetStore? by opened
+    private var loaded: ZkNativeStatus? = null
+
+    override suspend fun platformInfo(): ZkPlatformInfo = withContext(Dispatchers.IO) { info() }
+
+    override suspend fun loadNative(): ZkResult<ZkNativeStatus> = withContext(Dispatchers.IO) {
+        loaded?.let { return@withContext ZkResult.Ok(it) }
+        val longfellow = if (LongfellowNative.unavailableReason() == null) setOf(ZkBackend.LONGFELLOW) else emptySet()
+        val rust = if (!ZkFfi.installed) null else try {
+            nativeInfo()
+        } catch (_: ZkException) {
+            null
+        }
+        if (rust == null && longfellow.isEmpty()) return@withContext ZkErrors.unsupported
+        val backends = rust?.features.orEmpty().mapNotNull { feature ->
+            when (feature) {
+                "zkpdf" -> ZkBackend.NOIR_ULTRAHONK
+                "tlsn" -> ZkBackend.TLSN
+                "openac" -> ZkBackend.OPENAC_SPARTAN2
+                else -> null
+            }
+        }.toSet() + longfellow
+        ZkResult.Ok(ZkNativeStatus(backends, rust?.crateVersion.orEmpty()).also { loaded = it })
+    }
+
+    override val catalog: List<ZkAsset> get() = store?.assets.orEmpty()
+
+    override val assets: ZkAssetStore? get() = store
+
+    override val ageProver: OpenAcAgeProver? by lazy {
+        store?.let { OpenAcAgeNativeProver(it, ZkFiles.path(dataDirectory, "zk-work"), ZkFiles.path(dataDirectory, "zk-cache")) }
+    }
+
+    override val ageVerifier: OpenAcAgeVerifier? by lazy { store?.let { OpenAcAgeNativeVerifier(it, ZkFiles.path(dataDirectory, "zk-verify")) } }
+
+    override val pdf: ZkPdfEngine? by lazy { store?.let { ZkPdfNativeEngine(it) } }
+
+    override fun close() {
+        if (opened.isInitialized()) store?.close()
+    }
+}

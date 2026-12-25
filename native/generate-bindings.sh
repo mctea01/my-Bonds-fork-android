@@ -30,3 +30,6 @@ mkdir -p "$ios/commonMain/kotlin/$package" "$ios/iosMain/kotlin/$package" "$ios/
 cp "$out/commonMain/kotlin/$package/diw_zk.common.kt" "$ios/commonMain/kotlin/$package/"
 cp "$out/nativeMain/kotlin/$package/diw_zk.native.kt" "$ios/iosMain/kotlin/$package/"
 cp "$out/nativeInterop/cinterop/headers/diw_zk/diw_zk.h" "$ios/nativeInterop/cinterop/headers/diw_zk/"
+
+# The platform-neutral facade over both bindings for core's commonMain (core/.../zk/ffi/ZkFfi.kt) and its two bridges.
+python3 -I generate-ffi-facade.py "$ios/commonMain/kotlin/$package/diw_zk.common.kt" ..

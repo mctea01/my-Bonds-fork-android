@@ -1006,6 +1006,10 @@ internal open class UniffiVTableCallbackInterfaceZkTlsRevealChooser(
 
 
 
+
+
+
+
 // For large crates we prevent `MethodTooLargeException` (see #2340)
 // N.B. the name of the extension is very misleading, since it is 
 // rather `InterfaceTooLargeException`, caused by too many methods 
@@ -1090,6 +1094,10 @@ fun uniffi_diw_zk_checksum_func_crypto_secp256k1_recover(
 fun uniffi_diw_zk_checksum_func_crypto_sm2_sign(
 ): Short
 fun uniffi_diw_zk_checksum_func_crypto_sm2_verify(
+): Short
+fun uniffi_diw_zk_checksum_func_file_gunzip(
+): Short
+fun uniffi_diw_zk_checksum_func_file_sha256(
 ): Short
 fun uniffi_diw_zk_checksum_func_generate_shared_blinds(
 ): Short
@@ -1400,6 +1408,10 @@ fun uniffi_diw_zk_fn_func_crypto_sm2_sign(`scalar`: RustBuffer.ByValue,`id`: Rus
 ): RustBuffer.ByValue
 fun uniffi_diw_zk_fn_func_crypto_sm2_verify(`point`: RustBuffer.ByValue,`id`: RustBuffer.ByValue,`message`: RustBuffer.ByValue,`signature`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): Byte
+fun uniffi_diw_zk_fn_func_file_gunzip(`source`: RustBuffer.ByValue,`target`: RustBuffer.ByValue,`limit`: Long,`cancel`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_diw_zk_fn_func_file_sha256(`path`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
 fun uniffi_diw_zk_fn_func_generate_shared_blinds(`documentsPath`: RustBuffer.ByValue,`cancel`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 fun uniffi_diw_zk_fn_func_jpeg2000_decode(`data`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1715,6 +1727,12 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_diw_zk_checksum_func_crypto_sm2_verify() != 39981.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_file_gunzip() != 31106.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_file_sha256() != 53754.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_diw_zk_checksum_func_generate_shared_blinds() != 56882.toShort()) {
@@ -4057,6 +4075,38 @@ public object FfiConverterTypeRgbaImage: FfiConverterRustBuffer<RgbaImage> {
             FfiConverterUInt.write(value.`width`, buf)
             FfiConverterUInt.write(value.`height`, buf)
             FfiConverterByteArray.write(value.`rgba`, buf)
+    }
+}
+
+
+
+data class ZkGunzipResult (
+    var `bytes`: kotlin.ULong, 
+    var `sha256`: kotlin.String
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeZkGunzipResult: FfiConverterRustBuffer<ZkGunzipResult> {
+    override fun read(buf: ByteBuffer): ZkGunzipResult {
+        return ZkGunzipResult(
+            FfiConverterULong.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ZkGunzipResult) = (
+            FfiConverterULong.allocationSize(value.`bytes`) +
+            FfiConverterString.allocationSize(value.`sha256`)
+    )
+
+    override fun write(value: ZkGunzipResult, buf: ByteBuffer) {
+            FfiConverterULong.write(value.`bytes`, buf)
+            FfiConverterString.write(value.`sha256`, buf)
     }
 }
 
@@ -6825,6 +6875,33 @@ public object FfiConverterSequenceTypeZkTlsCommitment: FfiConverterRustBuffer<Li
     uniffiRustCallWithError(ZkException) { _status ->
     UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_crypto_sm2_verify(
         FfiConverterByteArray.lower(`point`),FfiConverterByteArray.lower(`id`),FfiConverterByteArray.lower(`message`),FfiConverterByteArray.lower(`signature`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Decompresses the gzip file `source` (every member) into `target`, which is created or truncated. Fails with
+         * ResourceExhausted once more than `limit` bytes come out; the target is then left for the caller to delete.
+         */
+    @Throws(ZkException::class) fun `fileGunzip`(`source`: kotlin.String, `target`: kotlin.String, `limit`: kotlin.ULong, `cancel`: ZkCancelToken): ZkGunzipResult {
+            return FfiConverterTypeZkGunzipResult.lift(
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_file_gunzip(
+        FfiConverterString.lower(`source`),FfiConverterString.lower(`target`),FfiConverterULong.lower(`limit`),FfiConverterTypeZkCancelToken.lower(`cancel`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Hex SHA-256 of a file, read in chunks.
+         */
+    @Throws(ZkException::class) fun `fileSha256`(`path`: kotlin.String): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_file_sha256(
+        FfiConverterString.lower(`path`),_status)
 }
     )
     }

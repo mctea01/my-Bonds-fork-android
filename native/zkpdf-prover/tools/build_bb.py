@@ -95,6 +95,17 @@ def main():
         # The same minimum as native/build.sh gives rustc and the bridge, so every object agrees.
         flags += ["-DARM=ON", "-DCMAKE_OSX_ARCHITECTURES=arm64",
                   "-DCMAKE_OSX_DEPLOYMENT_TARGET=" + os.environ.get("MACOSX_DEPLOYMENT_TARGET", "14.0")]
+    elif args.target in ("aarch64-apple-ios", "aarch64-apple-ios-sim"):
+        if platform.system() != "Darwin":
+            raise SystemExit("native_macos_host_required")
+        # Static libraries only, with Xcode's clang and the SDK of the platform (upstream's arm64-ios presets do the
+        # same with Zig): no executable can be linked or run while configuring, so regex support is stated. The
+        # minimum matches native/ios-staticlib.sh and the Xcode project.
+        sdk = "iphonesimulator" if args.target.endswith("-sim") else "iphoneos"
+        flags += ["-DARM=ON", "-DCMAKE_SYSTEM_NAME=iOS", "-DCMAKE_SYSTEM_PROCESSOR=arm64", "-DCMAKE_OSX_SYSROOT=" + sdk,
+                  "-DCMAKE_OSX_ARCHITECTURES=arm64",
+                  "-DCMAKE_OSX_DEPLOYMENT_TARGET=" + os.environ.get("IPHONEOS_DEPLOYMENT_TARGET", "16.0"),
+                  "-DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY", "-DHAVE_STD_REGEX=ON"]
     elif args.target in ("aarch64-linux-android", "x86_64-linux-android"):
         ndk = Path(os.environ["ANDROID_NDK_HOME"])
         abi = "arm64-v8a" if args.target.startswith("aarch64") else "x86_64"

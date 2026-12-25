@@ -132,6 +132,17 @@ class IosPlatform : PlatformServices {
     override fun httpClient(): HttpClient = HttpClient(Darwin) { followRedirects = false }
 
     /**
+     * Zero-knowledge proofs through the Rust library linked into the app: circuits and keys, scratch trees and the
+     * OpenAC cache (it holds the birth date) live under one folder kept out of device backups.
+     */
+    override val zk: diw.wallet.core.zk.ZkEnvironment? by lazy {
+        val folder = dataDir.URLByAppendingPathComponent("zk")!!
+        NSFileManager.defaultManager.createDirectoryAtURL(folder, true, null, null)
+        folder.setResourceValue(true, platform.Foundation.NSURLIsExcludedFromBackupKey, null)
+        diw.wallet.core.zk.native.NativeZkEnvironment(folder.path!!, httpClient()) { iosZkInfo(folder.path!!) }
+    }
+
+    /**
      * App Transport Security refuses http in NSURLSession, but time-stamp authorities (the default DigiCert TSA),
      * OCSP responders, CRL distribution points and AIA links publish over http with signed replies: those URLs go
      * through a plain socket client, and every other request stays under ATS.
@@ -247,4 +258,17 @@ class IosPlatform : PlatformServices {
 private suspend fun IosValueCipher.decryptCheck() {
     val probe = encrypt(byteArrayOf(1), byteArrayOf())
     check(decrypt(probe, byteArrayOf()).contentEquals(byteArrayOf(1)))
+}
+
+/**
+ * iOS gives no figure for the memory an app may still use before the system stops it (os_proc_available_memory is not
+ * in the Kotlin/Native platform libraries), so half the physical memory stands in for it.
+ */
+@OptIn(ExperimentalForeignApi::class)
+private fun iosZkInfo(folder: String): diw.wallet.core.zk.ZkPlatformInfo {
+    val mib = 1024L * 1024L
+    val total = platform.Foundation.NSProcessInfo.processInfo.physicalMemory.toLong() / mib
+    val free = (NSFileManager.defaultManager.attributesOfFileSystemForPath(folder, null)
+        ?.get(platform.Foundation.NSFileSystemFreeSize) as? platform.Foundation.NSNumber)?.longLongValue ?: 0L
+    return diw.wallet.core.zk.ZkPlatformInfo(abi = "arm64", totalRamMb = total, availableRamMb = total / 2, freeDiskMb = free / mib, isDesktop = false)
 }

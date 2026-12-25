@@ -9,6 +9,7 @@ fn main() {
         "ZKPDF_LIBCXX",
         "CXX",
         "AR",
+        "IPHONEOS_DEPLOYMENT_TARGET",
     ] {
         println!("cargo:rerun-if-env-changed={name}");
     }
@@ -72,6 +73,32 @@ fn main() {
         .arg(build.join("_deps/tracy-src/public"))
         .args(["-c", "cpp/bridge.cpp", "-o"])
         .arg(out.join("bridge.o"));
+    // iOS: the platform, its minimum (native/ios-staticlib.sh) and the SDK, as Barretenberg was built with.
+    if target.contains("apple-ios") {
+        let simulator = target.ends_with("-sim");
+        let minimum = env::var("IPHONEOS_DEPLOYMENT_TARGET").unwrap_or_else(|_| "16.0".to_owned());
+        let sdk = Command::new("xcrun")
+            .args([
+                "--sdk",
+                if simulator {
+                    "iphonesimulator"
+                } else {
+                    "iphoneos"
+                },
+                "--show-sdk-path",
+            ])
+            .output()
+            .expect("bb_ios_sdk");
+        assert!(sdk.status.success(), "bb_ios_sdk");
+        compiler
+            .arg("-target")
+            .arg(format!(
+                "arm64-apple-ios{minimum}{}",
+                if simulator { "-simulator" } else { "" }
+            ))
+            .arg("-isysroot")
+            .arg(String::from_utf8_lossy(&sdk.stdout).trim());
+    }
     // Zig's Linux build targets an older glibc than Barretenberg assumes (see cpp/bridge.cpp).
     if env::var_os("ZKPDF_LIBCXX").is_some() && target.contains("linux-gnu") {
         compiler.arg("-DDIW_GLIBC_FLOOR");
