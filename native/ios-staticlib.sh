@@ -21,7 +21,7 @@ export PATH="$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 channel=$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)
 rustup toolchain install "$channel" --profile minimal >/dev/null
 rustup target add --toolchain "$channel" "$target" >/dev/null
-export IPHONEOS_DEPLOYMENT_TARGET="${IPHONEOS_DEPLOYMENT_TARGET:-16.0}"
+export IPHONEOS_DEPLOYMENT_TARGET="${IPHONEOS_DEPLOYMENT_TARGET:-16.4}"
 case "$platform" in
     iphoneos) features=${DIW_ZK_IOS_FEATURES-openac,tlsn,zkpdf} ;;
     *) features=${DIW_ZK_IOS_FEATURES-openac,tlsn} ;;

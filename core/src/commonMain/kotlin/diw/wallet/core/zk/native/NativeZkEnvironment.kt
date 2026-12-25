@@ -9,12 +9,15 @@ import diw.wallet.core.zk.ZkBackend
 import diw.wallet.core.zk.ZkEnvironment
 import diw.wallet.core.zk.ZkErrors
 import diw.wallet.core.zk.ZkNativeStatus
+import diw.wallet.core.zk.ZkPdfAssets
 import diw.wallet.core.zk.ZkPdfEngine
 import diw.wallet.core.zk.ZkPlatformInfo
 import diw.wallet.core.zk.ZkResult
 import diw.wallet.core.zk.ffi.ZkException
 import diw.wallet.core.zk.ffi.ZkFfi
 import diw.wallet.core.zk.ffi.nativeInfo
+import diw.wallet.core.zkpassport.NativeZkPassportVerifier
+import diw.wallet.core.zkpassport.ZkPassportVerifier
 import diw.wallet.core.zktls.NativeZkTlsEngine
 import diw.wallet.core.zktls.ZkTlsEngine
 import io.ktor.client.HttpClient
@@ -25,8 +28,8 @@ import kotlinx.coroutines.withContext
 /**
  * The zero-knowledge environment where the Rust library is linked into the app and reached through the common
  * interface (iOS, and a Kotlin/Native computer build): asset store, OpenAC age proofs and their checks, zkPDF, and
- * zkTLS over the relay and verifier servers (no local network connections yet). zkPassport still runs only in the
- * JVM environment.
+ * zkTLS over the relay and verifier servers (no local network connections yet), and zkPassport requests checked
+ * on this device. Answering zkPassport requests with proofs made here still runs only in the JVM environment.
  */
 class NativeZkEnvironment(
     private val dataDirectory: String,
@@ -70,6 +73,17 @@ class NativeZkEnvironment(
     override val ageVerifier: OpenAcAgeVerifier? by lazy { store?.let { OpenAcAgeNativeVerifier(it, zkDir(ZkFiles.path(dataDirectory, "zk-verify"))) } }
 
     override val pdf: ZkPdfEngine? by lazy { store?.let { ZkPdfNativeEngine(it) } }
+
+    /** The zkPDF asset folder once its full CRS is installed, so a zkPassport check leaves zkPDF proving working. */
+    private fun crsDirectory(): ZkDir? =
+        store?.let { st -> ZkPdfAssets.CRS.map { st.installedPath(it) ?: return@let null }.first().let(ZkFiles::parent)?.let(::zkDir) }
+
+    private suspend fun ultraHonkReady(): Boolean =
+        (loadNative() as? ZkResult.Ok)?.value?.backends?.contains(ZkBackend.NOIR_ULTRAHONK) == true
+
+    override val zkPassport: ZkPassportVerifier by lazy {
+        NativeZkPassportVerifier(http, zkDir(ZkFiles.path(dataDirectory, "zkpassport-cache")), ::crsDirectory, ::ultraHonkReady)
+    }
 
     override val tls: ZkTlsEngine by lazy {
         NativeZkTlsEngine(http, { emptyList() }, { it }, null) {

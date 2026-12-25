@@ -104,7 +104,7 @@ def main():
         sdk = "iphonesimulator" if args.target.endswith("-sim") else "iphoneos"
         flags += ["-DARM=ON", "-DCMAKE_SYSTEM_NAME=iOS", "-DCMAKE_SYSTEM_PROCESSOR=arm64", "-DCMAKE_OSX_SYSROOT=" + sdk,
                   "-DCMAKE_OSX_ARCHITECTURES=arm64",
-                  "-DCMAKE_OSX_DEPLOYMENT_TARGET=" + os.environ.get("IPHONEOS_DEPLOYMENT_TARGET", "16.0"),
+                  "-DCMAKE_OSX_DEPLOYMENT_TARGET=" + os.environ.get("IPHONEOS_DEPLOYMENT_TARGET", "16.4"),
                   "-DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY", "-DHAVE_STD_REGEX=ON"]
     elif args.target in ("aarch64-linux-android", "x86_64-linux-android"):
         ndk = Path(os.environ["ANDROID_NDK_HOME"])

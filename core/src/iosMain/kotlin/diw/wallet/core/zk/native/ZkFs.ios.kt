@@ -54,3 +54,6 @@ internal actual object ZkFs {
 }
 
 internal actual fun isLinkageError(e: Throwable): Boolean = false
+
+// IosZkNative.install puts the bindings in place when the app starts.
+internal actual fun ensurePlatformZkFfi() = Unit

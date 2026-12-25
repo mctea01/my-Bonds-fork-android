@@ -4,7 +4,7 @@
 
 ## 1. 目標與範圍
 
-- 同一份 Compose Multiplatform 介面與 `WalletModel` 跑在 iOS（iPhone、iPad，iOS 16 以上，arm64）。
+- 同一份 Compose Multiplatform 介面與 `WalletModel` 跑在 iOS（iPhone、iPad，iOS 16.4 以上，arm64；Barretenberg 用到的 C++ 浮點數格式化從 iOS 16.3 起才有）。
 - 第一階段的目標：App 能建置、安裝、開啟錢包，標準核心（OpenID4VCI、OpenID4VP、SD-JWT VC、mdoc、W3C JWT VC、狀態清單、信任評定）與文件保存可用；需要 JVM 程式庫（Bouncy Castle、PDFBox、Titanium JSON-LD、Java XML 簽章）或原生程式庫的功能先標示「iOS 版尚未支援」，之後逐項移植。
 - 測試裝置：使用者以 [iDroid](https://github.com/tiann/iDroid) 在 Android 手機上執行 iOS 使用者空間，也可以用 macOS 的模擬器或以自己的憑證側載到 iPhone。
 
@@ -43,7 +43,7 @@ Kotlin 程式編成靜態 framework `DiwShared`，由 Xcode 的建置步驟呼�
 | PKCS#12 裡的 Ed25519、ML-DSA 金鑰，SM4 加密的 PKCS#12 | 共用的 PKCS#12 讀取只收 RSA、P-256／P-384／P-521 與 SM2 金鑰，以及 PBES2（AES、3DES）與 PKCS #12 舊式加密（3DES、RC2、RC4）；JVM 與 Android 遇到這些檔案退回 KeyStore 與 Bouncy Castle | 需要時在密碼學鏈加 Ed25519、ML-DSA 簽署與 SM4 |
 | AATL、EUTL 下載（2026-12-25 加入，未經 iDroid 或實機驗證） | `TrustListLoader` 已是共用程式（AATL 的 PDF 簽章改用共用的 CMS 驗章），以真實的 Adobe AATL 與歐盟清單驗證過；iOS 也在 App 開著時於到期後更新 | 實機測試 |
 | bbs-2023 | 已接上 iOS 靜態程式庫的 BBS（第 6 節第 7 項），2026-12-18 iOS workflow 已在 macOS 建置靜態程式庫並連結成功，iDroid 執行尚未驗證 | iDroid 執行 bbs-2023 |
-| 零知識證明：zkTLS 區域網路直連、zkPassport 證明（年齡證明、zkPDF 與經中繼站的 zkTLS 於 2026-12-25 加入，未經 iDroid 或實機驗證） | 年齡證明（OpenAC）與 zkPDF 的 Kotlin 程式已改為共用程式（`core/.../zk/native` 的 `FileZkAssetStore`、`OpenAcAgeNativeProver`／`Verifier`、`ZkPdfNativeEngine`，經共用原生介面 `zk/ffi`），iOS 由 `NativeZkEnvironment` 提供；`native/ios-staticlib.sh` 為實機建 OpenAC、TLSNotary 與 zkPDF（Barretenberg 6 以 Xcode 的 clang 建，`DIW_ZK_IOS_FEATURES` 可改），模擬器不含 zkPDF。zkTLS 的自查網頁（`ZkTlsDirect`）改由原生程式庫的 TLS 用戶端（`tls.rs`，rustls 與系統信任庫，電腦版也優先用它，JSSE 退回）；zkTLS 的證明與查驗（`NativeZkTlsEngine`、`ZkTlsVerifierCore`、WebSocket 通道）也改為共用程式，區域網路直連經 `ZkTlsLan` 介面由 JVM 的 socket 提供（Android 依位址選網路），iOS 尚無區域網路實作，只走中繼站與查驗伺服器；zkPassport 的 Kotlin 端仍只在 JVM。手機上的證明受 iOS 記憶體上限限制，zkPDF 在手機上本來就建議改用電腦或自架服務 | 搬 zkPassport 的 Kotlin 端；iOS 區域網路（與 Bonds 區網共用）；實機測記憶體 |
+| 零知識證明：zkTLS 區域網路直連、zkPassport 持有端證明（年齡證明、zkPDF、經中繼站的 zkTLS 與 zkPassport 查驗於 2026-12-25 加入，未經 iDroid 或實機驗證） | 年齡證明（OpenAC）與 zkPDF 的 Kotlin 程式已改為共用程式（`core/.../zk/native` 的 `FileZkAssetStore`、`OpenAcAgeNativeProver`／`Verifier`、`ZkPdfNativeEngine`，經共用原生介面 `zk/ffi`），iOS 由 `NativeZkEnvironment` 提供；`native/ios-staticlib.sh` 為實機建 OpenAC、TLSNotary 與 zkPDF（Barretenberg 6 以 Xcode 的 clang 建，`DIW_ZK_IOS_FEATURES` 可改），模擬器不含 zkPDF。zkTLS 的自查網頁（`ZkTlsDirect`）改由原生程式庫的 TLS 用戶端（`tls.rs`，rustls 與系統信任庫，電腦版也優先用它，JSSE 退回）；zkTLS 的證明與查驗（`NativeZkTlsEngine`、`ZkTlsVerifierCore`、WebSocket 通道）也改為共用程式，區域網路直連經 `ZkTlsLan` 介面由 JVM 的 socket 提供（Android 依位址選網路），iOS 尚無區域網路實作，只走中繼站與查驗伺服器。zkPassport 的橋接加密（`ZkPassportBridge`，AES-GCM、曲線點乘、HKDF 走 `CryptoChain`，原生程式庫補上 AES-GCM、secp256k1 與 zlib／gzip）、登錄表（`ZkPassportRegistry`）、CSCA 比對與查驗端（`NativeZkPassportVerifier`，JVM 沿用 `JvmZkPassportVerifier` 名稱）改為共用程式，iOS 可查驗；持有端證明（`ZkPassportResponder`、`ZkPassportProver`、近場與 OPRF）仍只在 JVM。手機上的證明受 iOS 記憶體上限限制，zkPDF 在手機上本來就建議改用電腦或自架服務 | 搬 zkPassport 持有端；iOS 區域網路（與 Bonds 區網共用）；實機測記憶體 |
 | 電子護照晶片讀取、NFC、自然人憑證卡 | 需要 CoreNFC 與其 entitlement | CoreNFC（只限有付費開發者帳號的簽章） |
 | 區網的 Bonds 連線；ISO 18013-5 的 NFC 啟動 | 區網連線尚未實作 iOS 版；NFC 需要 CoreNFC（見上一列） | 以 Network framework 移植區網連線 |
 | BLE（2026-12-25 加入，未經 iDroid 或實機驗證） | Bonds 藍牙連線的持有端與查驗端以 CoreBluetooth 實作（`IosBondsLink`、`IosBondsLinkCentral`）；ISO 18013-5 以 QR Code 啟動後走 Multipaz 的 CoreBluetooth 傳輸；持有端只在 App 位於前景時廣播 | 實機測試；iDroid 的藍牙支援沒有文件 |

@@ -53,6 +53,9 @@ expect class ZkDir
 /** The path of [dir]. */
 internal expect fun zkDirPath(dir: ZkDir): String
 
+/** Puts the platform's bindings behind the common native interface when nothing else did (the JVM's UniFFI ones). */
+internal expect fun ensurePlatformZkFfi()
+
 /** A [ZkDir] for [path]. */
 expect fun zkDir(path: String): ZkDir
 

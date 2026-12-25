@@ -130,3 +130,5 @@ internal actual object ZkFs {
 }
 
 internal actual fun isLinkageError(e: Throwable): Boolean = e is LinkageError
+
+internal actual fun ensurePlatformZkFfi() = diw.wallet.core.zktls.ensureJvmZkFfi()
