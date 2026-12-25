@@ -43,9 +43,10 @@ actual object DocumentSigning {
         return ApprovalSignatures.sign(approval, files, signer, point)
     }
 
-    actual suspend fun signOfd(ofd: ByteArray, signer: DocumentSigner, timestamper: Timestamper?, seal: OfdSealOptions?): ByteArray = unsupported("OFD")
+    actual suspend fun signOfd(ofd: ByteArray, signer: DocumentSigner, timestamper: Timestamper?, seal: OfdSealOptions?): ByteArray =
+        OfdSigning.sign(ofd, signer, timestamper, seal = seal)
 
-    actual fun ofdSealInfo(eseal: ByteArray): OfdSealInfo? = null
+    actual fun ofdSealInfo(eseal: ByteArray): OfdSealInfo? = OfdSeals.info(eseal)
 
     actual fun sm2Pkcs12(subjectName: String, password: String, validDays: Int): ByteArray = unsupported("SM2")
 

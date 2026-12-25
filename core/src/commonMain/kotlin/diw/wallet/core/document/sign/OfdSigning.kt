@@ -1,38 +1,31 @@
 package diw.wallet.core.document.sign
 
-import diw.wallet.core.document.Bc
 import diw.wallet.core.document.Check
 import diw.wallet.core.document.DocCrypto
 import diw.wallet.core.document.GmSignedData
-import diw.wallet.core.document.cert
-import diw.wallet.core.document.Zip
+import diw.wallet.core.document.CmsCore
 import diw.wallet.core.document.ofd.OfdPackage
 import diw.wallet.core.document.pdf.PdfSignatureAppearance
 import diw.wallet.core.i18n.ct
-import org.bouncycastle.asn1.ASN1EncodableVector
-import org.bouncycastle.asn1.ASN1Integer
-import org.bouncycastle.asn1.ASN1ObjectIdentifier
-import org.bouncycastle.asn1.ASN1Primitive
-import org.bouncycastle.asn1.DERNull
-import org.bouncycastle.asn1.DEROctetString
-import org.bouncycastle.asn1.DERSequence
-import org.bouncycastle.asn1.DERSet
-import org.bouncycastle.asn1.DERTaggedObject
-import org.bouncycastle.asn1.cms.Attribute
-import org.bouncycastle.asn1.cms.IssuerAndSerialNumber
-import org.bouncycastle.asn1.x509.AlgorithmIdentifier
-import org.bouncycastle.asn1.x509.SubjectPublicKeyInfo
-import java.time.ZoneOffset
-import java.time.ZonedDateTime
-import java.time.format.DateTimeFormatter
-import java.util.Base64
+import diw.wallet.core.pki.Cert
+import diw.wallet.core.pki.DerWriter
+import diw.wallet.core.pki.Names
+import diw.wallet.core.x509.Der
+import kotlinx.datetime.UtcOffset
+import kotlinx.datetime.asTimeZone
+import kotlinx.datetime.toLocalDateTime
+import kotlin.io.encoding.Base64
+import kotlin.math.roundToLong
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 /**
  * OFD signatures (GB/T 33190-2016 section 18): digital signatures (Type "Sign") and electronic seals (Type "Seal",
  * GB/T 38540). The package keeps every file it has; the first signature adds a Signatures.xml (and its reference in
  * OFD.xml), each signature adds Sign_N/ with Signature.xml and SignedValue.dat (and Seal.esl for a seal).
  * References cover every file of the package except Signatures.xml, which later signatures extend, so earlier
- * signatures stay valid. The signed data is the Signature.xml file itself.
+ * signatures stay valid. The signed data is the Signature.xml file itself. Written by the common DER code, so every
+ * platform signs the same way.
  */
 internal object OfdSigning {
     private const val NS = "http://www.ofdspec.org/2016"
@@ -46,10 +39,10 @@ internal object OfdSigning {
     private const val PKCS7_DATA = "1.2.840.113549.1.7.1"
     private const val TIMESTAMP_TOKEN = "1.2.840.113549.1.9.16.2.14"
     private const val DEFAULT_SEAL_MM = 40.0
-    private val TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMddHHmmss'Z'")
+    private val NULL = byteArrayOf(5, 0)
 
-    suspend fun sign(ofd: ByteArray, signer: DocumentSigner, timestamper: Timestamper?, nowMillis: Long = System.currentTimeMillis(), seal: OfdSealOptions? = null): ByteArray {
-        val files = LinkedHashMap(Zip.read(ofd))
+    suspend fun sign(ofd: ByteArray, signer: DocumentSigner, timestamper: Timestamper?, nowMillis: Long = Clock.System.now().toEpochMilliseconds(), seal: OfdSealOptions? = null): ByteArray {
+        val files = LinkedHashMap(DocumentSigning.unzip(ofd))
         val pkg = OfdPackage.read(files) ?: throw SigningException(ct("core_ofd_sign_not_ofd"))
         val doc = pkg.documents.firstOrNull() ?: throw SigningException(ct("core_ofd_sign_no_document"))
         val stamp = seal?.let { stampOf(it, doc, signer, nowMillis / 1000) }
@@ -78,7 +71,7 @@ internal object OfdSigning {
         val sm2 = signer.keyType == SignerKeyType.SM2
         val digestAlg = if (sm2) "SM3" else "SHA-256"
         val refs = files.keys.filter { it != sigsPath && it != sigXmlPath && it != valuePath }
-        val time = ZonedDateTime.ofInstant(java.time.Instant.ofEpochMilli(nowMillis), ZoneOffset.UTC).format(TIME)
+        val time = OfdSeals.compactTime(nowMillis / 1000)
         val signatureXml = buildString {
             append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>")
             append("<ofd:Signature xmlns:ofd=\"$NS\"><ofd:SignedInfo>")
@@ -88,7 +81,7 @@ internal object OfdSigning {
             append("<ofd:References CheckMethod=\"").append(if (sm2) SM3 else SHA256).append("\">")
             for (r in refs) {
                 append("<ofd:Reference FileRef=\"/").append(xmlAttr(r)).append("\"><ofd:CheckValue>")
-                append(Base64.getEncoder().encodeToString(DocCrypto.digest(digestAlg, files[r]!!)))
+                append(Base64.Default.encode(DocCrypto.digest(digestAlg, files[r]!!)))
                 append("</ofd:CheckValue></ofd:Reference>")
             }
             append("</ofd:References>")
@@ -102,25 +95,25 @@ internal object OfdSigning {
         files[sigXmlPath] = signatureXml
 
         if (stamp != null) {
-            files[valuePath] = OfdSeals.signature(stamp.seal, signer, signatureXml, "/$sigXmlPath", nowMillis / 1000, timestamper) { tokenOf(it) }
-            return Zip.write(files.entries.map { it.key to it.value })
+            files[valuePath] = OfdSeals.signature(stamp.seal, signer, signatureXml, "/$sigXmlPath", nowMillis / 1000, timestamper) { CmsCore.tokenOf(it) }
+            return DocumentSigning.zip(files.entries.map { it.key to it.value })
         }
 
         val chain = signer.certificateChain.ifEmpty { throw SigningException(ct("core_key_no_certificate")) }
         val signatureValue = signer.sign(signatureXml)
-        val cert = Bc.holder(chain.first()) ?: throw SigningException(ct("core_key_no_certificate"))
-        if (!GmSignedData.verifySignature(cert.cert(), signatureOid(signer.keyType), digestOid(sm2), signatureXml, signatureValue)) {
+        val cert = Cert.orNull(chain.first()) ?: throw SigningException(ct("core_key_no_certificate"))
+        if (!GmSignedData.verifySignature(cert, signatureOid(signer.keyType), digestOid(sm2), signatureXml, signatureValue)) {
             throw SigningException(ct("core_jds_mismatch"))
         }
-        val token = timestamper?.timestamp(signatureValue)?.let { tokenOf(it) }
+        val token = timestamper?.timestamp(signatureValue)?.let { CmsCore.tokenOf(it) }
         val signedData = signedData(chain, cert, signer.keyType, signatureValue, token)
         files[valuePath] = signedData
 
         // The result must verify as the inspector reads it.
         val check = GmSignedData.parse(signedData)
         val s = check.signers.single()
-        if (check.verify(s, cert.cert(), signatureXml) != Check.PASS) throw SigningException(ct("core_jds_mismatch"))
-        return Zip.write(files.entries.map { it.key to it.value })
+        if (check.verify(s, cert, signatureXml) != Check.PASS) throw SigningException(ct("core_jds_mismatch"))
+        return DocumentSigning.zip(files.entries.map { it.key to it.value })
     }
 
     /** The seal to stamp with and where: the page's ID and the box in millimetres. */
@@ -144,7 +137,7 @@ internal object OfdSigning {
             val picture = o.picture ?: throw SigningException(ct("core_ofd_seal_no_picture"))
             val (pw, ph) = OfdSeals.pngSize(picture) ?: throw SigningException(ct("core_ofd_seal_no_picture"))
             val w = (o.widthMm ?: DEFAULT_SEAL_MM).coerceIn(5.0, minOf(box.w, box.h))
-            val name = o.name.ifBlank { Bc.holder(cert)?.subject?.getRDNs(org.bouncycastle.asn1.x500.style.BCStyle.CN)?.firstOrNull()?.first?.value?.toString().orEmpty() }
+            val name = o.name.ifBlank { Cert.orNull(cert)?.let { Names.cn(it.subject) }.orEmpty() }
             OfdSeals.parse(OfdSeals.make(signer, name, o.personal, picture, w.toInt().coerceAtLeast(1), (w * ph / pw).toInt().coerceAtLeast(1), now))
                 ?: throw SigningException(ct("core_ofd_seal_bad"))
         }
@@ -152,7 +145,7 @@ internal object OfdSigning {
         val from = seal.info.validFrom
         val to = seal.info.validTo
         if ((from != null && now < from) || (to != null && now > to)) {
-            fun day(t: Long?) = t?.let { java.time.Instant.ofEpochSecond(it).atOffset(ZoneOffset.ofHours(8)).toLocalDate().toString() } ?: "-"
+            fun day(t: Long?) = t?.let { Instant.fromEpochSeconds(it).toLocalDateTime(UtcOffset(hours = 8).asTimeZone()).date.toString() } ?: "-"
             throw SigningException(ct("core_ofd_seal_outside_validity", day(from), day(to)))
         }
         // The size: as asked, else the seal's own, else the default; the height keeps the picture's proportions.
@@ -175,7 +168,11 @@ internal object OfdSigning {
         }
         val x = box.x + (fx * box.w).coerceIn(0.0, box.w - w)
         val y = box.y + (fy * box.h).coerceIn(0.0, box.h - h)
-        fun mm(v: Double) = String.format(java.util.Locale.ROOT, "%.3f", v)
+        fun mm(v: Double): String {
+            val n = (v * 1000).roundToLong()
+            val a = kotlin.math.abs(n)
+            return (if (n < 0) "-" else "") + (a / 1000) + "." + (a % 1000).toString().padStart(3, '0')
+        }
         return Stamp(seal, page.id, "${mm(x)} ${mm(y)} ${mm(w)} ${mm(h)}")
     }
 
@@ -196,45 +193,33 @@ internal object OfdSigning {
 
     private fun digestOid(sm2: Boolean) = if (sm2) SM3 else SHA256
 
-    /** The token of a TimeStampResp or the token itself (a ContentInfo). */
-    private fun tokenOf(der: ByteArray): ASN1Primitive {
-        val seq = org.bouncycastle.asn1.ASN1Sequence.getInstance(ASN1Primitive.fromByteArray(der))
-        // A TimeStampResp is SEQUENCE { PKIStatusInfo SEQUENCE, token ContentInfo }; a token starts with its OID.
-        return if (seq.getObjectAt(0) is ASN1ObjectIdentifier) seq else seq.getObjectAt(1).toASN1Primitive()
-    }
-
     /**
      * SignedData with the signature over the detached content (no signed attributes, as GB/T 35275 permits):
      * national OIDs for SM2, PKCS#7 otherwise; the chain in certificates; the time stamp as an unsigned attribute.
      */
-    private fun signedData(chain: List<ByteArray>, cert: org.bouncycastle.cert.X509CertificateHolder, type: SignerKeyType, signature: ByteArray, token: ASN1Primitive?): ByteArray {
+    private fun signedData(chain: List<ByteArray>, cert: Cert, type: SignerKeyType, signature: ByteArray, token: ByteArray?): ByteArray {
         val sm2 = type == SignerKeyType.SM2
-        val digestAlg = if (sm2) AlgorithmIdentifier(ASN1ObjectIdentifier(SM3)) else AlgorithmIdentifier(ASN1ObjectIdentifier(SHA256), DERNull.INSTANCE)
+        val digestAlg = if (sm2) DerWriter.algorithm(SM3) else DerWriter.algorithm(SHA256, NULL)
         val sigAlg = when (type) {
-            SignerKeyType.RSA -> AlgorithmIdentifier(ASN1ObjectIdentifier(RSA_SHA256), DERNull.INSTANCE)
-            else -> AlgorithmIdentifier(ASN1ObjectIdentifier(signatureOid(type)))
+            SignerKeyType.RSA -> DerWriter.algorithm(RSA_SHA256, NULL)
+            else -> DerWriter.algorithm(signatureOid(type))
         }
-        val signerInfo = ASN1EncodableVector().apply {
-            add(ASN1Integer(1))
-            add(IssuerAndSerialNumber(cert.issuer, cert.serialNumber))
+        val signerInfo = buildList {
+            add(DerWriter.integer(1))
+            add(DerWriter.sequence(cert.issuer, DerWriter.integerContent(cert.serial)))
             add(digestAlg)
             add(sigAlg)
-            add(DEROctetString(signature))
-            if (token != null) add(DERTaggedObject(false, 1, DERSet(Attribute(ASN1ObjectIdentifier(TIMESTAMP_TOKEN), DERSet(token)))))
+            add(DerWriter.octetString(signature))
+            if (token != null) add(DerWriter.context(1, DerWriter.sortedContent(listOf(DerWriter.sequence(DerWriter.oid(TIMESTAMP_TOKEN), DerWriter.set(token))))))
         }
-        val certs = ASN1EncodableVector().apply { chain.forEach { add(ASN1Primitive.fromByteArray(it)) } }
-        val sd = ASN1EncodableVector().apply {
-            add(ASN1Integer(1))
-            add(DERSet(digestAlg))
-            add(DERSequence(ASN1ObjectIdentifier(if (sm2) GmSignedData.GM_DATA else PKCS7_DATA)))
-            add(DERTaggedObject(false, 0, DERSet(certs)))
-            add(DERSet(DERSequence(signerInfo)))
-        }
-        val ci = ASN1EncodableVector().apply {
-            add(ASN1ObjectIdentifier(if (sm2) GmSignedData.GM_SIGNED_DATA else PKCS7_SIGNED))
-            add(DERTaggedObject(true, 0, DERSequence(sd)))
-        }
-        return DERSequence(ci).encoded
+        val sd = DerWriter.sequence(
+            DerWriter.integer(1),
+            DerWriter.set(digestAlg),
+            DerWriter.sequence(DerWriter.oid(if (sm2) GmSignedData.GM_DATA else PKCS7_DATA)),
+            DerWriter.context(0, DerWriter.sortedContent(chain)),
+            DerWriter.set(DerWriter.sequenceOf(signerInfo)),
+        )
+        return DerWriter.sequence(DerWriter.oid(if (sm2) GmSignedData.GM_SIGNED_DATA else PKCS7_SIGNED), DerWriter.context(0, sd))
     }
 
     /** OFD.xml with a Signatures reference in its first DocBody (after DocRoot), using the file's own prefix. */
@@ -263,7 +248,6 @@ internal object OfdSigning {
 
     /** True when [spki] (SubjectPublicKeyInfo DER) is a key on the SM2 curve. */
     fun isSm2Key(spki: ByteArray): Boolean = runCatching {
-        val info = SubjectPublicKeyInfo.getInstance(spki)
-        info.algorithm.parameters?.toASN1Primitive() == ASN1ObjectIdentifier("1.2.156.10197.1.301")
+        Der.parse(spki).children()[0].children().getOrNull(1)?.takeIf { it.isUniversal(Der.OID) }?.oid() == "1.2.156.10197.1.301"
     }.getOrDefault(false)
 }

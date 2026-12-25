@@ -270,6 +270,33 @@ class OfdDocumentTest {
         assertEquals(DocumentVerdict.INVALID, tampered.verdict)
     }
 
+    /** An RSA key's OFD signature is a PKCS #7 SignedData over Signature.xml that Bouncy Castle verifies on its own. */
+    @Test
+    fun rsaSignatureIsPkcs7ThatBouncyCastleVerifies() = runBlocking<Unit> {
+        val keys = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
+        val cert = org.bouncycastle.cert.jcajce.JcaX509CertificateConverter().getCertificate(
+            JcaX509v3CertificateBuilder(
+                X500Name("CN=OFD Test RSA"), BigInteger.valueOf(77), Date(System.currentTimeMillis() - 86_400_000), Date(System.currentTimeMillis() + 86_400_000L * 30),
+                X500Name("CN=OFD Test RSA"), keys.public,
+            ).build(JcaContentSignerBuilder("SHA256withRSA").setProvider(bc).build(keys.private)),
+        )
+        val signer = diw.wallet.core.document.sign.JcaDocumentSigner(keys.private, listOf(cert), SignerSource.PKCS12)
+        val signed = DocumentSigning.signOfd(sample("unsigned.ofd"), signer, timestamper)
+        val s = DocumentInspector.inspect(signed, "rsa.ofd", trust).signatures.single()
+        assertEquals(Check.PASS, s.integrity, s.problems.toString())
+        assertTrue(s.notes.any { "PKCS" in it }, s.notes.toString())
+
+        val files = DocumentSigning.unzip(signed)
+        val xml = files.entries.single { it.key.endsWith("Signature.xml") }.value
+        val value = files.entries.single { it.key.endsWith("SignedValue.dat") }.value
+        val cms = org.bouncycastle.cms.CMSSignedData(org.bouncycastle.cms.CMSProcessableByteArray(xml), value)
+        val info = cms.signerInfos.signers.single()
+        assertTrue(info.verify(org.bouncycastle.cms.jcajce.JcaSimpleSignerInfoVerifierBuilder().setProvider(bc).build(cert)))
+        assertEquals(org.bouncycastle.asn1.nist.NISTObjectIdentifiers.id_sha256.id, info.digestAlgOID)
+        assertNotNull(info.unsignedAttributes?.get(org.bouncycastle.asn1.pkcs.PKCSObjectIdentifiers.id_aa_signatureTimeStampToken))
+        assertEquals(1, cms.certificates.getMatches(null).size)
+    }
+
     private val sealPicture = diw.wallet.core.document.ofd.OfdShading.png(8, 8, IntArray(64) { 0xFFCC0000.toInt() })
 
     /** A GM/T 0031-2014 (version 1) seal allowing [signer], signed by the signer as its own seal maker. */
