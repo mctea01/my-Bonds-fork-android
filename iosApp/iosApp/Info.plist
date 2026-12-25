@@ -99,6 +99,8 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>在同一個 Wi-Fi 或個人熱點上與附近的查驗端或持有者直接交換年齡證明、憑證與 zkTLS 證明。</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>以藍牙與附近的查驗端或持有者交換憑證（Bonds 藍牙連線與 ISO/IEC 18013-5 近距離出示）。</string>
 	<key>NSCameraUsageDescription</key>

@@ -135,11 +135,19 @@ class IosPlatform : PlatformServices {
      * Zero-knowledge proofs through the Rust library linked into the app: circuits and keys, scratch trees and the
      * OpenAC cache (it holds the birth date) live under one folder kept out of device backups.
      */
+    /**
+     * Age proofs, presentations and zkTLS over the local network: a plain socket server and client (ktor-network), with
+     * the Wi-Fi and Personal Hotspot addresses from getifaddrs. iOS asks once for local network access on first use.
+     */
+    override val bondsLan: diw.wallet.core.profile.bonds.BondsLanLink by lazy {
+        diw.wallet.core.profile.bonds.PortableBondsLanLink(::iosLanNics)
+    }
+
     override val zk: diw.wallet.core.zk.ZkEnvironment? by lazy {
         val folder = dataDir.URLByAppendingPathComponent("zk")!!
         NSFileManager.defaultManager.createDirectoryAtURL(folder, true, null, null)
         folder.setResourceValue(true, platform.Foundation.NSURLIsExcludedFromBackupKey, null)
-        diw.wallet.core.zk.native.NativeZkEnvironment(folder.path!!, httpClient()) { iosZkInfo(folder.path!!) }
+        diw.wallet.core.zk.native.NativeZkEnvironment(folder.path!!, httpClient(), { iosZkInfo(folder.path!!) }, bondsLan)
     }
 
     /**
