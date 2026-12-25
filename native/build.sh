@@ -355,12 +355,14 @@ for target in "${selected[@]}"; do
                 third_party "$path" diw-zk-ffi "$ffi_features" "$target" "$runtimes"
             fi
             if [[ "$target" == x86_64-pc-windows-gnullvm ]]; then
-                # The DLL may import Windows system libraries only (the UCRT is part of Windows 10 and later), and
-                # nothing compiled by GCC may be in it: such objects carry a "GCC: (" ident string.
+                # The DLL may import Windows system libraries only (the UCRT is part of Windows 10 and later; the COM
+                # and WinRT runtime that Bluetooth uses is combase, oleaut32 and rpcrt4), and nothing compiled by GCC
+                # may be in it: such objects carry a "GCC: (" ident string.
                 imports=$("$LLVM_MINGW_ROOT/bin/llvm-objdump" -p "$path" | sed -n 's/^[[:space:]]*DLL Name: //p' | tr 'A-Z' 'a-z' | sort -u)
                 for import in $imports; do
                     case "$import" in
                         kernel32.dll|ntdll.dll|advapi32.dll|bcrypt.dll|bcryptprimitives.dll|ws2_32.dll|userenv.dll|psapi.dll) ;;
+                        combase.dll|oleaut32.dll|rpcrt4.dll) ;;
                         api-ms-win-core-*.dll|api-ms-win-crt-*.dll) ;;
                         *) echo "$name imports $import" >&2; exit 1 ;;
                     esac
