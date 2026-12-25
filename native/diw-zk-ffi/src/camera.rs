@@ -198,12 +198,41 @@ mod imp {
         }
     }
 
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(target_os = "windows")]
+    fn authorize() -> Result<(), ZkError> {
+        if media_foundation() { Ok(()) } else { Err(ZkError::Unsupported { reason: "platform".into() }) }
+    }
+
+    #[cfg(target_os = "linux")]
     fn authorize() -> Result<(), ZkError> {
         Ok(())
     }
 
+    /// Whether the Media Foundation DLLs the library delay-loads (see build.rs) are there: Windows N editions lack
+    /// them until the Media Feature Pack is installed, and a call into a missing delay-loaded DLL would abort.
+    #[cfg(target_os = "windows")]
+    fn media_foundation() -> bool {
+        use std::sync::OnceLock;
+        #[link(name = "kernel32")]
+        unsafe extern "system" {
+            fn LoadLibraryExW(name: *const u16, file: *mut core::ffi::c_void, flags: u32) -> *mut core::ffi::c_void;
+        }
+        const LOAD_LIBRARY_SEARCH_SYSTEM32: u32 = 0x800;
+        static PRESENT: OnceLock<bool> = OnceLock::new();
+        *PRESENT.get_or_init(|| {
+            ["mf.dll", "mfplat.dll", "mfreadwrite.dll"].iter().all(|dll| {
+                let wide: Vec<u16> = dll.encode_utf16().chain(Some(0)).collect();
+                // Kept loaded: the delay-load helper finds the module already in the process.
+                !unsafe { LoadLibraryExW(wide.as_ptr(), std::ptr::null_mut(), LOAD_LIBRARY_SEARCH_SYSTEM32) }.is_null()
+            })
+        })
+    }
+
     pub fn list() -> Vec<CameraInfo> {
+        #[cfg(target_os = "windows")]
+        if !media_foundation() {
+            return Vec::new();
+        }
         #[cfg(target_os = "macos")]
         if !nokhwa::nokhwa_check() {
             // Listing needs no permission on macOS 14 and later, but AVFoundation is only set up after the request;

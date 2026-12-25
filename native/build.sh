@@ -357,12 +357,13 @@ for target in "${selected[@]}"; do
             if [[ "$target" == x86_64-pc-windows-gnullvm ]]; then
                 # The DLL may import Windows system libraries only (the UCRT is part of Windows 10 and later; the COM
                 # and WinRT runtime that Bluetooth uses is combase, oleaut32 and rpcrt4; the certificate chain checks
-                # of C2PA retrieval are crypt32), and nothing compiled by GCC may be in it: such objects carry a
-                # "GCC: (" ident string.
+                # of C2PA retrieval are crypt32; ole32 for the camera), and nothing compiled by GCC may be in it: such
+                # objects carry a "GCC: (" ident string. Media Foundation (mf, mfplat, mfreadwrite) is delay-loaded
+                # (diw-zk-ffi/build.rs), since Windows N editions lack it, so it is not in this list.
                 imports=$("$LLVM_MINGW_ROOT/bin/llvm-objdump" -p "$path" | sed -n 's/^[[:space:]]*DLL Name: //p' | tr 'A-Z' 'a-z' | sort -u)
                 for import in $imports; do
                     case "$import" in
-                        kernel32.dll|ntdll.dll|advapi32.dll|bcrypt.dll|bcryptprimitives.dll|ws2_32.dll|userenv.dll|psapi.dll) ;;
+                        kernel32.dll|ntdll.dll|advapi32.dll|bcrypt.dll|bcryptprimitives.dll|ws2_32.dll|userenv.dll|psapi.dll|ole32.dll) ;;
                         combase.dll|oleaut32.dll|rpcrt4.dll|crypt32.dll) ;;
                         api-ms-win-core-*.dll|api-ms-win-crt-*.dll) ;;
                         *) echo "$name imports $import" >&2; exit 1 ;;
