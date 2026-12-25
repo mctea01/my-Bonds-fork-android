@@ -791,6 +791,16 @@ class DerivedCredentialTest {
         ), "VALID", "T2", 0))
         assertEquals(listOf("D1234567", "US", "US-CA", "2031-06-20"), listOf("number", "country", "jurisdiction", "validUntil").map { str(only(mdl, IdentityBundle.DRIVING_LICENCE_NUMBER), it) })
 
+        // Naming an untyped number keeps every value of a claim with several, such as two social insurance numbers.
+        val untyped = assertNotNull(IdentityBundle.fromClaims("u", "Form", "b3", listOf(
+            claim("Name", "ERIKSSON ANNA MARIA"), claim("Date of birth", "1995-06-20"), claim("SSN", "123-45-6789"),
+            claim("健保卡號", "000012345678"), claim("證件號碼", "AA0000001"),
+        ), null))
+        assertTrue(untyped.claims.any { it.name == IdentityBundle.OTHER_ID_NUMBER })
+        val retyped = IdentityBundle.retype(swedish, listOf(IdentityBundle.Candidate(untyped, IdentityBundle.LinkStatus.LINKED, IdentityBundle.VIA_HOLDER))).single().source
+        assertEquals(listOf("AA0000001"), retyped.claims.filter { it.name == IdentityBundle.PASSPORT_NUMBER }.map { it.value })
+        assertEquals(2, retyped.claims.count { it.name == IdentityBundle.SOCIAL_INSURANCE_NUMBER })
+
         val person = IdentityBundle.person(listOf("ERIKSSON ANNA MARIA"), "1995-06-20", listOf("AA0000001"))
         val linked = IdentityBundle.link(person, listOf(swedish, old, visa, letter, pid, mdl))
         val merged = IdentityBundle.merge(emptyList(), linked)

@@ -1105,12 +1105,12 @@ object IdentityBundle {
         return candidates.map { c ->
             val s = c.source
             if (s.claims.none { it.name in untyped && typeOf(it.value) != null }) return@map c
-            val renamed = s.claims.map { cl ->
+            val renamedAll = s.claims.map { cl ->
                 if (cl.name in untyped) typeOf(cl.value)?.takeIf { t -> s.claims.none { it.name == t } }?.let { t ->
                     DerivedClaim(t, normalize(cl.value), labelKeys[t]?.let { ct(it) }, if (t == LINK_ONLY_NUMBER) null else cl.json)
                 } ?: cl else cl
             }
-                .distinctBy { it.name }
+            val renamed = distinctClaims(renamedAll)
             val permits = s.permits + renamed.filter { it.name == TRAVEL_PERMIT_NUMBER }.map { normalize(it.value) }
             val source = s.copy(claims = renamed, permits = permits)
             c.copy(source = source, via = c.via?.let { v -> if (v in untyped) renamed.firstOrNull { it.name.endsWith("Number") && s.claims.any { o -> o.name == v && normalize(o.value) == normalize(it.value) } }?.name ?: v else v })
