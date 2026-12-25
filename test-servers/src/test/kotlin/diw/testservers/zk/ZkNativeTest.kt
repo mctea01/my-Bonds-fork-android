@@ -54,19 +54,28 @@ class ZkNativeTest {
     /** The "-v3" library (AVX2, BMI2) is chosen exactly on the CPUs that have what it needs. */
     @Test fun picksTheLibraryForThisCpu() {
         fun packaged(platform: String, file: String) = ZkNative::class.java.getResource("/zk/native/$platform/$file.sha256") != null
-        assumeTrue(System.getProperty("os.name") == "Linux" && System.getProperty("os.arch") == "amd64", "Linux x86_64 only")
-        assumeTrue(packaged("linux-x86_64-v3", "libdiw_zk.so"), "built without the v3 library")
-        val flags = File("/proc/cpuinfo").readLines().first { it.startsWith("flags") }.substringAfter(':').trim().split(' ').toSet()
-        val v3 = flags.containsAll(listOf("avx", "avx2", "bmi1", "bmi2", "f16c", "fma", "abm", "movbe"))
+        val system = System.getProperty("os.name")
+        val windows = system.startsWith("Windows")
+        assumeTrue((windows || system == "Linux") && System.getProperty("os.arch") == "amd64", "Linux and Windows x86_64 only")
+        val baseline = if (windows) "windows-x86_64" else "linux-x86_64"
+        fun file(base: String) = if (windows) "$base.dll" else "lib$base.so"
+        assumeTrue(packaged("$baseline-v3", file("diw_zk")), "built without the v3 library")
+        val v3 = if (windows) {
+            // PF_AVX2_INSTRUCTIONS_AVAILABLE: Intel and AMD CPUs with AVX2 have the rest of x86-64-v3 too.
+            NativeLibrary.getInstance("kernel32").getFunction("IsProcessorFeaturePresent").invokeInt(arrayOf(40)) != 0
+        } else {
+            val flags = File("/proc/cpuinfo").readLines().first { it.startsWith("flags") }.substringAfter(':').trim().split(' ').toSet()
+            flags.containsAll(listOf("avx", "avx2", "bmi1", "bmi2", "f16c", "fma", "abm", "movbe"))
+        }
         val directory = Files.createTempDirectory("diw-zk-variant").toFile()
         try {
             assertIs<ZkResult.Ok<*>>(ZkNative.load(directory))
-            assertEquals(if (v3) "linux-x86_64-v3" else "linux-x86_64", ZkNative.variant)
-            // The library's own CPU test, which Windows relies on, agrees with /proc/cpuinfo.
+            assertEquals(if (v3) "$baseline-v3" else baseline, ZkNative.variant)
+            // The library's own CPU test, which Windows relies on, agrees.
             val library = NativeLibrary.getInstance(requireNotNull(ZkNative.unpack(directory, "diw_zk")).absolutePath)
             assertEquals(if (v3) 1 else 0, library.getFunction("diw_zk_cpu_v3").invokeInt(emptyArray()))
             // Barretenberg 5 is shared with the baseline.
-            if (packaged("linux-x86_64", "libdiw_bb5.so")) assertNotNull(ZkNative.unpack(directory, "diw_bb5"))
+            if (packaged(baseline, file("diw_bb5"))) assertNotNull(ZkNative.unpack(directory, "diw_bb5"))
         } finally { directory.deleteRecursively() }
     }
 
