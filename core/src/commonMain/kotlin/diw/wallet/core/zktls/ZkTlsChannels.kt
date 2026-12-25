@@ -1,8 +1,8 @@
 package diw.wallet.core.zktls
 
 import diw.wallet.core.i18n.ct
-import diw.wallet.core.zk.native.bindings.ZkException
-import diw.wallet.core.zk.native.bindings.ZkTlsChannel
+import diw.wallet.core.zk.ffi.ZkException
+import diw.wallet.core.zk.ffi.ZkTlsChannel
 import io.ktor.websocket.DefaultWebSocketSession
 import io.ktor.websocket.Frame
 import io.ktor.websocket.WebSocketSession
@@ -11,9 +11,10 @@ import io.ktor.websocket.readReason
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
-import java.io.IOException
-import java.net.Socket
-import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.Volatile
+import kotlin.concurrent.atomics.AtomicBoolean
+import kotlin.concurrent.atomics.AtomicReference
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
 /**
  * Byte channels for the native TLSNotary code. The Noise layer frames its own records, so a channel only carries
@@ -59,60 +60,11 @@ interface EndAware {
 }
 
 /**
- * A TCP connection on the local network, carrying the stream as is. With [firstReplyMs] the first read waits only
- * that long (another device can hold the same private address); later reads wait [READ_TIMEOUT_MS].
- */
-class SocketChannel(private val socket: Socket, private val firstReplyMs: Int? = null) : ZkTlsChannel, EndAware {
-    private val closed = AtomicBoolean(false)
-    private val received = AtomicBoolean(false)
-
-    @Volatile
-    override var end: ZkTlsChannelEnd? = null
-        private set
-
-    override val answered: Boolean get() = received.get()
-
-    init {
-        socket.soTimeout = firstReplyMs ?: READ_TIMEOUT_MS
-    }
-
-    override fun send(data: ByteArray) {
-        try {
-            socket.getOutputStream().apply { write(data); flush() }
-        } catch (_: IOException) {
-            throw ZkException.Internal(ZkTlsChannels.SEND_FAILED)
-        }
-    }
-
-    override fun receive(): ByteArray {
-        val buffer = ByteArray(ZkTlsChannels.CHUNK)
-        val n = try {
-            socket.getInputStream().read(buffer)
-        } catch (_: java.net.SocketTimeoutException) {
-            if (!received.get()) end = ZkTlsChannelEnd.NO_REPLY
-            -1
-        } catch (_: IOException) {
-            -1
-        }
-        if (n <= 0) throw ZkException.Internal(ZkTlsChannels.ENDED)
-        if (received.compareAndSet(false, true) && firstReplyMs != null) socket.soTimeout = READ_TIMEOUT_MS
-        return buffer.copyOf(n)
-    }
-
-    override fun close() {
-        if (closed.compareAndSet(false, true)) runCatching { socket.close() }
-    }
-
-    companion object {
-        const val READ_TIMEOUT_MS = 300_000
-    }
-}
-
-/**
  * A WebSocket (client or server side): each binary frame is one chunk; text and control frames are ignored. With
  * [firstReplyMs] the first chunk must arrive within that time: a holder alone in a relay room the verifier already
  * left would otherwise wait for the room's lifetime.
  */
+@OptIn(ExperimentalAtomicApi::class)
 class WebSocketChannel(private val session: WebSocketSession, private val firstReplyMs: Long? = null) : ZkTlsChannel, EndAware {
     private val closed = AtomicBoolean(false)
     private val received = AtomicBoolean(false)
@@ -121,10 +73,10 @@ class WebSocketChannel(private val session: WebSocketSession, private val firstR
     override var end: ZkTlsChannelEnd? = null
         private set
 
-    override val answered: Boolean get() = received.get()
+    override val answered: Boolean get() = received.load()
 
     override fun send(data: ByteArray) {
-        if (closed.get()) throw ZkException.Internal(ZkTlsChannels.SEND_FAILED)
+        if (closed.load()) throw ZkException.Internal(ZkTlsChannels.SEND_FAILED)
         try {
             runBlocking { session.send(Frame.Binary(true, data)) }
         } catch (_: Exception) {
@@ -136,7 +88,7 @@ class WebSocketChannel(private val session: WebSocketSession, private val firstR
 
     private suspend fun next(): ByteArray {
         while (true) {
-            val wait = firstReplyMs?.takeIf { !received.get() }
+            val wait = firstReplyMs?.takeIf { !received.load() }
             val frame = try {
                 if (wait == null) session.incoming.receive()
                 else withTimeoutOrNull(wait) { session.incoming.receive() } ?: run {
@@ -153,7 +105,7 @@ class WebSocketChannel(private val session: WebSocketSession, private val firstR
                 throw ZkException.Internal(ZkTlsChannels.ENDED)
             }
             if (frame is Frame.Binary && frame.data.isNotEmpty()) {
-                received.set(true)
+                received.store(true)
                 return frame.data
             }
             if (frame is Frame.Close) ended(frame.readReason()?.message)
@@ -175,7 +127,10 @@ class WebSocketChannel(private val session: WebSocketSession, private val firstR
 }
 
 /** [inner] with [first] (a chunk already read to see that a holder arrived) put back in front of the stream. */
-class PrimedChannel(private var first: ByteArray?, private val inner: ZkTlsChannel) : ZkTlsChannel, EndAware {
+@OptIn(ExperimentalAtomicApi::class)
+class PrimedChannel(first: ByteArray?, private val inner: ZkTlsChannel) : ZkTlsChannel, EndAware {
+    private val first = AtomicReference(first)
+
     override val end: ZkTlsChannelEnd? get() = (inner as? EndAware)?.end
 
     // The first chunk was the holder's, so this side has heard from its peer.
@@ -183,10 +138,32 @@ class PrimedChannel(private var first: ByteArray?, private val inner: ZkTlsChann
 
     override fun send(data: ByteArray) = inner.send(data)
 
-    @Synchronized
-    private fun takeFirst(): ByteArray? = first.also { first = null }
-
-    override fun receive(): ByteArray = takeFirst() ?: inner.receive()
+    override fun receive(): ByteArray = first.exchange(null) ?: inner.receive()
 
     override fun close() = inner.close()
+}
+
+/**
+ * Local network connections for zkTLS: TCP straight between the two devices. Android picks each address's network
+ * (see SocketBondsLanLink); a platform without one leaves local addresses out and uses the relay or a verifier host.
+ */
+interface ZkTlsLan {
+    /** A channel to a verifier listening at [host]:[port]; throws when it cannot connect within [connectMs]. */
+    fun connect(host: String, port: Int, connectMs: Int, firstReplyMs: Int): ZkTlsChannel
+
+    /** Listens on [address] at a free port; null when it cannot. */
+    fun listen(address: String): ZkTlsLanListener?
+}
+
+/** A verifier's listening socket on one local address. */
+interface ZkTlsLanListener {
+    val port: Int
+
+    /**
+     * Blocks until a holder connects whose first bytes, read within [firstBytesMs], pass [accept], and returns its
+     * channel with those bytes put back; connections that fail are closed. Null once [close] was called.
+     */
+    fun next(firstBytesMs: Int, accept: (ByteArray) -> Boolean): ZkTlsChannel?
+
+    fun close()
 }

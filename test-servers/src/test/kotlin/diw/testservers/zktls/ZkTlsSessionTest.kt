@@ -131,7 +131,7 @@ class ZkTlsSessionTest {
         verifier.close()
         val client = okHttp.config { install(WebSockets) }
         val channel = WebSocketChannel(client.webSocketSession("ws://localhost:$port/zktls/sessions/unknown/ws"), firstReplyMs = 5_000)
-        assertFailsWith<ZkException> { channel.receive() }
+        assertFailsWith<diw.wallet.core.zk.ffi.ZkException> { channel.receive() }
         assertEquals(ZkTlsChannelEnd.HOST_UNKNOWN, channel.end)
         channel.close()
         val failed = NativeZkTlsEngine.unreachable(listOf(ZkTlsTransport.Wss("wss://host.example/zktls/sessions/a/ws")))
@@ -242,7 +242,7 @@ class ZkTlsSessionTest {
             verifier.send(byteArrayOf(2))
             assertEquals(listOf<Byte>(2), holder.receive().toList())
             verifier.close()
-            assertFailsWith<ZkException> { holder.receive() }
+            assertFailsWith<diw.wallet.core.zk.ffi.ZkException> { holder.receive() }
             assertEquals(ZkTlsChannelEnd.PEER_LEFT, holder.end)
             val failed = assertIs<ZkResult.Failed>(NativeZkTlsEngine.failure(ZkException.Internal(502u), holder))
             assertEquals(ZkTlsChannelEnd.PEER_LEFT.message, failed.reason)
@@ -251,7 +251,7 @@ class ZkTlsSessionTest {
             // Alone in a room (the verifier already left): no answer within the first-reply time.
             val alone = WebSocketChannel(client.webSocketSession("ws://localhost:$port/zktls/relay/" + ByteArray(16) { 8 }.toBase64Url()), firstReplyMs = 300)
             alone.send(byteArrayOf(1))
-            assertFailsWith<ZkException> { alone.receive() }
+            assertFailsWith<diw.wallet.core.zk.ffi.ZkException> { alone.receive() }
             assertEquals(ZkTlsChannelEnd.NO_REPLY, alone.end)
             alone.close()
             withTimeout(5_000) { while (servers.zkTlsRelay.size > 0) delay(20) }

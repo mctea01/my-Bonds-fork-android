@@ -15,6 +15,8 @@ import diw.wallet.core.zk.ZkResult
 import diw.wallet.core.zk.ffi.ZkException
 import diw.wallet.core.zk.ffi.ZkFfi
 import diw.wallet.core.zk.ffi.nativeInfo
+import diw.wallet.core.zktls.NativeZkTlsEngine
+import diw.wallet.core.zktls.ZkTlsEngine
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -22,8 +24,9 @@ import kotlinx.coroutines.withContext
 
 /**
  * The zero-knowledge environment where the Rust library is linked into the app and reached through the common
- * interface (iOS, and a Kotlin/Native computer build): asset store, OpenAC age proofs and their checks, and zkPDF.
- * zkTLS and zkPassport still run only in the JVM environment.
+ * interface (iOS, and a Kotlin/Native computer build): asset store, OpenAC age proofs and their checks, zkPDF, and
+ * zkTLS over the relay and verifier servers (no local network connections yet). zkPassport still runs only in the
+ * JVM environment.
  */
 class NativeZkEnvironment(
     private val dataDirectory: String,
@@ -67,6 +70,12 @@ class NativeZkEnvironment(
     override val ageVerifier: OpenAcAgeVerifier? by lazy { store?.let { OpenAcAgeNativeVerifier(it, zkDir(ZkFiles.path(dataDirectory, "zk-verify"))) } }
 
     override val pdf: ZkPdfEngine? by lazy { store?.let { ZkPdfNativeEngine(it) } }
+
+    override val tls: ZkTlsEngine by lazy {
+        NativeZkTlsEngine(http, { emptyList() }, { it }, null) {
+            (loadNative() as? ZkResult.Ok)?.value?.backends?.contains(ZkBackend.TLSN) == true
+        }
+    }
 
     override fun close() {
         if (opened.isInitialized()) store?.close()
