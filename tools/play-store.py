@@ -7,9 +7,12 @@
   publish --package PKG [--aab FILE --track TRACK --status STATUS] [--fraction F] [--mapping FILE] [--name NAME]
           [--whatsnew DIR] [--listing]
       one edit of Play's publishing API, committed at the end:
-      --aab        the App Bundle. When Play already has a bundle with the same SHA-256, it is not uploaded again and
-                   the release of the track is written again with that version code, so a run for the same version
-                   only updates its release notes (and the listing).
+      --aab        the App Bundle. When Play already has a bundle with the same SHA-256, neither it nor its mapping is
+                   uploaded again. When the track already has a release with that version code (for example the
+                   nightly already sent for review), that release keeps its status, rollout fraction and the other
+                   releases of the track, and only its name and release notes are written again, so a run for the
+                   same version only updates its release notes (and the listing), including languages added since.
+                   A completed release is never moved back to draft or a staged rollout.
       --whatsnew   DIR/whatsnew-<language> files (tools/release-notes.py --play-out); languages the store listing lacks
                    are left out, since Play refuses them.
       --listing    writes title, short and full description of every language of distribution/play/listing, and the
@@ -128,6 +131,36 @@ class Play:
         return self.call(method, f"/edits/{self.edit}{path}", **kw)
 
 
+def track_releases(play, track, code, status, fraction, name, notes):
+    """The releases to write to the track. A release that already holds the version code is updated in place."""
+    current = play.in_edit("GET", f"/tracks/{track}").get("releases", [])
+    found = next((r for r in current if str(code) in [str(c) for c in r.get("versionCodes", [])]), None)
+    if found is None:
+        release = {"versionCodes": [str(code)], "status": status, "releaseNotes": notes}
+        if name:
+            release["name"] = name
+        if status == "inProgress":
+            release["userFraction"] = float(fraction)
+        return [release]
+    release = dict(found)
+    release["releaseNotes"] = notes
+    if name:
+        release["name"] = name
+    if found.get("status") == "completed":
+        if status != "completed":
+            print(f"track {track}: version code {code} is already completed there, status {status} not applied")
+    else:
+        release["status"] = status
+        release.pop("userFraction", None)
+        if status == "inProgress":
+            release["userFraction"] = float(fraction)
+        else:
+            # Play accepts country targeting only on a staged (inProgress) production release.
+            release.pop("countryTargeting", None)
+    print(f"track {track}: version code {code} is already there, its release is updated in place")
+    return [release if r is found else r for r in current]
+
+
 def publish(a):
     if a.aab and not (a.track and a.status):
         sys.exit("--aab needs --track and --status")
@@ -167,14 +200,14 @@ def publish(a):
         same = next((b for b in bundles if b.get("sha256", "").lower() == digest), None)
         if same:
             code = same["versionCode"]
-            print(f"version code {code} is already on Play with the same SHA-256: not uploaded again")
+            print(f"version code {code} is already on Play with the same SHA-256: bundle and mapping not uploaded again")
         else:
             code = play.in_edit("POST", "/bundles", data=aab.read_bytes(), upload=True, timeout=900)["versionCode"]
             print(f"bundle uploaded as version code {code}")
-        if a.mapping:
-            play.in_edit("POST", f"/apks/{code}/deobfuscationFiles/proguard",
-                         data=pathlib.Path(a.mapping).read_bytes(), upload=True, timeout=300)
-            print("R8 mapping uploaded")
+            if a.mapping:
+                play.in_edit("POST", f"/apks/{code}/deobfuscationFiles/proguard",
+                             data=pathlib.Path(a.mapping).read_bytes(), upload=True, timeout=300)
+                print("R8 mapping uploaded")
 
         listed = {x["language"] for x in play.in_edit("GET", "/listings").get("listings", [])}
         notes = []
@@ -184,13 +217,10 @@ def publish(a):
                 notes.append({"language": language, "text": read(f)})
             else:
                 print(f"release notes {language} left out: the store listing has no {language}")
-        release = {"versionCodes": [str(code)], "status": a.status, "releaseNotes": notes}
-        if a.name:
-            release["name"] = a.name
-        if a.status == "inProgress":
-            release["userFraction"] = float(a.fraction)
-        play.in_edit("PUT", f"/tracks/{a.track}", body={"track": a.track, "releases": [release]})
-        print(f"track {a.track}: version code {code}, {a.status}, release notes {', '.join(n['language'] for n in notes) or 'none'}")
+        releases = track_releases(play, a.track, code, a.status, a.fraction, a.name, notes)
+        play.in_edit("PUT", f"/tracks/{a.track}", body={"track": a.track, "releases": releases})
+        status = next(r["status"] for r in releases if str(code) in r.get("versionCodes", []))
+        print(f"track {a.track}: version code {code}, {status}, release notes {', '.join(n['language'] for n in notes) or 'none'}")
 
     play.in_edit("POST", ":commit")
     print("edit committed")

@@ -1,6 +1,6 @@
 # 專案現況
 
-最後更新：2026-12-25（證明的執行緒數依可用 CPU 決定，Linux 與 Windows 另附 AVX2 版原生程式庫）。變更細節看 git 紀錄與各列備註。
+最後更新：2026-12-26（Google Play 商店資訊補上日文與韓文；同版本重跑保留已送審版本的狀態，可在 nightly 送審後補商店資訊）。變更細節看 git 紀錄與各列備註。
 
 這一頁是專案狀態的唯一來源：各階段、各功能目前做到哪裡、還缺什麼、哪些等實機驗證。其他文件不再各自寫「目前狀態」，需要時連到這裡。
 
@@ -36,7 +36,7 @@ P4 之後合併的工作：
 | TWDIW 新版應用簽章（1.0.14 格式） | 實作完成；數發部系統更新後未公開實作細節，模擬的內容不被系統接受，數發部提供的憑證及驗證目前不支持 | [twdiw-application-signature.md](acceptance/twdiw-application-signature.md) |
 | 法律聲明、首次啟動同意、專門聲明（PR #80）；首次啟動改為一頁勾選（2026-11-27，Play 測試回饋「要同意的內容太多」） | 完成；用戶協議與隱私權政策為唯一的必要勾選項，各專門聲明為預設不勾選的可選項，文件名稱點開看全文，各項附重點摘要與營運者官方說明連結；行動自然人憑證只在有可用 SP（內建、手動或服務端）時才詢問；未勾選的服務之後可在設定開啟 | [legal/README.md](legal/README.md) |
 | i18n：英文與繁體中文（PR #89）；簡體中文與新增語言的方法（PR #173）；日文與韓文（2026-12-19） | 完成；簡體中文由繁體中文轉換（OpenCC），法律文件顯示繁體原文；日文與韓文為機器翻譯，待人工校對，法律文件顯示英文譯本 | [i18n.md](design/i18n.md)、[translation.md](guides/translation.md) |
-| Google Play 上架準備（PR #84）；商店資訊翻譯與版本資訊（2026-11-27） | 封閉測試中（Google 群組 `test-soyokaze`、`my-diw-walllet`，回饋走 GitHub Issues），預計直接發布正式版；商店文字、版本資訊範本與截圖依語言放在 `distribution/play/listing`（zh-TW、en-US、zh-CN，簡體由 `i18n.py play-hans` 轉換，`LocalizationTest` 檢查字數）；版本資訊與 GitHub Release 的變更清單相同（每語言 500 字內）；`google-play.yml` 改用 `tools/play-store.py`（可勾選寫入商店資訊，同版本重跑只更新版本資訊；寫商店資訊時服務帳戶需有「管理商店資訊」權限）；實際上架進度以 Play Console 為準 | [google-play.md](google-play.md) |
+| Google Play 上架準備（PR #84）；商店資訊翻譯與版本資訊（2026-11-27） | 封閉測試中（Google 群組 `test-soyokaze`、`my-diw-walllet`，回饋走 GitHub Issues），預計直接發布正式版；商店文字、版本資訊範本與截圖依語言放在 `distribution/play/listing`（zh-TW、en-US、zh-CN、ja-JP、ko-KR，簡體由 `i18n.py play-hans` 轉換，`LocalizationTest` 檢查字數與介面每個語言都有商店資訊）；版本資訊與 GitHub Release 的變更清單相同（每語言 500 字內）；`google-play.yml` 改用 `tools/play-store.py`（可勾選寫入商店資訊，同版本重跑不重傳 AAB 與 mapping，就地更新 track 上已有版本的版本資訊並保留其狀態，可在 nightly 自動送審後再補商店資訊；寫商店資訊時服務帳戶需有「管理商店資訊」權限）；實際上架進度以 Play Console 為準 | [google-play.md](google-play.md) |
 | 電子護照讀取與 zkPassport（Z1 到 Z4、PR #121、#127） | 完成 | [zkpassport.md](design/zkpassport.md) |
 | zkPassport 人臉比對（PR #134） | Android 版完成：相機比對、本專案電路（金鑰證明版、自我聲明版）、查驗與等級；金鑰證明版的 78 個電路已於 2026-11-15 發佈到 `zkpassport-facematch-v1` release（金鑰雜湊與 `circuits.json` 相同）；2026-11-21 實機回報提示是英文、比對一直失敗：提示改為 App 的語言，失敗改報原因與最高相似度，JPEG 2000 照片改由錢包解碼；重測最高相似度 0.46；2026-11-26 門檻以 LFW 校準為誤接受十萬分之一（`tools/facematch-eval`）：MobileFaceNet 0.47（同一人 90% 通過），每次比對取 5 幀正臉特徵平均（`AveragedFaceSession`）；FaceNet-512 做成選用隨選模組 `features/facenet`（門檻 0.74，同一人 65% 通過），在 zkPassport 設定切換與安裝；2026-11-27 實機回報 0.47 能通過、戴眼鏡時失敗：新增「朗讀人臉比對的指示」開關（手機文字轉語音），比對畫面的提示字放大；語音與 Play 隨選安裝待實機驗證；2026-11-28 加入最高等級「平台完整性」：zkPassport 官方 Android 電路以本 App 身分與本專案的 Play Integrity 金鑰證明（服務端 `play-integrity` 功能解開權杖，金鑰只放 secret，`/info` 只公布雜湊），取不到權杖時退回金鑰證明版；2026-12-04 金鑰雜湊不再需要 zkPDF，服務端的相容版原生程式庫也能用；2026-12-10 支援 0.23.0 官方電路的金鑰證明撤銷（撤銷註冊表為空時以空樹證明，非空時暫不支援並報 `facematch:attestation_revocation`）；2026-12-24 解開權杖的服務改為獨立的「Play Integrity 服務」設定（預設留空即用正式服務端，可填 App 擁有者開放的公開服務端）；尚未以實機權杖測試 | [zkpassport.md](design/zkpassport.md) 第 5.5、5.6 節 |
 | 原生依賴跨平台：Windows zkPDF（無 GPL 執行階段）、Linux ARM64、Android 32 位元（PR #121） | 完成 | [native-dependencies](research/native-dependencies/README.md) |
