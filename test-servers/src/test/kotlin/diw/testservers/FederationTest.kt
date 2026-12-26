@@ -400,6 +400,12 @@ class FederationTest {
         resolver().resolve(rp, FederationResolver.VERIFIER)
         assertEquals(listOf("ta-1"), anchors.all().single().keys.map { it["kid"]!!.jsonPrimitive.content })
 
+        // The anchor may announce the next key with the old one and already sign its statements with the next.
+        f.served[url] = configuration(f.taKey, listOf(f.taKey, next))
+        f.served["$ta/fetch?sub=https%3A%2F%2Fia.example"] = aboutIa(next)
+        assertEquals(TrustTier.T2, FederationResolver(f.http(), { listOf(f.anchor()) }).resolve(rp, FederationResolver.VERIFIER).trust.tier)
+        f.served["$ta/fetch?sub=https%3A%2F%2Fia.example"] = aboutIa(f.taKey)
+
         // The old key announces the next one, then the next one signs and the old one is withdrawn.
         f.served[url] = configuration(f.taKey, listOf(f.taKey, next))
         resolver().resolve(rp, FederationResolver.VERIFIER)

@@ -262,7 +262,7 @@ class FederationResolver(
                 val statement = subordinate(endpoint, hint, current.sub)
                 val extended = chain + statement
                 val anchor = trusted.firstOrNull { it.entityId == hint }
-                if (anchor != null) (extended to anchor).also { rollover(superior, anchor) } else search(superior, trusted, extended, visited + hint, errors)
+                if (anchor != null) extended to rollover(superior, anchor) else search(superior, trusted, extended, visited + hint, errors)
             }
             result.onFailure { errors += it.message ?: it.toString() }
             result.getOrNull()?.let { return it }
@@ -273,17 +273,22 @@ class FederationResolver(
     /**
      * Reports the keys [configuration] publishes for [anchor] when they differ from the configured ones. Only a
      * configuration in its validity and signed by a configured key counts: the keys a configuration names for itself
-     * prove nothing. A failure to keep them never fails the resolution.
+     * prove nothing. A failure to keep them never fails the resolution. Returns [anchor] with the published keys beside
+     * the configured ones, for the chain being resolved: the anchor may already sign its statements with the next key.
      */
-    private suspend fun rollover(configuration: EntityStatement, anchor: FederationAnchor) {
+    private suspend fun rollover(configuration: EntityStatement, anchor: FederationAnchor): FederationAnchor {
+        var current = anchor
         runCatching {
             configuration.verifyWith(anchor.keys)
             configuration.checkTime(clock.now().epochSeconds, skew)
             val published = configuration.jwks.map { publicJwk(it) }
             if (published.isNotEmpty() && published.map { jwkThumbprint(it) }.toSet() != anchor.keys.map { jwkThumbprint(it) }.toSet()) {
-                onAnchorKeys(anchor.copy(jwks = JsonObject(mapOf("keys" to JsonArray(published))).toString()))
+                fun with(keys: List<JsonObject>) = anchor.copy(jwks = JsonObject(mapOf("keys" to JsonArray(keys))).toString())
+                current = with((anchor.keys + published).distinctBy { jwkThumbprint(it) })
+                onAnchorKeys(with(published))
             }
         }
+        return current
     }
 
     /** Section 10.2: signatures from the leaf up, times, constraints, then the merged metadata policy. */
