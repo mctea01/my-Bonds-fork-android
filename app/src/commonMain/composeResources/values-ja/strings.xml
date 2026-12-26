@@ -2019,7 +2019,7 @@
     <string name="federation_superiors_tail">）。Trust Anchor ではなく中間エンティティの可能性があります。</string>
     <string name="federation_test">テストアンカー（T3）</string>
     <string name="federation_test_off">テスト環境がオフのため、現在は使用されません</string>
-    <string name="federation_text">検証者が openid_federation: で始まる識別子でリクエストを提示すると、ウォレットはフェデレーションのトラストチェーンをここにある Trust Anchor まで検証し、チェーンのポリシーを適用した後の検証者情報と鍵を使用します。</string>
+    <string name="federation_text">ここにある Trust Anchor が保証する検証者は信頼されます。ウォレットはフェデレーションのトラストチェーンをアンカーまで検証し、チェーンのポリシーを適用した後の検証者情報と鍵を使用します。openid_federation: で始まる識別子のリクエストのほか、検証者がフェデレーションで公開している鍵で署名された X.509 または DID のリクエストも対象です。アンカーが鍵を更新するとき、確認済みの鍵で署名されて公開された新しい鍵は自動的に採用されます。</string>
     <string name="federation_title">OpenID Federation トラストアンカー</string>
     <string name="federation_trust_title">この Trust Anchor を信頼しますか？</string>
     <string name="federation_user">ユーザーが追加（T2）</string>

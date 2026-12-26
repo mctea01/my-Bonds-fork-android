@@ -2028,7 +2028,7 @@
     <string name="federation_superiors_tail">），它可能是中介機構而不是 Trust Anchor。</string>
     <string name="federation_test">測試錨點（T3）</string>
     <string name="federation_test_off">測試環境未開啟，目前不採用</string>
-    <string name="federation_text">查驗方以 openid_federation: 開頭的識別碼出示請求時，錢包沿著聯邦的信任鏈驗證到這裡的 Trust Anchor，並採用信任鏈套用政策後的查驗方資訊與金鑰。</string>
+    <string name="federation_text">由這裡的 Trust Anchor 擔保的查驗方會被信任：錢包沿著聯邦的信任鏈驗證到錨點，並採用信任鏈套用政策後的查驗方資訊與金鑰。適用於以 openid_federation: 開頭的識別碼出示的請求，以及由查驗方公布在聯邦中的金鑰簽署的 X.509 或 DID 請求。錨點更換金鑰時，由您已確認的金鑰簽署公布的新金鑰會自動採用。</string>
     <string name="federation_title">OpenID Federation 信任錨點</string>
     <string name="federation_trust_title">信任這個 Trust Anchor？</string>
     <string name="federation_user">使用者加入（T2）</string>

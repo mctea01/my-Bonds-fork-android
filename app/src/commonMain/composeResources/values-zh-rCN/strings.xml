@@ -2028,7 +2028,7 @@
     <string name="federation_superiors_tail">），它可能是中介机构而不是 Trust Anchor。</string>
     <string name="federation_test">测试锚点（T3）</string>
     <string name="federation_test_off">测试环境未打开，目前不采用</string>
-    <string name="federation_text">查验方以 openid_federation: 开头的识别码出示请求时，钱包沿着联邦的信任链验证到这里的 Trust Anchor，并采用信任链套用政策后的查验方信息与密钥。</string>
+    <string name="federation_text">由这里的 Trust Anchor 担保的查验方会被信任：钱包沿着联邦的信任链验证到锚点，并采用信任链套用政策后的查验方信息与密钥。适用于以 openid_federation: 开头的识别码出示的请求，以及由查验方公布在联邦中的密钥签署的 X.509 或 DID 请求。锚点更换密钥时，由您已确认的密钥签署公布的新密钥会自动采用。</string>
     <string name="federation_title">OpenID Federation 信任锚点</string>
     <string name="federation_trust_title">信任这个 Trust Anchor？</string>
     <string name="federation_user">用户加入（T2）</string>

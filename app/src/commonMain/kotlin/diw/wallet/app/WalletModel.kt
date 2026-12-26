@@ -1344,6 +1344,7 @@ class WalletModel(val platform: PlatformServices) {
         holderIdentities = holderIdentities,
         didTrust = didTrust,
         federationAnchors = { activeFederationAnchors() },
+        onFederationAnchorKeys = { keepFederationAnchorKeys(it) },
         checkIssuer = { requireTwdiwAllowed(it) },
     )
 
@@ -1696,6 +1697,7 @@ class WalletModel(val platform: PlatformServices) {
         derivedSources = { files.holderDerivedSources() },
         derivedHolders = { files.holderHints() },
         federationAnchors = { activeFederationAnchors() },
+        onFederationAnchorKeys = { keepFederationAnchorKeys(it) },
         lanHttp = platform.bondsLan?.let { lan ->
             diw.wallet.core.document.sign.SignedDataHttp { url, body, type, accept -> lan.exchange(url, body, type, accept, LAN_TIMEOUT) }
         },
@@ -1730,6 +1732,12 @@ class WalletModel(val platform: PlatformServices) {
     /** Test anchors take part only while the test environment is on, like test X.509 anchors. */
     private suspend fun activeFederationAnchors(): List<FederationAnchor> =
         federationAnchors.all().filter { it.trustEnvironment != TrustEnvironment.TEST || settings.testEnvironment }
+
+    /** Keeps the keys a Trust Anchor rolled over to, which one of its keys the user confirmed has signed. */
+    suspend fun keepFederationAnchorKeys(anchor: FederationAnchor) {
+        federationAnchors.updateKeys(anchor)
+        loadAnchors()
+    }
 
     /** Bonds self-issued cards (vc+moica) for an online request: the national ID cards only. */
     private fun heldMoicaCards(): List<HeldMoicaCard> =

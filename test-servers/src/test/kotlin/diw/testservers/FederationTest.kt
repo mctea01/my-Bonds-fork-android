@@ -1,9 +1,11 @@
 package diw.testservers
 
+import diw.wallet.core.did.DidKeys
 import diw.wallet.core.did.DidResolver
 import diw.wallet.core.env.EnvironmentPolicy
 import diw.wallet.core.env.TrustEnvironment
 import diw.wallet.core.federation.FederationAnchor
+import diw.wallet.core.federation.FederationAnchors
 import diw.wallet.core.federation.FederationResolver
 import diw.wallet.core.oid4vci.MetadataFetcher
 import diw.wallet.core.federation.MetadataPolicy
@@ -47,6 +49,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.hours
 
 /**
  * OpenID Federation 1.0: a Trust Anchor, one Intermediate and a Verifier leaf served from a mock HTTP client. The
@@ -255,6 +258,153 @@ class FederationTest {
             FederationResolver(strict.http(), { listOf(strict.anchor()) }).resolveChain(strict.chain, FederationResolver.VERIFIER)
         }
         assertTrue("allows at most 0 intermediates" in tooLong.message.orEmpty(), tooLong.message)
+    }
+
+    /** An X.509 or DID request, which names no federation entity: signed by [signer], answered at [responseUri]. */
+    private suspend fun plainRequest(signer: Party, clientId: String, header: JsonObject, responseUri: String = "$rp/callback"): RawAuthorizationRequest {
+        val payload = buildJsonObject {
+            put("client_id", clientId)
+            put("response_type", "vp_token")
+            put("response_mode", "direct_post")
+            put("response_uri", responseUri)
+            put("nonce", "a-nonce-that-is-long-enough-1234")
+            put("dcql_query", buildJsonObject { put("credentials", buildJsonArray { }) })
+        }
+        val compact = signJws(JsonObject(mapOf("alg" to JsonPrimitive("ES256"), "typ" to JsonPrimitive("oauth-authz-req+jwt")) + header), payload, signer.key)
+        return RawAuthorizationRequest(RequestChannel.URI, mapOf("client_id" to clientId), Jws.parse(compact), payload, null, null)
+    }
+
+    private suspend fun didRequest(signer: Party, responseUri: String = "$rp/callback", trustChain: List<String>? = null): RawAuthorizationRequest {
+        val did = DidKeys.didKeyJwkJcs(signer.key.publicKey as org.multipaz.crypto.EcPublicKey)
+        return plainRequest(signer, "decentralized_identifier:$did", buildJsonObject {
+            put("kid", DidKeys.verificationMethod(did))
+            trustChain?.let { c -> put("trust_chain", JsonArray(c.map { JsonPrimitive(it) })) }
+        }, responseUri)
+    }
+
+    @Test
+    fun aDidVerifierWhoseKeyTheFederationListsIsTrustedThroughIt() = runBlocking<Unit> {
+        val f = Federation().build()
+        val v = validator(f.http(), listOf(f.anchor())).validate(didRequest(f.requestKey)).verifier
+        assertEquals(TrustTier.T2, v.trust.tier)
+        assertTrue(TrustLabel.OPENID_FEDERATION in v.trust.labels)
+        assertTrue(TrustLabel.UNKNOWN_ANCHOR !in v.trust.labels)
+        assertEquals("Federated Verifier", v.displayName)
+        // The chain in the request itself needs no network.
+        val offline = validator(f.http(online = false), listOf(f.anchor())).validate(didRequest(f.requestKey, trustChain = f.chain)).verifier
+        assertEquals(TrustTier.T2, offline.trust.tier)
+
+        // Another key, another host, no anchor or a chain that does not hold: the request stays as unknown as it was.
+        val stranger = party("stranger")
+        assertEquals(TrustTier.T3, validator(f.http(), listOf(f.anchor())).validate(didRequest(stranger)).verifier.trust.tier)
+        assertEquals(TrustTier.T3, validator(f.http(), listOf(f.anchor())).validate(didRequest(stranger, trustChain = f.chain)).verifier.trust.tier)
+        assertEquals(TrustTier.T3, validator(f.http(), listOf(f.anchor())).validate(didRequest(f.requestKey, "https://elsewhere.example/cb")).verifier.trust.tier)
+        assertEquals(TrustTier.T3, validator(f.http(), emptyList()).validate(didRequest(f.requestKey)).verifier.trust.tier)
+        val otherKeys = party("ta-1").jwks
+        assertEquals(TrustTier.T3, validator(f.http(), listOf(f.anchor(keys = otherKeys))).validate(didRequest(f.requestKey)).verifier.trust.tier)
+    }
+
+    @Test
+    fun anX509VerifierIsTrustedByItsKeyAndNamedByTheFederation() = runBlocking<Unit> {
+        val f = Federation().build()
+        val start = Clock.System.now()
+        // The certificate claims a name of its own, which nobody vouches for.
+        val certificate = org.multipaz.crypto.X509Cert.Builder(
+            publicKey = f.requestKey.key.publicKey, signingKey = f.requestKey.key,
+            serialNumber = org.multipaz.asn1.ASN1Integer.fromRandom(numBits = 64),
+            subject = org.multipaz.crypto.X500Name.fromName("CN=rp.example,O=Somebody Important"),
+            issuer = org.multipaz.crypto.X500Name.fromName("CN=rp.example,O=Somebody Important"),
+            validFrom = start - 1.hours, validUntil = start + 24.hours,
+        ).build()
+        val hash = java.util.Base64.getUrlEncoder().withoutPadding()
+            .encodeToString(java.security.MessageDigest.getInstance("SHA-256").digest(certificate.encoded.toByteArray()))
+        val request = plainRequest(f.requestKey, "x509_hash:$hash", buildJsonObject {
+            putJsonArray("x5c") { add(java.util.Base64.getEncoder().encodeToString(certificate.encoded.toByteArray())) }
+        })
+        val v = validator(f.http(), listOf(f.anchor())).validate(request).verifier
+        assertEquals(TrustTier.T2, v.trust.tier)
+        assertEquals("Federated Verifier", v.displayName)
+        val unknown = validator(f.http(), emptyList()).validate(request).verifier
+        assertEquals(TrustTier.T3, unknown.trust.tier)
+        assertEquals("Somebody Important", unknown.displayName)
+    }
+
+    @Test
+    fun aTrustAnchorIsResolvedByItsOwnConfiguration() = runBlocking<Unit> {
+        val f = Federation().build()
+        f.served["$ta/.well-known/openid-federation"] = statement(f.taKey, buildJsonObject {
+            put("iss", ta); put("sub", ta); put("iat", now); put("exp", now + 3600)
+            put("jwks", f.taKey.jwks)
+            putJsonObject("metadata") { putJsonObject("diw_wallet_server") { put("signing_root_sha256", "ab") } }
+        })
+        val r = FederationResolver(f.http(), { listOf(f.anchor()) }).resolve(ta, "diw_wallet_server")
+        assertEquals(listOf(ta), r.path)
+        assertEquals("ab", r.metadata["signing_root_sha256"]!!.jsonPrimitive.content)
+        assertEquals(TrustTier.T2, r.trust.tier)
+        // Only by a key the user confirmed: the configuration's own keys prove nothing.
+        val other = party("ta-1").jwks
+        assertFailsWith<ProtocolException> { FederationResolver(f.http(), { listOf(f.anchor(keys = other)) }).resolve(ta, "diw_wallet_server") }
+    }
+
+    @Test
+    fun anAnchorsNextKeyIsKeptOnceItsConfirmedKeySignsForIt() = runBlocking<Unit> {
+        val f = Federation().build()
+        val anchors = FederationAnchors(EphemeralStorage())
+        anchors.put(f.anchor())
+        fun resolver() = FederationResolver(f.http(), { anchors.all() }, onAnchorKeys = { anchors.updateKeys(it) })
+        suspend fun configuration(signer: Party, keys: List<Party>) = statement(signer, buildJsonObject {
+            put("iss", ta); put("sub", ta); put("iat", now); put("exp", now + 3600)
+            putJsonObject("jwks") { putJsonArray("keys") { keys.forEach { k -> k.jwks["keys"]!!.jsonArray.forEach { add(it) } } } }
+            putJsonObject("metadata") { putJsonObject("federation_entity") { put("federation_fetch_endpoint", "$ta/fetch") } }
+        })
+        suspend fun aboutIa(signer: Party) = statement(signer, buildJsonObject {
+            put("iss", ta); put("sub", ia); put("iat", now); put("exp", now + 3600); put("jwks", f.iaKey.jwks)
+        })
+        val next = party("ta-2")
+        val url = "$ta/.well-known/openid-federation"
+
+        // A configuration signed by a key nobody confirmed changes nothing, even though the statement still holds.
+        f.served[url] = configuration(next, listOf(next))
+        resolver().resolve(rp, FederationResolver.VERIFIER)
+        assertEquals(listOf("ta-1"), anchors.all().single().keys.map { it["kid"]!!.jsonPrimitive.content })
+
+        // The old key announces the next one, then the next one signs and the old one is withdrawn.
+        f.served[url] = configuration(f.taKey, listOf(f.taKey, next))
+        resolver().resolve(rp, FederationResolver.VERIFIER)
+        assertEquals(listOf("ta-1", "ta-2"), anchors.all().single().keys.map { it["kid"]!!.jsonPrimitive.content })
+        assertEquals("Test Anchor", anchors.all().single().name)
+        f.served[url] = configuration(next, listOf(next))
+        f.served["$ta/fetch?sub=https%3A%2F%2Fia.example"] = aboutIa(next)
+        assertEquals(TrustTier.T2, resolver().resolve(rp, FederationResolver.VERIFIER).trust.tier)
+        assertEquals(listOf("ta-2"), anchors.all().single().keys.map { it["kid"]!!.jsonPrimitive.content })
+        // A wallet that slept through the overlap has to confirm the anchor again.
+        assertFailsWith<ProtocolException> { FederationResolver(f.http(), { listOf(f.anchor()) }).resolve(rp, FederationResolver.VERIFIER) }
+    }
+
+    @Test
+    fun aFederatedVerifiersMetadataReplacesClientMetadata() = runBlocking<Unit> {
+        val f = Federation().build()
+        val encryption = party("enc").let { p -> JsonObject((p.jwks["keys"]!!.jsonArray.single() as JsonObject) + mapOf("use" to JsonPrimitive("enc"), "alg" to JsonPrimitive("ECDH-ES"))) }
+        val ignored = party("ignored").jwks
+        suspend fun configured(withEncryption: Boolean) = statement(f.rpKey, buildJsonObject {
+            put("iss", rp); put("sub", rp); put("iat", now); put("exp", now + 3600)
+            put("jwks", f.rpKey.jwks)
+            putJsonArray("authority_hints") { add(ia) }
+            putJsonObject("metadata") { putJsonObject("openid_credential_verifier") {
+                putJsonArray("response_types") { add("vp_token") }
+                putJsonObject("jwks") { putJsonArray("keys") { if (withEncryption) add(encryption); f.requestKey.jwks["keys"]!!.jsonArray.forEach { add(it) } } }
+            } }
+        })
+        val plain = request(f)
+        val payload = JsonObject(plain.params + mapOf(
+            "response_mode" to JsonPrimitive("direct_post.jwt"),
+            "client_metadata" to buildJsonObject { put("jwks", ignored) },
+        ))
+        val compact = signJws(buildJsonObject { put("alg", "ES256"); put("typ", "oauth-authz-req+jwt"); put("kid", f.requestKey.kid) }, payload, f.requestKey.key)
+        val encrypted = RawAuthorizationRequest(RequestChannel.URI, plain.outer, Jws.parse(compact), payload, null, null)
+        f.served["$rp/.well-known/openid-federation"] = configured(true)
+        val v = validator(f.http(), listOf(f.anchor())).validate(encrypted)
+        assertEquals(listOf("enc", "rp-request"), (v.clientMetadata!!["jwks"] as JsonObject)["keys"]!!.jsonArray.map { (it as JsonObject)["kid"]!!.jsonPrimitive.content })
     }
 
     @Test

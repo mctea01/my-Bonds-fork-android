@@ -3,6 +3,8 @@ package diw.wallet.core.federation
 import diw.wallet.core.env.TrustEnvironment
 import diw.wallet.core.jose.Jws
 import diw.wallet.core.jose.VerificationKey
+import diw.wallet.core.jose.jwkThumbprint
+import diw.wallet.core.jose.publicJwk
 import diw.wallet.core.trust.TrustDecision
 import diw.wallet.core.trust.TrustLabel
 import diw.wallet.core.trust.tierFor
@@ -132,6 +134,12 @@ class FederationAnchors(private val storage: Storage) {
         save(all().filter { it.entityId != anchor.entityId } + anchor)
     }
 
+    /** Keeps the rolled over keys of an anchor that is still configured; its name and environment stay the user's. */
+    suspend fun updateKeys(anchor: FederationAnchor) {
+        val current = all().firstOrNull { it.entityId == anchor.entityId } ?: return
+        if (anchor.keys.isNotEmpty()) save(all().map { if (it.entityId == anchor.entityId) current.copy(jwks = anchor.jwks) else it })
+    }
+
     suspend fun remove(entityId: String) = save(all().filter { it.entityId != entityId })
 
     private suspend fun save(list: List<FederationAnchor>) {
@@ -165,6 +173,9 @@ data class ResolvedEntity(
     /** The leaf's trust marks as (type, JWT) pairs, to be verified against the Trust Anchor on demand. */
     val trustMarks: List<Pair<String, String>> = emptyList(),
 ) {
+    /** The keys of [metadata]'s inline jwks that may sign: every one not marked for encryption. */
+    val signingKeys: List<JsonObject> get() = jwks().filter { it.str("use") != "enc" }
+
     /** A Trust Anchor is the party that vouches; its environment and official flag set the tier as for X.509 anchors. */
     val trust: TrustDecision get() = TrustDecision(
         tier = tierFor(anchor.trustEnvironment, anchor.official && anchor.trustEnvironment == TrustEnvironment.PRODUCTION, cryptographicallyVerified = true),
@@ -188,7 +199,8 @@ data class ResolvedEntity(
 /**
  * Builds and validates Trust Chains (OpenID Federation 1.0 sections 10 and 6): fetches Entity Configurations and
  * Subordinate Statements upward through authority_hints until a configured Trust Anchor, checks every signature,
- * validity and constraint, then merges the metadata policies from the anchor down and applies them to the leaf.
+ * validity and constraint, then merges the metadata policies from the anchor down and applies them to the leaf. A
+ * Trust Anchor is resolved as the subject of its own chain too: its Entity Configuration, signed by a configured key.
  */
 class FederationResolver(
     private val http: HttpClient,
@@ -196,14 +208,25 @@ class FederationResolver(
     private val allowInsecureLoopback: Boolean = false,
     private val clock: Clock = Clock.System,
     private val maxDepth: Int = 10,
+    /**
+     * Called with an anchor whose Entity Configuration, signed by a key already configured, now publishes other keys
+     * (section 11.2, key rollover), so the new keys are known before the anchor starts signing with them.
+     */
+    private val onAnchorKeys: suspend (FederationAnchor) -> Unit = {},
 ) {
     private val skew = 2.minutes.inWholeSeconds
+
+    /** Whether any Trust Anchor is configured; without one nothing resolves and nothing is fetched. */
+    suspend fun hasAnchors(): Boolean = anchors().isNotEmpty()
 
     /** Resolves [entityId] for [entityType] (openid_credential_verifier, openid_credential_issuer, ...). */
     suspend fun resolve(entityId: String, entityType: String): ResolvedEntity {
         val trusted = anchors()
         if (trusted.isEmpty()) fail("No OpenID Federation Trust Anchor is configured")
         val leaf = configuration(entityId)
+        trusted.firstOrNull { it.entityId == entityId }?.let { anchor ->
+            return validate(listOf(leaf), anchor, entityType).also { rollover(leaf, anchor) }
+        }
         val errors = ArrayList<String>()
         val chain = search(leaf, trusted, listOf(leaf), setOf(entityId), errors)
             ?: fail("No trust chain from $entityId to a configured Trust Anchor" + if (errors.isEmpty()) "" else ": " + errors.joinToString("; "))
@@ -212,14 +235,15 @@ class FederationResolver(
 
     /**
      * Validates a chain handed over by the party itself (the trust_chain JWS header): leaf Entity Configuration first,
-     * then Subordinate Statements, optionally the anchor's Entity Configuration. It must end at a configured anchor.
+     * then Subordinate Statements, optionally the anchor's Entity Configuration. It must end at a configured anchor;
+     * the chain of an anchor itself is its Entity Configuration alone.
      */
     suspend fun resolveChain(statements: List<String>, entityType: String): ResolvedEntity {
-        if (statements.size < 2) fail("A trust chain needs at least the leaf configuration and one statement about it")
+        if (statements.isEmpty()) fail("The trust chain is empty")
         val parsed = statements.map { EntityStatement.parse(it) }
         val trusted = anchors()
         val last = parsed.last()
-        val anchorId = if (last.isConfiguration) last.iss else last.iss
+        val anchorId = last.iss
         val anchor = trusted.firstOrNull { it.entityId == anchorId } ?: fail("Trust chain ends at $anchorId, which is not a configured Trust Anchor")
         val withoutAnchorConfig = if (last.isConfiguration && parsed.size > 2) parsed.dropLast(1) else parsed
         return validate(withoutAnchorConfig, anchor, entityType)
@@ -241,12 +265,28 @@ class FederationResolver(
                 val statement = subordinate(endpoint, hint, current.sub)
                 val extended = chain + statement
                 val anchor = trusted.firstOrNull { it.entityId == hint }
-                if (anchor != null) extended to anchor else search(superior, trusted, extended, visited + hint, errors)
+                if (anchor != null) (extended to anchor).also { rollover(superior, anchor) } else search(superior, trusted, extended, visited + hint, errors)
             }
             result.onFailure { errors += it.message ?: it.toString() }
             result.getOrNull()?.let { return it }
         }
         return null
+    }
+
+    /**
+     * Reports the keys [configuration] publishes for [anchor] when they differ from the configured ones. Only a
+     * configuration in its validity and signed by a configured key counts: the keys a configuration names for itself
+     * prove nothing. A failure to keep them never fails the resolution.
+     */
+    private suspend fun rollover(configuration: EntityStatement, anchor: FederationAnchor) {
+        runCatching {
+            configuration.verifyWith(anchor.keys)
+            configuration.checkTime(clock.now().epochSeconds, skew)
+            val published = configuration.jwks.map { publicJwk(it) }
+            if (published.isNotEmpty() && published.map { jwkThumbprint(it) }.toSet() != anchor.keys.map { jwkThumbprint(it) }.toSet()) {
+                onAnchorKeys(anchor.copy(jwks = JsonObject(mapOf("keys" to JsonArray(published))).toString()))
+            }
+        }
     }
 
     /** Section 10.2: signatures from the leaf up, times, constraints, then the merged metadata policy. */

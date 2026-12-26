@@ -35,11 +35,8 @@ data class VerifierRequestSpec(
 /** Creates request parameters and signed request objects (oauth-authz-req+jwt). Shared by the test Verifier and the wallet's verifier mode. */
 object RequestObjectBuilder {
     suspend fun claims(spec: VerifierRequestSpec): JsonObject {
-        val encJwk = spec.encryptionKey?.publicKey?.toJwk(buildJsonObject {
-            put("kid", spec.encryptionKid)
-            put("use", "enc")
-            put("alg", "ECDH-ES")
-        })
+        val formats = (spec.dcqlQuery["credentials"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.get("format")?.let { f -> (f as? kotlinx.serialization.json.JsonPrimitive)?.content } }.toSet()
+        val metadata = metadata(formats, spec.encryptionKey?.let { encryptionJwk(it, spec.encryptionKid) }, spec.encValues)
         return buildJsonObject {
         put("response_type", "vp_token")
         put("client_id", spec.clientId)
@@ -53,34 +50,44 @@ object RequestObjectBuilder {
         if (spec.expectedOrigins.isNotEmpty()) putJsonArray("expected_origins") { spec.expectedOrigins.forEach { add(it) } }
         if (spec.transactionData.isNotEmpty()) putJsonArray("transaction_data") { spec.transactionData.forEach { add(it) } }
         spec.verifierInfo?.let { put("verifier_info", it) }
-        putJsonObject("client_metadata") {
-            putJsonObject("vp_formats_supported") {
-                putJsonObject("mso_mdoc") {
-                    putJsonArray("issuerauth_alg_values") { add(-7); add(-9) }
-                    putJsonArray("deviceauth_alg_values") { add(-7); add(-9) }
-                }
-                putJsonObject("dc+sd-jwt") {
-                    putJsonArray("sd-jwt_alg_values") { add("ES256") }
-                    putJsonArray("kb-jwt_alg_values") { add("ES256") }
-                }
-                // W3C formats only when the query asks for them, so mdoc and SD-JWT VC requests stay as they were.
-                val formats = (spec.dcqlQuery["credentials"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.get("format")?.let { f -> (f as? kotlinx.serialization.json.JsonPrimitive)?.content } }.toSet()
-                for (f in formats.filter { it in PresentationVerifier.JWT_VC_FORMATS }) putJsonObject(f) {
-                    putJsonArray("alg_values") { add("ES256"); add("ES384"); add("EdDSA"); add("RS256") }
-                }
-                for (f in formats.filter { it in PresentationVerifier.LDP_FORMATS }) putJsonObject(f) {
-                    putJsonArray("proof_type_values") { add("DataIntegrityProof"); add("Ed25519Signature2020"); add("JsonWebSignature2020") }
-                    putJsonArray("cryptosuite_values") { add("ecdsa-rdfc-2019"); add("ecdsa-jcs-2019"); add("eddsa-rdfc-2022"); add("eddsa-jcs-2022"); add("bbs-2023") }
-                }
+        put("client_metadata", metadata)
+        for ((k, v) in spec.extra) put(k, v)
+        }
+    }
+
+    /** The public JWK responses are encrypted to. */
+    suspend fun encryptionJwk(key: EcPrivateKey, kid: String): JsonObject = key.publicKey.toJwk(buildJsonObject {
+        put("kid", kid)
+        put("use", "enc")
+        put("alg", "ECDH-ES")
+    })
+
+    /**
+     * Verifier metadata: what `client_metadata` says in a request, and an OpenID Federation entity in its
+     * `openid_credential_verifier` metadata. W3C formats are listed only when [formats] names them, so mdoc and SD-JWT
+     * VC requests stay as they were.
+     */
+    fun metadata(formats: Set<String>, encryptionJwk: JsonObject?, encValues: List<String> = listOf("A128GCM", "A256GCM")): JsonObject = buildJsonObject {
+        putJsonObject("vp_formats_supported") {
+            putJsonObject("mso_mdoc") {
+                putJsonArray("issuerauth_alg_values") { add(-7); add(-9) }
+                putJsonArray("deviceauth_alg_values") { add(-7); add(-9) }
             }
-            encJwk?.let { jwk ->
-                putJsonObject("jwks") {
-                    putJsonArray("keys") { add(jwk) }
-                }
-                putJsonArray("encrypted_response_enc_values_supported") { spec.encValues.forEach { add(it) } }
+            putJsonObject("dc+sd-jwt") {
+                putJsonArray("sd-jwt_alg_values") { add("ES256") }
+                putJsonArray("kb-jwt_alg_values") { add("ES256") }
+            }
+            for (f in formats.filter { it in PresentationVerifier.JWT_VC_FORMATS }) putJsonObject(f) {
+                putJsonArray("alg_values") { add("ES256"); add("ES384"); add("EdDSA"); add("RS256") }
+            }
+            for (f in formats.filter { it in PresentationVerifier.LDP_FORMATS }) putJsonObject(f) {
+                putJsonArray("proof_type_values") { add("DataIntegrityProof"); add("Ed25519Signature2020"); add("JsonWebSignature2020") }
+                putJsonArray("cryptosuite_values") { add("ecdsa-rdfc-2019"); add("ecdsa-jcs-2019"); add("eddsa-rdfc-2022"); add("eddsa-jcs-2022"); add("bbs-2023") }
             }
         }
-        for ((k, v) in spec.extra) put(k, v)
+        encryptionJwk?.let { jwk ->
+            putJsonObject("jwks") { putJsonArray("keys") { add(jwk) } }
+            putJsonArray("encrypted_response_enc_values_supported") { encValues.forEach { add(it) } }
         }
     }
 

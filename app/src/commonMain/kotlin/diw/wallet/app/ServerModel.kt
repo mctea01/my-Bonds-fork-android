@@ -277,14 +277,16 @@ class ServerModel(private val model: WalletModel) {
 
     /**
      * The Trust Anchor (its name) that vouches for this server: a trust chain from [entityId] to an anchor the user
-     * added, whose `diw_wallet_server` metadata names exactly [sha256] and [did]. Null when no anchor is configured or
+     * added (or the anchor itself, by the keys the user confirmed), whose `diw_wallet_server` metadata names exactly [sha256] and [did]. Null when no anchor is configured or
      * no chain resolves; a chain that names other values is an error, since the federation then contradicts the server.
      */
     private suspend fun federationAnchor(entityId: String, sha256: String?, did: String?): String? {
         val anchors = model.federationAnchors.all().filter { it.trustEnvironment != TrustEnvironment.TEST || model.settings.testEnvironment }
         if (anchors.isEmpty()) return null
         val resolved = runCatching {
-            FederationResolver(model.http, { anchors }, model.environmentPolicy.insecureLoopbackAllowed).resolve(entityId, SERVER_TYPE)
+            FederationResolver(
+                model.http, { anchors }, model.environmentPolicy.insecureLoopbackAllowed, onAnchorKeys = { model.keepFederationAnchorKeys(it) },
+            ).resolve(entityId, SERVER_TYPE)
         }.getOrNull() ?: return null
         val root = resolved.metadata.str("signing_root_sha256")?.lowercase()
         val verifier = resolved.metadata.str("verifier_did")

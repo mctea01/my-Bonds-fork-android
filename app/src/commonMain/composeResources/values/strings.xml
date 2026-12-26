@@ -2028,7 +2028,7 @@
     <string name="federation_superiors_tail">), so it may be an intermediate rather than a Trust Anchor.</string>
     <string name="federation_test">Test anchor (T3)</string>
     <string name="federation_test_off">The test environment is off, so it is not used now</string>
-    <string name="federation_text">When a verifier presents a request with an identifier starting openid_federation:, the wallet verifies the federation trust chain up to a Trust Anchor here, and uses the verifier information and keys after the chain's policies are applied.</string>
+    <string name="federation_text">Verifiers vouched for by a Trust Anchor here are trusted. The wallet verifies the federation trust chain up to the anchor and uses the verifier information and keys after the chain's policies are applied. This covers requests with an identifier starting openid_federation:, and X.509 or DID requests signed by a key the verifier publishes in the federation. When an anchor changes its keys, new keys announced under a key you already confirmed are adopted automatically.</string>
     <string name="federation_title">OpenID Federation trust anchors</string>
     <string name="federation_trust_title">Trust this Trust Anchor?</string>
     <string name="federation_user">Added by you (T2)</string>
