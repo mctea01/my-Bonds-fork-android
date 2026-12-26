@@ -106,7 +106,17 @@ Linux hosts and older distributions or processors:
   FaceMatch P-256 key attestation circuits, the bb5 tests pass, and both
   libraries open on Debian 10 and Ubuntu 22.04. The option is still off by
   default.
-- `ZkNative` on Linux tries the full library first and then `-compat`. It
+- With `zkpdf`, the x86_64 desktop targets (`host` on Linux, and
+  `x86_64-pc-windows-gnullvm`) also build `<triple>-v3`
+  (`dist/resources/zk/native/linux-x86_64-v3`, `windows-x86_64-v3`;
+  `DIW_ZK_X86_V3=0` leaves it out): the full library with Barretenberg
+  compiled for x86-64-v3 (AVX2, BMI2), whose proofs take a few percent less
+  time. bb5 only verifies and is taken from the baseline directory.
+- `ZkNative` prefers `-v3` on a CPU that has all of x86-64-v3: Linux reads
+  `/proc/cpuinfo`; Windows asks `IsProcessorFeaturePresent` for AVX2 and then
+  the baseline library's `diw_zk_cpu_v3`. A `-v3` library is never opened
+  otherwise.
+- `ZkNative` on Linux tries the full library next and then `-compat`. It
   reads `/proc/cpuinfo` and never opens the full x86_64 library on a CPU
   without x86-64-v2 (its code would stop the process with SIGILL); a library
   the C library cannot satisfy fails to open and the next one is tried.

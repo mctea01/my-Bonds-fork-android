@@ -8,6 +8,10 @@ fn main() {
         args.len() == 4 || args.len() == 5,
         "synthetic_bench_arguments"
     );
+    // ZKPDF_BENCH_WORKERS replaces the number of threads the app would use.
+    if let Ok(count) = std::env::var("ZKPDF_BENCH_WORKERS") {
+        workers::choose(count.parse().expect("benchmark_workers_invalid"));
+    }
     let source = match args[1].as_str() {
         "student" => include_str!("../../../test-servers/src/test/resources/zkpdf/student.json"),
         "travel-rc4" => {
@@ -73,7 +77,7 @@ fn main() {
     .unwrap();
     println!(
         "{}",
-        serde_json::json!({"fixture":args[1], "composition":input.composition, "workers":env!("ZKPDF_COMPILED_WORKERS").parse::<u32>().unwrap(), "total_prove_ms":result.prove_ms,
+        serde_json::json!({"fixture":args[1], "composition":input.composition, "workers":workers::count(), "total_prove_ms":result.prove_ms,
         "total_with_verify_ms":started.elapsed().as_millis(),"segments":result.bundle.segments.len(),"peak_rss_kib":peak_kib.get()})
     );
 }

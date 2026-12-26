@@ -8,7 +8,8 @@ revision selection, CMS trust, SHA continuation between windows and V5–V7/V10.
 The runtime uses official Noir 1.0.0-rc.3 Rust crates at
 `5a7ee9bf5ed8973076df7bb0d2b723024db09ae7` and a static Barretenberg 6.0.0 at
 `0219f11d8133970df3974fe5ae65e006bf8c193a` (aztec-packages v6.0.0, which pairs with Noir rc.3). The C++ bridge fixes the flavor to
-zero-knowledge UltraHonk and Poseidon2. Production fixes native workers to two, catches
+zero-knowledge UltraHonk and Poseidon2. Proofs use one thread per available
+CPU (`src/workers.rs`), at most eight, and two on phones. The bridge catches
 C++ exceptions, suppresses upstream diagnostic hooks, disables polynomial disk
 spilling and uses an authenticated memory CRS factory. No runtime download or
 CLI subprocess is used. Noir foreign calls are rejected. Witness encoding is
@@ -73,6 +74,14 @@ On Windows every call into Barretenberg runs on one thread that lives as long as
 Windows runs it while the calling thread exits, under the loader lock, where the workers cannot finish exiting.
 
 32-bit targets are not supported: Barretenberg needs 128-bit integers and a 64-bit `size_t`.
+
+### The x86-64-v3 library
+
+`build_bb.py --x86 v3` compiles Barretenberg for x86-64-v3 (AVX2, BMI2) instead of x86-64-v2, and
+`ZKPDF_BB_X86=v3` makes this crate's build compile the bridge the same way. `native/build.sh` does both for the
+additional `linux-x86_64-v3` and `windows-x86_64-v3` libraries. Keys and proofs are the same as the baseline's.
+Upstream's x86_64 field assembly stays off (`DISABLE_ASM`): it was not faster than what clang makes for v3
+(`docs/research/native-dependencies/x86-avx2-benchmark.md`).
 
 ## Assets
 
@@ -212,22 +221,15 @@ ZKPDF_ASSETS_DIR="$PWD/native/circuits/target/zkpdf-assets" cargo test \
 
 ## Worker measurements
 
-`bench-workers` is an explicit measurement-only feature. It requires
-`ZKPDF_BENCH_WORKERS=1`, `2` or `4` at compile time and embeds that fixed count
-in the C++ bridge. Without this feature production always uses two workers,
-regardless of that environment variable. Do not enable it in packaged builds.
-Run each build and its two synthetic processes sequentially, without other builds
-or proofs. Metrics include the compiled worker count; results are in
-`docs/research/p4-benchmarks.md`.
+`ZKPDF_BENCH_WORKERS` sets the number of threads for the benchmark program only; the library decides by itself
+(`src/workers.rs`). Run the processes one after another, without other builds or proofs. Metrics include the count
+used; results are in `docs/research/p4-benchmarks.md` and
+`docs/research/native-dependencies/x86-avx2-benchmark.md`.
 
 ```sh
-host=$(rustc -vV | sed -n 's/^host: //p')
+cargo build --manifest-path native/Cargo.toml --release --locked -p zkpdf-prover --features bb --example synthetic_bench
 for workers in 1 2 4; do
-  ZKPDF_BENCH_WORKERS="$workers" cargo build --manifest-path native/Cargo.toml \
-    --release --locked --target "$host" -p zkpdf-prover --features bench-workers --example synthetic_bench
-  for fixture in student travel-rc4; do
-    "native/target/$host/release/examples/synthetic_bench" "$fixture" "$ZKPDF_ASSETS_DIR" \
-      "/tmp/zkpdf-workers-$workers/$fixture"
-  done
+  ZKPDF_BENCH_WORKERS="$workers" native/target/release/examples/synthetic_bench student "$ZKPDF_ASSETS_DIR" \
+    "/tmp/zkpdf-workers-$workers"
 done
 ```

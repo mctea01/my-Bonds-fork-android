@@ -18,6 +18,13 @@ if [[ ",$targets," == *,host,* && "${DIW_ZK_COMPAT:-1}" != 0 ]]; then
     case "$host" in x86_64-unknown-linux-gnu|aarch64-unknown-linux-gnu) targets="$targets,$host-compat" ;; esac
 fi
 targets=${targets//host/$host}
+# With Barretenberg an x86_64 desktop target also makes "<triple>-v3" (DIW_ZK_X86_V3=0 leaves it out): the same library
+# with Barretenberg compiled for x86-64-v3 (AVX2, BMI2). The loader (ZkNative) prefers it on a CPU that has them.
+if [[ ",${DIW_ZK_FEATURES:-}," == *,zkpdf,* && "${DIW_ZK_X86_V3:-1}" != 0 ]]; then
+    for triple in x86_64-unknown-linux-gnu x86_64-pc-windows-gnullvm; do
+        if [[ ",$targets," == *",$triple,"* && ",$targets," != *",$triple-v3,"* ]]; then targets="$targets,$triple-v3"; fi
+    done
+fi
 # Optional proof backends (DIW_ZK_FEATURES, set by Gradle's diw.zkFeatures). The exports exist in every build;
 # a backend left out reports Unsupported. OpenAC needs protoc and libclang to build its witness runtime.
 # bb5 is not a feature of diw-zk-ffi but the separate Barretenberg 5 library (zkpassport-bb5) for zkPassport proofs
@@ -58,13 +65,16 @@ bb_build_override=${ZKPDF_BB_BUILD:-}
 # The bridge compiler and archiver given by the caller; a cross target sets its own and must not pass it on.
 bridge_cxx_override=${ZKPDF_CXX:-}
 bridge_ar_override=${ZKPDF_AR:-}
+# build_zkpdf <target> [directory suffix] [x86_64 instruction set]
 build_zkpdf() {
-    local bb_target=$1 suffix=${2:-}
+    local bb_target=$1 suffix=${2:-} x86=${3:-v2}
     [[ ",$features," == *,zkpdf,* ]] || return 0
     export ZKPDF_BB_SOURCE=${ZKPDF_BB_SOURCE:-"$PWD/target/bb-source"}
     export ZKPDF_BB_BUILD=${bb_build_override:-"$PWD/target/bb-$bb_target$suffix"}
+    # Inside the baseline's directory, which is the one CI caches.
+    if [[ "$x86" != v2 ]]; then ZKPDF_BB_BUILD+=/$x86; fi
     if [[ ! -f "$ZKPDF_BB_BUILD/lib/libbarretenberg.a" || ! -f "$ZKPDF_BB_BUILD/_deps/libdeflate-build/libdeflate.a" ]]; then
-        python3 -I zkpdf-prover/tools/build_bb.py --source "$ZKPDF_BB_SOURCE" --build "$ZKPDF_BB_BUILD" --target "$bb_target"
+        python3 -I zkpdf-prover/tools/build_bb.py --source "$ZKPDF_BB_SOURCE" --build "$ZKPDF_BB_BUILD" --target "$bb_target" --x86 "$x86"
     fi
 }
 # Barretenberg 5 for the zkpassport-bb5 library, built the same way from its own pinned source.
@@ -179,12 +189,12 @@ zig_linux() {
     local arch=${triple%%-*} wrap="$PWD/target/zig-wrap/$triple"
     mkdir -p "$wrap"
     local tool
-    # zig cc reads -march=x86-64-v2 (the Barretenberg baseline) as CPU "x86"; its own name is x86_64_v2.
+    # zig cc reads -march=x86-64-v2 (the Barretenberg baseline) as CPU "x86"; its own names are x86_64_v2 and _v3.
     for tool in cc c++; do
         {
             printf '#!/bin/sh\n'
             printf 'for a in "$@"; do\n    shift\n'
-            printf '    case "$a" in -march=x86-64-v2) a=-mcpu=x86_64_v2 ;; esac\n'
+            printf '    case "$a" in -march=x86-64-v2) a=-mcpu=x86_64_v2 ;; -march=x86-64-v3) a=-mcpu=x86_64_v3 ;; esac\n'
             printf '    set -- "$@" "$a"\ndone\n'
             printf 'exec zig %s -target %s-linux-gnu.%s "$@"\n' "$tool" "$arch" "$glibc_floor"
         } > "$wrap/$tool"
@@ -197,6 +207,8 @@ zig_linux() {
 }
 IFS=',' read -ra selected <<< "$targets"
 for target in "${selected[@]}"; do
+    # The bridge reads it too (zkpdf-prover/build.rs).
+    export ZKPDF_BB_X86=v2
     if [[ "$target" == *-unknown-linux-gnu-compat ]]; then
         [[ "$(uname -s)" == Linux ]] || { echo "The compatibility library is built on Linux" >&2; exit 1; }
         triple=${target%-compat}
@@ -269,6 +281,7 @@ for target in "${selected[@]}"; do
         # libdiw_zk.so, so it is not packaged.
         find dist/android -name '*.so' ! -name libdiw_zk.so -print -delete
     else
+        if [[ "$target" == x86_64-*-v3 ]]; then target=${target%-v3}; ZKPDF_BB_X86=v3; fi
         if [[ -n "$bridge_cxx_override" ]]; then export ZKPDF_CXX=$bridge_cxx_override; else unset ZKPDF_CXX; fi
         if [[ -n "$bridge_ar_override" ]]; then export ZKPDF_AR=$bridge_ar_override; else unset ZKPDF_AR; fi
         case "$target" in
@@ -325,10 +338,12 @@ for target in "${selected[@]}"; do
             build_desktop() { cargo build --release --locked "$@" --target "$target"; }
             bb_suffix=
         fi
-        build_zkpdf "$target" "$bb_suffix"
+        if [[ "$ZKPDF_BB_X86" != v2 ]]; then platform+=-$ZKPDF_BB_X86; fi
+        build_zkpdf "$target" "$bb_suffix" "$ZKPDF_BB_X86"
         build_desktop -p diw-zk-ffi ${feature_args[@]+"${feature_args[@]}"}
         libraries=("$library")
-        if "$with_bb5"; then
+        # Barretenberg 5 only verifies, in milliseconds: the baseline library serves both.
+        if "$with_bb5" && [[ "$ZKPDF_BB_X86" == v2 ]]; then
             build_bb5 "$target" "$bb_suffix"
             build_desktop -p zkpassport-bb5 --features bb
             libraries+=("${library/diw_zk/diw_bb5}")

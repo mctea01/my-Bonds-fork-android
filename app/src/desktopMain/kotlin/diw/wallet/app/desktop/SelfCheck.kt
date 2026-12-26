@@ -86,7 +86,7 @@ object SelfCheck {
                 when (val r = ZkNative.load(work)) {
                     is ZkResult.Ok -> {
                         if (ZkNative.bundled("diw_bb5")) requireNotNull(ZkNative.unpack(work, "diw_bb5")) { "diw_bb5 not unpacked" }
-                        "${r.value.version} ${r.value.backends.sorted().joinToString(",")}"
+                        "${r.value.version} ${ZkNative.variant} ${r.value.backends.sorted().joinToString(",")}"
                     }
                     else -> {
                         // ZkNative reports only the category; the binding itself names the cause.

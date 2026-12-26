@@ -1,5 +1,5 @@
 //! Serialized access to Barretenberg's process-global CRS and worker state.
-use crate::{acir::Executed, assets, bbthread, public, Error, Result};
+use crate::{acir::Executed, assets, bbthread, public, workers, Error, Result};
 use std::io::Read;
 use std::{
     path::Path,
@@ -16,6 +16,7 @@ static BACKEND: Mutex<Crs> = Mutex::new(Crs::None);
 unsafe extern "C" {
     fn zkpdf_bb_init(g1: *const u8, n1: usize, g2: *const u8, n2: usize) -> i32;
     fn zkpdf_bb_init_verifier() -> i32;
+    fn zkpdf_bb_set_workers(count: u32);
     fn zkpdf_bb_prove(
         acir: *const u8,
         na: usize,
@@ -61,6 +62,12 @@ fn unpack(data: &[u8]) -> Result<Vec<u8>> {
 /// Room for the proof of any circuit this backend proves (ZK UltraHonk proofs are a few hundred fields).
 const ANY_PROOF_CAPACITY: usize = 1 << 20;
 
+/// Called with the lock held, before Barretenberg's first call: its threads read the count once.
+fn set_workers() {
+    // SAFETY: stores one number.
+    unsafe { zkpdf_bb_set_workers(workers::count()) }
+}
+
 pub struct Session {
     _guard: MutexGuard<'static, Crs>,
 }
@@ -74,6 +81,7 @@ impl Session {
             // Barretenberg keeps the first CRS; proving needs the app to start again.
             Crs::Verifier => return Err(Error("crs_verifier_only")),
             Crs::None => {
+                set_workers();
                 // SAFETY: verified buffers remain live, sizes are exact, the mutex
                 // excludes all other calls, and C++ catches every exception.
                 if bbthread::call(|| unsafe { zkpdf_bb_init(g1.as_ptr(), g1.len(), g2.as_ptr(), g2.len()) }) != 0 {
@@ -100,6 +108,7 @@ impl Session {
     fn verifier_only() -> Result<Self> {
         let mut guard = BACKEND.lock().map_err(|_| Error("backend_state"))?;
         if *guard == Crs::None {
+            set_workers();
             // SAFETY: no buffers cross the boundary; the mutex excludes all other calls.
             if bbthread::call(|| unsafe { zkpdf_bb_init_verifier() }) != 0 {
                 return Err(Error("crs_initialize"));

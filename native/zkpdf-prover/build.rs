@@ -7,6 +7,7 @@ fn main() {
         "ZKPDF_CXX",
         "ZKPDF_AR",
         "ZKPDF_LIBCXX",
+        "ZKPDF_BB_X86",
         "CXX",
         "AR",
         "IPHONEOS_DEPLOYMENT_TARGET",
@@ -16,18 +17,6 @@ fn main() {
     if env::var_os("CARGO_FEATURE_BB").is_none() {
         return;
     }
-    let workers = if env::var_os("CARGO_FEATURE_BENCH_WORKERS").is_some() {
-        println!("cargo:rerun-if-env-changed=ZKPDF_BENCH_WORKERS");
-        let value = env::var("ZKPDF_BENCH_WORKERS").expect("benchmark_workers_required");
-        assert!(
-            matches!(value.as_str(), "1" | "2" | "4"),
-            "benchmark_workers_invalid"
-        );
-        value
-    } else {
-        "2".to_owned()
-    };
-    println!("cargo:rustc-env=ZKPDF_COMPILED_WORKERS={workers}");
     let source =
         PathBuf::from(env::var_os("ZKPDF_BB_SOURCE").expect("ZKPDF_BB_SOURCE is required"));
     let build = PathBuf::from(env::var_os("ZKPDF_BB_BUILD").expect("ZKPDF_BB_BUILD is required"));
@@ -64,7 +53,6 @@ fn main() {
             "-DMSGPACK_USE_STD_VARIANT_ADAPTOR",
             "-pthread",
         ])
-        .arg(format!("-DZKPDF_WORKERS={workers}"))
         .arg("-I")
         .arg(source.join("barretenberg/cpp/src"))
         .arg("-I")
@@ -76,7 +64,7 @@ fn main() {
     // iOS: the platform, its minimum (native/ios-staticlib.sh) and the SDK, as Barretenberg was built with.
     if target.contains("apple-ios") {
         let simulator = target.ends_with("-sim");
-        let minimum = env::var("IPHONEOS_DEPLOYMENT_TARGET").unwrap_or_else(|_| "16.0".to_owned());
+        let minimum = env::var("IPHONEOS_DEPLOYMENT_TARGET").unwrap_or_else(|_| "16.4".to_owned());
         let sdk = Command::new("xcrun")
             .args([
                 "--sdk",
@@ -98,6 +86,15 @@ fn main() {
             ))
             .arg("-isysroot")
             .arg(String::from_utf8_lossy(&sdk.stdout).trim());
+    }
+    // The instruction set Barretenberg was built with (tools/build_bb.py --x86). Its field arithmetic is inline in the
+    // headers, and the linker may keep the bridge's copy of a function for the whole library.
+    match env::var("ZKPDF_BB_X86").as_deref() {
+        Err(_) | Ok("v2") => {}
+        Ok("v3") => {
+            compiler.arg("-march=x86-64-v3");
+        }
+        Ok(_) => panic!("bb_x86"),
     }
     // Zig's Linux build targets an older glibc than Barretenberg assumes (see cpp/bridge.cpp).
     if env::var_os("ZKPDF_LIBCXX").is_some() && target.contains("linux-gnu") {
