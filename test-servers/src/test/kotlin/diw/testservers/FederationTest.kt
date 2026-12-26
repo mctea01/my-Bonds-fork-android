@@ -16,6 +16,8 @@ import diw.wallet.core.oid4vp.RawAuthorizationRequest
 import diw.wallet.core.oid4vp.RequestChannel
 import diw.wallet.core.oid4vp.RequestValidationException
 import diw.wallet.core.oid4vp.RequestValidator
+import diw.wallet.core.oid4vp.ext.LegacyRequestValidator
+import diw.wallet.core.trust.DidTrust
 import diw.wallet.core.trust.TrustLabel
 import diw.wallet.core.trust.TrustRegistry
 import diw.wallet.core.trust.TrustTier
@@ -359,6 +361,20 @@ class FederationTest {
         val unknown = validator(f.http(), emptyList()).validate(request).verifier
         assertEquals(TrustTier.T3, unknown.trust.tier)
         assertEquals("Somebody Important", unknown.displayName)
+
+        // A policy that refuses unknown certificates asks the federation first, for 1.0 and for earlier requests.
+        val strict = PresentationPolicy(allowUnanchoredX509 = false)
+        for (anchors in listOf(listOf(f.anchor()), emptyList())) {
+            val http = f.http()
+            val registry = TrustRegistry(EphemeralStorage(), EnvironmentPolicy())
+            val federation = FederationResolver(http, { anchors })
+            val standard = suspend { RequestValidator(registry, DidResolver(http), strict, false, federation = federation).validate(request).verifier }
+            val legacy = suspend { LegacyRequestValidator(http, registry, DidResolver(http), DidTrust.NONE, strict, false, emptyList(), federation).validate(request).verifier }
+            for (validate in listOf(standard, legacy)) {
+                if (anchors.isNotEmpty()) assertEquals(TrustTier.T2, validate().trust.tier)
+                else assertEquals("access_denied", assertFailsWith<RequestValidationException> { validate() }.code)
+            }
+        }
     }
 
     @Test
