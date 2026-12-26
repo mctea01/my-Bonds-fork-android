@@ -1,6 +1,7 @@
 package diw.wallet.core.trust
 
-import diw.wallet.core.x509.X509Details
+import diw.wallet.core.pki.Cert
+import diw.wallet.core.pki.Names
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.CPointer
 import kotlinx.cinterop.ExperimentalForeignApi
@@ -97,7 +98,7 @@ actual object SystemTrustStore {
 
 /**
  * Path validation in pure Kotlin (no platform PKIX on iOS): the chain, or a leading part of it, must be signed in turn
- * and end at an anchor, every certificate valid at the time, every issuer a CA. Names must chain, and the anchor's
+ * and end at an anchor, every certificate valid at the time, every issuer a CA. Names must chain at every step, and the anchor's
  * key must verify the last certificate. Revocation is checked elsewhere, as on the other platforms.
  */
 actual object Pkix {
@@ -110,12 +111,11 @@ actual object Pkix {
             val p = path.subList(0, n)
             if (!validPath(p, at)) continue
             val last = p.last()
-            val lastIssuer = X509Details.orNull(last)?.issuer ?: continue
+            val lastIssuer = Cert.orNull(last.encoded.toByteArray())?.issuer ?: continue
+            // Names match as RFC 5280 7.1 compares them (case, spacing and string type aside), as JDK PKIX and OpenSSL do.
             val anchor = anchors.firstOrNull { a ->
-                val d = X509Details.orNull(a) ?: return@firstOrNull false
-                d.subject.rdnEncodings.size == lastIssuer.rdnEncodings.size &&
-                    d.subject.rdnEncodings.indices.all { d.subject.rdnEncodings[it].contentEquals(lastIssuer.rdnEncodings[it]) } &&
-                    at in a.validityNotBefore..a.validityNotAfter && signedBy(last, a)
+                val subject = Cert.orNull(a.encoded.toByteArray())?.subject ?: return@firstOrNull false
+                Names.equal(subject, lastIssuer) && at in a.validityNotBefore..a.validityNotAfter && signedBy(last, a)
             }
             if (anchor != null) return anchor
         }
@@ -130,6 +130,11 @@ actual object Pkix {
                 val issuer = path[i + 1]
                 val bc = runCatching { issuer.basicConstraints }.getOrNull()
                 if (bc == null || !bc.first) return false
+                // Each certificate's issuer must name the next one's subject, not only verify under its key: two CAs
+                // can share a key under different names (RFC 5280 6.1.3 (a)(4)).
+                val childIssuer = Cert.orNull(c.encoded.toByteArray())?.issuer ?: return false
+                val issuerSubject = Cert.orNull(issuer.encoded.toByteArray())?.subject ?: return false
+                if (!Names.equal(issuerSubject, childIssuer)) return false
                 if (!signedBy(c, issuer)) return false
             }
         }

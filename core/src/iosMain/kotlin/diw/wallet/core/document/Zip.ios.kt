@@ -77,6 +77,12 @@ internal object IosZip {
             val name = (unicodeName ?: name(rawName, flags and 0x800 != 0)).replace('\\', '/').trimStart('/')
             if (name.isEmpty() || name.endsWith("/") || name.split('/').any { it == ".." }) return@repeat
             if (flags and 1 != 0) throw IllegalArgumentException(ct("core_zip_password", name))
+            // ZIP64 sizes are unsigned 64-bit: a value read as negative or past the input must not reach the total or toInt().
+            if (size !in 0..MAX_TOTAL || compressed !in 0..bytes.size.toLong() || local !in 0 until bytes.size.toLong()) {
+                throw IllegalArgumentException(ct("core_zip_too_large"))
+            }
+            // A stored entry is copied as is, so its length must be the declared size counted against the limit.
+            if (method == 0 && compressed != size) throw IllegalArgumentException(ct("core_zip_size_mismatch", name))
             total += size
             if (total > MAX_TOTAL) throw IllegalArgumentException(ct("core_zip_too_large"))
             val lh = local.toInt()

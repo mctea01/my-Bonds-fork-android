@@ -181,6 +181,9 @@ class PortablePkiTest {
         // The same name in another string type still matches (RFC 5280 7.1).
         val printable = X500Name("CN=portable  root,O=測試機構,C=TW").encoded
         assertTrue(Names.equal(printable, r.subject))
+        // A certificate naming its issuer in another case still chains to the anchor (as JDK PKIX and OpenSSL accept).
+        val lower = Cert.parse(cert("CN=Lower Leaf,C=TW", leafKey, issuer = "CN=portable root,O=測試機構,C=TW", issuerKey = rootKey).encoded)
+        assertTrue(lower.issuedBy(r))
         assertEquals(1, Cert.allIn(("-----BEGIN CERTIFICATE-----\n" + java.util.Base64.getMimeEncoder().encodeToString(root.encoded) + "\n-----END CERTIFICATE-----\n").toByteArray()).size)
     }
 
