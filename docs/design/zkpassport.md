@@ -257,11 +257,11 @@ zkPassport 的這兩項只能被它自己的查驗端接受，這裡做的是同
 實作狀態（2026-11-28，等級「平台完整性」，種類 `platform`）：
 
 - 電路：直接用 zkPassport 發佈的 `facematch_android_*`（78 個，與本專案金鑰證明版一一對應），依清單的雜湊從 zkPassport 的電路來源下載並核對驗證金鑰，不另外發佈。
-- 手機：比對通過後照常以新的硬體金鑰簽聲明，再以原生 `zkpassport_facematch_nonce` 算出 nonce（SHA-256(聲明雜湊 ‖ 簽章 r‖s)，URL-safe base64），向自己的服務端（存取權杖）取 Cloud 專案編號，以 `com.google.android.play:integrity` 送傳統要求；權杖交給服務端 `/integrity/v1/decode` 解開（A256KW、A256GCM）並驗證 ES256 簽章、套件名稱與 15 分鐘內的時間戳。電路輸入由 `zkpassport_facematch_inputs`（`kind=platform`）組成，先核對權杖裡的套件名稱與 nonce。取不到權杖時退回金鑰證明版，再退回自我聲明版（依請求方接受的種類），都不接受時報 `facematch_integrity`。
+- 手機：比對通過後照常以新的硬體金鑰簽聲明，再以原生 `zkpassport_facematch_nonce` 算出 nonce（SHA-256(聲明雜湊 ‖ 簽章 r‖s)，URL-safe base64），向自己的服務端（存取權杖）取 Cloud 專案編號，以 `com.google.android.play:integrity` 送傳統要求；權杖交給服務端 `/integrity/v1/decode` 解開（A256KW、A256GCM）並驗證 ES256 簽章、套件名稱與 15 分鐘內的時間戳。電路輸入由 `zkpassport_facematch_inputs`（`kind=platform`）組成，先核對權杖裡的套件名稱與 nonce，並把 Google 簽章的 s 換成低半值（電路的 ECDSA 檢查拒絕高半值，約一半的簽章會落在那裡）。取不到權杖時退回金鑰證明版，再退回自我聲明版（依請求方接受的種類），都不接受時報 `facematch_integrity`。
 - 查驗端：請求勾選「平台完整性」時，App 從自己服務端的 `/info` 讀 `playIntegrity`（app id 與金鑰雜湊）放進請求的 `diw` 擴充與 FaceMatch 政策；原生查驗把 app id 不是官方的官方 Android 證明改判為 `platform`，要求根金鑰是 Google 的、app id 與金鑰雜湊符合，environment 為正式（測試模式除外）。服務端沒有提供時，只勾這一種的請求無法建立。
 - 未實測：實機取得的權杖（Play 安裝與側載的判定差異）、Play Console 的金鑰設定。
-- 0.23.0 起（2026-12-10）：官方 Android 電路多了「金鑰證明撤銷」。電路證明憑證鏈中根憑證下一層（intermediate 1）的序號不在撤銷樹內，並把樹根放進參數承諾，承諾變成六個參數 `Poseidon2([10, 6, 根金鑰葉, 環境, app id 雜湊, 完整性金鑰雜湊, 模式, 撤銷樹根])`【確認：SDK `commitsAttestationRevocationRoot`，0.23.0 以上】。撤銷樹是深度 20 的有序 Poseidon2 二元樹，葉為 0、排序去重的序號、欄位上限值；空樹的根為 `0x23157e64…1c5525`（原生 `revocation.rs`，與 SDK 相同）。根登錄在根註冊表的第 4 號註冊表（主網目前最新根為 0，即沒有撤銷）。
-  - 持有端：電路版本 0.23.0 以上時，先讀第 4 號註冊表的最新根；為 0 時以空樹產生非成員證明（`intermediate_1_revocation_proof`、`revocation_root`），不為 0 時報 `facematch:attestation_revocation`，因為本錢包沒有取得撤銷序號清單（清單位置在根的詳細資料裡，之後有撤銷時再實作）。本專案的金鑰證明版與自我聲明版電路不變，仍是五個參數。
+- 0.23.0 起（2026-12-10）：官方 Android 電路多了「金鑰證明撤銷」。電路證明憑證鏈中每一張中繼憑證（依鏈長一到三張）的序號都不在撤銷樹內，每張各要一份非成員證明，並把樹根放進參數承諾，承諾變成六個參數 `Poseidon2([10, 6, 根金鑰葉, 環境, app id 雜湊, 完整性金鑰雜湊, 模式, 撤銷樹根])`【確認：SDK `commitsAttestationRevocationRoot`，0.23.0 以上】。撤銷樹是深度 20 的有序 Poseidon2 二元樹，葉為 0、排序去重的序號、欄位上限值；空樹的根為 `0x23157e64…1c5525`（原生 `revocation.rs`，與 SDK 相同）。根登錄在根註冊表的第 4 號註冊表（主網目前最新根為 0，即沒有撤銷）。
+  - 持有端：電路版本 0.23.0 以上時，先讀第 4 號註冊表的最新根；為 0 時以空樹為每張中繼憑證產生非成員證明（`intermediate_<n>_revocation_proof`、`revocation_root`；2026-12-27 前只給第一張，兩張以上的鏈會以 `acir_input` 失敗），不為 0 時報 `facematch:attestation_revocation`，因為本錢包沒有取得撤銷序號清單（清單位置在根的詳細資料裡，之後有撤銷時再實作）。本專案的金鑰證明版與自我聲明版電路不變，仍是五個參數。
   - 查驗端：原生 `inspect` 回報 `attestationRevocationRoot`，App 判定其有效性後以 `attestationRevocationRootValid` 交給原生查驗：空樹根要第 4 號註冊表最新根為 0，其他根要 `isRootValid(4, 根, 證明日期)`；不符時錯誤 `facematch_revocation`。iOS 根的證明撤銷樹根必須為 0。離線時沿用 5.8 的註冊表紀錄。
 
 **加鹽唯一識別碼（OPRF）**【確認：`oprf-auth` 電路與 `zkpassport-utils/src/oprf`】：

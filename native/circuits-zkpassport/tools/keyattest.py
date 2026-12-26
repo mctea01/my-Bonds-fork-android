@@ -374,11 +374,17 @@ def pad(data, size):
     return list(data) + [0] * (size - len(data))
 
 
+def serial_number(subject):
+    """A 16-byte serial per certificate, as Google's attestation certificates have: circuits that check each
+    serial against the revocation tree must not pass with one serial used for all."""
+    return int.from_bytes(hashlib.sha256(subject.encode()).digest()[:16], 'big') >> 1
+
+
 def certificate(subject, key, issuer, issuer_key, digest, extension=None, ca=True):
     x509, hashes, _, _, _ = crypto()
     name = lambda cn: x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, cn)])
     builder = (x509.CertificateBuilder().subject_name(name(subject)).issuer_name(name(issuer))
-               .public_key(key.public_key()).serial_number(0x1001)
+               .public_key(key.public_key()).serial_number(serial_number(subject))
                .not_valid_before(datetime(2026, 1, 1, tzinfo=timezone.utc))
                .not_valid_after(datetime(2036, 1, 1, tzinfo=timezone.utc)))
     if ca:
@@ -692,8 +698,8 @@ fn ignores_a_root_of_trust_planted_in_the_challenge() {
 
 
 def wallet_fixture(path):
-    """Test data for the wallet's input builder (native/diw-zk-ffi) and prover tests: for two
-    shapes, the chain as a keystore returns it, a signed statement, the inputs the circuit takes
+    """Test data for the wallet's input builder (native/diw-zk-ffi) and prover tests: for one
+    shape per number of intermediates, the chain as a keystore returns it, a signed statement, the inputs the circuit takes
     for them and the credential key."""
     import base64
     _, hashes, ec, _, _ = crypto()
@@ -701,7 +707,8 @@ def wallet_fixture(path):
     b64 = lambda data: base64.b64encode(data).decode()
     by_name = {shape_name(s): s for s in shapes()}
     cases = []
-    for name in ('rk_ecdsa_ik_p384_sha384', 'rk_rsa_ik_p256_sha256_ik_p384_sha384'):
+    for name in ('rk_ecdsa_ik_p384_sha384', 'rk_rsa_ik_p256_sha256_ik_p384_sha384',
+                 'rk_ecdsa_ik_p384_sha384_ik_p256_sha256_ik_p256_sha256'):
         values, credential, ders = chain(by_name[name], key_description())
         data = client_data()
         signature = credential.sign(b'\x09' * 32, ec.ECDSA(hashes.SHA256()))

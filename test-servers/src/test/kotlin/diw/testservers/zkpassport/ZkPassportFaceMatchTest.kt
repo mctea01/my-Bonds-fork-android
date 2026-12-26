@@ -4,6 +4,8 @@ import diw.wallet.core.zk.ZkResult
 import diw.wallet.core.zk.native.ZkNative
 import diw.wallet.core.zk.native.bindings.nativeInfo
 import diw.wallet.core.zk.native.bindings.zkpassportFacematchCircuits
+import diw.wallet.core.zk.native.bindings.zkpassportFacematchInputs
+import diw.wallet.core.zk.native.bindings.zkpassportFacematchNonce
 import diw.wallet.core.zk.native.bindings.zkpassportFacematchStatement
 import diw.wallet.core.zkpassport.KeyAttestationInfo
 import diw.wallet.core.zkpassport.ZkPassport
@@ -12,12 +14,16 @@ import diw.wallet.core.zkpassport.ZkPassportFaceMatchAttestation
 import diw.wallet.core.zkpassport.ZkPassportFaceMatchEvidence
 import diw.wallet.core.zkpassport.ZkPassportFaceMatchKind
 import diw.wallet.core.zkpassport.ZkPassportFaceMatchRequest
+import diw.wallet.core.zkpassport.ZkPassportPlayIntegrity
 import diw.wallet.core.zkpassport.ZkPassportProver
 import diw.wallet.core.zkpassport.ZkPassportRequest
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
@@ -52,6 +58,8 @@ import java.security.KeyFactory
 import java.security.KeyPairGenerator
 import java.security.MessageDigest
 import java.security.Signature
+import java.security.interfaces.ECPublicKey
+import java.security.spec.ECGenParameterSpec
 import java.security.spec.PKCS8EncodedKeySpec
 import java.util.Base64
 import java.util.Date
@@ -67,7 +75,9 @@ import kotlin.test.assertTrue
  * FaceMatch with this project's circuits (docs/design/zkpassport.md 5.6). The request and policy forms need no
  * native library. The proofs are made for real on a synthetic document: with the zkPDF assets (their CRS) for the
  * self-declared circuit built into the library, and with `DIW_FACEMATCH_CIRCUITS` (a folder of packaged circuits
- * from `keyattest.py package`) for a key attestation chain of throwaway keys.
+ * from `keyattest.py package`) for a key attestation chain of throwaway keys. zkPassport's own Android circuits are
+ * checked against their published inputs always, and proved with `DIW_ZKPASSPORT_CIRCUITS` (a folder of circuits from
+ * its CDN, named by the key hashes in facematch-android-inputs.json).
  */
 class ZkPassportFaceMatchTest {
     private val bc = BouncyCastleProvider()
@@ -120,11 +130,15 @@ class ZkPassportFaceMatchTest {
         queryResult = buildJsonObject { putJsonObject("age") { put("passed", true) } },
     )
 
-    private fun crs(): File {
+    private fun native() {
         val packaged = ZkNative::class.java.getResource("/zk/native") != null
         assumeTrue(packaged || System.getProperty("diw.zkNative") == "require", "ZK native library not built")
         assertTrue(ZkNative.load(Files.createTempDirectory("diw-facematch").toFile()) is ZkResult.Ok<*>)
         assumeTrue("zkpdf" in nativeInfo().features, "zkPDF backend not built")
+    }
+
+    private fun crs(): File {
+        native()
         val assets = System.getenv("ZKPDF_ASSETS_DIR")
         assumeTrue(!assets.isNullOrEmpty() && File(assets, "bn254_g1.dat").isFile, "zkPDF assets not installed")
         return File(assets!!)
@@ -191,8 +205,7 @@ class ZkPassportFaceMatchTest {
 
     /** The wallet reads the app and the key's level from an attestation the way the circuits do. */
     @Test fun anAttestationNamesItsAppAndKeyLevel() {
-        val fixtures = Json.parseToJsonElement(File("../native/diw-zk-ffi/tests/data/keyattest-chains.json").readText()).jsonArray
-        for (fixture in fixtures.map { it.jsonObject }) {
+        for (fixture in fixtures) {
             val chain = fixture["chain"]!!.jsonArray.map { Base64.getDecoder().decode(it.jsonPrimitive.content) }
             val stated = assertNotNull(KeyAttestationInfo.read(chain.first()))
             assertEquals(fixture["app_id"]!!.jsonPrimitive.content, stated.packageName)
@@ -222,17 +235,11 @@ class ZkPassportFaceMatchTest {
         )
     }
 
-    @Test fun aKeyAttestedProofJoinsTheAnswer() = runBlocking<Unit> {
-        val crs = crs()
-        val circuits = System.getenv("DIW_FACEMATCH_CIRCUITS")?.let(::File)
-        assumeTrue(circuits?.isDirectory == true, "Set DIW_FACEMATCH_CIRCUITS to the packaged circuits")
-        val fixture = Json.parseToJsonElement(File("../native/diw-zk-ffi/tests/data/keyattest-chains.json").readText()).jsonArray[0].jsonObject
-        val name = fixture["name"]!!.jsonPrimitive.content
-        assumeTrue(File(circuits, "$name.json.gz").isFile, "$name is not packaged")
-        val decoder = Base64.getDecoder()
-        val chip = ZkPassportProver.Chip(sod(), dg1, dg2)
+    private val fixtures = Json.parseToJsonElement(File("../native/diw-zk-ffi/tests/data/keyattest-chains.json").readText()).jsonArray.map { it.jsonObject }
 
-        // The statement of a comparison on this document, signed by the fixture's keystore key.
+    /** The statement of a comparison on the document of [chip], signed by the keystore key of [fixture]. */
+    private fun attestation(fixture: JsonObject, chip: ZkPassportProver.Chip): ZkPassportFaceMatchAttestation {
+        val decoder = Base64.getDecoder()
         val statement = Json.parseToJsonElement(zkpassportFacematchStatement(buildJsonObject {
             put("sod", b64.encodeToString(diw.wallet.core.document.mrtd.BerToDer.sod(chip.sod)))
             put("dg2", b64.encodeToString(dg2))
@@ -247,12 +254,123 @@ class ZkPassportFaceMatchTest {
             initSign(key)
             update(decoder.decode(statement["toSign"]!!.jsonPrimitive.content))
         }.sign()
-        val attestation = ZkPassportFaceMatchAttestation(
+        return ZkPassportFaceMatchAttestation(
             clientData = decoder.decode(statement["clientData"]!!.jsonPrimitive.content),
             chain = fixture["chain"]!!.jsonArray.map { decoder.decode(it.jsonPrimitive.content) },
             signature = signature,
             signerDigest = fixture["signer_digest"]!!.jsonPrimitive.content,
         )
+    }
+
+    /** A Play Integrity answer for [attestation] as Google signs it, by a throwaway key; [highS] picks the half s is in. */
+    private fun integrity(attestation: ZkPassportFaceMatchAttestation, appId: String, highS: Boolean): ZkPassportPlayIntegrity {
+        val nonce = Json.parseToJsonElement(zkpassportFacematchNonce(buildJsonObject {
+            put("client_data", b64.encodeToString(attestation.clientData))
+            put("signature", b64.encodeToString(attestation.signature))
+        }.toString())).jsonObject["nonce"]!!.jsonPrimitive.content.replace("=", "\\u003d")
+        val payload = (
+            """{"requestDetails":{"requestPackageName":"$appId","timestampMillis":"${job.nowSeconds - 9}123","nonce":"$nonce"},""" +
+                """"appIntegrity":{"appRecognitionVerdict":"PLAY_RECOGNIZED","packageName":"$appId","certificateSha256Digest":["${"A".repeat(43)}"],"versionCode":"42"},""" +
+                """"deviceIntegrity":{"deviceRecognitionVerdict":["MEETS_DEVICE_INTEGRITY"]},"accountDetails":{"appLicensingVerdict":"LICENSED"}}"""
+            ).encodeToByteArray()
+        val pair = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
+        val public = pair.public as ECPublicKey
+        fun word(n: BigInteger) = n.toByteArray().let { b -> ByteArray(32) { i -> b.getOrElse(b.size - 32 + i) { 0 } } }
+        val url = Base64.getUrlEncoder().withoutPadding()
+        val raw = Signature.getInstance("SHA256withECDSAinP1363Format").apply {
+            initSign(pair.private)
+            update("${url.encodeToString("""{"alg":"ES256"}""".encodeToByteArray())}.${url.encodeToString(payload)}".encodeToByteArray())
+        }.sign()
+        val s = BigInteger(1, raw.copyOfRange(32, 64))
+        val other = public.params.order - s
+        return ZkPassportPlayIntegrity(payload, raw.copyOf(32) + word(if (highS) s.max(other) else s.min(other)), word(public.w.affineX) + word(public.w.affineY))
+    }
+
+    /** Whether [value] has the form [declared] names: `[u8;64]`, `Field`, `u8` or an object of those. */
+    private fun fits(declared: JsonElement, value: JsonElement?): Boolean {
+        if (declared is JsonObject) return value is JsonObject && value.keys == declared.keys && declared.all { (k, t) -> fits(t, value[k]) }
+        val type = declared.jsonPrimitive.content
+        if (!type.startsWith("[")) return value is JsonPrimitive
+        val length = type.substringAfterLast(';').removeSuffix("]").toInt()
+        return value is JsonArray && value.size == length && value.all { it is JsonPrimitive }
+    }
+
+    /**
+     * zkPassport's Android circuits take exactly the inputs made for them, for chains of one, two and three
+     * intermediates: from 0.23.0 each intermediate needs its own proof that it is not revoked.
+     */
+    @Test fun platformInputsAreTheOfficialCircuits() {
+        native()
+        val declared = Json.parseToJsonElement(File("../native/diw-zk-ffi/tests/data/facematch-android-inputs.json").readText()).jsonObject
+        val chip = ZkPassportProver.Chip(sod(), dg1, dg2)
+        for (fixture in fixtures) {
+            val attestation = attestation(fixture, chip)
+            val appId = fixture["app_id"]!!.jsonPrimitive.content
+            val integrity = integrity(attestation, appId, highS = true)
+            for ((version, circuits) in declared) {
+                val built = Json.parseToJsonElement(zkpassportFacematchInputs(buildJsonObject {
+                    put("kind", ZkPassportFaceMatchKind.PLATFORM)
+                    put("version", version)
+                    put("sod", b64.encodeToString(diw.wallet.core.document.mrtd.BerToDer.sod(chip.sod)))
+                    put("dg1", b64.encodeToString(dg1))
+                    put("salt", ZkPassportProver.salt())
+                    put("current_date_timestamp", job.nowSeconds)
+                    put("mode", "regular")
+                    put("app_id", appId)
+                    putJsonArray("chain") { attestation.chain.forEach { add(b64.encodeToString(it)) } }
+                    put("client_data", b64.encodeToString(attestation.clientData))
+                    put("signature", b64.encodeToString(attestation.signature))
+                    put("integrity_payload", b64.encodeToString(integrity.payload))
+                    put("integrity_signature", b64.encodeToString(integrity.signature))
+                    put("integrity_key", b64.encodeToString(integrity.key))
+                }.toString())).jsonObject
+                val name = built["name"]!!.jsonPrimitive.content
+                val inputs = built["inputs"]!!.jsonObject
+                val abi = assertNotNull(circuits.jsonObject[name], "$version $name").jsonObject["inputs"]!!.jsonObject
+                assertEquals(abi.keys, inputs.keys, "$version $name")
+                for ((key, type) in abi) assertTrue(fits(type, inputs[key]), "$version $name: $key")
+            }
+        }
+    }
+
+    @Test fun aPlatformProofJoinsTheAnswer() = runBlocking<Unit> {
+        val crs = crs()
+        val circuits = System.getenv("DIW_ZKPASSPORT_CIRCUITS")?.let(::File)
+        assumeTrue(circuits?.isDirectory == true, "Set DIW_ZKPASSPORT_CIRCUITS to zkPassport's packaged circuits")
+        val version = ZkPassport.CIRCUIT_VERSION
+        val published = Json.parseToJsonElement(File("../native/diw-zk-ffi/tests/data/facematch-android-inputs.json").readText())
+            .jsonObject[version]!!.jsonObject.mapValues { (_, c) -> c.jsonObject["hash"]!!.jsonPrimitive.content }
+        // The registry with no revoked attestation certificate, and zkPassport's CDN.
+        val http = HttpClient(MockEngine { request ->
+            if (request.url.host.endsWith(".zkpassport.id")) respond(File(circuits, request.url.encodedPath.substringAfterLast('/')).readBytes())
+            else respond("""{"jsonrpc":"2.0","id":1,"result":"0x${"0".repeat(64)}"}""")
+        })
+        val prover = ZkPassportProver(http, Files.createTempDirectory("diw-facematch-cache").toFile(), { crs }, { true })
+        val chip = ZkPassportProver.Chip(sod(), dg1, dg2)
+        // Three intermediates, as current phones have.
+        val fixture = fixtures.single { it["chain"]!!.jsonArray.size == 5 }
+        val appId = fixture["app_id"]!!.jsonPrimitive.content
+        for (highS in listOf(false, true)) {
+            val attestation = attestation(fixture, chip)
+            val face = ZkPassportFaceMatchEvidence(strict = false, appId = appId, attestation = attestation, integrity = integrity(attestation, appId, highS))
+            val proved = prover.faceMatch(before, face, chip, ZkPassportProver.salt(), job, version, crs.absolutePath, hashes = published)
+            val name = proved.proofs.last().name
+            assertEquals(published[name], proved.proofs.last().vkeyHash)
+            val committed = proved.proofs.last().committedInputs!!.jsonObject["facematch"]!!.jsonObject
+            assertEquals("production", committed["environment"]!!.jsonPrimitive.content)
+            assertEquals(ZkPassport.EMPTY_REVOCATION_ROOT, committed["revocationRoot"]!!.jsonPrimitive.content)
+        }
+    }
+
+    @Test fun aKeyAttestedProofJoinsTheAnswer() = runBlocking<Unit> {
+        val crs = crs()
+        val circuits = System.getenv("DIW_FACEMATCH_CIRCUITS")?.let(::File)
+        assumeTrue(circuits?.isDirectory == true, "Set DIW_FACEMATCH_CIRCUITS to the packaged circuits")
+        val fixture = fixtures[0]
+        val name = fixture["name"]!!.jsonPrimitive.content
+        assumeTrue(File(circuits, "$name.json.gz").isFile, "$name is not packaged")
+        val chip = ZkPassportProver.Chip(sod(), dg1, dg2)
+        val attestation = attestation(fixture, chip)
         val face = ZkPassportFaceMatchEvidence(strict = false, appId = fixture["app_id"]!!.jsonPrimitive.content, attestation = attestation)
         val proved = prover(crs, circuits).faceMatch(before, face, chip, ZkPassportProver.salt(), job, "0.22.0", crs.absolutePath)
         checkAdded(proved, name)
@@ -263,7 +381,7 @@ class ZkPassportFaceMatchTest {
         assertTrue(committed["rootKeyLeaf"]!!.jsonPrimitive.content.startsWith("0x"))
 
         // A statement the key did not sign has no valid witness.
-        val forged = ZkPassportFaceMatchEvidence(false, face.appId, ZkPassportFaceMatchAttestation(attestation.clientData.copyOf().also { it[it.size - 1] = (it[it.size - 1] + 1).toByte() }, attestation.chain, signature, attestation.signerDigest))
+        val forged = ZkPassportFaceMatchEvidence(false, face.appId, ZkPassportFaceMatchAttestation(attestation.clientData.copyOf().also { it[it.size - 1] = (it[it.size - 1] + 1).toByte() }, attestation.chain, attestation.signature, attestation.signerDigest))
         val code = assertFailsWith<ZkPassportProver.Failure> { prover(crs, circuits).faceMatch(before, forged, chip, ZkPassportProver.salt(), job, "0.22.0", crs.absolutePath) }.code
         assertTrue(code.startsWith("proof:$name"), code)
     }

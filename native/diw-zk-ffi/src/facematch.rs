@@ -265,8 +265,8 @@ mod build {
         root_kind: &'static str,
         root_key: Vec<u8>,
         intermediates: Vec<(&'static str, &'static str)>,
-        /// The serial number of the intermediate under the root, which revocation is checked by.
-        serial: BigUint,
+        /// The serial numbers of the intermediates from the root down, which revocation is checked by.
+        serials: Vec<BigUint>,
     }
 
     /// The serial number of a certificate: the first field of its TBS after the optional version.
@@ -336,8 +336,8 @@ mod build {
         let data_signature = raw_signature(request)?;
         inputs.insert("client_data".into(), json!(right_pad_with_zeros(&data, CLIENT_DATA_MAX)));
         inputs.insert("client_data_sig".into(), json!(data_signature));
-        let serial = serial(certificates[certificates.len() - 2].tbs)?;
-        Ok(Chain { root_kind, root_key, intermediates: shape, serial })
+        let serials = intermediates.iter().map(|c| serial(c.tbs)).collect::<Res<Vec<_>>>()?;
+        Ok(Chain { root_kind, root_key, intermediates: shape, serials })
     }
 
     /// The registry leaf of an attestation root key (key type 2, Google).
@@ -376,7 +376,19 @@ mod build {
         Ok((name, committed, environments))
     }
 
-    /// The 32 bytes of the statement's signature as the circuits read it (r and s, s normalised).
+    /// A P-256 signature given as r and s (64 bytes) with s in the lower half of the order: the circuits' ECDSA check
+    /// refuses the upper half, which about half of all signatures fall in.
+    fn low_s(mut signature: Vec<u8>) -> Res<Vec<u8>> {
+        let order = BigUint::parse_bytes(P256_ORDER.as_bytes(), 16).ok_or("chain")?;
+        let s = BigUint::from_bytes_be(&signature[32..]);
+        if s > &order >> 1 && s < order {
+            signature.truncate(32);
+            signature.extend(left_pad_with_zeros(&(order - s).to_bytes_be(), 32));
+        }
+        Ok(signature)
+    }
+
+    /// The statement's signature as the circuits read it (r and s, s normalised).
     fn raw_signature(request: &Value) -> Res<Vec<u8>> {
         let order = BigUint::parse_bytes(P256_ORDER.as_bytes(), 16).ok_or("chain")?;
         let raw = process_ecdsa_signature(&b64(text(request, "signature")?, "signature")?, 32, &order);
@@ -456,7 +468,7 @@ mod build {
         inputs.insert("environment".into(), json!(environment));
         inputs.insert("app_id".into(), json!(right_pad_with_zeros(id.as_bytes(), APP_ID_MAX)));
         inputs.insert("integrity_token".into(), json!(right_pad_with_zeros(&payload, INTEGRITY_TOKEN_MAX)));
-        inputs.insert("integrity_token_signature".into(), json!(signature));
+        inputs.insert("integrity_token_signature".into(), json!(low_s(signature)?));
         inputs.insert("play_integrity_public_key".into(), json!(key));
 
         let leaf = root_leaf(&chain.root_key);
@@ -468,11 +480,13 @@ mod build {
             "rootKeyLeaf": hex32(&leaf),
             "integrityKeyHash": key_hash,
         });
-        // From 0.23.0 the circuits prove the first intermediate is not revoked and commit to the tree's root.
+        // From 0.23.0 the circuits prove that no intermediate is revoked and commit to the tree's root.
         let version = request.get("version").and_then(Value::as_str).unwrap_or("");
         let revocation = if revocation::commits_root(version) {
             let tree = revocation::Tree::new(&revoked(request)?)?;
-            inputs.insert("intermediate_1_revocation_proof".into(), tree.non_membership(&chain.serial)?);
+            for (i, serial) in chain.serials.iter().enumerate() {
+                inputs.insert(format!("intermediate_{}_revocation_proof", i + 1), tree.non_membership(serial)?);
+            }
             inputs.insert("revocation_root".into(), json!(hex32(tree.root())));
             committed["revocationRoot"] = json!(hex32(tree.root()));
             Some(tree.root().clone())
@@ -661,6 +675,27 @@ mod tests {
         }
     }
 
+    /// Inputs that come from the document and the session, not from the attestation.
+    const SESSION_INPUTS: [&str; 11] = [
+        "comm_in", "current_date", "salted_private_nullifier", "salted_expiry_date", "salted_dg1", "salted_dg2_hash",
+        "salted_dg2_hash_type", "facematch_mode", "nullifier_secret", "service_scope", "service_subscope",
+    ];
+
+    /// Whether [value] has the form [declared] names: `[u8;64]`, `Field`, `u8` or an object of those.
+    fn fits(declared: &Value, value: &Value) -> bool {
+        if let Some(fields) = declared.as_object() {
+            let Some(given) = value.as_object() else { return false };
+            return fields.len() == given.len() && fields.iter().all(|(k, t)| given.get(k).is_some_and(|v| fits(t, v)));
+        }
+        let declared = declared.as_str().unwrap();
+        match declared.strip_prefix('[').and_then(|d| d.strip_suffix(']')).and_then(|d| d.rsplit_once(';')) {
+            Some((of, length)) => value
+                .as_array()
+                .is_some_and(|list| list.len() == length.parse::<usize>().unwrap() && list.iter().all(|v| fits(&json!(of), v))),
+            None => value.is_number() || value.is_string(),
+        }
+    }
+
     /// The same chains under zkPassport's Android circuits, with a Play Integrity payload made for the statement.
     #[test]
     fn platform_inputs_follow_zkpassports_android_circuits() {
@@ -688,6 +723,20 @@ mod tests {
             // The shape names the official circuit of the same chain.
             let shape = case["name"].as_str().unwrap().trim_start_matches("diw_facematch_keyattest_").to_string();
             let count = shape.matches("_ik_").count();
+            // The inputs the official circuits of each version declare (their published ABI), no more and no fewer.
+            let declared: Value = serde_json::from_str(include_str!("../tests/data/facematch-android-inputs.json")).unwrap();
+            for (version, circuits) in declared.as_object().unwrap() {
+                let mut versioned = request.clone();
+                versioned["version"] = json!(version);
+                let mut inputs = serde_json::Map::new();
+                let (name, _, _) = build::platform_for_tests(&versioned, &mut inputs).unwrap();
+                let abi = circuits[&name]["inputs"].as_object().unwrap_or_else(|| panic!("{version}: {name}"));
+                for (key, value) in &inputs {
+                    assert!(abi.get(key).is_some_and(|t| fits(t, value)), "{version} {name}: {key}");
+                }
+                let missing: Vec<&String> = abi.keys().filter(|k| !inputs.contains_key(*k) && !SESSION_INPUTS.contains(&k.as_str())).collect();
+                assert!(missing.is_empty(), "{version} {name}: {missing:?}");
+            }
             let expected = format!("facematch_android_{}", shape.replacen("_ik_", &format!("_ik_count_{count}_ik_"), 1).replace("_ik_p", "_ik_ecdsa_p"));
             assert_eq!(name, expected);
             assert_eq!(inputs["environment"], json!(1));
@@ -710,26 +759,36 @@ mod tests {
             let (_, committed, environments) = build::platform_for_tests(&current, &mut inputs).unwrap();
             assert_eq!(committed["revocationRoot"], json!(zkpassport_verify::revocation::EMPTY_ROOT));
             assert_eq!(inputs["revocation_root"], committed["revocationRoot"]);
-            assert_eq!(inputs["intermediate_1_revocation_proof"]["right"]["leaf_index"], json!(format!("0x{:0>64}", "1")));
+            for n in 1..=count {
+                assert_eq!(inputs[&format!("intermediate_{n}_revocation_proof")]["right"]["leaf_index"], json!(format!("0x{:0>64}", "1")));
+            }
             for (environment, expected) in environments.as_object().unwrap() {
                 let mut stated = committed.clone();
                 stated["environment"] = json!(environment);
                 assert_eq!(zkpassport_verify::facematch_commitment(&name, &stated, "0.23.0").as_deref(), expected.as_str(), "{name}: {environment}");
                 assert_ne!(zkpassport_verify::facematch_commitment(&name, &stated, "0.22.0").as_deref(), expected.as_str());
             }
-            // A revoked intermediate has no proof.
-            let serial = {
-                use base64::Engine as _;
-                let chain = current["chain"].as_array().unwrap();
-                let der = base64::engine::general_purpose::STANDARD.decode(chain[chain.len() - 2].as_str().unwrap()).unwrap();
+            // A revoked intermediate has no proof, whichever it is.
+            for certificate in &current["chain"].as_array().unwrap()[1..=count] {
+                let der = base64::engine::general_purpose::STANDARD.decode(certificate.as_str().unwrap()).unwrap();
                 let tbs = zkpassport_core::der::Reader::new(&der).read().unwrap().children().unwrap()[0].raw.to_vec();
                 let fields = zkpassport_core::der::Reader::new(&tbs).read().unwrap().children().unwrap();
                 let first = usize::from(fields[0].tag == 0xa0);
-                fields[first].as_biguint()
-            };
-            let mut revoked = current.clone();
-            revoked["revoked_serials"] = json!([format!("0x{}", serial.to_str_radix(16))]);
-            assert_eq!(build::platform_for_tests(&revoked, &mut serde_json::Map::new()).unwrap_err(), "attestation_revoked");
+                let serial = fields[first].as_biguint();
+                let mut revoked = current.clone();
+                revoked["revoked_serials"] = json!([format!("0x{}", serial.to_str_radix(16))]);
+                assert_eq!(build::platform_for_tests(&revoked, &mut serde_json::Map::new()).unwrap_err(), "attestation_revoked");
+            }
+
+            // Google's signature with s in the upper half of the order goes in with the lower one.
+            let order = num_bigint::BigUint::parse_bytes(b"ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551", 16).unwrap();
+            let low = [[1u8; 32], [1u8; 32]].concat();
+            let high = [[1u8; 32].to_vec(), (order - num_bigint::BigUint::from_bytes_be(&low[32..])).to_bytes_be()].concat();
+            let mut upper = current.clone();
+            upper["integrity_signature"] = json!(b64(&high));
+            let mut inputs = serde_json::Map::new();
+            build::platform_for_tests(&upper, &mut inputs).unwrap();
+            assert_eq!(inputs["integrity_token_signature"], json!(low));
 
             // Not recognised by Play: development. Another app's token or another statement's nonce: refused.
             let mut unrecognized = request.clone();

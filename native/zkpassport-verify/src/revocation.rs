@@ -1,5 +1,5 @@
 //! The tree of revoked Android attestation certificates. zkPassport's Android FaceMatch circuits of 0.23.0 and later
-//! prove that the serial of the first intermediate certificate is not in it (lib/facematch/src/android/revocation.nr
+//! prove that the serial of every intermediate certificate is not in it, one proof each (lib/facematch/src/android/revocation.nr
 //! and utils/ordered_mt.nr) and commit to its root; the attestation revocation registry lists the accepted roots and
 //! answers 0 while nothing was ever revoked. The tree is an ordered binary Poseidon2 tree of depth 20 over the sorted
 //! serials between the sentinels 0 and [MAX], as the SDK's `getAttestationRevocationProofs` builds it.
