@@ -154,6 +154,9 @@ def track_releases(play, track, code, status, fraction, name, notes):
         release.pop("userFraction", None)
         if status == "inProgress":
             release["userFraction"] = float(fraction)
+        else:
+            # Play accepts country targeting only on a staged (inProgress) production release.
+            release.pop("countryTargeting", None)
     print(f"track {track}: version code {code} is already there, its release is updated in place")
     return [release if r is found else r for r in current]
 
