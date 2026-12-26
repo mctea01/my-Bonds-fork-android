@@ -269,6 +269,11 @@ class PortableJsonLdTest {
 
         /** Shapes the fixtures lack: language maps, lists, nested graphs, @json, reverse properties, numbers. */
         private val INLINE = listOf(
+            // A custom @index property defined after the term that uses it, and before it.
+            """{"@context":{"p":{"@id":"https://ex.org/p","@container":"@index","@index":"slot"},"slot":"https://ex.org/slot"},
+               "p":{"k":{"https://ex.org/name":"n"}}}""",
+            """{"@context":{"slot":"https://ex.org/slot","p":{"@id":"https://ex.org/p","@container":"@index","@index":"slot"}},
+               "p":{"k":{"https://ex.org/name":"n"}}}""",
             // IRIs whose host or port only starts like the base stay absolute when compacted.
             """{"@context":{"@base":"https://example.org/","@vocab":"https://example.org/v#","link":{"@type":"@id"}},
                "@id":"https://example.org.evil/b","link":["https://example.org:8443/c","https://example.org/d/e","https://example.orgx"]}""",

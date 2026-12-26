@@ -370,7 +370,7 @@ internal class LdProcessor(val options: LdOptions) {
                 if (c is JsonPrimitive && c.isString) def.container = setOf(c.content)
             }
             def.reverse = true
-            v[Kw.INDEX]?.let { i -> def.index = indexMapping(active, i, def, term) }
+            v[Kw.INDEX]?.let { i -> def.index = indexMapping(active, i, def, term, local, defined, scope) }
             checkUnknownEntries(v, term)
             finish(active, term, def, previous, overrideProtected, defined)
             return
@@ -428,7 +428,7 @@ internal class LdProcessor(val options: LdOptions) {
                 else if (def.type != Kw.ID && def.type != Kw.VOCAB) throw JsonLdError("invalid type mapping", term)
             }
         }
-        v[Kw.INDEX]?.let { i -> def.index = indexMapping(active, i, def, term) }
+        v[Kw.INDEX]?.let { i -> def.index = indexMapping(active, i, def, term, local, defined, scope) }
         if (Kw.CONTEXT in v) {
             if (options.json10) throw JsonLdError("invalid term definition", term)
             val ctx = v.getValue(Kw.CONTEXT)
@@ -475,10 +475,14 @@ internal class LdProcessor(val options: LdOptions) {
         finish(active, term, def, previous, overrideProtected, defined)
     }
 
-    private fun indexMapping(active: ActiveContext, i: JsonElement, def: TermDef, term: String): String {
+    /** The custom @index property of [term]; a term defined later in the same context ([local]) is defined first. */
+    private fun indexMapping(
+        active: ActiveContext, i: JsonElement, def: TermDef, term: String,
+        local: JsonObject, defined: MutableMap<String, Boolean>, scope: TermScope,
+    ): String {
         if (options.json10 || Kw.INDEX !in def.container) throw JsonLdError("invalid term definition", term)
         if (i !is JsonPrimitive || !i.isString) throw JsonLdError("invalid term definition", term)
-        val expanded = expandIri(active, i.content, vocab = true)
+        val expanded = expandIri(active, i.content, vocab = true, local = local, defined = defined, scope = scope)
         if (expanded == null || Kw.isKeyword(expanded) || !LdIri.hasScheme(expanded)) throw JsonLdError("invalid term definition", term)
         return i.content
     }
