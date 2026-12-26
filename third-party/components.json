@@ -1,6 +1,7 @@
 {
   "comment": "Source of the About page's third-party list together with the Gradle dependency graph and the native libraries' crate lists. See third-party/README.md. Keep NOTICE in step with this file.",
   "licenses": {
+    "AFL-2.1": { "name": "Academic Free License v2.1", "url": "https://spdx.org/licenses/AFL-2.1.html" },
     "Apache-2.0": { "name": "Apache License 2.0", "url": "https://www.apache.org/licenses/LICENSE-2.0" },
     "LLVM-exception": { "name": "LLVM Exceptions to the Apache 2.0 License", "url": "https://llvm.org/LICENSE.txt" },
     "MIT": { "name": "MIT License", "url": "https://opensource.org/license/mit" },
@@ -11,6 +12,7 @@
     "0BSD": { "name": "BSD Zero Clause License", "url": "https://opensource.org/license/0bsd" },
     "ISC": { "name": "ISC License", "url": "https://opensource.org/license/isc-license-txt" },
     "Zlib": { "name": "zlib License", "url": "https://opensource.org/license/zlib" },
+    "bzip2-1.0.6": { "name": "bzip2 and libbzip2 License v1.0.6", "url": "https://spdx.org/licenses/bzip2-1.0.6.html" },
     "BSL-1.0": { "name": "Boost Software License 1.0", "url": "https://www.boost.org/LICENSE_1_0.txt" },
     "Unlicense": { "name": "The Unlicense", "url": "https://unlicense.org/" },
     "CC0-1.0": { "name": "Creative Commons Zero v1.0 Universal", "url": "https://creativecommons.org/publicdomain/zero/1.0/" },
@@ -21,6 +23,7 @@
     "EPL-2.0": { "name": "Eclipse Public License 2.0", "url": "https://www.eclipse.org/legal/epl-2.0/" },
     "LGPL-2.1-or-later": { "name": "GNU Lesser General Public License v2.1 or later", "url": "https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html" },
     "GPL-2.0-only": { "name": "GNU General Public License v2.0 only", "url": "https://www.gnu.org/licenses/old-licenses/gpl-2.0.html" },
+    "GPL-2.0-or-later": { "name": "GNU General Public License v2.0 or later", "url": "https://spdx.org/licenses/GPL-2.0-or-later.html" },
     "Classpath-exception-2.0": { "name": "Classpath exception 2.0", "url": "https://www.gnu.org/software/classpath/license.html" },
     "GPL-3.0-or-later": { "name": "GNU General Public License v3.0 or later", "url": "https://www.gnu.org/licenses/gpl-3.0.html" },
     "ZPL-2.1": { "name": "Zope Public License 2.1", "url": "https://opensource.org/license/zpl-2-1" },
@@ -93,6 +96,21 @@
       "copyright": "Copyright 2016 Eric Biggers; Copyright 2024 Google LLC",
       "when": { "runtime": ["barretenberg-6", "barretenberg-5"] },
       "description": { "en": "Used by Barretenberg.", "zh": "Barretenberg 使用。" }
+    },
+    {
+      "id": "libdbus", "kind": "native", "name": "libdbus (D-Bus client library)", "version": "1.14.4",
+      "license": "AFL-2.1 OR GPL-2.0-or-later", "url": "https://gitlab.freedesktop.org/dbus/dbus",
+      "copyright": "Copyright the D-Bus authors",
+      "when": { "runtime": ["libdbus"] },
+      "description": { "en": "Talks to BlueZ for Bluetooth on Linux; vendored by the libdbus-sys crate and built into the native library, used under the Academic Free License 2.1.", "zh": "在 Linux 上與 BlueZ 溝通以使用藍牙；由 libdbus-sys crate 附帶原始碼並編入原生程式庫，依 Academic Free License 2.1 使用。" }
+    },
+    {
+      "id": "libxml2", "kind": "native", "name": "libxml2", "version": "2.15.4",
+      "license": "MIT", "url": "https://gitlab.gnome.org/GNOME/libxml2",
+      "copyright": "Copyright (C) 1998-2012 Daniel Veillard; Copyright (C) The libxml2 contributors",
+      "when": { "runtime": ["libxml2"] },
+      "files": ["native/vendor/libxml2/Copyright"],
+      "description": { "en": "XML parser, compiled into the native library (native/diw-libxml2); external DTDs and entities are never loaded.", "zh": "XML 解析器，編入原生程式庫（native/diw-libxml2）；不載入外部 DTD 與實體。" }
     },
     {
       "id": "tracy", "kind": "native", "name": "Tracy (headers)", "version": "5d542dc09f3d9378d005092a4ad446bd405f819a",

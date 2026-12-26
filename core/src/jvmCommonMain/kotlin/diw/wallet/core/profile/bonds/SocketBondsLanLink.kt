@@ -17,7 +17,6 @@ import java.io.IOException
 import java.io.InputStream
 import java.net.Inet4Address
 import java.net.InetAddress
-import java.net.InterfaceAddress
 import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
@@ -34,69 +33,9 @@ import kotlin.time.Duration
  * reach the other phone. Null uses the default route (desktops).
  */
 class SocketBondsLanLink(private val socketFactoryFor: (host: String) -> SocketFactory? = { null }) : BondsLanLink {
-    override fun localInterfaces(): List<LanInterface> = interfaceAddresses()
-        .filter { (nic, a) -> a.address.isSiteLocalAddress && rank(nic.name) < REMOTE_RANK && !virtual(nic) }
-        // Wi-Fi and hotspot interfaces first. Mobile data and VPN tunnels are left out: another phone on the same
-        // Wi-Fi cannot reach their private addresses, and listening there would only expose the socket to the carrier.
-        .sortedBy { (nic, _) -> rank(nic.name) * 10 + kind(nic).ordinal }
-        .map { (nic, a) -> LanInterface(a.address.hostAddress!!, nic.name, nic.displayName?.takeIf { it.isNotBlank() } ?: nic.name, kind(nic)) }
-        .distinctBy { it.address }
+    override fun localInterfaces(): List<LanInterface> = LanNics.interfaces(jvmLanNics())
 
-    /**
-     * Adapters no phone can reach: virtual machine, container and tunnel adapters (Hyper-V, WSL, VirtualBox, VMware,
-     * Docker, bridges). Windows names every card ethN, so the display name decides there.
-     */
-    private fun virtual(nic: NetworkInterface): Boolean {
-        val name = nic.name.lowercase()
-        val display = nic.displayName.orEmpty().lowercase()
-        // Windows' mobile hotspot runs on the Wi-Fi Direct virtual adapter: another phone does reach that one.
-        if ("wi-fi direct" in display) return false
-        return VIRTUAL_NAMES.any { name.startsWith(it) } || VIRTUAL_WORDS.any { it in display }
-    }
-
-    private fun kind(nic: NetworkInterface): LanInterface.Kind {
-        val name = nic.name.lowercase()
-        val display = nic.displayName.orEmpty().lowercase()
-        return when {
-            HOTSPOT.any { name.startsWith(it) } || "wi-fi direct" in display -> LanInterface.Kind.HOTSPOT
-            name.startsWith("wlan") || name.startsWith("wifi") || name.startsWith("wl") ||
-                listOf("wi-fi", "wireless", "802.11", "wlan").any { it in display } -> LanInterface.Kind.WIFI
-            listOf("ethernet", "gbe", "gigabit", "realtek", "intel(r) ethernet").any { it in display } -> LanInterface.Kind.ETHERNET
-            // Linux and Android name wired cards ethN; macOS en0 is often Wi-Fi, so it stays unnamed.
-            name.startsWith("eth") && (display.isEmpty() || display == name) -> LanInterface.Kind.ETHERNET
-            else -> LanInterface.Kind.OTHER
-        }
-    }
-
-    override fun preferred(urls: List<String>): List<String> {
-        val own = interfaceAddresses().map { it.second }
-        return urls.sortedBy { url ->
-            val host = runCatching { InetAddress.getByName(URI(url).host) as? Inet4Address }.getOrNull()
-            if (host != null && own.any { sameSubnet(it, host) }) 0 else 1
-        }
-    }
-
-    /** IPv4 addresses of the interfaces that are up, with their interface names. */
-    private fun interfaceAddresses(): List<Pair<NetworkInterface, InterfaceAddress>> = runCatching {
-        NetworkInterface.getNetworkInterfaces().toList()
-            .filter { it.isUp && !it.isLoopback && !it.isVirtual }
-            .flatMap { nic -> nic.interfaceAddresses.filter { it.address is Inet4Address }.map { nic to it } }
-    }.getOrDefault(emptyList())
-
-    private fun sameSubnet(own: InterfaceAddress, other: Inet4Address): Boolean {
-        val bits = own.networkPrefixLength.toInt()
-        if (bits !in 1..32) return false
-        val mask = if (bits == 32) -1 else (-1 shl (32 - bits))
-        return (toInt(own.address.address) and mask) == (toInt(other.address) and mask)
-    }
-
-    private fun toInt(b: ByteArray): Int = b.fold(0) { acc, x -> (acc shl 8) or (x.toInt() and 0xff) }
-
-    private fun rank(name: String): Int = when {
-        LOCAL.any { name.startsWith(it) } -> 0
-        REMOTE.any { name.startsWith(it) } -> REMOTE_RANK
-        else -> 1
-    }
+    override fun preferred(urls: List<String>): List<String> = LanNics.preferred(jvmLanNics(), urls)
 
     override suspend fun serve(
         addresses: List<String>,
@@ -239,17 +178,20 @@ class SocketBondsLanLink(private val socketFactoryFor: (host: String) -> SocketF
     }
 
     private companion object {
-        const val REMOTE_RANK = 2
         const val READ_TIMEOUT_MS = 30_000
         const val MAX_LINE = 8192
         const val REPLY_MAX = 64 * 1024
         const val EXCHANGE_MAX = 1024 * 1024
-        val LOCAL = listOf("wlan", "swlan", "ap", "en", "eth", "wifi", "softap")
-        val HOTSPOT = listOf("swlan", "ap", "softap")
-        val VIRTUAL_NAMES = listOf("docker", "br-", "veth", "virbr", "vmnet", "vboxnet", "zt", "tailscale", "lxc", "lxd", "cni", "flannel", "podman")
-        val VIRTUAL_WORDS = listOf("hyper-v", "virtual", "vmware", "virtualbox", "wsl", "vethernet", "loopback", "tap-", "tunnel",
-            "bluetooth", "zerotier", "tailscale", "wireguard", "openvpn", "docker")
-        val REMOTE = listOf("rmnet", "ccmni", "tun", "ppp", "ipsec", "wg", "utun", "clat", "v4-")
         val ERROR = """{"status":"failed","accepted":false,"reason":"查驗請求不存在或格式不符"}""".encodeToByteArray()
     }
 }
+
+/** The IPv4 addresses of the network cards that are up, for [LanNics]. */
+fun jvmLanNics(): List<LanNic> = runCatching {
+    NetworkInterface.getNetworkInterfaces().toList()
+        .filter { it.isUp && !it.isLoopback && !it.isVirtual }
+        .flatMap { nic ->
+            nic.interfaceAddresses.filter { it.address is Inet4Address }
+                .map { LanNic(nic.name, nic.displayName.orEmpty(), it.address.address, it.networkPrefixLength.toInt()) }
+        }
+}.getOrDefault(emptyList())

@@ -14,7 +14,7 @@ default = []
 bindgen = ["uniffi/cli"]
 zkpdf = ["dep:zkpdf-prover", "zkpdf-prover/bb", "dep:zkpassport-verify", "dep:zkpassport-ffi", "dep:zkpassport-core", "dep:serde_json", "dep:hex", "dep:base64", "dep:libloading", "oprf"]
 # The project OPRF (zkPassport 5.5): light, no Barretenberg; zkPassport proving turns it on.
-oprf = ["dep:taceo-oprf-core", "dep:taceo-poseidon2", "dep:ark-babyjubjub", "dep:ark-ec", "dep:ark-ff", "dep:num-bigint", "dep:rand", "dep:serde_json"]
+oprf = ["dep:taceo-oprf-core", "dep:taceo-poseidon2", "dep:ark-babyjubjub", "dep:ark-ec", "dep:ark-ff", "dep:num-bigint", "dep:serde_json"]
 tlsn = ["dep:zktls"]
 # Both OpenAC age profiles: zkID v6 (openac-age-v2) and the Bonds-compatible zkID v5 (openac-age-v1).
 openac = ["dep:openac-age", "dep:openac-age-v1"]
@@ -42,11 +42,99 @@ ark-babyjubjub = { package = "taceo-ark-babyjubjub", version = "0.6", optional =
 ark-ec = { version = "0.6", optional = true }
 ark-ff = { version = "0.6", optional = true }
 num-bigint = { version = "0.4", optional = true }
-rand = { version = "0.8", optional = true }
+rand = "0.8"
+# rPGP 0.23 takes rand 0.10 generators.
+rand10 = { package = "rand", version = "0.10", default-features = false, features = ["thread_rng"] }
+zeroize = "1"
 # JPEG 2000 chip photos (Apache-2.0 OR MIT, pure Rust); always built, it needs no proof backend.
 hayro-jpeg2000 = { version = "=0.6.0", default-features = false, features = ["std", "simd"] }
 # BBS for bbs-2023, always built: see ../vendor/zkryptium/README.md for the W3C pseudonym patch.
 zkryptium = { path = "../vendor/zkryptium", default-features = false, features = ["bbsplus", "bbsplus_blind", "bbsplus_nym"] }
+
+# Public-key verification, digests and block ciphers for the wallet's crypto chain (native, then maintained Kotlin
+# libraries, then the JVM): RustCrypto crates, Apache-2.0 OR MIT; ed25519-dalek BSD-3-Clause.
+rsa = { version = "=0.10.0", default-features = false, features = ["std", "pkcs1v15"] }
+p256 = { version = "=0.14.0", default-features = false, features = ["ecdsa", "std"] }
+p384 = { version = "=0.14.0", default-features = false, features = ["ecdsa", "std"] }
+p521 = { version = "=0.14.1", default-features = false, features = ["ecdsa", "std"] }
+k256 = { version = "=0.14.0", default-features = false, features = ["ecdsa", "std"] }
+bp256 = { version = "=0.14.0", default-features = false, features = ["arithmetic", "ecdsa", "std"] }
+bp384 = { version = "=0.14.0", default-features = false, features = ["arithmetic", "ecdsa", "std"] }
+sm2 = { version = "=0.14.0", default-features = false, features = ["dsa", "std"] }
+ecdsa = { version = "=0.17.1", default-features = false, features = ["std"] }
+signature = { version = "=3.0.0", default-features = false }
+ed25519-dalek = { version = "=3.0.0", default-features = false, features = ["fast"] }
+# ML-DSA (FIPS 204) verification for C2PA and CAWG COSE signatures: RustCrypto, Apache-2.0 OR MIT.
+ml-dsa = { version = "=0.1.3", default-features = false }
+md-5 = { version = "=0.11.0", default-features = false }
+sha1 = { version = "=0.11.0", default-features = false }
+sha2-next = { package = "sha2", version = "=0.11.1", default-features = false }
+sha3 = { version = "=0.12.0", default-features = false }
+sm3 = { version = "=0.5.0", default-features = false }
+aes = { version = "=0.9.3", default-features = false }
+des = { version = "=0.9.0", default-features = false }
+cbc = { version = "=0.2.1", default-features = false, features = ["alloc", "block-padding", "zeroize"] }
+ecb = { version = "=0.2.1", default-features = false, features = ["alloc", "block-padding", "zeroize"] }
+aes-kw = { version = "=0.3.1", default-features = false, features = ["zeroize"] }
+# AES-GCM for common code where the platform provider has none (cryptography-kotlin's Apple provider on iOS).
+aes-gcm = { version = "=0.11.1", default-features = false, features = ["aes", "alloc", "zeroize"] }
+# RC2 (RFC 2268) only to read the certificate bags of older PKCS #12 files: RustCrypto, Apache-2.0 OR MIT.
+rc2 = { version = "=0.9.0", default-features = false }
+# SM4 (GB/T 32907) for PKCS #12 files encrypted with it: RustCrypto, Apache-2.0 OR MIT.
+sm4 = { version = "=0.6.0", default-features = false }
+# XML parsing with libxml2 (MIT), vendored and built statically; the Kotlin parser stays as the fallback.
+diw-libxml2 = { path = "../diw-libxml2" }
+# Brotli decoding (BSD-3-Clause OR MIT, Dropbox), for C2PA; google/brotli's Kotlin decoder stays as the fallback.
+brotli-decompressor = { version = "=6.4.2", default-features = false, features = ["std"] }
+# OpenPGP (rPGP, Apache-2.0 OR MIT): packets, signatures, decryption and encryption; bzip2 through the pure-Rust
+# libbz2-rs-sys. Keys and messages are only parsed and verified here, the trust decisions stay in Kotlin.
+pgp = { version = "=0.23.1", default-features = false, features = ["bzip2"] }
+
+# gzip and deflate (MIT OR Apache-2.0, pure-Rust backend): zero-knowledge asset installation and C2PA external data.
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+
+# C2PA external data retrieval (14.10.5.3) on computers and iOS: ureq (MIT OR Apache-2.0) over rustls (Apache-2.0 OR
+# ISC OR MIT) with ring and the platform's trust store (rustls-platform-verifier, MIT OR Apache-2.0); URLs with url
+# (MIT OR Apache-2.0); gzip and deflate with flate2 (see above). Android keeps its JVM client.
+[target.'cfg(not(target_os = "android"))'.dependencies]
+ureq = { version = "=3.6.0", default-features = false, features = ["rustls-no-provider", "platform-verifier"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+url = "2"
+# The holder's own TLS query of a zkTLS page (tls.rs): rustls with the same platform verifier ureq uses.
+rustls-platform-verifier = "0.7"
+
+# Bluetooth Low Energy as a GATT central on computers (btleplug, MIT/Apache-2.0/BSD-3-Clause; maintained by deviceplug):
+# BlueZ over D-Bus on Linux, WinRT on Windows, CoreBluetooth on macOS. Phones keep their platform stacks.
+[target.'cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))'.dependencies]
+btleplug = { version = "=0.13.7", default-features = false }
+tokio = { version = "1", default-features = false, features = ["rt-multi-thread", "time", "sync"] }
+futures = { version = "0.3", default-features = false, features = ["std"] }
+uuid = { version = "1", default-features = false }
+# Cameras for the QR Code and machine readable zone scans (nokhwa, Apache-2.0; V4L2 on Linux, Media Foundation on
+# Windows, AVFoundation on macOS), with MJPEG frames decoded by zune-jpeg (MIT OR Apache-2.0 OR Zlib) instead of
+# nokhwa's mozjpeg, so no C JPEG library is built.
+nokhwa = { version = "=0.10.11", default-features = false }
+zune-jpeg = { version = "=0.5.19", default-features = false, features = ["std", "x86", "neon"] }
+
+[target.'cfg(target_os = "linux")'.dependencies.nokhwa]
+version = "=0.10.11"
+default-features = false
+features = ["input-v4l"]
+
+[target.'cfg(target_os = "windows")'.dependencies.nokhwa]
+version = "=0.10.11"
+default-features = false
+features = ["input-msmf"]
+
+[target.'cfg(target_os = "macos")'.dependencies.nokhwa]
+version = "=0.10.11"
+default-features = false
+features = ["input-avfoundation"]
+
+# libdbus (AFL-2.1 OR GPL-2.0-or-later, used under AFL-2.1) is built from source and linked statically, so the library
+# needs no libdbus at run time and a system without D-Bus only loses Bluetooth.
+[target.'cfg(target_os = "linux")'.dependencies]
+dbus = { version = "0.9", default-features = false, features = ["vendored"] }
 
 [dev-dependencies]
 serde_json = "1"

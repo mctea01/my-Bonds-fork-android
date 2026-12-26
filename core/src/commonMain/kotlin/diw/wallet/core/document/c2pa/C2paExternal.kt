@@ -29,6 +29,52 @@ fun interface C2paFetch {
 /** The platform's retrieval with the countermeasures of C2PA 14.10.5.3 (https only, public addresses, limits). */
 expect fun secureExternalFetch(): C2paFetch
 
+/**
+ * The retrieval of the wallet's native library (native/diw-zk-ffi/src/fetch.rs: ureq over rustls with the platform's
+ * trust store), with the countermeasures of C2PA 14.10.5.3; set when the library is loaded. Android's library does not
+ * offer it, so there [fetch] answers null and the JVM client is used.
+ */
+interface C2paFetchEngine {
+    /**
+     * At most [maxBytes] decoded bytes of [url], null when the library does not offer retrieval on this platform, or
+     * [C2paFetchException]. [allow] lists addresses the operator permits beyond the address policy; [roots] (DER) and
+     * [resolve] (`host=address`) replace the trust store and the resolver, for tests.
+     */
+    suspend fun fetch(
+        url: String,
+        maxBytes: Long,
+        deadlineMillis: Long,
+        maxRedirects: Int,
+        allow: List<String>,
+        roots: List<ByteArray>,
+        resolve: List<String>,
+    ): C2paFetched?
+
+    companion object {
+        /** Set once the native library is loaded (ZkNative on the JVM, IosZkNative on iOS). */
+        @kotlin.concurrent.Volatile
+        var native: C2paFetchEngine? = null
+    }
+}
+
+/**
+ * Retrieval with [C2paFetchEngine.native]; [fallback] when the library is not loaded or does not offer it here, and
+ * a refusal when there is no fallback either.
+ */
+class NativeC2paFetch(
+    private val fallback: C2paFetch?,
+    private val allow: List<String> = emptyList(),
+    private val roots: List<ByteArray> = emptyList(),
+    private val resolve: List<String> = emptyList(),
+    private val deadlineMillis: Long = 30_000,
+    private val maxRedirects: Int = 5,
+) : C2paFetch {
+    override suspend fun fetch(url: String, maxBytes: Long): C2paFetched =
+        C2paFetchEngine.native?.fetch(url, maxBytes, deadlineMillis, maxRedirects, allow, roots, resolve)
+            ?: fallback?.fetch(url, maxBytes)
+            ?: throw C2paFetchException(ct("core_ios_unsupported", "C2PA external data"))
+}
+
 enum class C2paExternalKind { CLOUD_DATA, EXTERNAL_REFERENCE, LINKED_RESOURCE, HASHED_EXT_URI, MANIFEST_URI }
 
 /** One reference to external data in a manifest: a hashed_ext_uri ([alg], [hash], [size], dc:[format]) and what holds it. */

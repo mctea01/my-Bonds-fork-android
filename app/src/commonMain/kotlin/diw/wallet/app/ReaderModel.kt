@@ -194,7 +194,7 @@ class ReaderModel(private val model: WalletModel) {
     val longfellow by lazy { LongfellowZk(model.platform.platformName) }
 
     /** Creates the Bluetooth transport after a tap; the platform default unless a test replaces it. */
-    var transportFactory: MdocTransportFactory = MdocTransportFactory.Default
+    var transportFactory: MdocTransportFactory = model.platform.proximityTransportFactory
     var transportOptions = MdocTransportOptions()
 
     private var job: Job? = null
@@ -250,7 +250,8 @@ class ReaderModel(private val model: WalletModel) {
             model.platform.proximityTransportUnavailableReason()?.let { throw Unavailable(it) }
             val engagement = DeviceEngagement.fromDataItem(Cbor.decode(encoded))
             val methods = engagement.connectionMethods
-            val ble = methods.firstOrNull { it is MdocConnectionMethod.Ble } ?: throw Unavailable(tr(Res.string.reader_qr_no_ble))
+            val ble = methods.firstOrNull { it is MdocConnectionMethod.Ble && model.platform.proximityBleSupported(it, MdocRole.MDOC_READER) }
+                ?: throw Unavailable(tr(Res.string.reader_qr_no_ble))
             val received = exchange(
                 transportFactory.createTransport(ble, MdocRole.MDOC_READER, transportOptions), encoded, Simple.NULL,
                 Crypto.createEcPrivateKey(EcCurve.P256), request, tr(Res.string.reader_via_qr), emptyList(), identity,
@@ -316,7 +317,7 @@ class ReaderModel(private val model: WalletModel) {
                     val methods = handover.connectionMethods
                     val nfc = methods.filterIsInstance<MdocConnectionMethod.Nfc>().firstOrNull()
                     if (handover.type == MdocHandoverType.CCE_HANDOVER) {
-                        val ble = methods.firstOrNull { it is MdocConnectionMethod.Ble }
+                        val ble = methods.firstOrNull { it is MdocConnectionMethod.Ble && model.platform.proximityBleSupported(it, MdocRole.MDOC_READER) }
                         if (ble != null) {
                             // NFC and Bluetooth together. The exchange stays inside this callback, where the tag is
                             // valid (Android ends reader mode when the scan returns); once the phone leaves the reader
@@ -356,7 +357,7 @@ class ReaderModel(private val model: WalletModel) {
             val received = when (tapped) {
                 is Tapped.Done -> tapped.received
                 is Tapped.Bluetooth -> {
-                    val ble = tapped.handover.connectionMethods.firstOrNull { it is MdocConnectionMethod.Ble }
+                    val ble = tapped.handover.connectionMethods.firstOrNull { it is MdocConnectionMethod.Ble && model.platform.proximityBleSupported(it, MdocRole.MDOC_READER) }
                     if (ble == null || !bluetooth) {
                         throw Unavailable(
                             if (option.bluetooth) tr(Res.string.reader_ble_off)

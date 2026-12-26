@@ -17,7 +17,7 @@ build from the Gradle dependency graph, the crates of the packaged native
 libraries and third-party/components.json (see third-party/README.md).
 
 ========================================================================
-1. Kotlin and JVM libraries (Android and desktop)
+1. Kotlin and JVM libraries (Android and desktop; the Kotlin libraries also in iOS)
 ========================================================================
 
 - Multipaz (org.multipaz:multipaz, multipaz-doctypes, multipaz-compose,
@@ -25,24 +25,30 @@ libraries and third-party/components.json (see third-party/README.md).
   section 2) - Apache License 2.0
 - Kotlin standard library, kotlinx.coroutines, kotlinx.serialization,
   kotlinx-io, kotlinx-datetime, atomicfu - Apache License 2.0
-- Ktor client (core, OkHttp engine on Android, Java engine on desktop) -
-  Apache License 2.0
+- Ktor client (core, OkHttp engine on Android, Java engine on desktop, Darwin
+  engine on iOS) and Ktor network (plain sockets for http time stamp, OCSP
+  and CRL requests on iOS) - Apache License 2.0
 - Compose Multiplatform (JetBrains; runtime, foundation, material3, ui,
   components-resources, navigation, lifecycle, savedstate) and the AndroidX
   libraries it builds on - Apache License 2.0
-- Bouncy Castle (bcprov, bcpkix, bcutil, bcpg) - MIT-style Bouncy Castle
-  License
+- Bouncy Castle (bcprov, bcpkix, bcutil, bcpg; bcpg is the OpenPGP engine
+  on the JVM and Android when the native library is not loaded, and for
+  what rPGP does not offer) - MIT-style Bouncy Castle License
+- cryptography-kotlin (dev.whyoleg.cryptography: core, JDK provider on the
+  JVM and Android, Apple provider on iOS; the crypto chain's library step)
+  - Apache License 2.0
+- KotlinCrypto hash (org.kotlincrypto.hash:sha3, SHA-3 and Keccak) and the
+  KotlinCrypto core, bitops and sponges modules it uses - Apache License 2.0
 - ZXing core (com.google.zxing:core, QR Code reading from images) - Apache
   License 2.0
-- Titanium JSON-LD (com.apicatalog:titanium-json-ld-jre8) - Apache License 2.0
-- Eclipse Parsson / Glassfish Jakarta JSON Processing
-  (org.glassfish:jakarta.json) - Eclipse Public License 2.0 (used under
-  EPL-2.0; also offered under GPL 2.0 with the Classpath Exception)
 - JNA (net.java.dev.jna:jna) - Apache License 2.0 or LGPL 2.1 or later
 - Google Tink (com.google.crypto.tink) - Apache License 2.0
 - Guava, failureaccess and listenablefuture; Gson - Apache License 2.0
 - SLF4J API (org.slf4j:slf4j-api) - MIT License
-- Brotli decoder (org.brotli:dec, compressed C2PA manifests) - MIT License
+- Brotli decoder (core/.../util/brotli, compressed C2PA manifests and "br"
+  content coding, all platforms): adapted from the Kotlin decoder of
+  google/brotli (java/org/brotli/dec/kt/Decode.kt, commit 717514a), Copyright
+  Google Inc. - MIT License
 - MaterialKolor material-color-utilities
   (com.materialkolor:material-color-utilities, theme colour schemes from a
   seed colour) - MIT License; a Kotlin port of Google's Material Color
@@ -73,9 +79,6 @@ libraries and third-party/components.json (see third-party/README.md).
   License 2.0
 - Compottie and keight (io.github.alexzhirkevich) - MIT License
 - JJ2000 (edu.ucar:jj2000, JPEG 2000 decoding) - JJ2000 License
-- Apache Xerces2 (xercesImpl) and a subset of xml-apis (W3C DOM and StAX
-  interface classes Android lacks) - Apache License 2.0; xml-apis also
-  carries the W3C Software License and SAX public domain notices
 - Tesseract4Android (Tesseract OCR 5 for Android) - Apache License 2.0;
   with Leptonica - BSD 2-Clause, libjpeg-turbo - IJG and BSD 3-Clause, libpng -
   libpng License; tessdata_fast eng.traineddata (app/src/androidMain/assets/
@@ -151,6 +154,8 @@ Bindings and common crates
 - Rust standard library (core, alloc, std, compiler_builtins), compiled into
   every native library - MIT or Apache License 2.0
 - UniFFI (Rust/Kotlin bindings) - Mozilla Public License 2.0
+- Gobley (Kotlin Multiplatform bindings generator for UniFFI, iOS bindings in
+  zk-native-ios) - Mozilla Public License 2.0
 - RustCrypto sha2, sha1, sha3, digest, p256, k256, elliptic-curve, ff, group,
   aes-gcm, rand, rand_core, getrandom, num-bigint, num-traits, rayon,
   chrono, serde, serde_json, base64, hex, flate2, tempfile, thiserror, uuid,
@@ -159,6 +164,56 @@ Bindings and common crates
 - libloading - ISC License
 - hayro-jpeg2000 (JPEG 2000 decoding of chip portraits) with fearless_simd -
   Apache License 2.0 or MIT
+- RustCrypto rsa, p384, p521, bp256, bp384, sm2, sm3, md-5, ecdsa,
+  primeorder, primefield, crypto-bigint, crypto-primes, signature,
+  aes, des, rc2, sm4, cbc, ecb, aes-kw, aes-gcm, ghash, polyval, cipher, ml-dsa,
+  module-lattice, shake, hybrid-array (the crypto chain's native step,
+  diw-zk-ffi/src/crypto.rs)
+  - MIT or Apache License 2.0
+- ed25519-dalek and curve25519-dalek (Ed25519 verification) - BSD 3-Clause
+  License
+- rPGP (pgp 0.23.1, the OpenPGP engine, diw-zk-ffi/src/pgp.rs) and the
+  crates it links: RustCrypto dsa, ed448, ed448-goldilocks, x448,
+  hash2curve, aes-kw, ocb3, eax, aes-gcm, cfb-mode, ctr, cmac, hkdf, hmac,
+  argon2, blake2, camellia, cast5, blowfish, idea, twofish, ripemd,
+  sha1-checked, pkcs8, sec1, spki, der; nom, buffer-redux, snafu,
+  derive_builder, bitfields, crc, bzip2, flate2, rand 0.10 - MIT or Apache
+  License 2.0 (nom, bitfields, getset: MIT; byteorder: Unlicense or MIT)
+- x25519-dalek (X25519 for OpenPGP) - BSD 3-Clause License
+- brotli-decompressor (Dropbox, Brotli decoding of C2PA data) with
+  alloc-no-stdlib and alloc-stdlib - BSD 3-Clause License or MIT License
+- zlib-rs (DEFLATE and ZLIB for OpenPGP compressed data) - Zlib License
+- libbz2-rs-sys (BZip2 for OpenPGP compressed data, a Rust port of bzip2) -
+  bzip2-1.0.6 License (BSD-style)
+- libxml2 2.15.4 (XML parsing, vendored in native/vendor/libxml2 and built
+  statically by native/diw-libxml2), Copyright (C) 1998-2012 Daniel Veillard
+  and the libxml2 contributors - MIT License
+- btleplug 0.13.7 (Bluetooth Low Energy GATT central on computers) with
+  bluez-async, bluez-generated, dbus and dbus-tokio (Linux), windows (WinRT,
+  Windows) and objc2 (CoreBluetooth, macOS), tokio, futures and uuid - MIT
+  License, Apache License 2.0 or BSD 3-Clause License as each crate states
+- libdbus 1.14.4 (D-Bus client library for BlueZ on Linux, shipped by the
+  libdbus-sys crate and built statically into the native library), Copyright
+  the D-Bus authors - Academic Free License 2.1 (chosen from AFL-2.1 OR
+  GPL-2.0-or-later)
+- nokhwa 0.10.11 with nokhwa-core and nokhwa-bindings-linux, -windows and
+  -macos (camera for the QR Code scan on computers, diw-zk-ffi/src/camera.rs)
+  - Apache License 2.0; v4l and v4l2-sys-mit (V4L2 on Linux), objc and
+  core-media-sys (AVFoundation on macOS) - MIT License; flume - MIT or Apache
+  License 2.0; image, moxcms and pxfm (pixel types) - MIT, Apache License 2.0
+  or BSD 3-Clause License as each crate states
+- zune-jpeg 0.5.19 and zune-core (camera MJPEG frames) - MIT, Apache License
+  2.0 or Zlib License
+- ureq 3.6.0 with ureq-proto, http and httparse (C2PA external data
+  retrieval on computers and iOS, diw-zk-ffi/src/fetch.rs) - MIT or Apache
+  License 2.0
+- rustls with ring, rustls-webpki and untrusted, and rustls-platform-verifier
+  with rustls-native-certs and openssl-probe (Linux), windows-sys (Windows)
+  and security-framework with core-foundation (Apple) - Apache License 2.0,
+  MIT or ISC as each crate states; ring - Apache License 2.0 AND ISC
+- url, idna and the ICU4X crates it uses (icu_normalizer, icu_properties,
+  zerovec and their data), and flate2 with miniz_oxide - MIT or Apache
+  License 2.0 (ICU4X: Unicode License v3)
 
 Age proof (OpenAC)
 
@@ -337,6 +392,19 @@ Linux runtime linked by Zig
 - Ktor server (core, Netty engine, WebSockets, test host) and Netty (test
   servers, tools/zk-prover-server and tests) - Apache License 2.0
 - SLF4J Simple (test servers and tools) - MIT License
+- Titanium JSON-LD (com.apicatalog:titanium-json-ld-jre8) and Glassfish
+  Jakarta JSON Processing (org.glassfish:jakarta.json), cross-checking the
+  wallet's own JSON-LD processor in tests - Apache License 2.0 and Eclipse
+  Public License 2.0. The wallet's processor (core/.../w3c/ld) follows the
+  JSON-LD 1.1 API algorithms; its term selection and compaction details were
+  adapted from Titanium JSON-LD, Copyright 2020 the original author or
+  authors, Apache License 2.0.
+- Brotli decoder (org.brotli:dec) cross-checking the wallet's own decoder,
+  and the google/brotli test streams in test-servers/src/test/resources/brotli
+  - MIT License
+- W3C JSON-LD 1.1 test suite (w3c/json-ld-api, fetched only when running
+  JsonLdSuiteTest locally; not in this repository) - W3C test suite license
+  (3-clause BSD)
 - EU DSS (tools/dss-check, downloaded at build time) - GNU LGPL 2.1
 - Rust toolchain, cargo-ndk - Apache License 2.0 or MIT
 - Circom 2.2.3 - GNU GPL 3.0

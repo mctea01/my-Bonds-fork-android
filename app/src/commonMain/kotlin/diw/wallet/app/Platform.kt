@@ -197,6 +197,16 @@ interface PlatformServices {
      */
     suspend fun proximityTransportUnavailableReason(): String? = tr(Res.string.reader_no_ble)
 
+    /** Creates the ISO/IEC 18013-5 transports: Multipaz's own, unless the platform brings its own Bluetooth. */
+    val proximityTransportFactory: org.multipaz.mdoc.transport.MdocTransportFactory
+        get() = org.multipaz.mdoc.transport.MdocTransportFactory.Default
+
+    /**
+     * Whether ISO/IEC 18013-5 can run over the BLE [method] in [role] here; a computer is only ever the GATT central,
+     * so it reads an mdoc peripheral server and presents to a reader peripheral.
+     */
+    fun proximityBleSupported(method: org.multipaz.mdoc.connectionmethod.MdocConnectionMethod.Ble, role: org.multipaz.mdoc.role.MdocRole): Boolean = true
+
     /** While true, NFC taps go to the wallet rather than another wallet app (Android card emulation preference). */
     fun setNfcPresentationActive(active: Boolean) {}
 

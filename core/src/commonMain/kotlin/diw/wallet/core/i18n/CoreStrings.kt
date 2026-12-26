@@ -825,6 +825,8 @@ object CoreStrings {
         "core_level_bt" to "加上簽章時戳，以時戳機構證明簽署時間",
         "core_lf_missing" to "Longfellow 未包含在此版本",
         "core_lf_no_arch" to "此處理器架構沒有 Longfellow 原生函式庫",
+        "core_ios_unsupported" to "iOS 版尚未支援：%1\$s",
+        "core_ios_feature_signature_check" to "XML、OFD、ASiC、OpenPGP 與 C2PA 簽章檢查",
         "core_lta_needs_tsa" to "B-LTA 需要時戳機構",
         "core_lta_needs_tsa_revocation" to "B-LTA 需要時戳機構與撤銷資訊",
         "core_lta_no_revocation" to "取不到撤銷資訊（OCSP 與 CRL 都無法取得），無法做到 B-LTA：",

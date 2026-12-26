@@ -28,10 +28,19 @@ fn protect_worker_panics() {
 uniffi::setup_scaffolding!("diw_zk");
 
 mod bbs;
+mod ble;
+mod brotli;
+mod camera;
+mod crypto;
 mod facematch;
+mod fetch;
+mod files;
+mod tls;
 mod image;
 mod openac;
 mod oprf;
+mod pgp;
+mod xml;
 mod zkpassport;
 mod zkpdf;
 mod zktls;

@@ -2,12 +2,16 @@
 multipaz = "0.103.0"
 ktor = "3.6.3"
 coroutines = "1.11.0"
+atomicfu = "0.33.0"
 serialization = "1.13.0"
 kotlinxIo = "0.9.3"
 bouncycastle = "1.87"
 # Floor for the Guava that libraries bring in (GHSA-xxph-c9ww-hj94 is fixed in 33.7.2); the flavor suffix is kept.
 guava = "33.8.0"
 jna = "5.19.1"
+# Maintained Kotlin crypto libraries, the second step of the crypto chain (after the Rust library, before the JVM).
+cryptographyKotlin = "0.6.0"
+kotlincryptoHash = "0.8.0"
 # Compose Multiplatform libraries; the plugin version in the root build.gradle.kts must match composeMultiplatform.
 composeMultiplatform = "1.13.0"
 composeMaterial3 = "1.13.0"
@@ -21,12 +25,17 @@ compose-material3 = { module = "org.jetbrains.compose.material3:material3", vers
 # Kotlin port of Google's Material Color Utilities: builds the theme presets and the desktop accent scheme.
 material-color-utilities = { module = "com.materialkolor:material-color-utilities", version = "6.1.0" }
 jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
+cryptography-core = { module = "dev.whyoleg.cryptography:cryptography-core", version.ref = "cryptographyKotlin" }
+cryptography-provider-jdk = { module = "dev.whyoleg.cryptography:cryptography-provider-jdk", version.ref = "cryptographyKotlin" }
+cryptography-provider-apple = { module = "dev.whyoleg.cryptography:cryptography-provider-apple", version.ref = "cryptographyKotlin" }
+kotlincrypto-sha3 = { module = "org.kotlincrypto.hash:sha3", version.ref = "kotlincryptoHash" }
 multipaz = { module = "org.multipaz:multipaz", version.ref = "multipaz" }
 multipaz-longfellow = { module = "org.multipaz:multipaz-longfellow", version.ref = "multipaz" }
 multipaz-doctypes = { module = "org.multipaz:multipaz-doctypes", version.ref = "multipaz" }
 multipaz-compose = { module = "org.multipaz:multipaz-compose", version.ref = "multipaz" }
 multipaz-facenet = { module = "org.multipaz:multipaz-facenet", version.ref = "multipaz" }
 multipaz-dcapi = { module = "org.multipaz:multipaz-dcapi-credman", version.ref = "multipaz" }
+atomicfu = { module = "org.jetbrains.kotlinx:atomicfu", version.ref = "atomicfu" }
 coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
 coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 coroutines-swing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-swing", version.ref = "coroutines" }
@@ -36,7 +45,9 @@ kotlinx-io = { module = "org.jetbrains.kotlinx:kotlinx-io-core", version.ref = "
 ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
 ktor-client-okhttp = { module = "io.ktor:ktor-client-okhttp", version.ref = "ktor" }
 ktor-client-java = { module = "io.ktor:ktor-client-java", version.ref = "ktor" }
+ktor-client-darwin = { module = "io.ktor:ktor-client-darwin", version.ref = "ktor" }
 ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
+ktor-network = { module = "io.ktor:ktor-network", version.ref = "ktor" }
 ktor-server-core = { module = "io.ktor:ktor-server-core", version.ref = "ktor" }
 ktor-server-netty = { module = "io.ktor:ktor-server-netty", version.ref = "ktor" }
 # Ktor 3.3.3 brings Netty 4.2.7, which has request smuggling and SNI bypass advisories fixed in 4.2.17.
@@ -47,7 +58,6 @@ bcprov = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycast
 bcpkix = { module = "org.bouncycastle:bcpkix-jdk18on", version.ref = "bouncycastle" }
 bcpg = { module = "org.bouncycastle:bcpg-jdk18on", version.ref = "bouncycastle" }
 # Android's bundled DOM rejects non-ASCII element and DOCTYPE names (Chinese official documents).
-xerces = { module = "xerces:xercesImpl", version = "2.12.2" }
 # QR Code reading from images; the version Multipaz's Android camera scanner already brings in.
 zxing-core = { module = "com.google.zxing:core", version = "3.6.0" }
 # Machine readable zone OCR on Android (Tesseract 5, Apache-2.0), with tessdata_fast eng in the app assets.
@@ -56,8 +66,7 @@ androidx-camera-core = { module = "androidx.camera:camera-core", version = "1.7.
 # The LiteRT runtime multipaz-facenet runs its models on (same version), for the wallet's face pipeline.
 litert = { module = "com.google.ai.edge.litert:litert", version = "1.4.2" }
 tesseract4android = { module = "cz.adaptech.tesseract4android:tesseract4android", version = "4.9.0" }
-xml-apis = { module = "xml-apis:xml-apis", version = "1.4.01" }
-# Brotli decoder (MIT) for compressed C2PA manifests (the brob box); the wallet writes Brotli with its own encoder.
+# Brotli decoder (MIT), tests only: cross-checks the common decoder (core util/brotli) and the wallet's own encoder.
 brotli-dec = { module = "org.brotli:dec", version = "0.1.2" }
 # JSON-LD 1.1 for the RDFC Data Integrity cryptosuites (bbs-2023, ecdsa-rdfc-2019). Its OkHttp loader is excluded:
 # contexts come from core's own loader. The Glassfish jar carries the Jakarta JSON API Titanium declares as provided.

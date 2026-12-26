@@ -1122,6 +1122,8 @@
     <string name="core_level_bt">Adds a signature time stamp, so a time stamp authority proves the signing time</string>
     <string name="core_lf_missing">Longfellow is not included in this version</string>
     <string name="core_lf_no_arch">No Longfellow native library for this processor architecture</string>
+    <string name="core_ios_unsupported">Not available in the iOS version yet: %1$s</string>
+    <string name="core_ios_feature_signature_check">XML, OFD, ASiC, OpenPGP and C2PA signature checks</string>
     <string name="core_lta_needs_tsa">B-LTA needs a time stamp authority</string>
     <string name="core_lta_needs_tsa_revocation">B-LTA needs a time stamp authority and revocation data</string>
     <string name="core_lta_no_revocation">No revocation data could be obtained (neither OCSP nor CRL), so B-LTA cannot be reached: </string>
@@ -5367,6 +5369,8 @@
     <string name="theme_color_purple">Purple</string>
     <string name="theme_color_graphite">Graphite</string>
     <string name="theme_dynamic_unavailable_android">Wallpaper colours (Material You) need Android 12 or later; this device uses the indigo theme.</string>
+    <string name="theme_dynamic_unavailable_ios">iOS does not give apps its system colours; this device uses the indigo theme.</string>
+    <string name="portal_ios_browser">The iOS version opens this site in the system browser: %1$s</string>
     <string name="theme_dynamic_unavailable_desktop">The system accent colour could not be read on this computer; the indigo theme is used.</string>
     <string name="theme_dynamic_wallpaper_text">Android takes these colours from your wallpaper (Material You); they change when the wallpaper or the system colour changes.</string>
     <string name="theme_dynamic_accent_text">Built from the accent colour set in the operating system, read when the app starts; restart the app after changing it.</string>

@@ -1,0 +1,14 @@
+# cargo audit settings for native/Cargo.lock (run from native/: cargo audit).
+# Each ignored advisory names why it does not reach the wallet and what removes it; review when upstream moves.
+
+[advisories]
+ignore = [
+    # crypto-bigint 0.5 timing variability. Only through elliptic-curve 0.13 in zkryptium's bls12_381_plus (bbs-2023
+    # proofs over public BBS signatures) and TLSNotary's pinned tlsn revision; the wallet's own crypto chain and rPGP
+    # use crypto-bigint 0.7. Gone when those upstreams move to the 0.14 RustCrypto curves.
+    "RUSTSEC-2026-0387",
+    # tracing-subscriber 0.2 ANSI escapes in logs. Only a dependency of arkworks' ark-relations; the library installs no
+    # tracing subscriber, so nothing is logged through it.
+    "RUSTSEC-2025-0055",
+]
+informational_warnings = ["unmaintained"]

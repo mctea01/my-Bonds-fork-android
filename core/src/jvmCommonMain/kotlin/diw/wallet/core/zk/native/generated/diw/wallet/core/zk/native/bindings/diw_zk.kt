@@ -926,6 +926,112 @@ internal open class UniffiVTableCallbackInterfaceZkTlsRevealChooser(
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 // For large crates we prevent `MethodTooLargeException` (see #2340)
 // N.B. the name of the extension is very misleading, since it is 
 // rather `InterfaceTooLargeException`, caused by too many methods 
@@ -975,9 +1081,55 @@ fun uniffi_diw_zk_checksum_func_bbs_sign(
 ): Short
 fun uniffi_diw_zk_checksum_func_bbs_verify(
 ): Short
+fun uniffi_diw_zk_checksum_func_ble_central_open(
+): Short
+fun uniffi_diw_zk_checksum_func_brotli_decode(
+): Short
+fun uniffi_diw_zk_checksum_func_c2pa_fetch(
+): Short
+fun uniffi_diw_zk_checksum_func_camera_list(
+): Short
+fun uniffi_diw_zk_checksum_func_camera_open(
+): Short
 fun uniffi_diw_zk_checksum_func_create_age_prepare_input(
 ): Short
 fun uniffi_diw_zk_checksum_func_create_age_show_input(
+): Short
+fun uniffi_diw_zk_checksum_func_crypto_aes_gcm(
+): Short
+fun uniffi_diw_zk_checksum_func_crypto_block_cipher(
+): Short
+fun uniffi_diw_zk_checksum_func_crypto_digest(
+): Short
+fun uniffi_diw_zk_checksum_func_crypto_ec_multiply(
+): Short
+fun uniffi_diw_zk_checksum_func_crypto_ec_public_key(
+): Short
+fun uniffi_diw_zk_checksum_func_crypto_ec_uncompress(
+): Short
+fun uniffi_diw_zk_checksum_func_crypto_ecdsa_sign(
+): Short
+fun uniffi_diw_zk_checksum_func_crypto_ecdsa_verify(
+): Short
+fun uniffi_diw_zk_checksum_func_crypto_ed25519_verify(
+): Short
+fun uniffi_diw_zk_checksum_func_crypto_ml_dsa_sign(
+): Short
+fun uniffi_diw_zk_checksum_func_crypto_ml_dsa_verify(
+): Short
+fun uniffi_diw_zk_checksum_func_crypto_rsa_pkcs1_verify(
+): Short
+fun uniffi_diw_zk_checksum_func_crypto_rsa_pss_verify(
+): Short
+fun uniffi_diw_zk_checksum_func_crypto_secp256k1_recover(
+): Short
+fun uniffi_diw_zk_checksum_func_crypto_sm2_sign(
+): Short
+fun uniffi_diw_zk_checksum_func_crypto_sm2_verify(
+): Short
+fun uniffi_diw_zk_checksum_func_file_gunzip(
+): Short
+fun uniffi_diw_zk_checksum_func_file_sha256(
 ): Short
 fun uniffi_diw_zk_checksum_func_generate_shared_blinds(
 ): Short
@@ -995,6 +1147,26 @@ fun uniffi_diw_zk_checksum_func_oprf_public_key(
 ): Short
 fun uniffi_diw_zk_checksum_func_oprf_public_key_hash(
 ): Short
+fun uniffi_diw_zk_checksum_func_pgp_certificates(
+): Short
+fun uniffi_diw_zk_checksum_func_pgp_certifications(
+): Short
+fun uniffi_diw_zk_checksum_func_pgp_decrypt(
+): Short
+fun uniffi_diw_zk_checksum_func_pgp_encrypt(
+): Short
+fun uniffi_diw_zk_checksum_func_pgp_first_packet(
+): Short
+fun uniffi_diw_zk_checksum_func_pgp_literal(
+): Short
+fun uniffi_diw_zk_checksum_func_pgp_merge(
+): Short
+fun uniffi_diw_zk_checksum_func_pgp_read(
+): Short
+fun uniffi_diw_zk_checksum_func_pgp_verify(
+): Short
+fun uniffi_diw_zk_checksum_func_pgp_verify_key_body(
+): Short
 fun uniffi_diw_zk_checksum_func_prove_jwt(
 ): Short
 fun uniffi_diw_zk_checksum_func_prove_show(
@@ -1007,7 +1179,11 @@ fun uniffi_diw_zk_checksum_func_reblind_show(
 ): Short
 fun uniffi_diw_zk_checksum_func_self_test(
 ): Short
+fun uniffi_diw_zk_checksum_func_tls_fetch(
+): Short
 fun uniffi_diw_zk_checksum_func_verify_age_presentation(
+): Short
+fun uniffi_diw_zk_checksum_func_xml_parse(
 ): Short
 fun uniffi_diw_zk_checksum_func_zkpassport_certificates(
 ): Short
@@ -1042,6 +1218,38 @@ fun uniffi_diw_zk_checksum_func_zkpdf_verify(
 fun uniffi_diw_zk_checksum_func_zktls_prove(
 ): Short
 fun uniffi_diw_zk_checksum_func_zktls_verify(
+): Short
+fun uniffi_diw_zk_checksum_func_zlib_compress(
+): Short
+fun uniffi_diw_zk_checksum_func_zlib_decompress(
+): Short
+fun uniffi_diw_zk_checksum_method_blecentral_connect(
+): Short
+fun uniffi_diw_zk_checksum_method_blecentral_disconnect(
+): Short
+fun uniffi_diw_zk_checksum_method_blecentral_discover(
+): Short
+fun uniffi_diw_zk_checksum_method_blecentral_is_connected(
+): Short
+fun uniffi_diw_zk_checksum_method_blecentral_mtu(
+): Short
+fun uniffi_diw_zk_checksum_method_blecentral_next_event(
+): Short
+fun uniffi_diw_zk_checksum_method_blecentral_read(
+): Short
+fun uniffi_diw_zk_checksum_method_blecentral_scan(
+): Short
+fun uniffi_diw_zk_checksum_method_blecentral_state(
+): Short
+fun uniffi_diw_zk_checksum_method_blecentral_stop_scan(
+): Short
+fun uniffi_diw_zk_checksum_method_blecentral_subscribe(
+): Short
+fun uniffi_diw_zk_checksum_method_blecentral_write(
+): Short
+fun uniffi_diw_zk_checksum_method_camerastream_frame(
+): Short
+fun uniffi_diw_zk_checksum_method_camerastream_stop(
 ): Short
 fun uniffi_diw_zk_checksum_method_zkcanceltoken_cancel(
 ): Short
@@ -1118,7 +1326,43 @@ internal interface UniffiLib : Library {
     }
 
     // FFI functions
-    fun uniffi_diw_zk_fn_clone_zkcanceltoken(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_diw_zk_fn_clone_blecentral(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+): Pointer
+fun uniffi_diw_zk_fn_free_blecentral(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+fun uniffi_diw_zk_fn_method_blecentral_connect(`ptr`: Pointer,`timeoutMs`: Int,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+fun uniffi_diw_zk_fn_method_blecentral_disconnect(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+fun uniffi_diw_zk_fn_method_blecentral_discover(`ptr`: Pointer,`timeoutMs`: Int,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_diw_zk_fn_method_blecentral_is_connected(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+): Byte
+fun uniffi_diw_zk_fn_method_blecentral_mtu(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+): Short
+fun uniffi_diw_zk_fn_method_blecentral_next_event(`ptr`: Pointer,`timeoutMs`: Int,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_diw_zk_fn_method_blecentral_read(`ptr`: Pointer,`service`: RustBuffer.ByValue,`characteristic`: RustBuffer.ByValue,`timeoutMs`: Int,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_diw_zk_fn_method_blecentral_scan(`ptr`: Pointer,`service`: RustBuffer.ByValue,`timeoutMs`: Int,uniffi_out_err: UniffiRustCallStatus, 
+): Byte
+fun uniffi_diw_zk_fn_method_blecentral_state(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_diw_zk_fn_method_blecentral_stop_scan(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+fun uniffi_diw_zk_fn_method_blecentral_subscribe(`ptr`: Pointer,`service`: RustBuffer.ByValue,`characteristic`: RustBuffer.ByValue,`timeoutMs`: Int,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+fun uniffi_diw_zk_fn_method_blecentral_write(`ptr`: Pointer,`service`: RustBuffer.ByValue,`characteristic`: RustBuffer.ByValue,`value`: RustBuffer.ByValue,`withResponse`: Byte,`timeoutMs`: Int,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+fun uniffi_diw_zk_fn_clone_camerastream(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+): Pointer
+fun uniffi_diw_zk_fn_free_camerastream(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+fun uniffi_diw_zk_fn_method_camerastream_frame(`ptr`: Pointer,`timeoutMs`: Int,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_diw_zk_fn_method_camerastream_stop(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+fun uniffi_diw_zk_fn_clone_zkcanceltoken(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
 ): Pointer
 fun uniffi_diw_zk_fn_free_zkcanceltoken(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
 ): Unit
@@ -1178,10 +1422,56 @@ fun uniffi_diw_zk_fn_func_bbs_sign(`secretKeyBytes`: RustBuffer.ByValue,`publicK
 ): RustBuffer.ByValue
 fun uniffi_diw_zk_fn_func_bbs_verify(`publicKeyBytes`: RustBuffer.ByValue,`signature`: RustBuffer.ByValue,`header`: RustBuffer.ByValue,`messages`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): Byte
+fun uniffi_diw_zk_fn_func_ble_central_open(uniffi_out_err: UniffiRustCallStatus, 
+): Pointer
+fun uniffi_diw_zk_fn_func_brotli_decode(`data`: RustBuffer.ByValue,`limit`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_diw_zk_fn_func_c2pa_fetch(`url`: RustBuffer.ByValue,`options`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_diw_zk_fn_func_camera_list(uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_diw_zk_fn_func_camera_open(`index`: Int,`width`: Int,`height`: Int,uniffi_out_err: UniffiRustCallStatus, 
+): Pointer
 fun uniffi_diw_zk_fn_func_create_age_prepare_input(`documentsPath`: RustBuffer.ByValue,`sdJwt`: RustBuffer.ByValue,`issuerKeyX`: RustBuffer.ByValue,`issuerKeyY`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 fun uniffi_diw_zk_fn_func_create_age_show_input(`documentsPath`: RustBuffer.ByValue,`nonce`: RustBuffer.ByValue,`deviceSignature`: RustBuffer.ByValue,`claimName`: RustBuffer.ByValue,`claimFormat`: Byte,`cutoff`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): Unit
+fun uniffi_diw_zk_fn_func_crypto_aes_gcm(`encrypt`: Byte,`key`: RustBuffer.ByValue,`nonce`: RustBuffer.ByValue,`aad`: RustBuffer.ByValue,`data`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_diw_zk_fn_func_crypto_block_cipher(`cipher`: RustBuffer.ByValue,`mode`: RustBuffer.ByValue,`encrypt`: Byte,`key`: RustBuffer.ByValue,`iv`: RustBuffer.ByValue,`data`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_diw_zk_fn_func_crypto_digest(`algorithm`: RustBuffer.ByValue,`data`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_diw_zk_fn_func_crypto_ec_multiply(`curve`: RustBuffer.ByValue,`scalar`: RustBuffer.ByValue,`point`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_diw_zk_fn_func_crypto_ec_public_key(`curve`: RustBuffer.ByValue,`scalar`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_diw_zk_fn_func_crypto_ec_uncompress(`curve`: RustBuffer.ByValue,`point`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_diw_zk_fn_func_crypto_ecdsa_sign(`curve`: RustBuffer.ByValue,`scalar`: RustBuffer.ByValue,`hash`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_diw_zk_fn_func_crypto_ecdsa_verify(`curve`: RustBuffer.ByValue,`point`: RustBuffer.ByValue,`hash`: RustBuffer.ByValue,`signature`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Byte
+fun uniffi_diw_zk_fn_func_crypto_ed25519_verify(`publicKey`: RustBuffer.ByValue,`message`: RustBuffer.ByValue,`signature`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Byte
+fun uniffi_diw_zk_fn_func_crypto_ml_dsa_sign(`level`: Int,`seed`: RustBuffer.ByValue,`message`: RustBuffer.ByValue,`sign`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_diw_zk_fn_func_crypto_ml_dsa_verify(`level`: Int,`publicKey`: RustBuffer.ByValue,`message`: RustBuffer.ByValue,`signature`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Byte
+fun uniffi_diw_zk_fn_func_crypto_rsa_pkcs1_verify(`modulus`: RustBuffer.ByValue,`exponent`: RustBuffer.ByValue,`digest`: RustBuffer.ByValue,`hash`: RustBuffer.ByValue,`signature`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Byte
+fun uniffi_diw_zk_fn_func_crypto_rsa_pss_verify(`modulus`: RustBuffer.ByValue,`exponent`: RustBuffer.ByValue,`digest`: RustBuffer.ByValue,`mgfDigest`: RustBuffer.ByValue,`saltLength`: Int,`hash`: RustBuffer.ByValue,`signature`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Byte
+fun uniffi_diw_zk_fn_func_crypto_secp256k1_recover(`hash`: RustBuffer.ByValue,`signature`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_diw_zk_fn_func_crypto_sm2_sign(`scalar`: RustBuffer.ByValue,`id`: RustBuffer.ByValue,`message`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_diw_zk_fn_func_crypto_sm2_verify(`point`: RustBuffer.ByValue,`id`: RustBuffer.ByValue,`message`: RustBuffer.ByValue,`signature`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Byte
+fun uniffi_diw_zk_fn_func_file_gunzip(`source`: RustBuffer.ByValue,`target`: RustBuffer.ByValue,`limit`: Long,`cancel`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_diw_zk_fn_func_file_sha256(`path`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
 fun uniffi_diw_zk_fn_func_generate_shared_blinds(`documentsPath`: RustBuffer.ByValue,`cancel`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 fun uniffi_diw_zk_fn_func_jpeg2000_decode(`data`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1198,6 +1488,26 @@ fun uniffi_diw_zk_fn_func_oprf_public_key(`secret`: RustBuffer.ByValue,uniffi_ou
 ): RustBuffer.ByValue
 fun uniffi_diw_zk_fn_func_oprf_public_key_hash(`pkJson`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
+fun uniffi_diw_zk_fn_func_pgp_certificates(`data`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_diw_zk_fn_func_pgp_certifications(`certificate`: RustBuffer.ByValue,`issuer`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_diw_zk_fn_func_pgp_decrypt(`message`: RustBuffer.ByValue,`algorithm`: Byte,`key`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_diw_zk_fn_func_pgp_encrypt(`data`: RustBuffer.ByValue,`fileName`: RustBuffer.ByValue,`recipients`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_diw_zk_fn_func_pgp_first_packet(`data`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_diw_zk_fn_func_pgp_literal(`message`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_diw_zk_fn_func_pgp_merge(`old`: RustBuffer.ByValue,`update`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_diw_zk_fn_func_pgp_read(`data`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_diw_zk_fn_func_pgp_verify(`certificate`: RustBuffer.ByValue,`fingerprint`: RustBuffer.ByValue,`signature`: RustBuffer.ByValue,`content`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_diw_zk_fn_func_pgp_verify_key_body(`keyBody`: RustBuffer.ByValue,`data`: RustBuffer.ByValue,`signature`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
 fun uniffi_diw_zk_fn_func_prove_jwt(`documentsPath`: RustBuffer.ByValue,`cancel`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 fun uniffi_diw_zk_fn_func_prove_show(`documentsPath`: RustBuffer.ByValue,`cancel`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
@@ -1210,8 +1520,12 @@ fun uniffi_diw_zk_fn_func_reblind_show(`documentsPath`: RustBuffer.ByValue,`canc
 ): RustBuffer.ByValue
 fun uniffi_diw_zk_fn_func_self_test(uniffi_out_err: UniffiRustCallStatus, 
 ): Byte
+fun uniffi_diw_zk_fn_func_tls_fetch(`host`: RustBuffer.ByValue,`port`: Short,`request`: RustBuffer.ByValue,`maxRecv`: Long,`extraRoots`: RustBuffer.ByValue,`timeoutMillis`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
 fun uniffi_diw_zk_fn_func_verify_age_presentation(`documentsPath`: RustBuffer.ByValue,`nonce`: RustBuffer.ByValue,`claimName`: RustBuffer.ByValue,`claimFormat`: Byte,`cutoff`: Long,`expectedIssuerKeyX`: RustBuffer.ByValue,`expectedIssuerKeyY`: RustBuffer.ByValue,`cancel`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
 ): Byte
+fun uniffi_diw_zk_fn_func_xml_parse(`text`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
 fun uniffi_diw_zk_fn_func_zkpassport_certificates(`packageJson`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 fun uniffi_diw_zk_fn_func_zkpassport_circuit_root(`manifestJson`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1245,6 +1559,10 @@ fun uniffi_diw_zk_fn_func_zkpdf_verify(`spec`: RustBuffer.ByValue,`bundle`: Rust
 fun uniffi_diw_zk_fn_func_zktls_prove(`channel`: Long,`request`: RustBuffer.ByValue,`choose`: Long,`cancel`: Pointer,`requestHash`: RustBuffer.ByValue,`verifierStaticPublic`: RustBuffer.ByValue,`extraRootsDer`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 fun uniffi_diw_zk_fn_func_zktls_verify(`channel`: Long,`expectedHost`: RustBuffer.ByValue,`port`: Short,`maxSent`: Int,`maxRecv`: Int,`mode`: RustBuffer.ByValue,`cancel`: Pointer,`requestHash`: RustBuffer.ByValue,`verifierStaticPrivate`: RustBuffer.ByValue,`extraRootsDer`: RustBuffer.ByValue,`issuer`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_diw_zk_fn_func_zlib_compress(`data`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+fun uniffi_diw_zk_fn_func_zlib_decompress(`data`: RustBuffer.ByValue,`limit`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 fun ffi_diw_zk_rustbuffer_alloc(`size`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
@@ -1423,10 +1741,79 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_diw_zk_checksum_func_bbs_verify() != 47376.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_diw_zk_checksum_func_ble_central_open() != 17096.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_brotli_decode() != 52074.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_c2pa_fetch() != 48529.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_camera_list() != 18043.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_camera_open() != 4782.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_diw_zk_checksum_func_create_age_prepare_input() != 2782.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_diw_zk_checksum_func_create_age_show_input() != 60068.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_crypto_aes_gcm() != 50045.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_crypto_block_cipher() != 5883.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_crypto_digest() != 38897.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_crypto_ec_multiply() != 30586.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_crypto_ec_public_key() != 49380.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_crypto_ec_uncompress() != 64937.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_crypto_ecdsa_sign() != 46954.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_crypto_ecdsa_verify() != 34570.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_crypto_ed25519_verify() != 28154.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_crypto_ml_dsa_sign() != 24995.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_crypto_ml_dsa_verify() != 62918.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_crypto_rsa_pkcs1_verify() != 23492.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_crypto_rsa_pss_verify() != 16147.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_crypto_secp256k1_recover() != 18430.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_crypto_sm2_sign() != 18657.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_crypto_sm2_verify() != 39981.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_file_gunzip() != 31106.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_file_sha256() != 53754.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_diw_zk_checksum_func_generate_shared_blinds() != 56882.toShort()) {
@@ -1453,6 +1840,36 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_diw_zk_checksum_func_oprf_public_key_hash() != 27221.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_diw_zk_checksum_func_pgp_certificates() != 5313.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_pgp_certifications() != 15386.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_pgp_decrypt() != 11801.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_pgp_encrypt() != 23366.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_pgp_first_packet() != 40579.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_pgp_literal() != 45789.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_pgp_merge() != 26393.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_pgp_read() != 58364.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_pgp_verify() != 39503.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_pgp_verify_key_body() != 21540.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_diw_zk_checksum_func_prove_jwt() != 60252.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1471,7 +1888,13 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_diw_zk_checksum_func_self_test() != 49179.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_diw_zk_checksum_func_tls_fetch() != 50329.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_diw_zk_checksum_func_verify_age_presentation() != 383.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_xml_parse() != 683.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_diw_zk_checksum_func_zkpassport_certificates() != 23725.toShort()) {
@@ -1523,6 +1946,54 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_diw_zk_checksum_func_zktls_verify() != 53425.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_zlib_compress() != 55562.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_zlib_decompress() != 3274.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_method_blecentral_connect() != 2293.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_method_blecentral_disconnect() != 64503.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_method_blecentral_discover() != 32964.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_method_blecentral_is_connected() != 17658.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_method_blecentral_mtu() != 63904.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_method_blecentral_next_event() != 62019.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_method_blecentral_read() != 61308.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_method_blecentral_scan() != 13145.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_method_blecentral_state() != 59764.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_method_blecentral_stop_scan() != 47065.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_method_blecentral_subscribe() != 58790.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_method_blecentral_write() != 57309.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_method_camerastream_frame() != 26586.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_method_camerastream_stop() != 38957.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_diw_zk_checksum_method_zkcanceltoken_cancel() != 34608.toShort()) {
@@ -1800,6 +2271,29 @@ public object FfiConverterULong: FfiConverter<ULong, Long> {
 /**
  * @suppress
  */
+public object FfiConverterLong: FfiConverter<Long, Long> {
+    override fun lift(value: Long): Long {
+        return value
+    }
+
+    override fun read(buf: ByteBuffer): Long {
+        return buf.getLong()
+    }
+
+    override fun lower(value: Long): Long {
+        return value
+    }
+
+    override fun allocationSize(value: Long) = 8UL
+
+    override fun write(value: Long, buf: ByteBuffer) {
+        buf.putLong(value)
+    }
+}
+
+/**
+ * @suppress
+ */
 public object FfiConverterBoolean: FfiConverter<Boolean, Byte> {
     override fun lift(value: Byte): Boolean {
         return value.toInt() != 0
@@ -1893,6 +2387,709 @@ public object FfiConverterByteArray: FfiConverterRustBuffer<ByteArray> {
     override fun write(value: ByteArray, buf: ByteBuffer) {
         buf.putInt(value.size)
         buf.put(value)
+    }
+}
+
+
+// This template implements a class for working with a Rust struct via a Pointer/Arc<T>
+// to the live Rust struct on the other side of the FFI.
+//
+// Each instance implements core operations for working with the Rust `Arc<T>` and the
+// Kotlin Pointer to work with the live Rust struct on the other side of the FFI.
+//
+// There's some subtlety here, because we have to be careful not to operate on a Rust
+// struct after it has been dropped, and because we must expose a public API for freeing
+// theq Kotlin wrapper object in lieu of reliable finalizers. The core requirements are:
+//
+//   * Each instance holds an opaque pointer to the underlying Rust struct.
+//     Method calls need to read this pointer from the object's state and pass it in to
+//     the Rust FFI.
+//
+//   * When an instance is no longer needed, its pointer should be passed to a
+//     special destructor function provided by the Rust FFI, which will drop the
+//     underlying Rust struct.
+//
+//   * Given an instance, calling code is expected to call the special
+//     `destroy` method in order to free it after use, either by calling it explicitly
+//     or by using a higher-level helper like the `use` method. Failing to do so risks
+//     leaking the underlying Rust struct.
+//
+//   * We can't assume that calling code will do the right thing, and must be prepared
+//     to handle Kotlin method calls executing concurrently with or even after a call to
+//     `destroy`, and to handle multiple (possibly concurrent!) calls to `destroy`.
+//
+//   * We must never allow Rust code to operate on the underlying Rust struct after
+//     the destructor has been called, and must never call the destructor more than once.
+//     Doing so may trigger memory unsafety.
+//
+//   * To mitigate many of the risks of leaking memory and use-after-free unsafety, a `Cleaner`
+//     is implemented to call the destructor when the Kotlin object becomes unreachable.
+//     This is done in a background thread. This is not a panacea, and client code should be aware that
+//      1. the thread may starve if some there are objects that have poorly performing
+//     `drop` methods or do significant work in their `drop` methods.
+//      2. the thread is shared across the whole library. This can be tuned by using `android_cleaner = true`,
+//         or `android = true` in the [`kotlin` section of the `uniffi.toml` file](https://mozilla.github.io/uniffi-rs/kotlin/configuration.html).
+//
+// If we try to implement this with mutual exclusion on access to the pointer, there is the
+// possibility of a race between a method call and a concurrent call to `destroy`:
+//
+//    * Thread A starts a method call, reads the value of the pointer, but is interrupted
+//      before it can pass the pointer over the FFI to Rust.
+//    * Thread B calls `destroy` and frees the underlying Rust struct.
+//    * Thread A resumes, passing the already-read pointer value to Rust and triggering
+//      a use-after-free.
+//
+// One possible solution would be to use a `ReadWriteLock`, with each method call taking
+// a read lock (and thus allowed to run concurrently) and the special `destroy` method
+// taking a write lock (and thus blocking on live method calls). However, we aim not to
+// generate methods with any hidden blocking semantics, and a `destroy` method that might
+// block if called incorrectly seems to meet that bar.
+//
+// So, we achieve our goals by giving each instance an associated `AtomicLong` counter to track
+// the number of in-flight method calls, and an `AtomicBoolean` flag to indicate whether `destroy`
+// has been called. These are updated according to the following rules:
+//
+//    * The initial value of the counter is 1, indicating a live object with no in-flight calls.
+//      The initial value for the flag is false.
+//
+//    * At the start of each method call, we atomically check the counter.
+//      If it is 0 then the underlying Rust struct has already been destroyed and the call is aborted.
+//      If it is nonzero them we atomically increment it by 1 and proceed with the method call.
+//
+//    * At the end of each method call, we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+//    * When `destroy` is called, we atomically flip the flag from false to true.
+//      If the flag was already true we silently fail.
+//      Otherwise we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+// Astute readers may observe that this all sounds very similar to the way that Rust's `Arc<T>` works,
+// and indeed it is, with the addition of a flag to guard against multiple calls to `destroy`.
+//
+// The overall effect is that the underlying Rust struct is destroyed only when `destroy` has been
+// called *and* all in-flight method calls have completed, avoiding violating any of the expectations
+// of the underlying Rust code.
+//
+// This makes a cleaner a better alternative to _not_ calling `destroy()` as
+// and when the object is finished with, but the abstraction is not perfect: if the Rust object's `drop`
+// method is slow, and/or there are many objects to cleanup, and it's on a low end Android device, then the cleaner
+// thread may be starved, and the app will leak memory.
+//
+// In this case, `destroy`ing manually may be a better solution.
+//
+// The cleaner can live side by side with the manual calling of `destroy`. In the order of responsiveness, uniffi objects
+// with Rust peers are reclaimed:
+//
+// 1. By calling the `destroy` method of the object, which calls `rustObject.free()`. If that doesn't happen:
+// 2. When the object becomes unreachable, AND the Cleaner thread gets to call `rustObject.free()`. If the thread is starved then:
+// 3. The memory is reclaimed when the process terminates.
+//
+// [1] https://stackoverflow.com/questions/24376768/can-java-finalize-an-object-when-it-is-still-in-scope/24380219
+//
+
+
+/**
+ * A GATT central on the computer's first Bluetooth adapter.
+ */
+public interface BleCentralInterface {
+    
+    /**
+     * Connects to the selected peripheral and starts collecting its notifications and disconnection.
+     */
+    fun `connect`(`timeoutMs`: kotlin.UInt)
+    
+    fun `disconnect`()
+    
+    /**
+     * Discovers the services and lists every characteristic.
+     */
+    fun `discover`(`timeoutMs`: kotlin.UInt): List<BleCharacteristicInfo>
+    
+    fun `isConnected`(): kotlin.Boolean
+    
+    /**
+     * The ATT MTU of the connection (23 when the stack does not say).
+     */
+    fun `mtu`(): kotlin.UShort
+    
+    /**
+     * The next notification or the disconnection, waiting at most `timeout_ms`; none when nothing came.
+     */
+    fun `nextEvent`(`timeoutMs`: kotlin.UInt): BleEvent?
+    
+    fun `read`(`service`: kotlin.String, `characteristic`: kotlin.String, `timeoutMs`: kotlin.UInt): kotlin.ByteArray
+    
+    /**
+     * Scans (continuing an earlier scan) until a peripheral advertising `service` is seen, for at most `timeout_ms`;
+     * true when one was found and is now the selected peripheral.
+     */
+    fun `scan`(`service`: kotlin.String, `timeoutMs`: kotlin.UInt): kotlin.Boolean
+    
+    fun `state`(): BleAdapterState
+    
+    fun `stopScan`()
+    
+    /**
+     * Enables notifications (or indications) of the characteristic.
+     */
+    fun `subscribe`(`service`: kotlin.String, `characteristic`: kotlin.String, `timeoutMs`: kotlin.UInt)
+    
+    fun `write`(`service`: kotlin.String, `characteristic`: kotlin.String, `value`: kotlin.ByteArray, `withResponse`: kotlin.Boolean, `timeoutMs`: kotlin.UInt)
+    
+    companion object
+}
+
+/**
+ * A GATT central on the computer's first Bluetooth adapter.
+ */
+open class BleCentral: Disposable, AutoCloseable, BleCentralInterface
+{
+
+    constructor(pointer: Pointer) {
+        this.pointer = pointer
+        this.cleanable = UniffiLib.CLEANER.register(this, UniffiCleanAction(pointer))
+    }
+
+    /**
+     * This constructor can be used to instantiate a fake object. Only used for tests. Any
+     * attempt to actually use an object constructed this way will fail as there is no
+     * connected Rust object.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    constructor(noPointer: NoPointer) {
+        this.pointer = null
+        this.cleanable = UniffiLib.CLEANER.register(this, UniffiCleanAction(pointer))
+    }
+
+    protected val pointer: Pointer?
+    protected val cleanable: UniffiCleaner.Cleanable
+
+    private val wasDestroyed = AtomicBoolean(false)
+    private val callCounter = AtomicLong(1)
+
+    override fun destroy() {
+        // Only allow a single call to this method.
+        // TODO: maybe we should log a warning if called more than once?
+        if (this.wasDestroyed.compareAndSet(false, true)) {
+            // This decrement always matches the initial count of 1 given at creation time.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable.clean()
+            }
+        }
+    }
+
+    @Synchronized
+    override fun close() {
+        this.destroy()
+    }
+
+    internal inline fun <R> callWithPointer(block: (ptr: Pointer) -> R): R {
+        // Check and increment the call counter, to keep the object alive.
+        // This needs a compare-and-set retry loop in case of concurrent updates.
+        do {
+            val c = this.callCounter.get()
+            if (c == 0L) {
+                throw IllegalStateException("${this.javaClass.simpleName} object has already been destroyed")
+            }
+            if (c == Long.MAX_VALUE) {
+                throw IllegalStateException("${this.javaClass.simpleName} call counter would overflow")
+            }
+        } while (! this.callCounter.compareAndSet(c, c + 1L))
+        // Now we can safely do the method call without the pointer being freed concurrently.
+        try {
+            return block(this.uniffiClonePointer())
+        } finally {
+            // This decrement always matches the increment we performed above.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable.clean()
+            }
+        }
+    }
+
+    // Use a static inner class instead of a closure so as not to accidentally
+    // capture `this` as part of the cleanable's action.
+    private class UniffiCleanAction(private val pointer: Pointer?) : Runnable {
+        override fun run() {
+            pointer?.let { ptr ->
+                uniffiRustCall { status ->
+                    UniffiLib.INSTANCE.uniffi_diw_zk_fn_free_blecentral(ptr, status)
+                }
+            }
+        }
+    }
+
+    fun uniffiClonePointer(): Pointer {
+        return uniffiRustCall() { status ->
+            UniffiLib.INSTANCE.uniffi_diw_zk_fn_clone_blecentral(pointer!!, status)
+        }
+    }
+
+    
+    /**
+     * Connects to the selected peripheral and starts collecting its notifications and disconnection.
+     */
+    @Throws(ZkException::class)override fun `connect`(`timeoutMs`: kotlin.UInt)
+        = 
+    callWithPointer {
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_method_blecentral_connect(
+        it, FfiConverterUInt.lower(`timeoutMs`),_status)
+}
+    }
+    
+    
+
+    override fun `disconnect`()
+        = 
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_method_blecentral_disconnect(
+        it, _status)
+}
+    }
+    
+    
+
+    
+    /**
+     * Discovers the services and lists every characteristic.
+     */
+    @Throws(ZkException::class)override fun `discover`(`timeoutMs`: kotlin.UInt): List<BleCharacteristicInfo> {
+            return FfiConverterSequenceTypeBleCharacteristicInfo.lift(
+    callWithPointer {
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_method_blecentral_discover(
+        it, FfiConverterUInt.lower(`timeoutMs`),_status)
+}
+    }
+    )
+    }
+    
+
+    override fun `isConnected`(): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_method_blecentral_is_connected(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The ATT MTU of the connection (23 when the stack does not say).
+     */override fun `mtu`(): kotlin.UShort {
+            return FfiConverterUShort.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_method_blecentral_mtu(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The next notification or the disconnection, waiting at most `timeout_ms`; none when nothing came.
+     */override fun `nextEvent`(`timeoutMs`: kotlin.UInt): BleEvent? {
+            return FfiConverterOptionalTypeBleEvent.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_method_blecentral_next_event(
+        it, FfiConverterUInt.lower(`timeoutMs`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(ZkException::class)override fun `read`(`service`: kotlin.String, `characteristic`: kotlin.String, `timeoutMs`: kotlin.UInt): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    callWithPointer {
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_method_blecentral_read(
+        it, FfiConverterString.lower(`service`),FfiConverterString.lower(`characteristic`),FfiConverterUInt.lower(`timeoutMs`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Scans (continuing an earlier scan) until a peripheral advertising `service` is seen, for at most `timeout_ms`;
+     * true when one was found and is now the selected peripheral.
+     */
+    @Throws(ZkException::class)override fun `scan`(`service`: kotlin.String, `timeoutMs`: kotlin.UInt): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithPointer {
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_method_blecentral_scan(
+        it, FfiConverterString.lower(`service`),FfiConverterUInt.lower(`timeoutMs`),_status)
+}
+    }
+    )
+    }
+    
+
+    override fun `state`(): BleAdapterState {
+            return FfiConverterTypeBleAdapterState.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_method_blecentral_state(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    override fun `stopScan`()
+        = 
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_method_blecentral_stop_scan(
+        it, _status)
+}
+    }
+    
+    
+
+    
+    /**
+     * Enables notifications (or indications) of the characteristic.
+     */
+    @Throws(ZkException::class)override fun `subscribe`(`service`: kotlin.String, `characteristic`: kotlin.String, `timeoutMs`: kotlin.UInt)
+        = 
+    callWithPointer {
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_method_blecentral_subscribe(
+        it, FfiConverterString.lower(`service`),FfiConverterString.lower(`characteristic`),FfiConverterUInt.lower(`timeoutMs`),_status)
+}
+    }
+    
+    
+
+    
+    @Throws(ZkException::class)override fun `write`(`service`: kotlin.String, `characteristic`: kotlin.String, `value`: kotlin.ByteArray, `withResponse`: kotlin.Boolean, `timeoutMs`: kotlin.UInt)
+        = 
+    callWithPointer {
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_method_blecentral_write(
+        it, FfiConverterString.lower(`service`),FfiConverterString.lower(`characteristic`),FfiConverterByteArray.lower(`value`),FfiConverterBoolean.lower(`withResponse`),FfiConverterUInt.lower(`timeoutMs`),_status)
+}
+    }
+    
+    
+
+    
+
+    
+    
+    companion object
+    
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeBleCentral: FfiConverter<BleCentral, Pointer> {
+
+    override fun lower(value: BleCentral): Pointer {
+        return value.uniffiClonePointer()
+    }
+
+    override fun lift(value: Pointer): BleCentral {
+        return BleCentral(value)
+    }
+
+    override fun read(buf: ByteBuffer): BleCentral {
+        // The Rust code always writes pointers as 8 bytes, and will
+        // fail to compile if they don't fit.
+        return lift(Pointer(buf.getLong()))
+    }
+
+    override fun allocationSize(value: BleCentral) = 8UL
+
+    override fun write(value: BleCentral, buf: ByteBuffer) {
+        // The Rust code always expects pointers written as 8 bytes,
+        // and will fail to compile if they don't fit.
+        buf.putLong(Pointer.nativeValue(lower(value)))
+    }
+}
+
+
+// This template implements a class for working with a Rust struct via a Pointer/Arc<T>
+// to the live Rust struct on the other side of the FFI.
+//
+// Each instance implements core operations for working with the Rust `Arc<T>` and the
+// Kotlin Pointer to work with the live Rust struct on the other side of the FFI.
+//
+// There's some subtlety here, because we have to be careful not to operate on a Rust
+// struct after it has been dropped, and because we must expose a public API for freeing
+// theq Kotlin wrapper object in lieu of reliable finalizers. The core requirements are:
+//
+//   * Each instance holds an opaque pointer to the underlying Rust struct.
+//     Method calls need to read this pointer from the object's state and pass it in to
+//     the Rust FFI.
+//
+//   * When an instance is no longer needed, its pointer should be passed to a
+//     special destructor function provided by the Rust FFI, which will drop the
+//     underlying Rust struct.
+//
+//   * Given an instance, calling code is expected to call the special
+//     `destroy` method in order to free it after use, either by calling it explicitly
+//     or by using a higher-level helper like the `use` method. Failing to do so risks
+//     leaking the underlying Rust struct.
+//
+//   * We can't assume that calling code will do the right thing, and must be prepared
+//     to handle Kotlin method calls executing concurrently with or even after a call to
+//     `destroy`, and to handle multiple (possibly concurrent!) calls to `destroy`.
+//
+//   * We must never allow Rust code to operate on the underlying Rust struct after
+//     the destructor has been called, and must never call the destructor more than once.
+//     Doing so may trigger memory unsafety.
+//
+//   * To mitigate many of the risks of leaking memory and use-after-free unsafety, a `Cleaner`
+//     is implemented to call the destructor when the Kotlin object becomes unreachable.
+//     This is done in a background thread. This is not a panacea, and client code should be aware that
+//      1. the thread may starve if some there are objects that have poorly performing
+//     `drop` methods or do significant work in their `drop` methods.
+//      2. the thread is shared across the whole library. This can be tuned by using `android_cleaner = true`,
+//         or `android = true` in the [`kotlin` section of the `uniffi.toml` file](https://mozilla.github.io/uniffi-rs/kotlin/configuration.html).
+//
+// If we try to implement this with mutual exclusion on access to the pointer, there is the
+// possibility of a race between a method call and a concurrent call to `destroy`:
+//
+//    * Thread A starts a method call, reads the value of the pointer, but is interrupted
+//      before it can pass the pointer over the FFI to Rust.
+//    * Thread B calls `destroy` and frees the underlying Rust struct.
+//    * Thread A resumes, passing the already-read pointer value to Rust and triggering
+//      a use-after-free.
+//
+// One possible solution would be to use a `ReadWriteLock`, with each method call taking
+// a read lock (and thus allowed to run concurrently) and the special `destroy` method
+// taking a write lock (and thus blocking on live method calls). However, we aim not to
+// generate methods with any hidden blocking semantics, and a `destroy` method that might
+// block if called incorrectly seems to meet that bar.
+//
+// So, we achieve our goals by giving each instance an associated `AtomicLong` counter to track
+// the number of in-flight method calls, and an `AtomicBoolean` flag to indicate whether `destroy`
+// has been called. These are updated according to the following rules:
+//
+//    * The initial value of the counter is 1, indicating a live object with no in-flight calls.
+//      The initial value for the flag is false.
+//
+//    * At the start of each method call, we atomically check the counter.
+//      If it is 0 then the underlying Rust struct has already been destroyed and the call is aborted.
+//      If it is nonzero them we atomically increment it by 1 and proceed with the method call.
+//
+//    * At the end of each method call, we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+//    * When `destroy` is called, we atomically flip the flag from false to true.
+//      If the flag was already true we silently fail.
+//      Otherwise we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+// Astute readers may observe that this all sounds very similar to the way that Rust's `Arc<T>` works,
+// and indeed it is, with the addition of a flag to guard against multiple calls to `destroy`.
+//
+// The overall effect is that the underlying Rust struct is destroyed only when `destroy` has been
+// called *and* all in-flight method calls have completed, avoiding violating any of the expectations
+// of the underlying Rust code.
+//
+// This makes a cleaner a better alternative to _not_ calling `destroy()` as
+// and when the object is finished with, but the abstraction is not perfect: if the Rust object's `drop`
+// method is slow, and/or there are many objects to cleanup, and it's on a low end Android device, then the cleaner
+// thread may be starved, and the app will leak memory.
+//
+// In this case, `destroy`ing manually may be a better solution.
+//
+// The cleaner can live side by side with the manual calling of `destroy`. In the order of responsiveness, uniffi objects
+// with Rust peers are reclaimed:
+//
+// 1. By calling the `destroy` method of the object, which calls `rustObject.free()`. If that doesn't happen:
+// 2. When the object becomes unreachable, AND the Cleaner thread gets to call `rustObject.free()`. If the thread is starved then:
+// 3. The memory is reclaimed when the process terminates.
+//
+// [1] https://stackoverflow.com/questions/24376768/can-java-finalize-an-object-when-it-is-still-in-scope/24380219
+//
+
+
+/**
+ * An open camera, streaming until closed.
+ */
+public interface CameraStreamInterface {
+    
+    /**
+     * The next frame not handed out yet, waiting at most `timeout_ms`.
+     */
+    fun `frame`(`timeoutMs`: kotlin.UInt): CameraFrame
+    
+    /**
+     * Stops the stream and releases the camera; later calls to `frame` fail.
+     */
+    fun `stop`()
+    
+    companion object
+}
+
+/**
+ * An open camera, streaming until closed.
+ */
+open class CameraStream: Disposable, AutoCloseable, CameraStreamInterface
+{
+
+    constructor(pointer: Pointer) {
+        this.pointer = pointer
+        this.cleanable = UniffiLib.CLEANER.register(this, UniffiCleanAction(pointer))
+    }
+
+    /**
+     * This constructor can be used to instantiate a fake object. Only used for tests. Any
+     * attempt to actually use an object constructed this way will fail as there is no
+     * connected Rust object.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    constructor(noPointer: NoPointer) {
+        this.pointer = null
+        this.cleanable = UniffiLib.CLEANER.register(this, UniffiCleanAction(pointer))
+    }
+
+    protected val pointer: Pointer?
+    protected val cleanable: UniffiCleaner.Cleanable
+
+    private val wasDestroyed = AtomicBoolean(false)
+    private val callCounter = AtomicLong(1)
+
+    override fun destroy() {
+        // Only allow a single call to this method.
+        // TODO: maybe we should log a warning if called more than once?
+        if (this.wasDestroyed.compareAndSet(false, true)) {
+            // This decrement always matches the initial count of 1 given at creation time.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable.clean()
+            }
+        }
+    }
+
+    @Synchronized
+    override fun close() {
+        this.destroy()
+    }
+
+    internal inline fun <R> callWithPointer(block: (ptr: Pointer) -> R): R {
+        // Check and increment the call counter, to keep the object alive.
+        // This needs a compare-and-set retry loop in case of concurrent updates.
+        do {
+            val c = this.callCounter.get()
+            if (c == 0L) {
+                throw IllegalStateException("${this.javaClass.simpleName} object has already been destroyed")
+            }
+            if (c == Long.MAX_VALUE) {
+                throw IllegalStateException("${this.javaClass.simpleName} call counter would overflow")
+            }
+        } while (! this.callCounter.compareAndSet(c, c + 1L))
+        // Now we can safely do the method call without the pointer being freed concurrently.
+        try {
+            return block(this.uniffiClonePointer())
+        } finally {
+            // This decrement always matches the increment we performed above.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable.clean()
+            }
+        }
+    }
+
+    // Use a static inner class instead of a closure so as not to accidentally
+    // capture `this` as part of the cleanable's action.
+    private class UniffiCleanAction(private val pointer: Pointer?) : Runnable {
+        override fun run() {
+            pointer?.let { ptr ->
+                uniffiRustCall { status ->
+                    UniffiLib.INSTANCE.uniffi_diw_zk_fn_free_camerastream(ptr, status)
+                }
+            }
+        }
+    }
+
+    fun uniffiClonePointer(): Pointer {
+        return uniffiRustCall() { status ->
+            UniffiLib.INSTANCE.uniffi_diw_zk_fn_clone_camerastream(pointer!!, status)
+        }
+    }
+
+    
+    /**
+     * The next frame not handed out yet, waiting at most `timeout_ms`.
+     */
+    @Throws(ZkException::class)override fun `frame`(`timeoutMs`: kotlin.UInt): CameraFrame {
+            return FfiConverterTypeCameraFrame.lift(
+    callWithPointer {
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_method_camerastream_frame(
+        it, FfiConverterUInt.lower(`timeoutMs`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Stops the stream and releases the camera; later calls to `frame` fail.
+     */override fun `stop`()
+        = 
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_method_camerastream_stop(
+        it, _status)
+}
+    }
+    
+    
+
+    
+
+    
+    
+    companion object
+    
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCameraStream: FfiConverter<CameraStream, Pointer> {
+
+    override fun lower(value: CameraStream): Pointer {
+        return value.uniffiClonePointer()
+    }
+
+    override fun lift(value: Pointer): CameraStream {
+        return CameraStream(value)
+    }
+
+    override fun read(buf: ByteBuffer): CameraStream {
+        // The Rust code always writes pointers as 8 bytes, and will
+        // fail to compile if they don't fit.
+        return lift(Pointer(buf.getLong()))
+    }
+
+    override fun allocationSize(value: CameraStream) = 8UL
+
+    override fun write(value: CameraStream, buf: ByteBuffer) {
+        // The Rust code always expects pointers written as 8 bytes,
+        // and will fail to compile if they don't fit.
+        buf.putLong(Pointer.nativeValue(lower(value)))
     }
 }
 
@@ -2551,6 +3748,215 @@ public object FfiConverterTypeBbsNymProof: FfiConverterRustBuffer<BbsNymProof> {
 
 
 
+/**
+ * One characteristic of the connected peripheral. `properties` holds btleplug's flags: 0x02 read, 0x04 write
+ * without response, 0x08 write, 0x10 notify, 0x20 indicate.
+ */
+data class BleCharacteristicInfo (
+    var `service`: kotlin.String, 
+    var `uuid`: kotlin.String, 
+    var `properties`: kotlin.UByte
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeBleCharacteristicInfo: FfiConverterRustBuffer<BleCharacteristicInfo> {
+    override fun read(buf: ByteBuffer): BleCharacteristicInfo {
+        return BleCharacteristicInfo(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterUByte.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: BleCharacteristicInfo) = (
+            FfiConverterString.allocationSize(value.`service`) +
+            FfiConverterString.allocationSize(value.`uuid`) +
+            FfiConverterUByte.allocationSize(value.`properties`)
+    )
+
+    override fun write(value: BleCharacteristicInfo, buf: ByteBuffer) {
+            FfiConverterString.write(value.`service`, buf)
+            FfiConverterString.write(value.`uuid`, buf)
+            FfiConverterUByte.write(value.`properties`, buf)
+    }
+}
+
+
+
+data class C2paFetchOptions (
+    /**
+     * The most decoded bytes.
+     */
+    var `maxBytes`: kotlin.ULong, 
+    /**
+     * One deadline for the whole operation, redirects included.
+     */
+    var `deadlineMillis`: kotlin.ULong, 
+    var `maxRedirects`: kotlin.UInt, 
+    /**
+     * Addresses the operator permits although the policy refuses them (an enterprise network), as IP literals.
+     */
+    var `allow`: List<kotlin.String>, 
+    /**
+     * For tests: DER certificates trusted instead of the platform's trust store.
+     */
+    var `roots`: List<kotlin.ByteArray>, 
+    /**
+     * For tests: `host=address` pairs answered instead of the system resolver.
+     */
+    var `resolve`: List<kotlin.String>
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeC2paFetchOptions: FfiConverterRustBuffer<C2paFetchOptions> {
+    override fun read(buf: ByteBuffer): C2paFetchOptions {
+        return C2paFetchOptions(
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterSequenceByteArray.read(buf),
+            FfiConverterSequenceString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: C2paFetchOptions) = (
+            FfiConverterULong.allocationSize(value.`maxBytes`) +
+            FfiConverterULong.allocationSize(value.`deadlineMillis`) +
+            FfiConverterUInt.allocationSize(value.`maxRedirects`) +
+            FfiConverterSequenceString.allocationSize(value.`allow`) +
+            FfiConverterSequenceByteArray.allocationSize(value.`roots`) +
+            FfiConverterSequenceString.allocationSize(value.`resolve`)
+    )
+
+    override fun write(value: C2paFetchOptions, buf: ByteBuffer) {
+            FfiConverterULong.write(value.`maxBytes`, buf)
+            FfiConverterULong.write(value.`deadlineMillis`, buf)
+            FfiConverterUInt.write(value.`maxRedirects`, buf)
+            FfiConverterSequenceString.write(value.`allow`, buf)
+            FfiConverterSequenceByteArray.write(value.`roots`, buf)
+            FfiConverterSequenceString.write(value.`resolve`, buf)
+    }
+}
+
+
+
+data class C2paFetchResult (
+    var `body`: kotlin.ByteArray, 
+    var `contentType`: kotlin.String?
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeC2paFetchResult: FfiConverterRustBuffer<C2paFetchResult> {
+    override fun read(buf: ByteBuffer): C2paFetchResult {
+        return C2paFetchResult(
+            FfiConverterByteArray.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: C2paFetchResult) = (
+            FfiConverterByteArray.allocationSize(value.`body`) +
+            FfiConverterOptionalString.allocationSize(value.`contentType`)
+    )
+
+    override fun write(value: C2paFetchResult, buf: ByteBuffer) {
+            FfiConverterByteArray.write(value.`body`, buf)
+            FfiConverterOptionalString.write(value.`contentType`, buf)
+    }
+}
+
+
+
+/**
+ * One frame: `rgba` holds `width` x `height` pixels, four bytes each, row by row from the top left.
+ */
+data class CameraFrame (
+    var `width`: kotlin.UInt, 
+    var `height`: kotlin.UInt, 
+    var `rgba`: kotlin.ByteArray
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCameraFrame: FfiConverterRustBuffer<CameraFrame> {
+    override fun read(buf: ByteBuffer): CameraFrame {
+        return CameraFrame(
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterByteArray.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: CameraFrame) = (
+            FfiConverterUInt.allocationSize(value.`width`) +
+            FfiConverterUInt.allocationSize(value.`height`) +
+            FfiConverterByteArray.allocationSize(value.`rgba`)
+    )
+
+    override fun write(value: CameraFrame, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`width`, buf)
+            FfiConverterUInt.write(value.`height`, buf)
+            FfiConverterByteArray.write(value.`rgba`, buf)
+    }
+}
+
+
+
+/**
+ * One camera of the computer.
+ */
+data class CameraInfo (
+    var `index`: kotlin.UInt, 
+    var `name`: kotlin.String
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCameraInfo: FfiConverterRustBuffer<CameraInfo> {
+    override fun read(buf: ByteBuffer): CameraInfo {
+        return CameraInfo(
+            FfiConverterUInt.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: CameraInfo) = (
+            FfiConverterUInt.allocationSize(value.`index`) +
+            FfiConverterString.allocationSize(value.`name`)
+    )
+
+    override fun write(value: CameraInfo, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`index`, buf)
+            FfiConverterString.write(value.`name`, buf)
+    }
+}
+
+
+
 data class OpenAcProofResult (
     var `prepMs`: kotlin.ULong, 
     var `proveMs`: kotlin.ULong, 
@@ -2628,6 +4034,452 @@ public object FfiConverterTypeOpenAcPublicSignals: FfiConverterRustBuffer<OpenAc
 
 
 /**
+ * A transferable public key: its keys, user IDs and the binary public certificate.
+ */
+data class PgpCertFacts (
+    var `keys`: List<PgpKeyFacts>, 
+    var `userIds`: List<kotlin.String>, 
+    var `hadSecret`: kotlin.Boolean, 
+    var `encoded`: kotlin.ByteArray, 
+    /**
+     * Every self-signature could be checked; false when one needs what rPGP does not offer.
+     */
+    var `complete`: kotlin.Boolean
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePgpCertFacts: FfiConverterRustBuffer<PgpCertFacts> {
+    override fun read(buf: ByteBuffer): PgpCertFacts {
+        return PgpCertFacts(
+            FfiConverterSequenceTypePgpKeyFacts.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterByteArray.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PgpCertFacts) = (
+            FfiConverterSequenceTypePgpKeyFacts.allocationSize(value.`keys`) +
+            FfiConverterSequenceString.allocationSize(value.`userIds`) +
+            FfiConverterBoolean.allocationSize(value.`hadSecret`) +
+            FfiConverterByteArray.allocationSize(value.`encoded`) +
+            FfiConverterBoolean.allocationSize(value.`complete`)
+    )
+
+    override fun write(value: PgpCertFacts, buf: ByteBuffer) {
+            FfiConverterSequenceTypePgpKeyFacts.write(value.`keys`, buf)
+            FfiConverterSequenceString.write(value.`userIds`, buf)
+            FfiConverterBoolean.write(value.`hadSecret`, buf)
+            FfiConverterByteArray.write(value.`encoded`, buf)
+            FfiConverterBoolean.write(value.`complete`, buf)
+    }
+}
+
+
+
+/**
+ * A certification of one of a certificate's user IDs (index among the user ID packets) by another key that
+ * verifies: a certification (0x10 to 0x13) or a certification revocation (0x30).
+ */
+data class PgpCertificationFacts (
+    var `userIndex`: kotlin.UInt, 
+    var `sigType`: kotlin.UByte, 
+    var `created`: kotlin.Long, 
+    var `expiration`: kotlin.Long
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePgpCertificationFacts: FfiConverterRustBuffer<PgpCertificationFacts> {
+    override fun read(buf: ByteBuffer): PgpCertificationFacts {
+        return PgpCertificationFacts(
+            FfiConverterUInt.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PgpCertificationFacts) = (
+            FfiConverterUInt.allocationSize(value.`userIndex`) +
+            FfiConverterUByte.allocationSize(value.`sigType`) +
+            FfiConverterLong.allocationSize(value.`created`) +
+            FfiConverterLong.allocationSize(value.`expiration`)
+    )
+
+    override fun write(value: PgpCertificationFacts, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`userIndex`, buf)
+            FfiConverterUByte.write(value.`sigType`, buf)
+            FfiConverterLong.write(value.`created`, buf)
+            FfiConverterLong.write(value.`expiration`, buf)
+    }
+}
+
+
+
+/**
+ * What one block of OpenPGP data holds. `protection`: 0 none found, 1 SED (no integrity), 2 SEIPD v1,
+ * 3 SEIPD v2, 4 GnuPG AEAD.
+ */
+data class PgpFileFacts (
+    var `signatures`: List<PgpSigFacts>, 
+    var `certificates`: List<PgpCertFacts>, 
+    var `secret`: kotlin.Boolean, 
+    var `literal`: kotlin.ByteArray?, 
+    var `literalName`: kotlin.String?, 
+    var `onePass`: kotlin.Boolean, 
+    var `encrypted`: kotlin.Boolean, 
+    var `recipients`: List<PgpRecipientFacts>, 
+    var `protection`: kotlin.UByte
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePgpFileFacts: FfiConverterRustBuffer<PgpFileFacts> {
+    override fun read(buf: ByteBuffer): PgpFileFacts {
+        return PgpFileFacts(
+            FfiConverterSequenceTypePgpSigFacts.read(buf),
+            FfiConverterSequenceTypePgpCertFacts.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterOptionalByteArray.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterSequenceTypePgpRecipientFacts.read(buf),
+            FfiConverterUByte.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PgpFileFacts) = (
+            FfiConverterSequenceTypePgpSigFacts.allocationSize(value.`signatures`) +
+            FfiConverterSequenceTypePgpCertFacts.allocationSize(value.`certificates`) +
+            FfiConverterBoolean.allocationSize(value.`secret`) +
+            FfiConverterOptionalByteArray.allocationSize(value.`literal`) +
+            FfiConverterOptionalString.allocationSize(value.`literalName`) +
+            FfiConverterBoolean.allocationSize(value.`onePass`) +
+            FfiConverterBoolean.allocationSize(value.`encrypted`) +
+            FfiConverterSequenceTypePgpRecipientFacts.allocationSize(value.`recipients`) +
+            FfiConverterUByte.allocationSize(value.`protection`)
+    )
+
+    override fun write(value: PgpFileFacts, buf: ByteBuffer) {
+            FfiConverterSequenceTypePgpSigFacts.write(value.`signatures`, buf)
+            FfiConverterSequenceTypePgpCertFacts.write(value.`certificates`, buf)
+            FfiConverterBoolean.write(value.`secret`, buf)
+            FfiConverterOptionalByteArray.write(value.`literal`, buf)
+            FfiConverterOptionalString.write(value.`literalName`, buf)
+            FfiConverterBoolean.write(value.`onePass`, buf)
+            FfiConverterBoolean.write(value.`encrypted`, buf)
+            FfiConverterSequenceTypePgpRecipientFacts.write(value.`recipients`, buf)
+            FfiConverterUByte.write(value.`protection`, buf)
+    }
+}
+
+
+
+/**
+ * One key of a certificate. Times are epoch seconds.
+ */
+data class PgpKeyFacts (
+    var `fingerprint`: kotlin.ByteArray, 
+    var `keyId`: kotlin.ByteArray, 
+    var `version`: kotlin.UByte, 
+    /**
+     * The public key packet body.
+     */
+    var `body`: kotlin.ByteArray, 
+    var `algorithm`: kotlin.UByte, 
+    /**
+     * Size of RSA, DSA and ElGamal keys.
+     */
+    var `bits`: kotlin.UInt, 
+    /**
+     * Curve OID (dotted) of ECDSA, ECDH and legacy EdDSA keys.
+     */
+    var `curve`: kotlin.String?, 
+    var `created`: kotlin.Long, 
+    /**
+     * Seconds the key is valid after its creation, 0 for no limit.
+     */
+    var `validSeconds`: kotlin.Long, 
+    var `primary`: kotlin.Boolean, 
+    /**
+     * The primary key, or a subkey with a binding signature that verifies.
+     */
+    var `bound`: kotlin.Boolean, 
+    /**
+     * Key flags (first two octets) of the primary key's self-signatures or of the subkey's binding; 0 when none.
+     */
+    var `flags`: kotlin.UInt, 
+    /**
+     * A revocation that verifies: its creation time and reason code (none when it gives no reason).
+     */
+    var `revoked`: kotlin.Boolean, 
+    var `revokedAt`: kotlin.Long, 
+    var `revocationReason`: kotlin.UByte?
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePgpKeyFacts: FfiConverterRustBuffer<PgpKeyFacts> {
+    override fun read(buf: ByteBuffer): PgpKeyFacts {
+        return PgpKeyFacts(
+            FfiConverterByteArray.read(buf),
+            FfiConverterByteArray.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterByteArray.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterOptionalUByte.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PgpKeyFacts) = (
+            FfiConverterByteArray.allocationSize(value.`fingerprint`) +
+            FfiConverterByteArray.allocationSize(value.`keyId`) +
+            FfiConverterUByte.allocationSize(value.`version`) +
+            FfiConverterByteArray.allocationSize(value.`body`) +
+            FfiConverterUByte.allocationSize(value.`algorithm`) +
+            FfiConverterUInt.allocationSize(value.`bits`) +
+            FfiConverterOptionalString.allocationSize(value.`curve`) +
+            FfiConverterLong.allocationSize(value.`created`) +
+            FfiConverterLong.allocationSize(value.`validSeconds`) +
+            FfiConverterBoolean.allocationSize(value.`primary`) +
+            FfiConverterBoolean.allocationSize(value.`bound`) +
+            FfiConverterUInt.allocationSize(value.`flags`) +
+            FfiConverterBoolean.allocationSize(value.`revoked`) +
+            FfiConverterLong.allocationSize(value.`revokedAt`) +
+            FfiConverterOptionalUByte.allocationSize(value.`revocationReason`)
+    )
+
+    override fun write(value: PgpKeyFacts, buf: ByteBuffer) {
+            FfiConverterByteArray.write(value.`fingerprint`, buf)
+            FfiConverterByteArray.write(value.`keyId`, buf)
+            FfiConverterUByte.write(value.`version`, buf)
+            FfiConverterByteArray.write(value.`body`, buf)
+            FfiConverterUByte.write(value.`algorithm`, buf)
+            FfiConverterUInt.write(value.`bits`, buf)
+            FfiConverterOptionalString.write(value.`curve`, buf)
+            FfiConverterLong.write(value.`created`, buf)
+            FfiConverterLong.write(value.`validSeconds`, buf)
+            FfiConverterBoolean.write(value.`primary`, buf)
+            FfiConverterBoolean.write(value.`bound`, buf)
+            FfiConverterUInt.write(value.`flags`, buf)
+            FfiConverterBoolean.write(value.`revoked`, buf)
+            FfiConverterLong.write(value.`revokedAt`, buf)
+            FfiConverterOptionalUByte.write(value.`revocationReason`, buf)
+    }
+}
+
+
+
+/**
+ * The content of a message: literal data and the signatures that were inside, as a detached signature.
+ */
+data class PgpPlainFacts (
+    var `fileName`: kotlin.String?, 
+    var `data`: kotlin.ByteArray, 
+    var `signatures`: kotlin.ByteArray?
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePgpPlainFacts: FfiConverterRustBuffer<PgpPlainFacts> {
+    override fun read(buf: ByteBuffer): PgpPlainFacts {
+        return PgpPlainFacts(
+            FfiConverterOptionalString.read(buf),
+            FfiConverterByteArray.read(buf),
+            FfiConverterOptionalByteArray.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PgpPlainFacts) = (
+            FfiConverterOptionalString.allocationSize(value.`fileName`) +
+            FfiConverterByteArray.allocationSize(value.`data`) +
+            FfiConverterOptionalByteArray.allocationSize(value.`signatures`)
+    )
+
+    override fun write(value: PgpPlainFacts, buf: ByteBuffer) {
+            FfiConverterOptionalString.write(value.`fileName`, buf)
+            FfiConverterByteArray.write(value.`data`, buf)
+            FfiConverterOptionalByteArray.write(value.`signatures`, buf)
+    }
+}
+
+
+
+/**
+ * A recipient of an encrypted message: a key (key ID or fingerprint, zeros when hidden) or a passphrase.
+ */
+data class PgpRecipientFacts (
+    var `key`: kotlin.ByteArray, 
+    var `algorithm`: kotlin.UByte, 
+    var `passphrase`: kotlin.Boolean, 
+    var `skeskVersion`: kotlin.UByte
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePgpRecipientFacts: FfiConverterRustBuffer<PgpRecipientFacts> {
+    override fun read(buf: ByteBuffer): PgpRecipientFacts {
+        return PgpRecipientFacts(
+            FfiConverterByteArray.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterUByte.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PgpRecipientFacts) = (
+            FfiConverterByteArray.allocationSize(value.`key`) +
+            FfiConverterUByte.allocationSize(value.`algorithm`) +
+            FfiConverterBoolean.allocationSize(value.`passphrase`) +
+            FfiConverterUByte.allocationSize(value.`skeskVersion`)
+    )
+
+    override fun write(value: PgpRecipientFacts, buf: ByteBuffer) {
+            FfiConverterByteArray.write(value.`key`, buf)
+            FfiConverterUByte.write(value.`algorithm`, buf)
+            FfiConverterBoolean.write(value.`passphrase`, buf)
+            FfiConverterUByte.write(value.`skeskVersion`, buf)
+    }
+}
+
+
+
+/**
+ * A key to encrypt to: the certificate and the fingerprint of the chosen key in it.
+ */
+data class PgpRecipientKey (
+    var `certificate`: kotlin.ByteArray, 
+    var `fingerprint`: kotlin.ByteArray
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePgpRecipientKey: FfiConverterRustBuffer<PgpRecipientKey> {
+    override fun read(buf: ByteBuffer): PgpRecipientKey {
+        return PgpRecipientKey(
+            FfiConverterByteArray.read(buf),
+            FfiConverterByteArray.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PgpRecipientKey) = (
+            FfiConverterByteArray.allocationSize(value.`certificate`) +
+            FfiConverterByteArray.allocationSize(value.`fingerprint`)
+    )
+
+    override fun write(value: PgpRecipientKey, buf: ByteBuffer) {
+            FfiConverterByteArray.write(value.`certificate`, buf)
+            FfiConverterByteArray.write(value.`fingerprint`, buf)
+    }
+}
+
+
+
+/**
+ * A signature packet and the fields the wallet shows or matches keys with. Expiration 0 is none.
+ */
+data class PgpSigFacts (
+    var `packet`: kotlin.ByteArray, 
+    var `version`: kotlin.UByte, 
+    var `sigType`: kotlin.UByte, 
+    var `created`: kotlin.Long, 
+    var `expiration`: kotlin.Long, 
+    var `hashAlgorithm`: kotlin.UByte, 
+    var `keyAlgorithm`: kotlin.UByte, 
+    var `issuerFingerprints`: List<kotlin.ByteArray>, 
+    var `issuerKeyIds`: List<kotlin.ByteArray>
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePgpSigFacts: FfiConverterRustBuffer<PgpSigFacts> {
+    override fun read(buf: ByteBuffer): PgpSigFacts {
+        return PgpSigFacts(
+            FfiConverterByteArray.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterSequenceByteArray.read(buf),
+            FfiConverterSequenceByteArray.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PgpSigFacts) = (
+            FfiConverterByteArray.allocationSize(value.`packet`) +
+            FfiConverterUByte.allocationSize(value.`version`) +
+            FfiConverterUByte.allocationSize(value.`sigType`) +
+            FfiConverterLong.allocationSize(value.`created`) +
+            FfiConverterLong.allocationSize(value.`expiration`) +
+            FfiConverterUByte.allocationSize(value.`hashAlgorithm`) +
+            FfiConverterUByte.allocationSize(value.`keyAlgorithm`) +
+            FfiConverterSequenceByteArray.allocationSize(value.`issuerFingerprints`) +
+            FfiConverterSequenceByteArray.allocationSize(value.`issuerKeyIds`)
+    )
+
+    override fun write(value: PgpSigFacts, buf: ByteBuffer) {
+            FfiConverterByteArray.write(value.`packet`, buf)
+            FfiConverterUByte.write(value.`version`, buf)
+            FfiConverterUByte.write(value.`sigType`, buf)
+            FfiConverterLong.write(value.`created`, buf)
+            FfiConverterLong.write(value.`expiration`, buf)
+            FfiConverterUByte.write(value.`hashAlgorithm`, buf)
+            FfiConverterUByte.write(value.`keyAlgorithm`, buf)
+            FfiConverterSequenceByteArray.write(value.`issuerFingerprints`, buf)
+            FfiConverterSequenceByteArray.write(value.`issuerKeyIds`, buf)
+    }
+}
+
+
+
+/**
  * A decoded picture as 8-bit RGBA rows, top to bottom.
  */
 data class RgbaImage (
@@ -2661,6 +4513,90 @@ public object FfiConverterTypeRgbaImage: FfiConverterRustBuffer<RgbaImage> {
             FfiConverterUInt.write(value.`width`, buf)
             FfiConverterUInt.write(value.`height`, buf)
             FfiConverterByteArray.write(value.`rgba`, buf)
+    }
+}
+
+
+
+data class TlsFetchResult (
+    /**
+     * The whole response, at most `max_recv + 1` bytes (more means the page is over the profile's limit).
+     */
+    var `received`: kotlin.ByteArray, 
+    /**
+     * The server's certificates, leaf first, DER.
+     */
+    var `certChain`: List<kotlin.ByteArray>, 
+    /**
+     * IANA name of the negotiated suite (TLS_AES_128_GCM_SHA256), as JSSE reports it.
+     */
+    var `cipherSuite`: kotlin.String?, 
+    /**
+     * TLSv1.2 or TLSv1.3.
+     */
+    var `protocol`: kotlin.String?
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeTlsFetchResult: FfiConverterRustBuffer<TlsFetchResult> {
+    override fun read(buf: ByteBuffer): TlsFetchResult {
+        return TlsFetchResult(
+            FfiConverterByteArray.read(buf),
+            FfiConverterSequenceByteArray.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: TlsFetchResult) = (
+            FfiConverterByteArray.allocationSize(value.`received`) +
+            FfiConverterSequenceByteArray.allocationSize(value.`certChain`) +
+            FfiConverterOptionalString.allocationSize(value.`cipherSuite`) +
+            FfiConverterOptionalString.allocationSize(value.`protocol`)
+    )
+
+    override fun write(value: TlsFetchResult, buf: ByteBuffer) {
+            FfiConverterByteArray.write(value.`received`, buf)
+            FfiConverterSequenceByteArray.write(value.`certChain`, buf)
+            FfiConverterOptionalString.write(value.`cipherSuite`, buf)
+            FfiConverterOptionalString.write(value.`protocol`, buf)
+    }
+}
+
+
+
+data class ZkGunzipResult (
+    var `bytes`: kotlin.ULong, 
+    var `sha256`: kotlin.String
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeZkGunzipResult: FfiConverterRustBuffer<ZkGunzipResult> {
+    override fun read(buf: ByteBuffer): ZkGunzipResult {
+        return ZkGunzipResult(
+            FfiConverterULong.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ZkGunzipResult) = (
+            FfiConverterULong.allocationSize(value.`bytes`) +
+            FfiConverterString.allocationSize(value.`sha256`)
+    )
+
+    override fun write(value: ZkGunzipResult, buf: ByteBuffer) {
+            FfiConverterULong.write(value.`bytes`, buf)
+            FfiConverterString.write(value.`sha256`, buf)
     }
 }
 
@@ -3663,6 +5599,111 @@ public object FfiConverterTypeZkTlsVerified: FfiConverterRustBuffer<ZkTlsVerifie
 
 
 
+/**
+ * Whether the adapter can be used now.
+ */
+
+enum class BleAdapterState {
+    
+    POWERED_ON,
+    POWERED_OFF,
+    UNKNOWN;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeBleAdapterState: FfiConverterRustBuffer<BleAdapterState> {
+    override fun read(buf: ByteBuffer) = try {
+        BleAdapterState.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: BleAdapterState) = 4UL
+
+    override fun write(value: BleAdapterState, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+/**
+ * What happened on the connected peripheral since the last call.
+ */
+sealed class BleEvent {
+    
+    data class Notification(
+        val `characteristic`: kotlin.String, 
+        val `value`: kotlin.ByteArray) : BleEvent() {
+        companion object
+    }
+    
+    object Disconnected : BleEvent()
+    
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeBleEvent : FfiConverterRustBuffer<BleEvent>{
+    override fun read(buf: ByteBuffer): BleEvent {
+        return when(buf.getInt()) {
+            1 -> BleEvent.Notification(
+                FfiConverterString.read(buf),
+                FfiConverterByteArray.read(buf),
+                )
+            2 -> BleEvent.Disconnected
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: BleEvent) = when(value) {
+        is BleEvent.Notification -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`characteristic`)
+                + FfiConverterByteArray.allocationSize(value.`value`)
+            )
+        }
+        is BleEvent.Disconnected -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+    }
+
+    override fun write(value: BleEvent, buf: ByteBuffer) {
+        when(value) {
+            is BleEvent.Notification -> {
+                buf.putInt(1)
+                FfiConverterString.write(value.`characteristic`, buf)
+                FfiConverterByteArray.write(value.`value`, buf)
+                Unit
+            }
+            is BleEvent.Disconnected -> {
+                buf.putInt(2)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
 
 
 sealed class ZkException: kotlin.Exception() {
@@ -4067,6 +6108,70 @@ public object FfiConverterTypeZkTlsRevealChooser: FfiConverterCallbackInterface<
 /**
  * @suppress
  */
+public object FfiConverterOptionalUByte: FfiConverterRustBuffer<kotlin.UByte?> {
+    override fun read(buf: ByteBuffer): kotlin.UByte? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterUByte.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.UByte?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterUByte.allocationSize(value)
+        }
+    }
+
+    override fun write(value: kotlin.UByte?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterUByte.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalBoolean: FfiConverterRustBuffer<kotlin.Boolean?> {
+    override fun read(buf: ByteBuffer): kotlin.Boolean? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterBoolean.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.Boolean?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterBoolean.allocationSize(value)
+        }
+    }
+
+    override fun write(value: kotlin.Boolean?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterBoolean.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalString: FfiConverterRustBuffer<kotlin.String?> {
     override fun read(buf: ByteBuffer): kotlin.String? {
         if (buf.get().toInt() == 0) {
@@ -4121,6 +6226,102 @@ public object FfiConverterOptionalByteArray: FfiConverterRustBuffer<kotlin.ByteA
         } else {
             buf.put(1)
             FfiConverterByteArray.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypePgpPlainFacts: FfiConverterRustBuffer<PgpPlainFacts?> {
+    override fun read(buf: ByteBuffer): PgpPlainFacts? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypePgpPlainFacts.read(buf)
+    }
+
+    override fun allocationSize(value: PgpPlainFacts?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypePgpPlainFacts.allocationSize(value)
+        }
+    }
+
+    override fun write(value: PgpPlainFacts?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypePgpPlainFacts.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeBleEvent: FfiConverterRustBuffer<BleEvent?> {
+    override fun read(buf: ByteBuffer): BleEvent? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeBleEvent.read(buf)
+    }
+
+    override fun allocationSize(value: BleEvent?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeBleEvent.allocationSize(value)
+        }
+    }
+
+    override fun write(value: BleEvent?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeBleEvent.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalSequenceTypePgpCertificationFacts: FfiConverterRustBuffer<List<PgpCertificationFacts>?> {
+    override fun read(buf: ByteBuffer): List<PgpCertificationFacts>? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterSequenceTypePgpCertificationFacts.read(buf)
+    }
+
+    override fun allocationSize(value: List<PgpCertificationFacts>?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterSequenceTypePgpCertificationFacts.allocationSize(value)
+        }
+    }
+
+    override fun write(value: List<PgpCertificationFacts>?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterSequenceTypePgpCertificationFacts.write(value, buf)
         }
     }
 }
@@ -4233,6 +6434,230 @@ public object FfiConverterSequenceByteArray: FfiConverterRustBuffer<List<kotlin.
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterByteArray.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeBleCharacteristicInfo: FfiConverterRustBuffer<List<BleCharacteristicInfo>> {
+    override fun read(buf: ByteBuffer): List<BleCharacteristicInfo> {
+        val len = buf.getInt()
+        return List<BleCharacteristicInfo>(len) {
+            FfiConverterTypeBleCharacteristicInfo.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<BleCharacteristicInfo>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeBleCharacteristicInfo.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<BleCharacteristicInfo>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeBleCharacteristicInfo.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeCameraInfo: FfiConverterRustBuffer<List<CameraInfo>> {
+    override fun read(buf: ByteBuffer): List<CameraInfo> {
+        val len = buf.getInt()
+        return List<CameraInfo>(len) {
+            FfiConverterTypeCameraInfo.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<CameraInfo>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeCameraInfo.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<CameraInfo>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeCameraInfo.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypePgpCertFacts: FfiConverterRustBuffer<List<PgpCertFacts>> {
+    override fun read(buf: ByteBuffer): List<PgpCertFacts> {
+        val len = buf.getInt()
+        return List<PgpCertFacts>(len) {
+            FfiConverterTypePgpCertFacts.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<PgpCertFacts>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypePgpCertFacts.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<PgpCertFacts>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypePgpCertFacts.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypePgpCertificationFacts: FfiConverterRustBuffer<List<PgpCertificationFacts>> {
+    override fun read(buf: ByteBuffer): List<PgpCertificationFacts> {
+        val len = buf.getInt()
+        return List<PgpCertificationFacts>(len) {
+            FfiConverterTypePgpCertificationFacts.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<PgpCertificationFacts>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypePgpCertificationFacts.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<PgpCertificationFacts>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypePgpCertificationFacts.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypePgpKeyFacts: FfiConverterRustBuffer<List<PgpKeyFacts>> {
+    override fun read(buf: ByteBuffer): List<PgpKeyFacts> {
+        val len = buf.getInt()
+        return List<PgpKeyFacts>(len) {
+            FfiConverterTypePgpKeyFacts.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<PgpKeyFacts>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypePgpKeyFacts.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<PgpKeyFacts>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypePgpKeyFacts.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypePgpRecipientFacts: FfiConverterRustBuffer<List<PgpRecipientFacts>> {
+    override fun read(buf: ByteBuffer): List<PgpRecipientFacts> {
+        val len = buf.getInt()
+        return List<PgpRecipientFacts>(len) {
+            FfiConverterTypePgpRecipientFacts.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<PgpRecipientFacts>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypePgpRecipientFacts.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<PgpRecipientFacts>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypePgpRecipientFacts.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypePgpRecipientKey: FfiConverterRustBuffer<List<PgpRecipientKey>> {
+    override fun read(buf: ByteBuffer): List<PgpRecipientKey> {
+        val len = buf.getInt()
+        return List<PgpRecipientKey>(len) {
+            FfiConverterTypePgpRecipientKey.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<PgpRecipientKey>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypePgpRecipientKey.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<PgpRecipientKey>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypePgpRecipientKey.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypePgpSigFacts: FfiConverterRustBuffer<List<PgpSigFacts>> {
+    override fun read(buf: ByteBuffer): List<PgpSigFacts> {
+        val len = buf.getInt()
+        return List<PgpSigFacts>(len) {
+            FfiConverterTypePgpSigFacts.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<PgpSigFacts>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypePgpSigFacts.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<PgpSigFacts>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypePgpSigFacts.write(it, buf)
         }
     }
 }
@@ -4733,6 +7158,72 @@ public object FfiConverterSequenceTypeZkTlsCommitment: FfiConverterRustBuffer<Li
     }
     
 
+        /**
+         * Opens the first adapter.
+         */
+    @Throws(ZkException::class) fun `bleCentralOpen`(): BleCentral {
+            return FfiConverterTypeBleCentral.lift(
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_ble_central_open(
+        _status)
+}
+    )
+    }
+    
+
+        /**
+         * The bytes `data` decompresses to. Errors: `too_large` when the output would exceed `limit` bytes, otherwise
+         * `invalid: <detail>` for a stream that is malformed, truncated or followed by more bytes (as google/brotli's decoder
+         * refuses them). Large-window streams, which RFC 7932 does not define, are refused.
+         */
+    @Throws(ZkException::class) fun `brotliDecode`(`data`: kotlin.ByteArray, `limit`: kotlin.ULong): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_brotli_decode(
+        FfiConverterByteArray.lower(`data`),FfiConverterULong.lower(`limit`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Retrieves `url` with the countermeasures above: at most `options.max_bytes` decoded bytes.
+         */
+    @Throws(ZkException::class) fun `c2paFetch`(`url`: kotlin.String, `options`: C2paFetchOptions): C2paFetchResult {
+            return FfiConverterTypeC2paFetchResult.lift(
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_c2pa_fetch(
+        FfiConverterString.lower(`url`),FfiConverterTypeC2paFetchOptions.lower(`options`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * The computer's cameras; empty when it has none or the platform keeps its own camera stack.
+         */ fun `cameraList`(): List<CameraInfo> {
+            return FfiConverterSequenceTypeCameraInfo.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_camera_list(
+        _status)
+}
+    )
+    }
+    
+
+        /**
+         * Opens camera `index` at the format closest to `width` x `height`.
+         */
+    @Throws(ZkException::class) fun `cameraOpen`(`index`: kotlin.UInt, `width`: kotlin.UInt, `height`: kotlin.UInt): CameraStream {
+            return FfiConverterTypeCameraStream.lift(
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_camera_open(
+        FfiConverterUInt.lower(`index`),FfiConverterUInt.lower(`width`),FfiConverterUInt.lower(`height`),_status)
+}
+    )
+    }
+    
+
     @Throws(ZkException::class) fun `createAgePrepareInput`(`documentsPath`: kotlin.String, `sdJwt`: kotlin.String, `issuerKeyX`: kotlin.String, `issuerKeyY`: kotlin.String): AgePrepareInput {
             return FfiConverterTypeAgePrepareInput.lift(
     uniffiRustCallWithError(ZkException) { _status ->
@@ -4750,6 +7241,257 @@ public object FfiConverterSequenceTypeZkTlsCommitment: FfiConverterRustBuffer<Li
         FfiConverterString.lower(`documentsPath`),FfiConverterString.lower(`nonce`),FfiConverterString.lower(`deviceSignature`),FfiConverterString.lower(`claimName`),FfiConverterUByte.lower(`claimFormat`),FfiConverterULong.lower(`cutoff`),_status)
 }
     
+    
+
+        /**
+         * AES-GCM with a 16-byte tag (NIST SP 800-38D), a 16, 24 or 32 byte `key` and a 12-byte `nonce`: `encrypt` returns
+         * ciphertext || tag; otherwise `data` is ciphertext || tag and a tag that does not check is InvalidInput "gcm_tag".
+         */
+    @Throws(ZkException::class) fun `cryptoAesGcm`(`encrypt`: kotlin.Boolean, `key`: kotlin.ByteArray, `nonce`: kotlin.ByteArray, `aad`: kotlin.ByteArray, `data`: kotlin.ByteArray): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_crypto_aes_gcm(
+        FfiConverterBoolean.lower(`encrypt`),FfiConverterByteArray.lower(`key`),FfiConverterByteArray.lower(`nonce`),FfiConverterByteArray.lower(`aad`),FfiConverterByteArray.lower(`data`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * A block cipher without padding: `cipher` AES (16, 24 or 32 byte key), DESede (16 or 24 byte key), RC2 (1 to 128
+         * byte key, effective key size that of the key) or SM4 (16 byte key), `mode` CBC
+         * (with `iv`) or ECB; `data` is a whole number of blocks. Mode KW is AES Key Wrap (RFC 3394, default IV): `encrypt`
+         * wraps, otherwise `data` is unwrapped and its integrity check must pass.
+         */
+    @Throws(ZkException::class) fun `cryptoBlockCipher`(`cipher`: kotlin.String, `mode`: kotlin.String, `encrypt`: kotlin.Boolean, `key`: kotlin.ByteArray, `iv`: kotlin.ByteArray?, `data`: kotlin.ByteArray): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_crypto_block_cipher(
+        FfiConverterString.lower(`cipher`),FfiConverterString.lower(`mode`),FfiConverterBoolean.lower(`encrypt`),FfiConverterByteArray.lower(`key`),FfiConverterOptionalByteArray.lower(`iv`),FfiConverterByteArray.lower(`data`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * The digest of `data`. Names: MD5, SHA-1, SHA-224, SHA-256, SHA-384, SHA-512, SHA3-224, SHA3-256, SHA3-384,
+         * SHA3-512, SM3, KECCAK-256 (case and dashes ignored).
+         */
+    @Throws(ZkException::class) fun `cryptoDigest`(`algorithm`: kotlin.String, `data`: kotlin.ByteArray): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_crypto_digest(
+        FfiConverterString.lower(`algorithm`),FfiConverterByteArray.lower(`data`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * The uncompressed SEC 1 point `scalar` times `point` (a SEC 1 point) on P-256, P-384 or secp256k1 (OIDs as in
+         * [crypto_ecdsa_verify]): plain ECDH (SEC 1 3.3.1) is its X coordinate; protocols that key on the compressed shared
+         * point (zkPassport's bridge) need its Y too.
+         */
+    @Throws(ZkException::class) fun `cryptoEcMultiply`(`curve`: kotlin.String, `scalar`: kotlin.ByteArray, `point`: kotlin.ByteArray): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_crypto_ec_multiply(
+        FfiConverterString.lower(`curve`),FfiConverterByteArray.lower(`scalar`),FfiConverterByteArray.lower(`point`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * The uncompressed SEC 1 public point of the private scalar `scalar` on P-256, P-384, P-521, secp256k1 or the SM2
+         * curve (OIDs as in [crypto_ecdsa_verify], SM2 1.2.156.10197.1.301).
+         */
+    @Throws(ZkException::class) fun `cryptoEcPublicKey`(`curve`: kotlin.String, `scalar`: kotlin.ByteArray): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_crypto_ec_public_key(
+        FfiConverterString.lower(`curve`),FfiConverterByteArray.lower(`scalar`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * The uncompressed SEC 1 form of a point on a named curve (OID as in [crypto_ecdsa_verify]).
+         */
+    @Throws(ZkException::class) fun `cryptoEcUncompress`(`curve`: kotlin.String, `point`: kotlin.ByteArray): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_crypto_ec_uncompress(
+        FfiConverterString.lower(`curve`),FfiConverterByteArray.lower(`point`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * ECDSA signature (raw r || s) over an already computed `hash` with the private scalar `scalar` (big-endian, the
+         * curve's size), deterministic (RFC 6979). Curves: P-256, P-384, P-521 by OID. The scalar is the one secret this file
+         * takes; it goes to constant-time crate code only.
+         */
+    @Throws(ZkException::class) fun `cryptoEcdsaSign`(`curve`: kotlin.String, `scalar`: kotlin.ByteArray, `hash`: kotlin.ByteArray): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_crypto_ecdsa_sign(
+        FfiConverterString.lower(`curve`),FfiConverterByteArray.lower(`scalar`),FfiConverterByteArray.lower(`hash`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * ECDSA over an already computed `hash`. `curve` is the named-curve OID (P-256, P-384, P-521, secp256k1,
+         * brainpoolP256r1, brainpoolP384r1); `point` is a SEC 1 point (compressed or not); `signature` is raw r || s.
+         */
+    @Throws(ZkException::class) fun `cryptoEcdsaVerify`(`curve`: kotlin.String, `point`: kotlin.ByteArray, `hash`: kotlin.ByteArray, `signature`: kotlin.ByteArray): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_crypto_ecdsa_verify(
+        FfiConverterString.lower(`curve`),FfiConverterByteArray.lower(`point`),FfiConverterByteArray.lower(`hash`),FfiConverterByteArray.lower(`signature`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Ed25519 (RFC 8032) with the strict checks: canonical encodings, no small-order key or R.
+         */
+    @Throws(ZkException::class) fun `cryptoEd25519Verify`(`publicKey`: kotlin.ByteArray, `message`: kotlin.ByteArray, `signature`: kotlin.ByteArray): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_crypto_ed25519_verify(
+        FfiConverterByteArray.lower(`publicKey`),FfiConverterByteArray.lower(`message`),FfiConverterByteArray.lower(`signature`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * ML-DSA (FIPS 204) signature of `message`, pure with an empty context and deterministic, for parameter set `level`
+         * 44, 65 or 87, with the key given by its 32-byte `seed` (RFC 9881's seed form; an expanded key alone is refused, as
+         * decoding one unchecked can panic). With `sign` false, returns the encoded public key instead.
+         */
+    @Throws(ZkException::class) fun `cryptoMlDsaSign`(`level`: kotlin.UInt, `seed`: kotlin.ByteArray, `message`: kotlin.ByteArray, `sign`: kotlin.Boolean): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_crypto_ml_dsa_sign(
+        FfiConverterUInt.lower(`level`),FfiConverterByteArray.lower(`seed`),FfiConverterByteArray.lower(`message`),FfiConverterBoolean.lower(`sign`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * ML-DSA (FIPS 204), pure with an empty context, for parameter set `level` 44, 65 or 87. A key or signature of the
+         * wrong length for the set is a signature that does not verify.
+         */
+    @Throws(ZkException::class) fun `cryptoMlDsaVerify`(`level`: kotlin.UInt, `publicKey`: kotlin.ByteArray, `message`: kotlin.ByteArray, `signature`: kotlin.ByteArray): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_crypto_ml_dsa_verify(
+        FfiConverterUInt.lower(`level`),FfiConverterByteArray.lower(`publicKey`),FfiConverterByteArray.lower(`message`),FfiConverterByteArray.lower(`signature`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * RSASSA-PKCS1-v1_5 over an already computed `hash` made with `digest`; the DigestInfo NULL may be absent.
+         */
+    @Throws(ZkException::class) fun `cryptoRsaPkcs1Verify`(`modulus`: kotlin.ByteArray, `exponent`: kotlin.ByteArray, `digest`: kotlin.String, `hash`: kotlin.ByteArray, `signature`: kotlin.ByteArray): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_crypto_rsa_pkcs1_verify(
+        FfiConverterByteArray.lower(`modulus`),FfiConverterByteArray.lower(`exponent`),FfiConverterString.lower(`digest`),FfiConverterByteArray.lower(`hash`),FfiConverterByteArray.lower(`signature`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * RSASSA-PSS over an already computed `hash`; MGF1 must use the same digest, trailer field 1.
+         */
+    @Throws(ZkException::class) fun `cryptoRsaPssVerify`(`modulus`: kotlin.ByteArray, `exponent`: kotlin.ByteArray, `digest`: kotlin.String, `mgfDigest`: kotlin.String, `saltLength`: kotlin.UInt, `hash`: kotlin.ByteArray, `signature`: kotlin.ByteArray): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_crypto_rsa_pss_verify(
+        FfiConverterByteArray.lower(`modulus`),FfiConverterByteArray.lower(`exponent`),FfiConverterString.lower(`digest`),FfiConverterString.lower(`mgfDigest`),FfiConverterUInt.lower(`saltLength`),FfiConverterByteArray.lower(`hash`),FfiConverterByteArray.lower(`signature`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * The uncompressed secp256k1 key that made `signature` (r || s || v, v 0/1 or 27/28) over the 32-byte `hash`, as
+         * Ethereum's ecrecover; None when no key recovers.
+         */
+    @Throws(ZkException::class) fun `cryptoSecp256k1Recover`(`hash`: kotlin.ByteArray, `signature`: kotlin.ByteArray): kotlin.ByteArray? {
+            return FfiConverterOptionalByteArray.lift(
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_crypto_secp256k1_recover(
+        FfiConverterByteArray.lower(`hash`),FfiConverterByteArray.lower(`signature`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * SM2 signature (GB/T 32918.2, raw r || s) over the message itself with the private scalar `scalar` and the signer's
+         * distinguishing identifier `id` (UTF-8), deterministic (RFC 6979 nonce).
+         */
+    @Throws(ZkException::class) fun `cryptoSm2Sign`(`scalar`: kotlin.ByteArray, `id`: kotlin.ByteArray, `message`: kotlin.ByteArray): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_crypto_sm2_sign(
+        FfiConverterByteArray.lower(`scalar`),FfiConverterByteArray.lower(`id`),FfiConverterByteArray.lower(`message`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * SM2 (GB/T 32918.2) over the message itself, with the signer's distinguishing identifier `id` (UTF-8).
+         */
+    @Throws(ZkException::class) fun `cryptoSm2Verify`(`point`: kotlin.ByteArray, `id`: kotlin.ByteArray, `message`: kotlin.ByteArray, `signature`: kotlin.ByteArray): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_crypto_sm2_verify(
+        FfiConverterByteArray.lower(`point`),FfiConverterByteArray.lower(`id`),FfiConverterByteArray.lower(`message`),FfiConverterByteArray.lower(`signature`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Decompresses the gzip file `source` (every member) into `target`, which is created or truncated. Fails with
+         * ResourceExhausted once more than `limit` bytes come out; the target is then left for the caller to delete.
+         */
+    @Throws(ZkException::class) fun `fileGunzip`(`source`: kotlin.String, `target`: kotlin.String, `limit`: kotlin.ULong, `cancel`: ZkCancelToken): ZkGunzipResult {
+            return FfiConverterTypeZkGunzipResult.lift(
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_file_gunzip(
+        FfiConverterString.lower(`source`),FfiConverterString.lower(`target`),FfiConverterULong.lower(`limit`),FfiConverterTypeZkCancelToken.lower(`cancel`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Hex SHA-256 of a file, read in chunks.
+         */
+    @Throws(ZkException::class) fun `fileSha256`(`path`: kotlin.String): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_file_sha256(
+        FfiConverterString.lower(`path`),_status)
+}
+    )
+    }
     
 
     @Throws(ZkException::class) fun `generateSharedBlinds`(`documentsPath`: kotlin.String, `cancel`: ZkCancelToken): kotlin.String {
@@ -4851,6 +7593,136 @@ public object FfiConverterSequenceTypeZkTlsCommitment: FfiConverterRustBuffer<Li
     }
     
 
+        /**
+         * The certificates in one block (armored or binary), each with its binary public part.
+         */ fun `pgpCertificates`(`data`: kotlin.ByteArray): List<PgpCertFacts> {
+            return FfiConverterSequenceTypePgpCertFacts.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_pgp_certificates(
+        FfiConverterByteArray.lower(`data`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * The certifications and certification revocations of `certificate`'s user IDs by the primary key of `issuer`
+         * that verify; none when one of them cannot be checked here.
+         */ fun `pgpCertifications`(`certificate`: kotlin.ByteArray, `issuer`: kotlin.ByteArray): List<PgpCertificationFacts>? {
+            return FfiConverterOptionalSequenceTypePgpCertificationFacts.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_pgp_certifications(
+        FfiConverterByteArray.lower(`certificate`),FfiConverterByteArray.lower(`issuer`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Decrypts `message` with a session key a card recovered (`algorithm`, 0 for AES-256, and `key`). SEIPD v1 must
+         * pass its MDC, SEIPD v2 and GnuPG's AEAD packet their tags; SED without integrity is refused.
+         */
+    @Throws(ZkException::class) fun `pgpDecrypt`(`message`: kotlin.ByteArray, `algorithm`: kotlin.UByte, `key`: kotlin.ByteArray): PgpPlainFacts {
+            return FfiConverterTypePgpPlainFacts.lift(
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_pgp_decrypt(
+        FfiConverterByteArray.lower(`message`),FfiConverterUByte.lower(`algorithm`),FfiConverterByteArray.lower(`key`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Encrypts `data` to `recipients` with AES-256: SEIPD v1 with an MDC, or SEIPD v2 with OCB when any recipient key is
+         * v6 (RFC 9580 5.1 forbids v3 PKESKs for v6 keys). `file_name` goes in the literal data, cut to 255 octets on a
+         * character boundary. The result is binary.
+         */
+    @Throws(ZkException::class) fun `pgpEncrypt`(`data`: kotlin.ByteArray, `fileName`: kotlin.String, `recipients`: List<PgpRecipientKey>): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_pgp_encrypt(
+        FfiConverterByteArray.lower(`data`),FfiConverterString.lower(`fileName`),FfiConverterSequenceTypePgpRecipientKey.lower(`recipients`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * The tag of the first packet of binary data when that packet parses.
+         */ fun `pgpFirstPacket`(`data`: kotlin.ByteArray): kotlin.UByte? {
+            return FfiConverterOptionalUByte.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_pgp_first_packet(
+        FfiConverterByteArray.lower(`data`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * The literal data of an unencrypted message (plain or signed), or none when it has none.
+         */ fun `pgpLiteral`(`message`: kotlin.ByteArray): PgpPlainFacts? {
+            return FfiConverterOptionalTypePgpPlainFacts.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_pgp_literal(
+        FfiConverterByteArray.lower(`message`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * `old` and `update` (certificates of the same primary key) joined: every user ID, subkey and signature of both, so
+         * that a newer copy that leaves out a revocation cannot remove it.
+         */
+    @Throws(ZkException::class) fun `pgpMerge`(`old`: kotlin.ByteArray, `update`: kotlin.ByteArray): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_pgp_merge(
+        FfiConverterByteArray.lower(`old`),FfiConverterByteArray.lower(`update`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Walks one block: signatures, literal data (through compression), certificates, encrypted messages.
+         */ fun `pgpRead`(`data`: kotlin.ByteArray): PgpFileFacts {
+            return FfiConverterTypePgpFileFacts.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_pgp_read(
+        FfiConverterByteArray.lower(`data`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Whether the signature (first signature packet of `signature`, armored or binary) by the key `fingerprint` of
+         * `certificate` verifies over `content`; none for an algorithm or version the crate does not offer.
+         */ fun `pgpVerify`(`certificate`: kotlin.ByteArray, `fingerprint`: kotlin.ByteArray, `signature`: kotlin.ByteArray, `content`: kotlin.ByteArray): kotlin.Boolean? {
+            return FfiConverterOptionalBoolean.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_pgp_verify(
+        FfiConverterByteArray.lower(`certificate`),FfiConverterByteArray.lower(`fingerprint`),FfiConverterByteArray.lower(`signature`),FfiConverterByteArray.lower(`content`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Whether `signature` verifies over `data` with the key packet body `key_body` (a key read from a card); none when
+         * rPGP cannot check it.
+         */ fun `pgpVerifyKeyBody`(`keyBody`: kotlin.ByteArray, `data`: kotlin.ByteArray, `signature`: kotlin.ByteArray): kotlin.Boolean? {
+            return FfiConverterOptionalBoolean.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_pgp_verify_key_body(
+        FfiConverterByteArray.lower(`keyBody`),FfiConverterByteArray.lower(`data`),FfiConverterByteArray.lower(`signature`),_status)
+}
+    )
+    }
+    
+
     @Throws(ZkException::class) fun `proveJwt`(`documentsPath`: kotlin.String, `cancel`: ZkCancelToken): OpenAcProofResult {
             return FfiConverterTypeOpenAcProofResult.lift(
     uniffiRustCallWithError(ZkException) { _status ->
@@ -4910,11 +7782,40 @@ public object FfiConverterSequenceTypeZkTlsCommitment: FfiConverterRustBuffer<Li
     }
     
 
+        /**
+         * Sends `request` to `host:port` over TLS and reads the response until the server closes or more than `max_recv`
+         * bytes came. `extra_roots` (DER) are tried only when the platform's trust store refuses the site.
+         */
+    @Throws(ZkException::class) fun `tlsFetch`(`host`: kotlin.String, `port`: kotlin.UShort, `request`: kotlin.ByteArray, `maxRecv`: kotlin.ULong, `extraRoots`: List<kotlin.ByteArray>, `timeoutMillis`: kotlin.ULong): TlsFetchResult {
+            return FfiConverterTypeTlsFetchResult.lift(
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_tls_fetch(
+        FfiConverterString.lower(`host`),FfiConverterUShort.lower(`port`),FfiConverterByteArray.lower(`request`),FfiConverterULong.lower(`maxRecv`),FfiConverterSequenceByteArray.lower(`extraRoots`),FfiConverterULong.lower(`timeoutMillis`),_status)
+}
+    )
+    }
+    
+
     @Throws(ZkException::class) fun `verifyAgePresentation`(`documentsPath`: kotlin.String, `nonce`: kotlin.String, `claimName`: kotlin.String, `claimFormat`: kotlin.UByte, `cutoff`: kotlin.ULong, `expectedIssuerKeyX`: kotlin.String, `expectedIssuerKeyY`: kotlin.String, `cancel`: ZkCancelToken): kotlin.Boolean {
             return FfiConverterBoolean.lift(
     uniffiRustCallWithError(ZkException) { _status ->
     UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_verify_age_presentation(
         FfiConverterString.lower(`documentsPath`),FfiConverterString.lower(`nonce`),FfiConverterString.lower(`claimName`),FfiConverterUByte.lower(`claimFormat`),FfiConverterULong.lower(`cutoff`),FfiConverterString.lower(`expectedIssuerKeyX`),FfiConverterString.lower(`expectedIssuerKeyY`),FfiConverterTypeZkCancelToken.lower(`cancel`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * The event stream (see diw-libxml2/csrc/diw_xml.c) of the UTF-8 XML document `text`; its encoding declaration is
+         * ignored, external DTDs and entities are never loaded. Errors: `invalid: <message>` for a document that is not
+         * well-formed namespace-aware XML or exceeds libxml2's limits, `too_large` over 2 GiB.
+         */
+    @Throws(ZkException::class) fun `xmlParse`(`text`: kotlin.ByteArray): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_xml_parse(
+        FfiConverterByteArray.lower(`text`),_status)
 }
     )
     }
@@ -5139,6 +8040,33 @@ public object FfiConverterSequenceTypeZkTlsCommitment: FfiConverterRustBuffer<Li
     uniffiRustCallWithError(ZkException) { _status ->
     UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_zktls_verify(
         FfiConverterTypeZkTlsChannel.lower(`channel`),FfiConverterString.lower(`expectedHost`),FfiConverterUShort.lower(`port`),FfiConverterUInt.lower(`maxSent`),FfiConverterUInt.lower(`maxRecv`),FfiConverterString.lower(`mode`),FfiConverterTypeZkCancelToken.lower(`cancel`),FfiConverterByteArray.lower(`requestHash`),FfiConverterByteArray.lower(`verifierStaticPrivate`),FfiConverterSequenceByteArray.lower(`extraRootsDer`),FfiConverterTypeZkTlsReceiptIssuer.lower(`issuer`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * zlib (RFC 1950) compression of `data` at the default level, as java.util.zip.Deflater writes it.
+         */
+    @Throws(ZkException::class) fun `zlibCompress`(`data`: kotlin.ByteArray): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_zlib_compress(
+        FfiConverterByteArray.lower(`data`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * The zlib stream `data` decompressed, or a gzip one (it starts 1f 8b; members are joined); more than `limit` bytes
+         * is ResourceExhausted "too_large", a stream that stops early or is damaged is InvalidInput "truncated".
+         */
+    @Throws(ZkException::class) fun `zlibDecompress`(`data`: kotlin.ByteArray, `limit`: kotlin.ULong): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_zlib_decompress(
+        FfiConverterByteArray.lower(`data`),FfiConverterULong.lower(`limit`),_status)
 }
     )
     }

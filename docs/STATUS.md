@@ -4,13 +4,15 @@
 
 這一頁是專案狀態的唯一來源：各階段、各功能目前做到哪裡、還缺什麼、哪些等實機驗證。其他文件不再各自寫「目前狀態」，需要時連到這裡。
 
+同日 PR #234（iOS 與以純 Kotlin 取代 JVM 元件）：以純 Kotlin 取代 JVM 元件第一步：CMS 簽章、RFC 3161 時戳、OCSP／CRL 驗證與 PDF、.p7s／.p7m、時戳檔檢查改為 commonMain 的共用程式（`core/.../pki`、`PkiCore`、`CmsCore`、`SignedFileInspection`），Android、電腦版與 iOS 走同一份；TIFF、JBIG2 與 PNG 輸出也搬到共用程式；JSON-LD 1.1 處理器也改為共用的純 Kotlin（通過 W3C 測試集，取代 Titanium），iOS 可檢查 RDFC 的 Data Integrity，壓縮出的相對 IRI 必須能解析回原 IRI，否則保持絕對（jsonld.js 與 Titanium 在主機前綴相同、首段含冒號、base 有 query 時會改變 IRI），屬性範圍 context 不論遠端或行內、值是物件或字串都可覆寫受保護詞彙，前向參照的詞彙沿用所在 context 的 base URL，自訂 @index 映射只以字串當鍵，語言映射支援 @value 別名，清單、圖形包裝與 @id／@type／語言映射的關鍵字別名取自詞彙自身的 context，@vocab 後綴要能展開回原 IRI 才使用（冒號、關鍵字），@type 以套用屬性範圍 context 後的環境壓縮，@id 映射的鍵以外層 context 壓縮，自訂 @index 屬性以外層 context 的詞彙展開（同一 context 稍後才定義的詞彙也可），型別為 @id 的自訂索引值以外層 context 重新壓縮成鍵、無法往返時改放 @none，前綴後的剩餘部分以 // 開頭時不壓縮成 compact IRI，@json 詞彙的 JSON 陣列整個保留、物件的鍵不改寫，@json 詞彙配 @list 容器時只有一個值的清單直接寫成該值、其他清單改用完整 IRI，同一 @json 詞彙有多個 JSON 值時全部改用完整 IRI 的值物件，@json 詞彙不論容器都直接寫出 JSON 值，映射項目的鍵依套用型別範圍 context 後的環境判斷（jsonld.js 會攤平並把單項陣列縮成純量）；Brotli 解碼改為共用程式（C2PA 的 brob 與 `br` 內容編碼，取代 org.brotli:dec）；XML 解析、正規化、XMLDSig／XAdES 與公文簽核點改為共用程式（自寫 XML 解析器，取代 JDK DOM、Android 的 Xerces 與 iOS 的 NSXMLParser），iOS 可檢查 XML 簽章並簽 XAdES B-B／B-T 與簽核點；簽署端（CMS 與 CAdES 屬性、PAdES、ASiC-E、XAdES 的 B-B 到 B-LTA、OCSP／CRL 收集、錢包自發憑證）改為共用程式，iOS 也能簽這些格式並檢查 ASiC 容器，EU DSS 交叉驗證全部通過；同日修正 iOS 的影像辨識與 PDF 預覽旋轉，iOS 的 http 時戳、OCSP、CRL 與 AIA 下載改走 socket 避開 ATS，連結系統 SQLite，ZIP 檔名比照 JVM 選字（Big5、GB 18030、Shift_JIS、EUC-KR），選檔先限讀 64 MB 再判斷超限、保持螢幕開啟改在主執行緒；OpenPGP 改為所有平台共用（隔日改以 rPGP 為引擎，見下），iOS 可查驗 OpenPGP 檔並加解密，與 Bouncy Castle、GnuPG 交叉驗證；iOS 的原生程式庫改以 Gobley 產生 Kotlin/Native 綁定（`zk-native-ios` 模組與 `native/ios-staticlib.sh`，先接上 bbs-2023 的 BBS，macOS CI 已建置並連結，未經 iDroid 執行）；2026-12-19 起密碼學元件改用有人維護的專案（使用者決定，順序為原生 Rust crate、維護中的 Kotlin 套件、JVM）：雜湊、AES／3DES、RSA、ECDSA、SM2、Ed25519 與 secp256k1 還原改走 `CryptoChain`（RustCrypto、cryptography-kotlin 0.6.0 與 KotlinCrypto、Bouncy Castle），自寫的 SHA-3／SM3／Keccak 與 secp256k1 已刪除，CMS 也能驗 Ed25519，JVM 上 RSA 驗章不再用純 Kotlin 大數運算；OpenPGP 改用 rPGP 0.23.1（原生），JVM 與 Android 沒有原生程式庫或 rPGP 不支援時退回 bcpg，自寫的 OpenPGP、AES、曲線運算、BZip2 與 AES Key Wrap 已刪除（iOS 無法驗證 brainpoolP512r1 ECDSA、短雜湊的舊 ECDSA 簽章與加密給 ElGamal 等少數情況）；cargo audit 檢查後更新 rPGP、serde_json 與 serde，剩兩筆不影響錢包的上游弱點記於 `native/.cargo/audit.toml`，之後的弱點由 Renovate 的 GitHub 與 OSV 弱點警示開更新 PR（不另加 CI 檢查）；XML 解析依使用者決定改用原生 libxml2 2.15.4（vendor 原始碼靜態編入，不載入外部 DTD 與實體，W3C XML 測試集與 JDK 一致，自寫解析器留作退路，兩者的元素與 DTD 內容模型巢狀都限 256 層；xmlutil 不處理 DTD 屬性預設值所以不用），App 啟動時就載入原生程式庫讓原生引擎優先，CMS／OCSP 的 ASN.1 讀取因維護中的套件只收 DER 而保留；Brotli 解碼改用原生的 brotli-decompressor（沒有原生程式庫時用 google/brotli 的 Kotlin 解碼器）；XML 依序替換，見 `docs/design/p6-ios.md` 第 6 節第 8 項；電子護照證明在沒有原生程式庫時改回報 native_unavailable 而非連結錯誤；2026-12-25 簽章能力補齊 iOS：C2PA／CAWG 簽章檢查（ML-DSA 驗章加入密碼學鏈）、OFD 簽章與電子印章檢查、GM/T 0010 SignedData、OFD 簽署與印章製作、PKCS#12 讀寫（PBES2 含 SM4、PBMAC1 與 3DES／RC2／RC4 舊式加密）與軟體金鑰簽署（原生層簽 ECDSA、SM2 與 ML-DSA 的 COSE 簽章，RSA 由平台提供者簽）改為共用程式，JVM 的 PKCS#12 先用共用程式、不收的檔案才退回 KeyStore，與 JDK、Bouncy Castle、OpenSSL 交叉驗證；同日 iOS 以 CoreBluetooth 實作 Bonds 藍牙連線兩端並接上 Multipaz 的 ISO 18013-5 藍牙傳輸，電腦版以原生程式庫的 btleplug 0.13.7（Linux BlueZ，libdbus 靜態編入；Windows WinRT；macOS CoreBluetooth）當藍牙中心端，用於 Bonds 藍牙查驗與 ISO 18013-5（Multipaz 的中心端管理器跑在 `DesktopBleCentralHal` 上），以模擬周邊的測試驗證，未經實機；同日 AATL 與 EUTL 的下載與驗證改為共用程式（AATL 的 PDF 簽章改用共用的 CMS 驗章，以真實清單驗證），iOS 也會更新信任清單，iOS 接上相機掃描 QR Code（Multipaz 相機）與機讀區（Vision 文字辨識），掃描畫面與 Android 共用；C2PA 外部資料下載改由原生程式庫執行（ureq 與 rustls，系統信任庫，C2PA 14.10.5.3 的防護與 JVM 版相同，以同一組測試驗證），iOS 與電腦版優先使用，電腦版與 Android 保留 JVM 版；零知識的年齡證明（OpenAC）與 zkPDF 改為共用程式並經共用原生介面呼叫（JVM 與 iOS 同一份），iOS 接上零知識環境，實機的 iOS 原生程式庫加入 OpenAC、TLSNotary 與 zkPDF（Barretenberg 6），資產庫的雜湊與解壓改由原生程式庫處理，zkTLS 自查網頁改用原生程式庫的 TLS 用戶端（iOS 可用，電腦版優先），zkTLS 的證明與查驗（持有端、查驗端與中繼站連線）改為共用程式，iOS 可經中繼站或查驗伺服器證明與查驗，iOS 也能在區域網路上直連（Bonds 區網連線與 zkTLS 改用共用的 ktor-network socket 伺服器，網路卡由 getifaddrs 取得，分類規則與 JVM 共用），zkPassport 的橋接加密（原生程式庫新增 AES-GCM、曲線點乘與 secp256k1 公鑰、zlib／gzip）、登錄表、CSCA 比對與查驗端改為共用程式，iOS 可查驗 zkPassport 請求，iOS 最低版本升為 16.4（Barretenberg 需要），建置改用 Xcode 27.3（Multipaz 0.103 需要 iOS 27.3 SDK）；電腦版以原生程式庫的 nokhwa 0.10.11（Linux V4L2、Windows Media Foundation、macOS AVFoundation，MJPEG 以 zune-jpeg 解碼）開相機掃 QR Code，與手機共用掃描畫面（Windows 的 Media Foundation 延遲載入，沒有它的 Windows N 版只是不開相機；macOS 需 App 套件宣告相機用途，`java -jar` 執行時預設不開；機讀區辨識仍只在手機，未經實機）（未經 iDroid 或實機驗證；zkPassport 的持有端證明仍只在 JVM）。前一日：iOS 版（P6）第一階段，見 `docs/design/p6-ios.md`；彙整身分憑證，任何文件都可當基礎與來源、每欄標示來源。
+
 **維護規則：** 會改變狀態的提交或 PR（完成或新增功能、留下未完成項目、平台支援改變、決定改變）要在同一個 PR 內更新本頁與「最後更新」的日期；規則見 [AGENTS.md](../AGENTS.md#文件分支pr-與-ci)。本頁只寫結論，細節放在連結的文件。
 
 ## 1. 一眼看完
 
 - 版本線 `0.5`（[version.properties](../version.properties)，對應 P5），main 每次更新由 CI 發佈 nightly；穩定版由手動的 `Stable release` workflow 發佈為 `v<版本>` 標籤，見 [release.md](release.md#穩定版發佈)；已發佈 `v0.5.13`、`v0.5.25`。
-- P1 到 P4 與其後的延伸功能都已合併進 main；P5（驗證者透明與主動驗證）已完成並合併（PR #152），P6（iOS）尚未開始。
-- 平台：Android（API 29 以上）與 Windows、Linux 桌面版為正式發佈；macOS 只提供 jar。
+- P1 到 P4 與其後的延伸功能都已合併進 main；P5（驗證者透明與主動驗證）已完成並合併（PR #152）；P6（iOS）第一階段進行中。
+- 平台：Android（API 29 以上）與 Windows、Linux 桌面版為正式發佈；macOS 只提供 jar；iOS（16 以上）為開發中，CI 產生 ad-hoc 簽章的 .ipa（iDroid 與側載用），尚未上架。
 - 正式服務端在另一個 repo [diw-wallet-server](https://github.com/mctea01/diw-wallet-server)，狀態見該 repo 的 `docs/STATUS.md`。
 - 多數功能以自動測試與測試伺服器驗收，實機驗證只做了一部分，見第 5 節。
 
@@ -24,7 +26,7 @@
 | P3 | 文件、簽章、時戳、衍生憑證、電子公文、取件入口 | 完成（PR #8、#9、#11） | [p3-acceptance.md](acceptance/p3-acceptance.md)、[p1-p3-followup-2026-10-16.md](acceptance/p1-p3-followup-2026-10-16.md) |
 | P4 | 零知識證明：zkPDF、zkTLS、年齡證明、mdoc ZK | 完成（PR #12，2026-11-06） | [p4-zkp.md](design/p4-zkp.md)、[p4-work-packages.md](design/p4-work-packages.md) |
 | P5 | 驗證者透明與主動驗證（查驗方身分、代表關係、線上與近距離查驗） | 完成（PR #152）；實機驗收見第 5 節 | [p5-verifier.md](design/p5-verifier.md) |
-| P6 | iOS | 未開始 | 同上 |
+| P6 | iOS | 第一階段進行中：core 與 App 的 Kotlin 程式可編譯為 iOS，標準核心（OpenID4VCI、OpenID4VP、SD-JWT VC、mdoc、W3C JWT VC、狀態清單、信任評定）與文件保存可用；PDF、CMS（.p7s／.p7m）與時戳檔的簽章檢查、XML 簽章（XMLDSig、XAdES、公文簽核點）及 JSON-LD（RDFC 的 Data Integrity）、Brotli 解碼、OpenPGP（查驗、公開金鑰、加密與以卡解密）以共用的純 Kotlin 程式支援，PAdES、CAdES、ASiC-E、XAdES 由 B-B 到 B-LTA 與公文簽核點可簽、可收集 OCSP／CRL，ASiC 容器可檢查（與 Android、電腦版同一份）；bbs-2023 的 BBS 改由 iOS 靜態程式庫（Gobley 綁定）提供，macOS CI 已建置並連結，未經 iDroid 執行；2026-12-25 起 OFD 與 C2PA／CAWG 的簽章檢查、GM/T 0010 SignedData、OFD 簽署與電子印章、PKCS#12 金鑰簽署與新建 SM2 金鑰檔也改用共用程式（同日加入 ML-DSA 金鑰與 SM4 加密，只剩 Ed25519 金鑰不收，JVM 同樣不能簽）；藍牙（Bonds 藍牙連線兩端、ISO 18013-5 以 QR Code 啟動的 BLE）以 CoreBluetooth 實作，AATL／EUTL 信任清單下載、相機掃描 QR Code 與機讀區也已接上，都未經實機驗證；零知識證明、NFC、區網尚未支援；iOS workflow 已在 macOS 建置（第一次因缺系統 SQLite 連結失敗，已補），未經 iDroid 或實機驗證 | [p6-ios.md](design/p6-ios.md) |
 
 P4 之後合併的工作：
 
@@ -66,11 +68,11 @@ P4 之後合併的工作：
 | 格式：mdoc、SD-JWT VC、W3C VC（JWT、JSON-LD、Data Integrity、bbs-2023） | 可用 | bbs-2023 可選功能的發證是 DIW 擴充 |
 | OpenID4VP 1.0（DCQL、transaction data）與舊版草案 | 可用 | 加密的 request object：`request_uri_method=post` 時以 `wallet_metadata.jwks` 登錄每次新產生的金鑰（不重用、不能追蹤），支援未簽章與先簽後加密（Nested JWT）；GET、以值傳遞與 DC API 沒有登錄金鑰的管道，加密的請求會被拒絕；只有測試驗證端的自動測試，未與外部查驗方互通 |
 | Digital Credentials API 出示與收卡 | 可用 | 只有 W3C 格式的卡片（如 TWDIW）不會出現在系統選擇器 |
-| ISO 18013-5 近距離出示與查驗（NFC、QR、BLE；PC/SC 只讀） | 可用 | 兩機 NFC 互通待實機驗證 |
+| ISO 18013-5 近距離出示與查驗（NFC、QR、BLE；PC/SC 只讀） | 可用 | 兩機 NFC 互通待實機驗證；電腦版的藍牙（2026-12-25，原生 btleplug）只當 GATT 中心端：查驗時讀取對方在 QR Code 提供的周邊伺服器模式，出示時連到查驗端的周邊，也能當 Bonds 藍牙查驗端；未經實機驗證，macOS 需要以 `-Ddiw.bluetooth.macos=true` 開啟（App 套件要宣告藍牙用途） |
 | OpenID Federation 1.0（查驗方與發證端） | 可用 | |
 | 狀態清單（Token Status List、Bitstring、StatusList2021、RevocationList2020、IdentifierList） | 可用 | |
 | 查驗分頁：離線挑戰、感應查驗、年齡、網站查驗、zkPassport | 可用 | |
-| 查驗端 core（`PresentationVerifier`）：mdoc、SD-JWT VC、W3C VC（JWT 與 Data Integrity、bbs-2023）、衍生憑證；數位憑證 API 請求（`DcApiRequests`：OpenID4VP 簽章與未簽章、ISO 18013-7 附錄 C）與回應 | 可用 | 服務端網頁查驗端（`verifier`）用它查驗全部證件；W3C JWT 憑證不讀狀態清單（有狀態清單時標示未檢查）；附錄 C 與數位憑證 API 的實機出示待驗收。沒有 `claims` 的查詢與 `vc+sd-jwt` 格式名稱不再讓 Multipaz 的 DCQL 解析拋例外（2026-12-19 修正，服務端曾以 HTTP 400 拒絕護照衍生憑證）；護照衍生憑證與 Photo ID 附上 DG1 與 SOD、被動驗證在查驗端重做到信任的 CSCA 且每個出示欄位都與晶片相符時，保證層級為「機關簽章文件衍生」；Bonds MyData 問答（戶籍、所得、勞保）檢查憑證回答的就是請求的 `bonds_rule`（`VerifierSession.bondsRule`）、一次性簽發金鑰、釘選的類型雜湊與來源文件欄位，屬「持有人衍生」。驗過的 zkPDF 段落證明與 zkPassport 證明以 `ZkBrowserProof` 附在結果中（拆好公開輸入、附金鑰或釘選的金鑰檔名，標明 Barretenberg 6.0.0 或 5.0.0），供查驗端在別處重做密碼學檢查；`ZkPdfNativeEngine(verifyWithoutCrs = true)` 只用驗證金鑰驗證。`VerifierCatalog` 列出查驗頁可請求的憑證類型、欄位名稱與中文標示（2026-12-24）；錢包的錯誤回應（`access_denied` 等）在 `direct_post.jwt` 也以一般表單欄位送出，state 相符才當成持卡人的回答；`CryptoSelfCheck` 以自製的 SOD 與 RFC 3161 時戳檢查執行環境的簽章演算法（服務端原生執行檔曾缺 BouncyCastle 演算法，全部簽章驗證失敗）；欄位清單（`VerifierCatalog`）可指定語言，文件內容欄位名稱有五種語言 |
+| 查驗端 core（`PresentationVerifier`）：mdoc、SD-JWT VC、W3C VC（JWT 與 Data Integrity、bbs-2023）、衍生憑證；數位憑證 API 請求（`DcApiRequests`：OpenID4VP 簽章與未簽章、ISO 18013-7 附錄 C）與回應 | 可用 | 服務端網頁查驗端（`verifier`）用它查驗全部證件；W3C JWT 憑證不讀狀態清單（有狀態清單時標示未檢查）；附錄 C 與數位憑證 API 的實機出示待驗收。沒有 `claims` 的查詢與 `vc+sd-jwt` 格式名稱不再讓 Multipaz 的 DCQL 解析拋例外（2026-12-19 修正，服務端曾以 HTTP 400 拒絕護照衍生憑證）；護照衍生憑證與 Photo ID 附上 DG1 與 SOD、被動驗證在查驗端重做到信任的 CSCA 且每個出示欄位都與晶片相符時，保證層級為「機關簽章文件衍生」；Bonds MyData 問答（戶籍、所得、勞保）檢查憑證回答的就是請求的 `bonds_rule`（`VerifierSession.bondsRule`）、一次性簽發金鑰、釘選的類型雜湊與來源文件欄位，屬「持有人衍生」。驗過的 zkPDF 段落證明與 zkPassport 證明以 `ZkBrowserProof` 附在結果中（拆好公開輸入、附金鑰或釘選的金鑰檔名，標明 Barretenberg 6.0.0 或 5.0.0），供查驗端在別處重做密碼學檢查；`ZkPdfNativeEngine(verifyWithoutCrs = true)` 只用驗證金鑰驗證。`VerifierCatalog` 列出查驗頁可請求的憑證類型、欄位名稱與中文標示（2026-12-24）；錢包的錯誤回應（`access_denied` 等）在 `direct_post.jwt` 也以一般表單欄位送出，state 相符才當成持卡人的回答；`CryptoSelfCheck` 以自製的 SOD 與 RFC 3161 時戳檢查執行環境的簽章演算法（服務端原生執行檔曾缺 BouncyCastle 演算法，全部簽章驗證失敗）|
 | 查驗分頁：線上查驗（OpenID4VP，服務端轉送與區網直連）、近距離 QR + 藍牙查驗、以誰的身分查驗（錢包憑證、X.509、OpenPGP 卡） | 可用 | 服務端轉送需要服務端開啟 `oid4vp` 功能（`relay` 不含它），沒開時查驗頁標示原因並改用區網直連；X.509 身分簽署的 x5c 由錢包補齊中間憑證（使用者與內建中繼憑證、AIA），不含根憑證；X.509 金鑰只用於線上查驗；NFC 資料傳輸時持有端無法核對近距離聲明，標示「未核對」 |
 
 ### 3.2 相容 Profile
@@ -119,7 +121,7 @@ P4 之後合併的工作：
 | Linux x86_64 | AppImage、jar | 全部（glibc 2.38、libstdc++ 13、x86-64-v2 以上）；較舊的系統或 CPU 自動改用相容版：年齡證明、zkTLS、OPRF、BBS，沒有 zkPDF 與 zkPassport |
 | macOS arm64（14 以上） | 只有 jar | 全部 |
 | Linux ARM64 | 沒有安裝檔與 CI | 原生函式庫可交叉建置；Linux 的 Barretenberg 改用 clang 編譯（GCC 版對 P-256 簽章電路算出不同的驗證金鑰）後，ARM64 交叉建置尚未重新驗證 |
-| iOS | 未開始（P6） | |
+| iOS arm64（16 以上） | ad-hoc 簽章的 .ipa（CI Artifact，iDroid 與側載用）、模擬器 .app | 沒有證明後端（第一階段，見 [p6-ios.md](design/p6-ios.md#4-尚未支援第一階段)） |
 
 ### 3.6 介面
 
@@ -134,7 +136,7 @@ P4 之後合併的工作：
 
 | 項目 | 說明 | 等待 |
 |---|---|---|
-| P6 iOS | | 排程 |
+| P6 iOS 第一階段 | 標準核心與文件保存已能在 iOS 編譯；尚未支援的功能與移植方向見 [p6-ios.md](design/p6-ios.md#4-尚未支援第一階段)；iOS workflow（`.github/workflows/ios.yml`）已在分支上，第一次在 macOS 連結失敗（缺系統 SQLite）已補 | macOS 建置通過後以 iDroid 安裝測試 |
 | Windows 程式碼簽章 | `tools/windows-sign.ps1` 在本機以 YubiKey（或 `-SignCommand` 的 jsign 等命令）簽署 MSI、其中的程式與 jar 內的零知識原生程式庫（改寫 `.sha256`），或實驗原生版，並傳回 Release；2026-11-21 使用者在 Windows 實跑：exe、dll 簽章成功，以 WiX 7 重建 MSI 時的 WIX0091 已由 PR #165 修正；2026-11-27 簽署改為列舉資料夾與子資料夾內所有 .exe、.dll（原生版的 `bin\jawt.dll`），簽完確認沒有遺漏，否則失敗 | 使用者重跑確認 MSI 能產生、安裝與零知識功能正常，見 [release.md](release.md#windows-程式碼簽章) |
 | Release 附上原生桌面版 | `release` 工作打包 `desktop-native` 的 Windows 與 Linux 執行檔附到 nightly 與穩定版，下載指引列在「實驗版」，README 與使用教程補上解壓與執行步驟；改過的 `github-actions-ci.yml` 已由使用者貼上（PR #168） | 合併後確認下一次 nightly 有這兩個檔案 |
 | TWDIW 新版夥伴卡與數發部驗證 | 應用簽章格式已照 1.0.14 實作（appHash 為 `tw.gov.moda.diw`，簽章金鑰是本錢包自己的應用配對）；數發部系統更新後未公開實作細節，模擬部分內容仍不被系統接受，數發部提供的憑證及驗證目前不支持，App 與文件已加註請使用官方 App；官方 App 已到 1.0.15（2026-11，更新說明為調整無障礙功能、新增點對點驗證），尚未對照 | 數發部公開實作細節、合法的應用金鑰或官方契約；對照 1.0.15 的點對點驗證 |
@@ -160,6 +162,7 @@ P4 之後合併的工作：
 | DC API | 多重簽章請求、系統選擇器多張證件、收卡 |
 | 發證與出示 | 公開發證端（EUDI）以錢包證明或公開用戶端領卡、mdoc transaction_data、付款交易、VICAL 與 RICAL、外部查驗方加密的 request object（`request_uri_method=post`） |
 | TWDIW | 新版夥伴卡領卡、平台改版後的出示重測 |
+| iOS | 以 iDroid 安裝 .ipa、開啟錢包、領卡與出示、鑰匙圈與 Secure Enclave 是否可用、檔案匯入與分享 |
 | 簽章 | 自然人憑證卡與 CSC 的 B-LTA、延長保存、PDF 可見簽章（以 Acrobat 檢查）、PIV、OpenPGP 卡（YubiKey NFC 與 USB） |
 | 文件 | 交換檔真實樣本、C2PA 相機與編修軟體樣本、錢包簽出的 C2PA 檔（含 GIF、TIFF、SVG、音訊、JPEG XL、BMFF、PDF、ZIP 等容器與 C2PA 2.5 新增的文字、只附加文字、MIDI、Ogg、Parquet、ONNX、SafeTensors、BlockFact、WARC、直播串流，與更新 manifest、壓縮 manifest、多部分資產雜湊、錢包發行的身分彙整）在 c2pa-rs、contentcredentials.org 與 Adobe Content Authenticity 的檢查結果、自然人憑證卡與 PIV 的 RSA-PSS 簽章（卡片原始 RSA）、分享到常用 App 的檔名 |
 | 查驗方（P5） | 兩機線上查驗（服務端轉送與區網直連）、近距離 QR + 藍牙查驗與聲明、X.509 與 OpenPGP 卡證據、Bonds 藍牙加密與對原版 Bonds 的未加密傳輸 |

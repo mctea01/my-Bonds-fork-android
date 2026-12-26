@@ -37,6 +37,9 @@ class ZkNativeTest {
                     assertFailsWith<ZkException.Unsupported> { proveJwt(directory.path, token) }
                 }
             }
+            // A camera that is not there fails as an error, never a crash (CI machines have none).
+            val cameras = cameraList()
+            if (cameras.none { it.index == 4096u }) assertFails { cameraOpen(4096u, 640u, 480u).use { it.stop() } }
             if ("tlsn" in info.features) {
                 assertEquals("47aee45b53e06648c1b2ad3689b367b8c923fdec", info.tlsn)
             } else {

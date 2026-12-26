@@ -15,16 +15,9 @@
 -keep class org.bouncycastle.crypto.params.AsymmetricKeyParameter { *; }
 -dontwarn org.bouncycastle.**
 
-# Xerces DOM for XML with non-ASCII names; the factory is created by reflection and loads its parts by name.
--keep class org.apache.xerces.** { *; }
--dontwarn org.apache.xerces.**
--keep class org.w3c.dom.events.** { *; }
--keep class org.w3c.dom.ranges.** { *; }
--keep class org.w3c.dom.traversal.** { *; }
--keep class org.w3c.dom.ElementTraversal { *; }
--dontwarn org.w3c.dom.**
+# XML is parsed by the common XmlParser; libraries may still name JDK XML classes Android lacks.
 -dontwarn javax.xml.**
--dontwarn org.apache.xml.resolver.**
+-dontwarn org.w3c.dom.**
 
 # Multipaz is shrunk and optimized; its Longfellow natives are kept by the library's own rules. The credential
 # database function is called by name (AndroidPlatform.credentialDatabase).
@@ -41,12 +34,6 @@
     *** Companion;
     kotlinx.serialization.KSerializer serializer(...);
 }
-
-# JSON-LD (bbs-2023 and the RDFC cryptosuites): Titanium finds the Jakarta JSON provider through ServiceLoader or by
-# its class name; its own HTTP document loader is never used (contexts load through LdContextLoader).
--keep class org.glassfish.json.JsonProviderImpl { <init>(); }
--dontwarn com.apicatalog.jsonld.http.**
--dontwarn jakarta.json.bind.**
 
 # Ktor and coroutines are discovered through ServiceLoader.
 -keep class io.ktor.client.engine.okhttp.OkHttpEngineContainer { *; }

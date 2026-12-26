@@ -1,5 +1,6 @@
 package diw.wallet.core.document.pgp
 
+import diw.wallet.core.crypto.CryptoChain
 import diw.wallet.core.i18n.ct
 import diw.wallet.core.document.DocCrypto
 import diw.wallet.core.document.DocCryptoUtil
@@ -376,23 +377,13 @@ object OpenPgpPackets {
         else -> throw SigningException(ct("core_pgpp_shared_length"))
     }
 
-    /** AES key unwrap (RFC 3394) with the default IV. */
+    /** AES key unwrap (RFC 3394) with the default IV, through the crypto chain (RustCrypto aes-kw, else Bouncy Castle). */
     fun aesKeyUnwrap(kek: ByteArray, wrapped: ByteArray): ByteArray {
         if (wrapped.size < 24 || wrapped.size % 8 != 0) throw SigningException(ct("core_pgpp_wrap_length"))
-        val n = wrapped.size / 8 - 1
-        var a = wrapped.copyOfRange(0, 8)
-        val r = Array(n) { wrapped.copyOfRange(8 * (it + 1), 8 * (it + 2)) }
-        for (j in 5 downTo 0) {
-            for (i in n downTo 1) {
-                val t = (n * j + i).toLong()
-                val x = a.copyOf()
-                for (k in 0 until 8) x[7 - k] = (x[7 - k].toInt() xor ((t shr (8 * k)).toInt() and 0xFF)).toByte()
-                val b = DocCrypto.aesEcb(false, kek, x + r[i - 1])
-                a = b.copyOfRange(0, 8)
-                r[i - 1] = b.copyOfRange(8, 16)
-            }
+        return try {
+            CryptoChain.blockCipher("AES", "KW", false, kek, null, wrapped)
+        } catch (e: Exception) {
+            throw SigningException(ct("core_pgpp_wrap_failed"), e)
         }
-        if (!a.all { it == 0xA6.toByte() }) throw SigningException(ct("core_pgpp_wrap_failed"))
-        return r.fold(ByteArray(0)) { acc, x -> acc + x }
     }
 }

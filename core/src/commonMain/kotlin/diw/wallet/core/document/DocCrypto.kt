@@ -37,6 +37,13 @@ expect object DocCrypto {
 
 /** Pure-Kotlin helpers on top of [DocCrypto]. */
 object DocCryptoUtil {
+    /** The Ethereum address (Keccak-256 of the recovered key, last 20 bytes) that made [signature]; see [DocCrypto.ecRecoverAddress]. */
+    fun ecRecoverAddress(hash: ByteArray, signature: ByteArray): ByteArray? {
+        val key = diw.wallet.core.crypto.CryptoChain.secp256k1Recover(hash, signature) ?: return null
+        if (key.size != 65) return null
+        return diw.wallet.core.crypto.CryptoChain.digest("KECCAK-256", key.copyOfRange(1, 65)).copyOfRange(12, 32)
+    }
+
     /** RC4 (used by PDF standard security handler revisions 2 to 4). */
     fun rc4(key: ByteArray, data: ByteArray): ByteArray {
         val s = IntArray(256) { it }

@@ -335,7 +335,7 @@ private fun FileList(model: WalletModel, files: List<StoredFile>) {
     if (q.isNotEmpty() && shown.isEmpty()) Text(stringResource(Res.string.files_no_match, q), style = MaterialTheme.typography.bodySmall)
     when (order) {
         FileOrder.RECENT -> shown.forEach { f -> FileRow(f, counts[f.id] ?: 0) { model.screen.value = Screen.FileDetail(f.id) } }
-        FileOrder.ITEM -> shown.groupBy { groupOf(it, counts[it.id] ?: 0) }.toSortedMap().forEach { (group, list) ->
+        FileOrder.ITEM -> shown.groupBy { groupOf(it, counts[it.id] ?: 0) }.entries.sortedBy { it.key }.forEach { (group, list) ->
             Text(stringResource(Res.string.files_group_count, group, list.size), style = MaterialTheme.typography.titleSmall)
             list.sortedWith(compareByDescending<StoredFile> { periodKey(it.period) }.thenByDescending { it.addedAt }).forEach { f ->
                 FileRow(f, counts[f.id] ?: 0) { model.screen.value = Screen.FileDetail(f.id) }

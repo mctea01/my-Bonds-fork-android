@@ -22,7 +22,8 @@ import javax.net.ssl.SSLParameters
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.SSLSocketFactory
 
-actual fun secureExternalFetch(): C2paFetch = C2paSecureFetch()
+/** The native library's retrieval where it is loaded and offers it (computers), otherwise [C2paSecureFetch]. */
+actual fun secureExternalFetch(): C2paFetch = NativeC2paFetch(fallback = C2paSecureFetch())
 
 /**
  * Retrieval of external data with the countermeasures of C2PA 2.5 14.10.5.3, over its own HTTP/1.1 client so that
@@ -219,7 +220,13 @@ class C2paSecureFetch(
             if (e is C2paFetchException) throw e
             bounded(InflaterInputStream(ByteArrayInputStream(data), Inflater(true)), maxBytes)
         }
-        "br" -> bounded(org.brotli.dec.BrotliInputStream(ByteArrayInputStream(data)), maxBytes)
+        "br" -> try {
+            diw.wallet.core.util.brotli.Brotli.decode(data, minOf(maxBytes, Int.MAX_VALUE - 9L).toInt())
+        } catch (e: diw.wallet.core.util.brotli.BrotliTooLargeException) {
+            throw C2paFetchException("larger than $maxBytes bytes", tooLarge = true)
+        } catch (e: IllegalArgumentException) {
+            throw C2paFetchException("invalid Brotli content")
+        }
         else -> throw C2paFetchException("content coding $coding")
     }
 
