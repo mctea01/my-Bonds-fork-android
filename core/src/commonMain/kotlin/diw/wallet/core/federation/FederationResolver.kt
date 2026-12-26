@@ -243,7 +243,8 @@ class FederationResolver(
         val anchorId = last.iss
         val anchor = trusted.firstOrNull { it.entityId == anchorId } ?: fail("Trust chain ends at $anchorId, which is not a configured Trust Anchor")
         val withoutAnchorConfig = if (last.isConfiguration && parsed.size > 2) parsed.dropLast(1) else parsed
-        return validate(withoutAnchorConfig, anchor, entityType)
+        // Whoever sent the chain chose which of the anchor's configurations to attach, so it may only add keys.
+        return validate(withoutAnchorConfig, if (last.isConfiguration) rollover(last, anchor, addOnly = true) else anchor, entityType)
     }
 
     private suspend fun search(
@@ -275,17 +276,20 @@ class FederationResolver(
      * configuration in its validity and signed by a configured key counts: the keys a configuration names for itself
      * prove nothing. A failure to keep them never fails the resolution. Returns [anchor] with the published keys beside
      * the configured ones, for the chain being resolved: the anchor may already sign its statements with the next key.
+     * With [addOnly] (a configuration another party handed over, perhaps an older one) no configured key is dropped.
      */
-    private suspend fun rollover(configuration: EntityStatement, anchor: FederationAnchor): FederationAnchor {
+    private suspend fun rollover(configuration: EntityStatement, anchor: FederationAnchor, addOnly: Boolean = false): FederationAnchor {
         var current = anchor
         runCatching {
             configuration.verifyWith(anchor.keys)
             configuration.checkTime(clock.now().epochSeconds, skew)
             val published = configuration.jwks.map { publicJwk(it) }
-            if (published.isNotEmpty() && published.map { jwkThumbprint(it) }.toSet() != anchor.keys.map { jwkThumbprint(it) }.toSet()) {
+            val all = (anchor.keys + published).distinctBy { jwkThumbprint(it) }
+            val next = if (addOnly) all else published
+            if (next.isNotEmpty() && next.map { jwkThumbprint(it) }.toSet() != anchor.keys.map { jwkThumbprint(it) }.toSet()) {
                 fun with(keys: List<JsonObject>) = anchor.copy(jwks = JsonObject(mapOf("keys" to JsonArray(keys))).toString())
-                current = with((anchor.keys + published).distinctBy { jwkThumbprint(it) })
-                onAnchorKeys(with(published))
+                current = with(all)
+                onAnchorKeys(with(next))
             }
         }
         return current

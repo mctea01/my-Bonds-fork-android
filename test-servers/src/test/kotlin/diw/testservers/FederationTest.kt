@@ -431,6 +431,18 @@ class FederationTest {
         f.served["$ta/fetch?sub=https%3A%2F%2Fia.example"] = aboutIa(next)
         assertEquals(TrustTier.T2, resolver().resolve(rp, FederationResolver.VERIFIER).trust.tier)
         assertEquals(listOf("ta-2"), anchors.all().single().keys.map { it["kid"]!!.jsonPrimitive.content })
+        // The configuration at the end of a chain a party hands over adds keys the same way, but an older one drops none.
+        val offline = FederationAnchors(EphemeralStorage()).apply { put(f.anchor()) }
+        fun offlineResolver() = FederationResolver(f.http(online = false), { offline.all() }, onAnchorKeys = { offline.updateKeys(it) })
+        suspend fun offlineKids() = offline.all().single().keys.map { it["kid"]!!.jsonPrimitive.content }
+        val chain = listOf(f.chain[0], f.chain[1])
+        offlineResolver().resolveChain(chain + aboutIa(f.taKey) + configuration(next, listOf(next)), FederationResolver.VERIFIER)
+        assertEquals(listOf("ta-1"), offlineKids())
+        offlineResolver().resolveChain(chain + aboutIa(next) + configuration(f.taKey, listOf(f.taKey, next)), FederationResolver.VERIFIER)
+        assertEquals(listOf("ta-1", "ta-2"), offlineKids())
+        offlineResolver().resolveChain(chain + aboutIa(f.taKey) + configuration(f.taKey, listOf(f.taKey)), FederationResolver.VERIFIER)
+        assertEquals(listOf("ta-1", "ta-2"), offlineKids())
+
         // A wallet that slept through the overlap has to confirm the anchor again.
         assertFailsWith<ProtocolException> { FederationResolver(f.http(), { listOf(f.anchor()) }).resolve(rp, FederationResolver.VERIFIER) }
     }
