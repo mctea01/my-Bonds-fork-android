@@ -173,6 +173,9 @@ internal class LdCompaction(private val p: LdProcessor) {
                     continue
                 }
                 var compactedItem: JsonElement = compact(active, itemProperty, inner) ?: JsonNull
+                // Expansion reads a @json term's whole value as the literal before looking at its container, so a
+                // literal under such a term is written as itself whatever the container.
+                val jsonLiteral = !isList && !isGraph && itemObject?.get(Kw.TYPE) == JsonPrimitive(Kw.JSON) && itemDef?.type == Kw.JSON
                 if (isList) {
                     compactedItem = JsonArray(compactedItem.asList())
                     if (Kw.LIST !in container) {
@@ -212,7 +215,7 @@ internal class LdCompaction(private val p: LdProcessor) {
                         itemObject[Kw.INDEX]?.let { m[compactIri(wrap, Kw.INDEX, vocab = true)] = it }
                         LdExpansion.addValue(nestResult, itemProperty, JsonObject(m), asArray)
                     }
-                } else if ((Kw.LANGUAGE in container || Kw.INDEX in container || Kw.ID in container || Kw.TYPE in container) && Kw.GRAPH !in container) {
+                } else if (!jsonLiteral && (Kw.LANGUAGE in container || Kw.INDEX in container || Kw.ID in container || Kw.TYPE in container) && Kw.GRAPH !in container) {
                     val keyToCompact = when {
                         Kw.LANGUAGE in container -> Kw.LANGUAGE
                         Kw.INDEX in container -> Kw.INDEX
@@ -281,7 +284,7 @@ internal class LdCompaction(private val p: LdProcessor) {
                         }
                     }
                     addToMap(nestResult, itemProperty, mapKey ?: compactIri(active, Kw.NONE, vocab = true), compactedItem, asArray)
-                } else if (itemObject?.get(Kw.TYPE) == JsonPrimitive(Kw.JSON) && itemDef?.type == Kw.JSON) {
+                } else if (jsonLiteral) {
                     // A JSON literal compacted to its raw value is one value even when it is an array: expanding the
                     // term reads the whole value back as the literal, so it is neither flattened nor wrapped.
                     // The term holds exactly one literal; a second one moves them all to the full IRI as value objects.
