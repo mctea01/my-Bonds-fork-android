@@ -220,7 +220,7 @@ internal class LdCompaction(private val p: LdProcessor) {
                         else -> Kw.TYPE
                     }
                     // The compacted item names its keywords with the context it was compacted with (the term's own one).
-                    val itemContext = valueContext(active, itemDef, node = itemObject != null && Kw.VALUE !in itemObject && !(Kw.ID in itemObject && itemObject.size == 1))
+                    val itemContext = itemContext(active, itemDef, itemObject)
                     var containerKey = compactIri(itemContext, keyToCompact, vocab = true)
                     val indexKey = itemDef?.index ?: Kw.INDEX
                     var mapKey: String? = null
@@ -284,8 +284,15 @@ internal class LdCompaction(private val p: LdProcessor) {
                 } else if (itemObject?.get(Kw.TYPE) == JsonPrimitive(Kw.JSON) && itemDef?.type == Kw.JSON) {
                     // A JSON literal compacted to its raw value is one value even when it is an array: expanding the
                     // term reads the whole value back as the literal, so it is neither flattened nor wrapped.
-                    if (itemProperty !in nestResult) nestResult[itemProperty] = compactedItem
-                    else LdExpansion.addValue(nestResult, itemProperty, JsonArray(listOf(compactedItem)), asArray)
+                    // The term holds exactly one literal; a second one moves them all to the full IRI as value objects.
+                    val literal = { v: JsonElement -> JsonObject(mapOf(compactIri(active, Kw.VALUE, vocab = true) to v, compactIri(active, Kw.TYPE, vocab = true) to JsonPrimitive(Kw.JSON))) }
+                    val first = nestResult.remove(itemProperty)
+                    if (first == null && expandedProperty !in result) {
+                        nestResult[itemProperty] = compactedItem
+                    } else {
+                        if (first != null) LdExpansion.addValue(result, expandedProperty, literal(first), asArray = true)
+                        LdExpansion.addValue(result, expandedProperty, literal(compactedItem), asArray = true)
+                    }
                 } else {
                     LdExpansion.addValue(nestResult, itemProperty, compactedItem, asArray)
                 }
@@ -304,6 +311,23 @@ internal class LdCompaction(private val p: LdProcessor) {
         var c = active
         if (node) c.previous?.let { c = it }
         if (def?.hasContext == true) c = p.process(c, def.context, def.baseUrl, overrideProtected = true)
+        return c
+    }
+
+    /**
+     * The context [compact] gives the keys of a map item: [valueContext], and for a node also the type-scoped contexts
+     * of its types (looked up with the context before them, as [compact] does).
+     */
+    private fun itemContext(active: ActiveContext, def: TermDef?, item: JsonObject?): ActiveContext {
+        val node = item != null && Kw.VALUE !in item && !(Kw.ID in item && item.size == 1)
+        var c = valueContext(active, def, node)
+        if (!node || item == null || Kw.TYPE !in item) return c
+        val typeContext = c
+        val types = item.getValue(Kw.TYPE).asList().map { compactIri(typeContext, (it as JsonPrimitive).content, vocab = true) }.sorted()
+        for (t in types) {
+            val d = typeContext.terms[t]
+            if (d?.hasContext == true) c = p.process(c, d.context, d.baseUrl, propagateIn = false)
+        }
         return c
     }
 
