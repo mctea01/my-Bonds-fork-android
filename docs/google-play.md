@@ -104,7 +104,7 @@ zkPassport 的官方 Android 人臉比對電路要驗證 Google 對 Play Integri
   - `listing`（預設不勾）：把 `distribution/play/listing` 各語言的標題、簡短說明與完整說明寫進 Play 的商店資訊（Play 沒有的語言會新增）。只勾 `listing` 可以只更新商店資訊。
 - **自動**（可選）：設定 repository variable `PLAY_AUTO_TRACK`（例如 `internal`）後，每次 push 到 main 的 CI 成功，就把該次 nightly 上傳到這個 track；`PLAY_AUTO_STATUS` 預設 `draft`，可改 `completed`。如果 nightly 已被更新的 push 取代，該次不上傳。自動上傳不寫商店資訊。沒有設定 `PLAY_AUTO_TRACK` 時不會自動上傳。
 
-**同一個版本重跑**：Play 已經有相同 SHA-256 的 App Bundle 時，不再上傳（Play 不接受重複的 versionCode），改為以該 versionCode 重新寫入 track 的版本與目前的版本資訊。因此可以對同一個 Release 再跑一次，例如勾選 `listing` 補上商店資訊，或在新增語言後補上該語言的版本資訊。同一個 versionCode 但內容不同的 AAB 仍會被 Play 拒絕。
+**同一個版本重跑**：Play 已經有相同 SHA-256 的 App Bundle 時，AAB 與 mapping 都不再上傳（Play 不接受重複的 versionCode）。所選 track 已經有這個 versionCode 的版本時（例如 nightly 已自動上傳到 beta 並送審），就地更新該版本：只重寫名稱與版本資訊，保留它的狀態、分階段比例與 track 上的其他版本，已是 `completed` 的版本不會被改回 `draft` 或分階段，所以手動執行時 `status` 保持預設也不會出錯；track 上還沒有這個版本時才照所選的 `status` 建立（例如從 beta 推到 production）。因此可以對同一個 Release 再跑一次，例如勾選 `listing` 補上商店資訊，同時補上新增語言的版本資訊。同一個 versionCode 但內容不同的 AAB 仍會被 Play 拒絕。
 
 上傳在 `google-play` environment 執行，可以在 repo 的 Settings > Environments 設定「Required reviewers」，讓每次上傳都要手動核准。
 
@@ -157,9 +157,9 @@ zkPassport 的官方 Android 人臉比對電路要驗證 Google 對 Play Integri
 | `release_notes_more.txt` | 清單放不下時的一行，`{count}` 換成未列出的項數 | |
 | `release_notes_footer.txt` | 最後一行，`{url}` 換成 GitHub Release 頁 | |
 
-- `zh-TW` 是原文，`en-US` 與它同時維護；`zh-CN` 由 `python3 tools/i18n/i18n.py play-hans` 以 OpenCC 從繁體中文轉換（只補缺的檔案；改了繁體中文後用 `play-hans full_description.txt` 等檔名重新轉換），之後可以直接修改。
-- 新增語言：建立該語言的資料夾與上面的檔案（Play 的語言代碼，例如 `ja-JP`、`ko-KR`），沒有版本資訊三個檔案時該語言不產生版本資訊。
-- `python3 -I tools/play-store.py check` 檢查字數與佔位符；`LocalizationTest.playListingFitsPlayLimits` 在 CI 做同樣的檢查，並確認 `zh-CN` 沒有常見的繁體專用字。
+- `zh-TW` 是原文，`en-US` 與它同時維護；`ja-JP` 與 `ko-KR` 由 AI 從繁體中文翻譯（與介面的日文、韓文相同，未經母語者校閱）；`zh-CN` 由 `python3 tools/i18n/i18n.py play-hans` 以 OpenCC 從繁體中文轉換（只補缺的檔案；改了繁體中文後用 `play-hans full_description.txt` 等檔名重新轉換），之後可以直接修改。
+- 新增語言：建立該語言的資料夾與上面的檔案（Play 的語言代碼，例如 `ja-JP`、`ko-KR`），沒有版本資訊三個檔案時該語言不產生版本資訊。介面的每個語言（`values*/strings.xml`）都要有對應的資料夾，`LocalizationTest.playListingFitsPlayLimits` 會檢查；新增後重新產生截圖（第 5.5 節），再手動執行 workflow 勾選 `listing` 寫入 Play。
+- `python3 -I tools/play-store.py check` 檢查字數與佔位符；`LocalizationTest.playListingFitsPlayLimits` 在 CI 做同樣的檢查，也檢查介面的每個語言都有商店資訊，並確認 `zh-CN` 沒有常見的繁體專用字。
 - 寫入 Play：workflow 手動執行勾選 `listing`（第 4 節），或在 Play Console 貼上。
 - 功能說明要與當時的版本相符：尚未提供的功能不要寫成已提供；Play 會以「誤導性聲明」處理不實描述。改變功能、新增語言或平台時一併更新這些檔案。完整說明保留「重要說明」一段（第 7 節）。
 

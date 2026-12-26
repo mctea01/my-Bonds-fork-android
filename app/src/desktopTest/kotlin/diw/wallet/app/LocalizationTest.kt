@@ -75,12 +75,18 @@ class LocalizationTest {
         }
     }
 
-    /** The Google Play store listing (distribution/play/listing) fits Play's limits in every language. */
+    /**
+     * The Google Play store listing (distribution/play/listing) has every language of the interface and fits Play's
+     * limits in every language.
+     */
     @Test
     fun playListingFitsPlayLimits() {
         val listing = File("../distribution/play/listing")
         val dirs = listing.listFiles().orEmpty().filter { it.isDirectory }
-        assertTrue(dirs.map { it.name }.containsAll(listOf("zh-TW", "en-US", "zh-CN")), "languages in $listing")
+        val listed = dirs.map { AppLanguage.of(it.name) }.toSet()
+        AppLanguage.all.forEach {
+            assertTrue(it in listed, "no store listing folder (Play language code, such as ja-JP) for the interface language ${it.tag} in $listing")
+        }
         val limits = mapOf("title.txt" to 30, "short_description.txt" to 80, "full_description.txt" to 4000)
         val notes = mapOf("release_notes_header.txt" to "{version}", "release_notes_more.txt" to "{count}", "release_notes_footer.txt" to "{url}")
         for (dir in dirs) {
