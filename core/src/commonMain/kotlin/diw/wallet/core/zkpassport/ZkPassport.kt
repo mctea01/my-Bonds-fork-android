@@ -677,7 +677,7 @@ object ZkPassport {
     fun legacyBackend(version: String): Boolean = compareVersions(version, BB6_VERSION)?.let { it < 0 } == true
 
     /**
-     * Whether zkPassport's FaceMatch circuits of [version] prove the attestation's first intermediate unrevoked and
+     * Whether zkPassport's FaceMatch circuits of [version] prove the attestation's intermediates unrevoked and
      * commit to the revocation tree's root (registry [ATTESTATION_REVOCATION_REGISTRY]): from 0.23.0.
      */
     fun commitsRevocationRoot(version: String): Boolean = compareVersions(version, "0.23.0")?.let { it >= 0 } == true

@@ -368,7 +368,7 @@ class ZkPassportProver(
         val b64 = Base64.getEncoder()
         val mode = if (face.strict) "strict" else "regular"
         val official = face.kind == ZkPassportFaceMatchKind.PLATFORM
-        // From 0.23.0 zkPassport's circuit proves the attestation's first intermediate unrevoked against the tree on
+        // From 0.23.0 zkPassport's circuit proves each of the attestation's intermediates unrevoked against the tree on
         // registry 4. Only the empty tree is built here: a non-empty one would need its serial list, which this
         // wallet does not fetch, so such a request fails rather than proving against a root the registry lacks.
         val revocation = official && ZkPassport.commitsRevocationRoot(version)
