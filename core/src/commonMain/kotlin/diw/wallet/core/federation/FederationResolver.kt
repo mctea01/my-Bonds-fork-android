@@ -173,9 +173,6 @@ data class ResolvedEntity(
     /** The leaf's trust marks as (type, JWT) pairs, to be verified against the Trust Anchor on demand. */
     val trustMarks: List<Pair<String, String>> = emptyList(),
 ) {
-    /** The keys of [metadata]'s inline jwks that may sign: every one not marked for encryption. */
-    val signingKeys: List<JsonObject> get() = jwks().filter { it.str("use") != "enc" }
-
     /** A Trust Anchor is the party that vouches; its environment and official flag set the tier as for X.509 anchors. */
     val trust: TrustDecision get() = TrustDecision(
         tier = tierFor(anchor.trustEnvironment, anchor.official && anchor.trustEnvironment == TrustEnvironment.PRODUCTION, cryptographicallyVerified = true),

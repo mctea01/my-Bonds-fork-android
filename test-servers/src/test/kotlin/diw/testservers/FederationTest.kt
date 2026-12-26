@@ -305,6 +305,38 @@ class FederationTest {
     }
 
     @Test
+    fun aDidVerifiersKeysMayBePublishedByReference() = runBlocking<Unit> {
+        val f = Federation().build()
+        suspend fun publish(member: String, uri: String) {
+            f.served["$rp/.well-known/openid-federation"] = statement(f.rpKey, buildJsonObject {
+                put("iss", rp); put("sub", rp); put("iat", now); put("exp", now + 3600)
+                put("jwks", f.rpKey.jwks)
+                putJsonArray("authority_hints") { add(ia) }
+                putJsonObject("metadata") { putJsonObject("openid_credential_verifier") {
+                    putJsonArray("response_types") { add("vp_token") }
+                    put(member, uri)
+                } }
+            })
+        }
+        suspend fun tier() = validator(f.http(), listOf(f.anchor())).validate(didRequest(f.requestKey)).verifier.trust.tier
+        publish("jwks_uri", "$rp/jwks.json")
+        assertEquals(TrustTier.T3, tier(), "keys that cannot be fetched prove nothing")
+        f.served["$rp/jwks.json"] = f.requestKey.jwks.toString()
+        assertEquals(TrustTier.T2, tier())
+        publish("signed_jwks_uri", "$rp/jwks.jwt")
+        val header = buildJsonObject { put("alg", "ES256"); put("typ", "jwk-set+jwt"); put("kid", f.rpKey.kid) }
+        val set = JsonObject(f.requestKey.jwks + mapOf("iss" to JsonPrimitive(rp), "sub" to JsonPrimitive(rp)))
+        f.served["$rp/jwks.jwt"] = signJws(header, set, f.rpKey.key)
+        assertEquals(TrustTier.T2, tier())
+        f.served["$rp/jwks.jwt"] = signJws(header, set, f.requestKey.key)
+        assertEquals(TrustTier.T3, tier(), "a key set no federation key signed")
+        // A key for encryption does not authenticate a request.
+        publish("jwks_uri", "$rp/jwks.json")
+        f.served["$rp/jwks.json"] = buildJsonObject { putJsonArray("keys") { f.requestKey.jwks["keys"]!!.jsonArray.forEach { add(JsonObject((it as JsonObject) + ("use" to JsonPrimitive("enc")))) } } }.toString()
+        assertEquals(TrustTier.T3, tier())
+    }
+
+    @Test
     fun anX509VerifierIsTrustedByItsKeyAndNamedByTheFederation() = runBlocking<Unit> {
         val f = Federation().build()
         val start = Clock.System.now()

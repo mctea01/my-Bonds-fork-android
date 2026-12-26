@@ -6,6 +6,7 @@ import diw.wallet.core.jose.VerificationKey
 import diw.wallet.core.trust.TrustLabel
 import diw.wallet.core.trust.TrustTier
 import diw.wallet.core.util.isAcceptableEndpoint
+import diw.wallet.core.util.str
 import io.ktor.http.Url
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.seconds
@@ -28,8 +29,10 @@ class FederatedVerifiers(private val resolver: FederationResolver?, private val 
         if (info.did == null && info.certificateChain == null) return info
         val undecided = info.trust.tier == TrustTier.T3 && info.trust.environment == null && TrustLabel.WEAK_ALGORITHM !in info.trust.labels
         if (!undecided) return info
-        val entity = withTimeoutOrNull(TIMEOUT) { entity(resolver, raw, target) } ?: return info
-        val signed = entity.signingKeys.any { k -> runCatching { request.verify(VerificationKey.fromJwk(k)) }.isSuccess }
+        val (entity, keys) = withTimeoutOrNull(TIMEOUT) {
+            entity(resolver, raw, target)?.let { e -> attempt { resolver.verifierKeys(e) }?.let { e to it } }
+        } ?: return info
+        val signed = keys.filter { it.str("use") != "enc" }.any { k -> runCatching { request.verify(VerificationKey.fromJwk(k)) }.isSuccess }
         if (!signed) return info
         val trust = entity.trust
         return info.copy(
@@ -44,14 +47,15 @@ class FederatedVerifiers(private val resolver: FederationResolver?, private val 
 
     private suspend fun entity(resolver: FederationResolver, raw: RawAuthorizationRequest, target: String?): ResolvedEntity? {
         FederationResolver.trustChainHeader(raw.requestObject!!)?.let { chain ->
-            runCatching { resolver.resolveChain(chain, FederationResolver.VERIFIER) }.getOrNull()?.let { return it }
+            attempt { resolver.resolveChain(chain, FederationResolver.VERIFIER) }?.let { return it }
         }
         val url = (if (raw.channel == RequestChannel.DC_API) raw.origin else target)?.takeIf { isAcceptableEndpoint(it, allowInsecureLoopback) } ?: return null
-        return resolve(resolver, origin(url) ?: return null)
+        return origin(url)?.let { attempt { resolver.resolve(it, FederationResolver.VERIFIER) } }
     }
 
-    private suspend fun resolve(resolver: FederationResolver, entityId: String): ResolvedEntity? = try {
-        resolver.resolve(entityId, FederationResolver.VERIFIER)
+    /** What [block] returns, or null when it fails; running out of time ends the whole lookup. */
+    private suspend fun <T : Any> attempt(block: suspend () -> T): T? = try {
+        block()
     } catch (e: kotlinx.coroutines.CancellationException) {
         throw e
     } catch (_: Exception) {
