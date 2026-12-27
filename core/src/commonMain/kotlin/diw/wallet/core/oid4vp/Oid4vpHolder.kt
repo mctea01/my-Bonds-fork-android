@@ -2,6 +2,7 @@ package diw.wallet.core.oid4vp
 
 import diw.wallet.core.did.DidResolver
 import diw.wallet.core.holder.HolderIdentities
+import diw.wallet.core.i18n.ct
 import diw.wallet.core.holder.HolderKey
 import diw.wallet.core.oid4vp.compat.TwdiwPresentationDialect
 import diw.wallet.core.profile.bonds.BondsHolderDerived
@@ -223,7 +224,7 @@ class Oid4vpHolder(
             if (id !in zkQueries) return true
             return (match.credential as? MdocCredential)?.let(LongfellowZk::canProve) ?: false
         }
-        val reason = "The issuer signature of the matching mdoc has protected headers besides alg ES256, which the Longfellow zero-knowledge circuits cannot prove"
+        val reason = ct("core_zk_mdoc_not_provable")
         val useCases = result.useCases.mapNotNull { useCase ->
             val solutions = useCase.solutions.filter { solution -> solution.matches.all(::keep) }
             when {

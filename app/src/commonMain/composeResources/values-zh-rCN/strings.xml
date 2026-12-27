@@ -6035,4 +6035,5 @@
     <string name="core_bundle_scheme_tw_nhi">全民健康保险卡号（台湾，换卡即变更）</string>
     <string name="core_bundle_social_insurance_number">社会保险／医疗保障号码</string>
     <string name="core_bundle_scheme_cn_social_card">社会保障卡卡号（中国大陆，换卡即变更）</string>
+    <string name="core_zk_mdoc_not_provable">符合的文档的发行端签章在保护标头中含有 alg（ES256）以外的字段，Longfellow 零知识电路无法证明；这份文档只能以一般方式出示</string>
 </resources>
