@@ -64,7 +64,7 @@ object ZkNative {
                     else -> null
                 }
             }.toSet()
-            val status = ZkNativeStatus(backends, info.crateVersion)
+            val status = ZkNativeStatus(backends, info.crateVersion, statementChecks = "zkcheck" in info.features)
             loaded = status
             ZkResult.Ok(status)
         } catch (e: LinkageError) {

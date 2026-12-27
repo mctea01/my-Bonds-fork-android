@@ -1,5 +1,6 @@
 package diw.wallet.core.verifier
 
+import diw.wallet.core.jose.Jwe
 import diw.wallet.core.jose.PlatformCrypto
 import diw.wallet.core.oid4vp.LanEndpoints
 import diw.wallet.core.util.DiwJson
@@ -24,8 +25,6 @@ import io.ktor.http.parseQueryString
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import org.multipaz.crypto.Crypto
-import org.multipaz.crypto.EcCurve
 import org.multipaz.util.toBase64Url
 import kotlin.time.Clock
 import kotlin.time.Duration
@@ -140,7 +139,7 @@ object OnlineVerifierRequests {
         nonce: String = nonce(),
         verifierInfo: suspend (clientId: String, nonce: String) -> List<JsonObject> = { _, _ -> emptyList() },
     ): OnlineRequest {
-        val key = Crypto.createEcPrivateKey(EcCurve.P256)
+        val key = Jwe.default.createKey()
         val state = PlatformCrypto.randomBytes(16).toBase64Url()
         val info = verifierInfo(signer.clientId, nonce)
         val spec = VerifierRequestSpec(

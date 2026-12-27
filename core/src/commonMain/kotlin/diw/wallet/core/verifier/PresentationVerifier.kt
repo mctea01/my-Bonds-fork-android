@@ -1,5 +1,9 @@
 package diw.wallet.core.verifier
 
+import org.multipaz.crypto.EcPublicKey
+import org.multipaz.crypto.PrivateKey
+import diw.wallet.core.jose.Jwe
+import diw.wallet.core.jose.EcdhEs
 import diw.wallet.core.i18n.ct
 import diw.wallet.core.did.DidResolver
 import diw.wallet.core.document.DocumentTrustSource
@@ -59,11 +63,8 @@ import org.multipaz.cbor.Simple
 import org.multipaz.cbor.addCborArray
 import org.multipaz.cbor.buildCborArray
 import org.multipaz.crypto.Algorithm
-import org.multipaz.crypto.AsymmetricKey
 import org.multipaz.crypto.Crypto
 import org.multipaz.crypto.JsonWebSignature
-import org.multipaz.crypto.EcPrivateKey
-import org.multipaz.crypto.JsonWebEncryption
 import org.multipaz.documenttype.DocumentTypeRepository
 import org.multipaz.mdoc.zkp.ZkSystemRepository
 import org.multipaz.revocation.RevocationCheckState
@@ -88,7 +89,7 @@ data class VerifierSession(
     val dcqlQuery: JsonObject,
     val responseUri: String? = null,
     val state: String? = null,
-    val encryptionKey: EcPrivateKey? = null,
+    val encryptionKey: PrivateKey? = null,
     /** Expected caller origin for DC API sessions. */
     val origin: String? = null,
     /**
@@ -284,7 +285,7 @@ class PresentationVerifier(
     private suspend fun decrypt(jwe: String, session: VerifierSession): JsonObject? {
         val key = session.encryptionKey ?: return null
         return try {
-            JsonWebEncryption.decrypt(jwe, AsymmetricKey.anonymous(key, key.curve.defaultKeyAgreementAlgorithm))
+            Jwe.decrypt(jwe, key)
         } catch (_: Exception) {
             null
         }
@@ -550,7 +551,7 @@ class PresentationVerifier(
             }
         } else null
         val issuerKey = if (own != null) null else try {
-            (didResolver?.resolveKey(iss, sdJwt.jwtHeader.str("kid"))?.key as? VerificationKey.Ec)?.key
+            didResolver?.resolveKey(iss, sdJwt.jwtHeader.str("kid"))?.key?.publicKey
         } catch (_: Exception) {
             null
         } ?: return failed("issuer DID key cannot be resolved")
@@ -578,7 +579,7 @@ class PresentationVerifier(
         val results = if (derived) {
             val signed = Jws.parse(SdJwtDisclosures.parse(token.substringBeforeLast('~') + "~").issuerJwt).payload
             // A Bonds type is issued by a DID, never with a holder's own key, so its issuer key is always resolved here.
-            if (holderType != null) BondsHolderDerived.verify(holderType, signed, issuerKey ?: return failed("issuer DID key cannot be resolved"), bondsRule)
+            if (holderType != null) BondsHolderDerived.verify(holderType, signed, issuerKey as? EcPublicKey ?: return failed("issuer DID key cannot be resolved"), bondsRule)
             else DerivedEvidence.verify(signed, documentTrust, disclosed = processed, zk = zkPdf, now = now)
         } else emptyList()
         val evidence = results.map { e -> Check(e.title, checkStatus(e.check), e.detail) }
@@ -873,7 +874,7 @@ class PresentationVerifier(
                 response = JsonObject(mapOf("protocol" to JsonPrimitive(DcApiRequests.ISO_MDOC), "data" to data)),
                 nonce = kotlinx.io.bytestring.ByteString(session.nonce.fromBase64Url()),
                 origin = origin,
-                responseEncryptionKey = AsymmetricKey.anonymous(key, key.curve.defaultKeyAgreementAlgorithm),
+                responseEncryptionKey = EcdhEs.decryptionKey(key),
             ) as? MdocApiDcResponse
         } catch (_: Exception) {
             null
@@ -1160,7 +1161,7 @@ class PresentationVerifier(
         val JWT_VC_FORMATS = setOf("jwt_vc_json", "jwt_vc_json-ld", "jwt_vc", "jwt_vp", "jwt_vp_json")
 
         /** SessionTranscript for OpenID4VP redirect-based flows (OpenID4VPHandover, B.2.6.1). */
-        suspend fun sessionTranscript(clientId: String, nonce: String, encKey: EcPrivateKey?, responseUri: String?): DataItem {
+        suspend fun sessionTranscript(clientId: String, nonce: String, encKey: PrivateKey?, responseUri: String?): DataItem {
             val thumb = encKey?.publicKey?.toJwkThumbprint(Algorithm.SHA256)?.toByteArray()
             val info = Cbor.encode(buildCborArray {
                 add(clientId); add(nonce); if (thumb == null) add(Simple.NULL) else add(Bstr(thumb)); responseUri?.let { add(it) }

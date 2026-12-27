@@ -1713,6 +1713,7 @@
     <string name="core_zip_size_mismatch">\"%1$s\"의 압축 해제 크기가 일치하지 않습니다</string>
     <string name="core_zip_too_large">압축 파일을 풀면 256 MB를 초과합니다</string>
     <string name="core_zip_too_many">압축 파일에 파일이 너무 많습니다</string>
+    <string name="core_zk_mdoc_not_provable">해당 문서의 발급자 서명 보호 헤더에 alg(ES256) 이외의 항목이 있어 Longfellow 영지식 회로로 증명할 수 없습니다. 이 문서는 일반 방식으로만 제시할 수 있습니다</string>
     <string name="core_zk_format_unsupported">이 서명 형식은 영지식 증명에 사용할 수 없습니다</string>
     <string name="core_zkc_host_busy">검증 호스트가 다른 검증을 처리하고 있습니다. 잠시 후 다시 시도하세요</string>
     <string name="core_zkc_host_unknown">검증 호스트가 이 검증 요청을 찾을 수 없습니다. 만료되었거나 이미 사용되었을 수 있으니 새로 만드세요</string>
@@ -5964,6 +5965,7 @@
     <string name="core_catalog_group_opencerts">OpenCerts 증서</string>
     <string name="core_catalog_group_student">학신망(CHSI) 학적 보고서</string>
     <string name="core_catalog_identity">통합 신원 자격 증명</string>
+    <string name="core_catalog_national_id">국민신분증 카드(자연인 인증서 서명)</string>
     <string name="core_catalog_travel">여권 파생 자격 증명</string>
     <string name="core_field_amount_gross">세금 포함 합계</string>
     <string name="core_field_amount_net">세전 합계</string>
@@ -6055,4 +6057,23 @@
     <string name="core_bundle_scheme_tw_nhi">대만 전민건강보험 카드 번호(카드 교체 시 변경)</string>
     <string name="core_bundle_social_insurance_number">사회보험·의료보장 번호</string>
     <string name="core_bundle_scheme_cn_social_card">중국 대륙 사회보장카드 번호(카드 교체 시 변경)</string>
+    <string name="cd_alg_cose">%1$s(COSE %2$d)</string>
+    <string name="cd_key_protection_of">키 보호(%1$s)</string>
+    <string name="credential_key_algorithm_count">%1$s(%2$d개)</string>
+    <string name="credential_key_algorithms">기기 키 알고리즘</string>
+    <string name="flow_alg_attestation">발급자가 키 증명으로 키를 확인하고 키 알고리즘을 명시하지 않아 %1$s을(를) 사용합니다.</string>
+    <string name="flow_alg_chosen">기기 키: %1$s</string>
+    <string name="flow_alg_default">%1$s(기본값)</string>
+    <string name="flow_alg_device">기기 키 알고리즘</string>
+    <string name="flow_alg_hint">기기 키는 %1$s(기본값)입니다. 발급자는 %2$s도 허용하며 세부 정보에서 변경할 수 있습니다.</string>
+    <string name="flow_alg_issuer">발급자 서명 알고리즘</string>
+    <string name="flow_alg_issuer_note">발급자가 결정하며 지갑에서 지정할 수 없습니다.</string>
+    <string name="flow_alg_issuer_unlisted">발급자가 명시하지 않음</string>
+    <string name="flow_alg_no_key">이 자격 증명은 기기 키에 연결되지 않습니다.</string>
+    <string name="flow_alg_none">발급자가 %1$s만 허용하지만 이 지갑에는 해당 종류의 키가 없어 이 자격 증명을 추가할 수 없습니다.</string>
+    <string name="flow_alg_not_listed">발급자가 허용하는 알고리즘을 명시하지 않아 %1$s을(를) 사용합니다.</string>
+    <string name="flow_alg_several_note">자격 증명의 각 사본은 하나의 알고리즘을 쓰는 키 하나에 연결됩니다. 여러 개를 선택하면 같은 카드에 각각의 사본이 들어가며, 제시할 때 검증자가 허용하는 사본을 사용합니다. 발급자는 한 번에 최대 %1$d개를 발급합니다.</string>
+    <string name="flow_alg_shared">이 발급자의 자격 증명은 지갑 키 하나를 공유하며 항상 %1$s을(를) 사용합니다.</string>
+    <string name="flow_alg_single_note">자격 증명은 하나의 알고리즘을 쓰는 키 하나에 연결됩니다. 이 자격 증명은 한 번에 한 부만 발급되므로 하나만 선택할 수 있습니다.</string>
+    <string name="flow_alg_unusable">이 지갑에는 이 종류의 키가 없습니다</string>
 </resources>

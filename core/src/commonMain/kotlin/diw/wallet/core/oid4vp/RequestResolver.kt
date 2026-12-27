@@ -1,5 +1,7 @@
 package diw.wallet.core.oid4vp
 
+import diw.wallet.core.jose.Jwe
+import diw.wallet.core.jose.ContentEncryption
 import diw.wallet.core.document.sign.SignedDataHttp
 import diw.wallet.core.jose.Jws
 import diw.wallet.core.jose.PlatformCrypto
@@ -45,7 +47,7 @@ class RequestResolver(
     private val allowInsecureLoopback: Boolean,
     /** Clear text to a wallet verifying on the local network ([LanEndpoints]); null uses [httpClient]. */
     private val lanHttp: SignedDataHttp? = null,
-    /** Wallet-controlled, locally held ECDH-ES request-object keys (never verifier-supplied JWKs). */
+    /** Wallet-controlled, locally held request-object decryption keys (never verifier-supplied JWKs). */
     private val decryptionKeys: suspend () -> List<AsymmetricKey> = { emptyList() },
 ) {
     /** Schemes the wallet registers for OpenID4VP invocation. */
@@ -201,7 +203,7 @@ class RequestResolver(
     }
 
     /**
-     * ECDH-ES decryption proves confidentiality to this wallet key, not the Verifier's identity. A signed request
+     * Decryption proves confidentiality to this wallet key, not the Verifier's identity. A signed request
      * arrives as a Nested JWT (sign then encrypt, RFC 9101 section 4) and is then checked like any signed request;
      * signed client prefixes must still authenticate with that JWS. [sessionKey] is the key this retrieval registered
      * in wallet_metadata.jwks; the [decryptionKeys] hook adds other wallet-held keys.
@@ -339,8 +341,8 @@ class RequestResolver(
         putJsonArray("response_modes_supported") { WalletMetadata.responseModesSupported.forEach { add(it) } }
         putJsonArray("response_types_supported") { WalletMetadata.responseTypesSupported.forEach { add(it) } }
         putJsonArray("request_object_signing_alg_values_supported") { WalletMetadata.requestObjectSigningAlgs.forEach { add(it) } }
-        putJsonArray("authorization_encryption_alg_values_supported") { add("ECDH-ES") }
-        putJsonArray("authorization_encryption_enc_values_supported") { add("A128GCM"); add("A256GCM") }
+        putJsonArray("authorization_encryption_alg_values_supported") { Jwe.algorithms.forEach { add(it) } }
+        putJsonArray("authorization_encryption_enc_values_supported") { ContentEncryption.offered.forEach { add(it) } }
         encryption?.forEach { (k, v) -> put(k, v) }
         }
     }

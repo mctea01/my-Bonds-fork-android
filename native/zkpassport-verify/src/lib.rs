@@ -742,5 +742,33 @@ pub fn verify_json(request: &str, bb: impl FnMut(&[u8], &[u8], &[u8]) -> Result<
     Ok(verify(&request, bb).to_string())
 }
 
+/// [verify] without the proofs: `{"whenProven": result, "proofs": [{"name", "vk", "proof", "publicInputs"}]}` in
+/// base64. The result holds only once every listed proof verifies under its key, which the caller has checked
+/// elsewhere; the list is empty when another check already failed.
+pub fn plan(request: &Request) -> Value {
+    let b64 = |b: &[u8]| base64::engine::general_purpose::STANDARD.encode(b);
+    let mut proofs = Vec::new();
+    let mut result = verify(request, |vk, proof, public| {
+        proofs.push(json!({ "vk": b64(vk), "proof": b64(proof), "publicInputs": b64(public) }));
+        Ok(())
+    });
+    // The checker hands the proofs over in the order it names them.
+    let names = result["names"].as_array().cloned().unwrap_or_default();
+    for (p, name) in proofs.iter_mut().zip(names) {
+        p["name"] = name;
+    }
+    if proofs.is_empty() {
+        // Without a proof to check nothing may read as proven.
+        result["verified"] = json!(false);
+    }
+    json!({ "whenProven": result, "proofs": proofs })
+}
+
+/// [plan] over a [Request]'s JSON; the result is JSON as well.
+pub fn plan_json(request: &str) -> Result<String, String> {
+    let request: Request = serde_json::from_str(request).map_err(|_| "json".to_string())?;
+    Ok(plan(&request).to_string())
+}
+
 #[cfg(test)]
 mod tests;

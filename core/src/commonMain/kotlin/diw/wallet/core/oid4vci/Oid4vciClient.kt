@@ -1,5 +1,8 @@
 package diw.wallet.core.oid4vci
 
+import org.multipaz.crypto.PrivateKey
+import diw.wallet.core.jose.Jwe
+import diw.wallet.core.jose.ContentEncryption
 import diw.wallet.core.i18n.ct
 import diw.wallet.core.compat.DialectSet
 import diw.wallet.core.compat.Draft11Dialect
@@ -13,6 +16,7 @@ import diw.wallet.core.did.DidKeys
 import diw.wallet.core.did.DidResolver
 import diw.wallet.core.holder.HolderIdentities
 import diw.wallet.core.holder.HolderKey
+import diw.wallet.core.holder.KeyAlgorithm
 import diw.wallet.core.trust.DidTrust
 import diw.wallet.core.w3c.DataIntegrity
 import diw.wallet.core.w3c.W3cEncoding
@@ -74,11 +78,7 @@ import kotlinx.serialization.json.putJsonObject
 import org.multipaz.crypto.Algorithm
 import org.multipaz.crypto.AsymmetricKey
 import org.multipaz.crypto.Crypto
-import org.multipaz.crypto.EcCurve
-import org.multipaz.crypto.EcPrivateKey
-import org.multipaz.crypto.EcPublicKey
 import org.multipaz.crypto.PublicKey
-import org.multipaz.crypto.JsonWebEncryption
 import org.multipaz.credential.Credential
 import org.multipaz.credential.SecureAreaBoundCredential
 import org.multipaz.document.Document
@@ -94,7 +94,10 @@ import org.multipaz.util.toBase64Url
 import org.multipaz.webtoken.buildJwt
 import kotlin.time.Clock
 
-/** How credential keys are created for one issuance. */
+/**
+ * How credential keys of one [algorithm] are created for one issuance. Several requests given to
+ * [Oid4vciClient.issue] fill one batch, so a document can hold copies bound to keys of different algorithms.
+ */
 data class KeyRequest(
     val secureArea: SecureArea,
     /** Builds key settings; the argument is the issuer c_nonce (used as attestation challenge). */
@@ -105,6 +108,8 @@ data class KeyRequest(
     val userAuthentication: Boolean = false,
     /** Storage label for UI and records, e.g. strongbox, tee, software. */
     val keyStorage: String? = null,
+    /** The algorithm of the keys [createKeySettings] describes. */
+    val algorithm: KeyAlgorithm = KeyAlgorithm.ES256,
 )
 
 data class AccessToken(
@@ -148,11 +153,37 @@ class IssuanceSession internal constructor(
     internal var attestationChallenge: String? = null
     internal var clientAuthMethod: String? = null
     /** Response encryption key of each deferred transaction; issuers may encrypt the deferred response with it. */
-    internal val responseKeys = mutableMapOf<String, EcPrivateKey>()
+    internal val responseKeys = mutableMapOf<String, PrivateKey>()
 
     val txCode: TxCode? get() = offer?.preAuthorized?.txCode
     val offeredConfigurations: List<CredentialConfiguration>
         get() = (offer?.credentialConfigurationIds ?: requestedConfigurations).mapNotNull { issuer.configurations[it] }
+
+    /** Device key algorithms the holder can have for [config], and the default. */
+    fun keyAlgorithms(config: CredentialConfiguration): KeyAlgorithmOptions {
+        val shared = holderProfileFor(config) != null
+        return KeyAlgorithmOptions.of(config, shared, if (config.bbsFeature != null) 1 else issuer.batchSize)
+    }
+
+    /** The holder identity all credentials of the session's profile share, when [config] is bound to it. */
+    internal fun holderProfileFor(config: CredentialConfiguration): HolderProfile? =
+        if (config.format.isW3c) compat.owned { it.holderProfile(issuer) } else null
+
+    private val algorithmChoices = mutableMapOf<String, List<KeyAlgorithm>>()
+
+    /** Device key algorithms to use for [config]: what the holder chose, or the default; empty when it has no key. */
+    fun chosenKeyAlgorithms(config: CredentialConfiguration): List<KeyAlgorithm> =
+        algorithmChoices[config.id] ?: listOfNotNull(keyAlgorithms(config).default)
+
+    /** The holder's choice for [config]: one or more of [KeyAlgorithmOptions.usable], as many as one request can cover. */
+    fun chooseKeyAlgorithms(config: CredentialConfiguration, algorithms: Collection<KeyAlgorithm>) {
+        val options = keyAlgorithms(config)
+        val chosen = options.usable.filter { it in algorithms }
+        require(chosen.isNotEmpty() && chosen.size == algorithms.toSet().size && chosen.size <= options.maxAlgorithms) {
+            "Key algorithms $algorithms cannot be used for ${config.id}"
+        }
+        algorithmChoices[config.id] = chosen
+    }
 
     private var selection: List<String>? = null
 
@@ -297,10 +328,8 @@ class Oid4vciClient(
 
     private suspend fun newDpop(asMeta: AuthServerMetadata): DpopSigner? {
         if (!asMeta.usesDpop) return null
-        val supported = asMeta.dpopAlgorithms
-        if ("ES256" !in supported && "ESP256" !in supported) return null
-        val alg = if ("ES256" in supported) Algorithm.ES256 else Algorithm.ESP256
-        return DpopSigner(AsymmetricKey.AnonymousExplicit(Crypto.createEcPrivateKey(EcCurve.P256), alg))
+        val key = DpopSigner.newKey(asMeta.dpopAlgorithms) ?: return null
+        return DpopSigner(key)
     }
 
     // ---------------------------------------------------------------- authorization
@@ -557,11 +586,28 @@ class Oid4vciClient(
 
     // ---------------------------------------------------------------- issuance
 
-    /** Requests one credential configuration, verifies the result, and stores it in a new document. */
-    suspend fun issue(session: IssuanceSession, configurationId: String, keys: KeyRequest): IssuanceResult {
+    /** Requests one credential configuration with keys of one algorithm. */
+    suspend fun issue(session: IssuanceSession, configurationId: String, keys: KeyRequest): IssuanceResult =
+        issue(session, configurationId, listOf(keys))
+
+    /**
+     * Requests one credential configuration, verifies the result, and stores it in a new document. [keys] has one entry
+     * per device key algorithm; the issuer's batch size limits the number of keys, which are taken from the entries in turn.
+     */
+    suspend fun issue(session: IssuanceSession, configurationId: String, keys: List<KeyRequest>): IssuanceResult {
+        require(keys.isNotEmpty()) { "At least one key request is needed" }
         val token = session.accessToken ?: throw ProtocolException("invalid_request", "Not authorized")
         val config = session.issuer.configurations[configurationId]
             ?: throw ProtocolException("invalid_request", "Unknown configuration $configurationId")
+        val options = session.keyAlgorithms(config)
+        if (options.choice == KeyAlgorithmChoice.LISTED) {
+            keys.firstOrNull { it.algorithm !in options.usable }?.let {
+                throw ProtocolException("unsupported_proof_alg", "Issuer accepts ${options.listed}, the key would be ${it.algorithm.jose}")
+            }
+            if (keys.size > options.maxAlgorithms) {
+                throw ProtocolException("invalid_request", "Issuer gives ${options.maxAlgorithms} credentials per request, ${keys.size} key algorithms were chosen")
+            }
+        }
         val document = createDocument(session, config, keys)
         try {
             return requestAndStore(session, token, config, document, keys)
@@ -576,17 +622,16 @@ class Oid4vciClient(
         token: AccessToken,
         config: CredentialConfiguration,
         document: Document,
-        keys: KeyRequest,
+        requests: List<KeyRequest>,
     ): IssuanceResult {
         val compat = session.compat
-        val profile = if (config.format.isW3c) compat.owned { it.holderProfile(session.issuer) } else null
+        val profile = session.holderProfileFor(config)
         // A shared holder identity has one key, so one credential is requested.
         // bbs-2023 optional features (DIW extension): one credential, bound to fresh holder secrets.
-        val bbsFeature = if (config.format == CredentialFormatId.LDP_VC) BbsProfile.choose(config.raw) else null
-        val bbs = bbsFeature?.let { BbsHolderSecrets.create(it) }
-        val count = if (profile != null || bbs != null) 1 else keys.count.coerceIn(1, session.issuer.batchSize)
+        val bbs = config.bbsFeature?.let { BbsHolderSecrets.create(it) }
+        val keys = plan(requests, if (profile != null || bbs != null) 1 else session.issuer.batchSize)
         var nonce = fetchNonce(session, token, compat)
-        var pending = createPendingCredentials(session, document, config, keys, nonce, count, profile, bbs?.first)
+        var pending = createPendingCredentials(session, document, config, keys, nonce, profile, bbs?.first)
         var attempt = 0
         // A dialect that answered a rejected 1.0 request, with that rejection; later attempts use its request shape.
         var alternative: Triple<IssuanceDialect, HttpStatusCode, JsonObject>? = null
@@ -628,7 +673,7 @@ class Oid4vciClient(
                 // Key attestation challenges are bound at key creation, so attested keys must be recreated.
                 if (config.proofTypes.values.any { it.keyAttestationsRequired != null } || "jwt" !in config.proofTypes) {
                     pending.forEach { document.deleteCredential(it.identifier) }
-                    pending = createPendingCredentials(session, document, config, keys, nonce, count, profile, bbs?.first)
+                    pending = createPendingCredentials(session, document, config, keys, nonce, profile, bbs?.first)
                 }
                 continue
             }
@@ -646,6 +691,12 @@ class Oid4vciClient(
             }
             return storeCredentials(session, config, document, pending, json, compat)
         }
+    }
+
+    /** One entry per key to create, taken from [requests] in turn so that a small batch still covers every algorithm. */
+    private fun plan(requests: List<KeyRequest>, limit: Int): List<KeyRequest> {
+        val rounds = requests.maxOf { it.count.coerceAtLeast(1) }
+        return (0 until rounds).flatMap { round -> requests.filter { round < it.count.coerceAtLeast(1) } }.take(limit.coerceAtLeast(1))
     }
 
     private suspend fun deferred(document: Document, id: String, json: JsonObject, config: CredentialConfiguration, acceptanceToken: Boolean): IssuanceResult.Deferred {
@@ -729,9 +780,9 @@ class Oid4vciClient(
         session: IssuanceSession,
         document: Document,
         config: CredentialConfiguration,
-        keys: KeyRequest,
+        /** One entry per key. */
+        keys: List<KeyRequest>,
         nonce: String?,
-        count: Int,
         profile: HolderProfile?,
         bbsSecrets: BbsHolderSecrets? = null,
     ): List<Credential> {
@@ -742,31 +793,35 @@ class Oid4vciClient(
                 else KeylessSdJwtVcCredential.create(document, null, CredentialDomains.SD_JWT_KEYLESS, sdJwtType(config, compat))
             )
         }
-        val settings = keys.createKeySettings(ByteString((nonce ?: PlatformCrypto.randomBytes(16).toBase64Url()).encodeToByteArray()))
+        val challenge = ByteString((nonce ?: PlatformCrypto.randomBytes(16).toBase64Url()).encodeToByteArray())
+        // Settings are built once per request: building them may ask for the App PIN.
+        val prepared = keys.distinct().associateWith { it.createKeySettings(challenge) }
         if (config.format.isW3c) {
             if (profile != null) {
                 val identities = holderIdentities
                     ?: throw ProtocolException("holder_identity_unavailable", "Profile ${profile.id} needs a wallet holder identity store")
-                val hk = identities.getOrCreate(profile.id, profile.didMethod, keys.secureArea, settings)
+                val hk = identities.getOrCreate(profile.id, profile.didMethod, keys.first().secureArea, prepared.getValue(keys.first()))
                 return listOf(W3cVcCredential.createKeyBound(document, CredentialDomains.W3C, config.format.wire, config.types, hk.secureArea, hk.alias, true, hk.did, bbsSecrets))
             }
             val style = compat.owned { it.proofStyle(session.issuer, config) }
             val needsDid = config.prefersDidKid || (style != null && style.kid != ProofKid.JWK)
-            return List(count) {
-                val info = keys.secureArea.createKey(null, settings)
-                val did = if (needsDid) HolderKey.didFor(info.ecPublicKey, didMethodFor(config)) else null
-                W3cVcCredential.createKeyBound(document, CredentialDomains.W3C, config.format.wire, config.types, keys.secureArea, info.alias, false, did, bbsSecrets)
+            return keys.map { key ->
+                val info = key.secureArea.createKey(null, prepared.getValue(key))
+                val did = if (needsDid) HolderKey.didFor(info.publicKey, didMethodFor(config)) else null
+                W3cVcCredential.createKeyBound(document, CredentialDomains.W3C, config.format.wire, config.types, key.secureArea, info.alias, false, did, bbsSecrets)
             }
         }
-        return List(count) {
+        return keys.map { key ->
+            val common = key.algorithm == KeyAlgorithm.ES256
+            val settings = prepared.getValue(key)
             when (config.format) {
                 CredentialFormatId.MSO_MDOC -> KeyBoundMdocCredential.create(
-                    document, null, CredentialDomains.MDOC, keys.secureArea,
+                    document, null, if (common) CredentialDomains.MDOC else CredentialDomains.MDOC_OTHER_ALG, key.secureArea,
                     config.docType ?: throw ProtocolException("invalid_issuer_metadata", "mso_mdoc configuration without doctype"),
                     settings,
                 )
                 else -> KeyBoundSdJwtVcCredential.create(
-                    document, null, CredentialDomains.SD_JWT, keys.secureArea,
+                    document, null, if (common) CredentialDomains.SD_JWT else CredentialDomains.SD_JWT_OTHER_ALG, key.secureArea,
                     sdJwtType(config, compat),
                     settings,
                 )
@@ -801,53 +856,46 @@ class Oid4vciClient(
         config: CredentialConfiguration,
         holderKeys: List<HolderKey>,
         nonce: String?,
-        keys: KeyRequest,
+        keys: List<KeyRequest>,
     ): Proofs {
-        val jwtInfo = config.proofTypes["jwt"]
-        val attInfo = config.proofTypes["attestation"]
-        val diInfo = config.proofTypes["di_vp"] ?: config.proofTypes["ldp_vp"]
-        val cwtInfo = config.proofTypes["cwt"]
+        val type = config.proofTypeUsed ?: if (config.bindingMethods.isNotEmpty()) "jwt" else null
+        val info = type?.let { config.proofTypes[it] }
+        val algs = info?.signingAlgorithms.orEmpty()
+        // The attestation covers every key, so user authentication is claimed only when all of them have it.
+        val userAuthentication = keys.all { it.userAuthentication }
         val attestations by lazy { holderKeys.mapNotNull { it.keyInfo.attestation } }
         val style = session.compat.owned { it.proofStyle(session.issuer, config) }
             ?: ProofStyle(if (config.prefersDidKid) ProofKid.DID_URL else ProofKid.JWK, null)
-        return when {
-            jwtInfo != null || (attInfo == null && diInfo == null && cwtInfo == null && config.bindingMethods.isNotEmpty()) -> {
-                val algs = jwtInfo?.signingAlgorithms.orEmpty()
-                val required = jwtInfo?.keyAttestationsRequired != null
+        return when (type) {
+            "jwt" -> {
+                val required = info?.keyAttestationsRequired != null
                 // Without key attestation the jwt proofs are still sent; enforcing key_attestations_required is the issuer's call.
-                val keyAttestation = if (required) session.provider.keyAttestation(attestations, nonce, keys.userAuthentication) else null
+                val keyAttestation = if (required) session.provider.keyAttestation(attestations, nonce, userAuthentication) else null
                 val signers = if (keyAttestation != null) holderKeys.take(1) else holderKeys
                 val jwts = signers.map { proofJwt(session, config, it, algs, nonce, keyAttestation, style) }
                 Proofs(buildJsonObject { putJsonArray("jwt") { jwts.forEach { add(it) } } }, required && keyAttestation == null)
             }
-            attInfo != null -> {
-                val ka = session.provider.keyAttestation(attestations, nonce, keys.userAuthentication)
+            "attestation" -> {
+                val ka = session.provider.keyAttestation(attestations, nonce, userAuthentication)
                     ?: throw ProtocolException("key_attestation_unavailable", "Issuer requires an attestation proof but the wallet provider gave none")
                 Proofs(buildJsonObject { putJsonArray("attestation") { add(ka) } }, false)
             }
-            diInfo != null -> {
+            "di_vp", "ldp_vp" -> {
                 val vps = holderKeys.map { diVpProof(session, it, nonce, config) }
-                Proofs(buildJsonObject { putJsonArray(if (config.proofTypes.containsKey("di_vp")) "di_vp" else "ldp_vp") { vps.forEach { add(it) } } }, false)
+                Proofs(buildJsonObject { putJsonArray(type) { vps.forEach { add(it) } } }, false)
             }
-            cwtInfo != null -> {
-                val cwts = holderKeys.map { cwtProof(session, it, nonce, style) }
+            "cwt" -> {
+                val cwts = holderKeys.map { cwtProof(session, it, algs, nonce, style) }
                 Proofs(buildJsonObject { putJsonArray("cwt") { cwts.forEach { add(it) } } }, false)
             }
             else -> throw ProtocolException("unsupported_proof_type", "No supported proof type for ${config.id}")
         }
     }
 
-    private fun proofAlg(holder: HolderKey, algs: List<String>): String {
-        val curve = holder.publicKey.curve
-        return when (curve) {
-            EcCurve.P256 -> listOf("ES256", "ESP256")
-            EcCurve.P384 -> listOf("ES384", "ESP384")
-            EcCurve.P521 -> listOf("ES512", "ESP512")
-            EcCurve.ED25519 -> listOf("EdDSA", "Ed25519")
-            else -> listOf(holder.keyInfo.algorithm.joseAlgorithmIdentifier ?: "ES256")
-        }.let { candidates -> if (algs.isEmpty()) candidates.first() else candidates.firstOrNull { it in algs } }
-            ?: throw ProtocolException("unsupported_proof_alg", "Issuer accepts $algs, key curve is $curve")
-    }
+    /** The key's algorithm, checked against the issuer's list ([algs]; empty when the issuer gives none). */
+    private fun proofAlgorithm(holder: HolderKey, algs: List<String>): KeyAlgorithm =
+        KeyAlgorithm.of(holder.publicKey)?.takeIf { a -> algs.isEmpty() || algs.any(a::matches) }
+            ?: throw ProtocolException("unsupported_proof_alg", "Issuer accepts $algs, the key signs with ${KeyAlgorithm.of(holder.publicKey)?.jose}")
 
     private suspend fun proofJwt(
         session: IssuanceSession,
@@ -858,7 +906,7 @@ class Oid4vciClient(
         keyAttestation: String?,
         style: ProofStyle,
     ): String {
-        val label = proofAlg(holder, algs)
+        val label = proofAlgorithm(holder, algs).joseHeader(algs)
         // A key without its own DID (SD-JWT VC, mdoc) is named with a method the issuer lists.
         val did = if (style.kid != ProofKid.JWK) holder.did ?: HolderKey.didFor(holder.publicKey, didMethodFor(config)) else null
         return buildJwt(
@@ -900,8 +948,8 @@ class Oid4vciClient(
     }
 
     /** cwt proof (OpenID4VCI draft 13): COSE_Sign1 over CWT claims, with the holder key as COSE_Key in the protected header. */
-    private suspend fun cwtProof(session: IssuanceSession, holder: HolderKey, nonce: String?, style: ProofStyle): String {
-        val key = holder.signingKey(proofAlg(holder, emptyList()))
+    private suspend fun cwtProof(session: IssuanceSession, holder: HolderKey, algs: List<String>, nonce: String?, style: ProofStyle): String {
+        val key = holder.signingKey(proofAlgorithm(holder, algs).coseAlgorithm(algs))
         val claims = buildCborMap {
             (style.iss ?: session.provider.clientId.takeIf { !session.anonymous })?.let { put(1, it) }
             put(3, session.issuer.credentialIssuer)
@@ -932,39 +980,36 @@ class Oid4vciClient(
         url: String,
         plainBody: JsonObject,
         token: AccessToken,
-        reuseKey: EcPrivateKey? = null,
+        reuseKey: PrivateKey? = null,
         signingHolder: HolderKey? = null,
     ): Pair<HttpStatusCode, JsonObject> {
         val issuer = session.issuer
         val respEnc = issuer.responseEncryption
         val reqEnc = issuer.requestEncryption
         val encryptResponse = respEnc != null && (respEnc.required || (preferEncryption && reqEnc != null))
-        val responseKey = if (encryptResponse) reuseKey ?: Crypto.createEcPrivateKey(EcCurve.P256) else null
+        val responseKey = if (encryptResponse) reuseKey ?: Jwe.methodFor(respEnc.algValues).createKey() else null
         val encValue = respEnc?.let { pickEnc(it.encValues) }
         val responseJwk = responseKey?.publicKey?.toJwk()
         val body1_0 = if (responseJwk != null) {
             JsonObject(plainBody + ("credential_response_encryption" to buildJsonObject {
                 put("jwk", JsonObject(responseJwk + mapOf(
-                    "alg" to JsonPrimitive("ECDH-ES"),
+                    "alg" to JsonPrimitive(Jwe.methodOf(responseKey)!!.alg),
                     "use" to JsonPrimitive("enc"),
                     "kid" to JsonPrimitive(PlatformCrypto.randomBytes(8).toBase64Url()),
                 )))
-                put("enc", encValue!!.joseAlgorithmIdentifier)
+                put("enc", encValue!!.jose)
             }))
         } else plainBody
         val body = session.compat.first { it.adaptRequestBody(issuer, body1_0) } ?: body1_0
         val encryptRequest = reqEnc != null && (reqEnc.required || encryptResponse)
         val (contentType, payload) = if (encryptRequest) {
-            val jwk = reqEnc!!.jwks.filterIsInstance<JsonObject>().firstOrNull {
-                (it.str("alg") == null || it.str("alg") == "ECDH-ES") && it.str("kty") == "EC" && (it.str("use") == null || it.str("use") == "enc")
-            } ?: throw ProtocolException("unsupported_encryption", "No usable ECDH-ES key in credential_request_encryption")
-            val jwe = JsonWebEncryption.encrypt(
-                claimsSet = body,
-                recipientPublicKey = EcPublicKey.fromJwk(jwk),
-                encAlg = pickEnc(reqEnc.encValues),
-                apu = PlatformCrypto.randomBytes(16).let { ByteString(it) },
-                apv = PlatformCrypto.randomBytes(16).let { ByteString(it) },
-                kid = jwk.str("kid"),
+            val recipient = Jwe.recipient(reqEnc!!.jwks)
+                ?: throw ProtocolException("unsupported_encryption", "No usable encryption key (${Jwe.algorithms.joinToString()}) in credential_request_encryption")
+            val jwe = recipient.encrypt(
+                claims = body,
+                enc = pickEnc(reqEnc.encValues).algorithm,
+                apu = ByteString(PlatformCrypto.randomBytes(16)),
+                apv = ByteString(PlatformCrypto.randomBytes(16)),
             )
             ContentType("application", "jwt") to jwe
         } else ContentType.Application.Json to body.toString()
@@ -991,7 +1036,7 @@ class Oid4vciClient(
             text.isBlank() -> JsonObject(emptyMap())
             isJwe -> {
                 val k = responseKey ?: throw ProtocolException("invalid_credential_response", "Encrypted response that was not requested")
-                JsonWebEncryption.decrypt(text.trim(), AsymmetricKey.AnonymousExplicit(k, Algorithm.ECDH_P256))
+                Jwe.decrypt(text.trim(), k)
             }
             else -> {
                 if (responseKey != null && resp.status.isSuccess()) {
@@ -1006,12 +1051,10 @@ class Oid4vciClient(
         return resp.status to json
     }
 
-    private fun pickEnc(values: List<String>): Algorithm {
-        val prefs = listOf("A128GCM", "A256GCM", "A192GCM")
-        val name = if (values.isEmpty()) "A128GCM" else prefs.firstOrNull { it in values }
+    /** The offered content encryptions come first, whatever order the issuer lists. */
+    private fun pickEnc(values: List<String>): ContentEncryption =
+        ContentEncryption.select((ContentEncryption.offered + ContentEncryption.names).filter { it in values }.ifEmpty { values })
             ?: throw ProtocolException("unsupported_encryption", "No supported enc in $values")
-        return Algorithm.fromJoseAlgorithmIdentifier(name)
-    }
 
     /** Resource server call with access token and DPoP, retrying once on use_dpop_nonce (RFC 9449 Section 9). */
     private suspend fun withDpopRetry(
@@ -1053,7 +1096,7 @@ class Oid4vciClient(
         val byKey = mutableMapOf<PublicKey?, Credential>()
         for (c in pending) {
             val key = when (c) {
-                is SecureAreaBoundCredential -> c.secureArea.getKeyInfo(c.alias).ecPublicKey
+                is SecureAreaBoundCredential -> c.secureArea.getKeyInfo(c.alias).publicKey
                 is W3cVcCredential -> c.holderPublicKey()
                 else -> null
             }
@@ -1122,7 +1165,7 @@ class Oid4vciClient(
     private fun weaker(a: TrustDecision?, b: TrustDecision): TrustDecision =
         if (a == null || b.tier.ordinal > a.tier.ordinal) b else a
 
-    private suspend fun createDocument(session: IssuanceSession, config: CredentialConfiguration, keys: KeyRequest): Document {
+    private suspend fun createDocument(session: IssuanceSession, config: CredentialConfiguration, keys: List<KeyRequest>): Document {
         val display = config.display.pick(locales)
         val issuerDisplay = session.issuer.display.pick(locales)
         val record = IssuanceRecord(
@@ -1133,7 +1176,8 @@ class Oid4vciClient(
             vct = config.vct,
             tier = TrustTier.T4.name,
             issuedAt = Clock.System.now().epochSeconds,
-            keyStorage = keys.keyStorage,
+            keyStorage = keys.first().keyStorage,
+            keyAlgorithms = if (config.keyBound) keys.associate { it.algorithm.jose to it.keyStorage.orEmpty() } else emptyMap(),
             claimNames = diw.wallet.core.credential.ClaimLabels.issuerNames(config),
             w3cTypes = config.types,
             profile = session.compat.owner?.id,

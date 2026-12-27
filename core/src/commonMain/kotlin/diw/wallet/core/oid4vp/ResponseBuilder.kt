@@ -1,5 +1,9 @@
 package diw.wallet.core.oid4vp
 
+import diw.wallet.core.jose.JweRecipient
+import diw.wallet.core.jose.Jwe
+import diw.wallet.core.jose.ContentEncryption
+import diw.wallet.core.holder.keyAlgorithm
 import diw.wallet.core.util.ProtocolException
 import diw.wallet.core.util.arr
 import diw.wallet.core.util.obj
@@ -30,8 +34,6 @@ import kotlinx.io.bytestring.decodeToString
 import org.multipaz.crypto.Algorithm
 import org.multipaz.crypto.AsymmetricKey
 import org.multipaz.crypto.Crypto
-import org.multipaz.crypto.EcPublicKey
-import org.multipaz.crypto.JsonWebEncryption
 import org.multipaz.mdoc.credential.MdocCredential
 import org.multipaz.mdoc.devicesigned.buildDeviceNamespaces
 import org.multipaz.mdoc.response.DeviceResponse
@@ -57,7 +59,7 @@ import diw.wallet.core.jose.PlatformCrypto
 import kotlin.time.Clock
 
 /** The selected encryption target for an encrypted response. */
-data class ResponseEncryption(val key: EcPublicKey, val kid: String?, val enc: Algorithm)
+class ResponseEncryption(val recipient: JweRecipient, val enc: ContentEncryption)
 
 /** Output of [ResponseBuilder.build]. */
 data class BuiltResponse(
@@ -94,21 +96,11 @@ class ResponseBuilder(private val source: PresentmentSource) {
         if (!request.responseMode.encrypted) return null
         val meta = request.clientMetadata ?: throw ProtocolException("invalid_request", "client_metadata missing")
         val keys = meta.obj("jwks")?.arr("keys") ?: throw ProtocolException("invalid_request", "client_metadata.jwks missing")
-        val candidate = keys.mapNotNull { it as? JsonObject }.firstOrNull { jwk ->
-            val use = jwk.str("use")
-            val alg = jwk.str("alg")
-            (use == null || use == "enc") && (alg == null || alg == "ECDH-ES") && (jwk.str("kty") == "EC" || jwk.str("kty") == "OKP")
-        } ?: throw ProtocolException("invalid_request", "No usable ECDH-ES encryption key in client_metadata.jwks")
-        val encValues = meta.strList("encrypted_response_enc_values_supported").ifEmpty { listOf("A128GCM") }
-        val enc = encValues.firstNotNullOfOrNull {
-            when (it) {
-                "A128GCM" -> Algorithm.A128GCM
-                "A192GCM" -> Algorithm.A192GCM
-                "A256GCM" -> Algorithm.A256GCM
-                else -> null
-            }
-        } ?: throw ProtocolException("invalid_request", "No supported content encryption in $encValues")
-        return ResponseEncryption(EcPublicKey.fromJwk(candidate), candidate.str("kid"), enc)
+        val recipient = Jwe.recipient(keys)
+            ?: throw ProtocolException("invalid_request", "No usable encryption key (${Jwe.algorithms.joinToString()}) in client_metadata.jwks")
+        val encValues = meta.strList("encrypted_response_enc_values_supported")
+        val enc = ContentEncryption.select(encValues) ?: throw ProtocolException("invalid_request", "No supported content encryption in $encValues")
+        return ResponseEncryption(recipient, enc)
     }
 
     suspend fun build(request: ValidatedAuthorizationRequest, selection: PresentmentSelection): BuiltResponse {
@@ -137,14 +129,12 @@ class ResponseBuilder(private val source: PresentmentSource) {
             request.state?.let { put("state", it) }
         }
         if (encryption == null) return BuiltResponse(vpToken, plain, false)
-        val jwe = JsonWebEncryption.encrypt(
-            claimsSet = plain,
-            recipientPublicKey = encryption.key,
-            encAlg = encryption.enc,
+        val jwe = encryption.recipient.encrypt(
+            claims = plain,
+            enc = encryption.enc.algorithm,
             // Multipaz decrypt always length-prefixes apu/apv, so both must be present.
             apu = walletNonce().encodeToByteString(),
             apv = request.nonce.encodeToByteString(),
-            kid = encryption.kid,
             compressionLevel = if (usingZk) 9 else null,
         )
         return BuiltResponse(vpToken, buildJsonObject { put("response", jwe) }, true)
@@ -160,7 +150,7 @@ class ResponseBuilder(private val source: PresentmentSource) {
             throw ProtocolException("invalid_transaction_data", "ZK mdoc transaction authorizations are not supported")
         }
         val src = match.source as PresentmentCredentialMatchSourceOpenID4VP
-        val thumbprint = encryption?.key?.toJwkThumbprint(Algorithm.SHA256)?.toByteArray()
+        val thumbprint = encryption?.recipient?.key?.toJwkThumbprint(Algorithm.SHA256)?.toByteArray()
         val handoverInfo = Cbor.encode(buildCborArray {
             if (request.responseMode.dcApi) {
                 add(request.origin ?: throw ProtocolException("invalid_request", "origin unknown"))
@@ -228,6 +218,7 @@ class ResponseBuilder(private val source: PresentmentSource) {
             credential = base,
             requestedClaims = src.credentialQuery.claims as List<MdocRequestedClaim>,
             deviceNamespaces = deviceNamespaces,
+            deviceSignatureAlgorithm = base.keyAlgorithm()?.coseAlgorithm(HolderSignatureRules(request.clientMetadata).deviceAuth),
         )
         val zkSystem: Pair<ZkSystem, ZkSystemSpec>? = if (zk) findZkSystem(match) else null
         val deviceResponse = buildDeviceResponse(sessionTranscript = sessionTranscript, status = DeviceResponse.STATUS_OK) {
@@ -296,6 +287,7 @@ class ResponseBuilder(private val source: PresentmentSource) {
             nonce = request.nonce,
             audience = audience,
             creationTime = Clock.System.now(),
+            kbJwtAlgorithmHeader = base.keyAlgorithm()?.joseHeader(HolderSignatureRules(request.clientMetadata).keyBinding),
         ) {
             for ((k, v) in transactionResponse) put(k, v)
         }.compactSerialization

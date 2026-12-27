@@ -152,6 +152,9 @@ pub fn native_info() -> ZkNativeInfo {
             if cfg!(feature = "zkpdf") {
                 features.push("zkpdf".into());
             }
+            if cfg!(feature = "zkcheck") {
+                features.push("zkcheck".into());
+            }
             if cfg!(feature = "oprf") {
                 features.push("oprf".into());
             }

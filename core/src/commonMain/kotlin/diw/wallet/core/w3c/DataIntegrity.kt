@@ -2,6 +2,7 @@ package diw.wallet.core.w3c
 
 import diw.wallet.core.did.Base58
 import diw.wallet.core.did.DidResolver
+import diw.wallet.core.holder.KeyAlgorithm
 import diw.wallet.core.jose.VerificationKey
 import diw.wallet.core.jose.verifySignature
 import diw.wallet.core.util.Jcs
@@ -171,7 +172,8 @@ class DataIntegrity(
         domain: String? = null,
         created: Instant = Clock.System.now(),
     ): JsonObject {
-        val suite = if (key.publicKey.curve == EcCurve.ED25519) "eddsa-jcs-2022" else "ecdsa-jcs-2019"
+        val suite = KeyAlgorithm.of(key.publicKey)?.cryptosuite
+            ?: throw ProtocolException("unsupported_proof", "No Data Integrity cryptosuite is defined for this key type")
         val options = buildJsonObject {
             put("type", "DataIntegrityProof")
             put("cryptosuite", suite)
@@ -190,7 +192,7 @@ class DataIntegrity(
     }
 
     private suspend fun verifyBbs(secured: JsonObject, key: VerificationKey, secrets: BbsHolderSecrets?, nymDomain: String?): BbsProofInfo {
-        val publicKey = (key as? VerificationKey.Bls12381G2)?.publicKey
+        val publicKey = (key as? VerificationKey.Bls12381G2)?.encoded
             ?: throw ProtocolException("invalid_proof", "bbs-2023 needs a BLS12-381 G2 verification method")
         val value = (secured["proof"] as JsonObject).str("proofValue") ?: throw ProtocolException("invalid_proof", "Proof without proofValue")
         return try {
@@ -231,13 +233,8 @@ class DataIntegrity(
 
     private suspend fun verifyRaw(key: VerificationKey, data: ByteArray, sig: ByteArray): Boolean {
         val alg = when (val k = key) {
-            is VerificationKey.Ec -> when (k.key.curve) {
-                EcCurve.P256 -> "ES256"
-                EcCurve.P384 -> "ES384"
-                EcCurve.P521 -> "ES512"
-                EcCurve.ED25519 -> "EdDSA"
-                else -> throw ProtocolException("unsupported_proof", "Unsupported curve ${k.key.curve}")
-            }
+            is VerificationKey.Ec -> KeyAlgorithm.of(k.key)?.jose ?: throw ProtocolException("unsupported_proof", "Unsupported curve ${k.key.curve}")
+            is VerificationKey.MlDsa -> throw ProtocolException("unsupported_proof", "No Data Integrity cryptosuite is defined for ML-DSA")
             is VerificationKey.Secp256k1 -> "ES256K"
             is VerificationKey.Rsa -> "RS256"
             is VerificationKey.Bls12381G2 -> throw ProtocolException("unsupported_proof", "A BLS12-381 key only verifies bbs-2023 proofs")

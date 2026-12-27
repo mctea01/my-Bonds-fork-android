@@ -16,7 +16,7 @@ import kotlinx.serialization.json.add
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
-import org.multipaz.crypto.EcPublicKey
+import org.multipaz.crypto.PublicKey
 import org.multipaz.crypto.X509Cert
 import org.multipaz.crypto.X509CertChain
 import org.multipaz.device.AndroidKeystoreSecurityLevel
@@ -52,7 +52,7 @@ class WalletProviderService(
     suspend fun walletAttestation(body: JsonObject): JsonObject {
         val clientId = body.str("client_id") ?: throw ProtocolException("invalid_request", "client_id required")
         val jwk = body.obj("jwk") ?: throw ProtocolException("invalid_request", "jwk required")
-        val storage = checkKey(EcPublicKey.fromJwk(jwk), body.arr("x5c"))
+        val storage = checkKey(PublicKey.fromJwk(jwk), body.arr("x5c"))
         val jwt = buildJwt(
             type = "oauth-client-attestation+jwt",
             key = pki.walletProviderSigner,
@@ -95,7 +95,7 @@ class WalletProviderService(
         val proofId = proof.payload.str("jti")
             ?: throw ProtocolException("invalid_client", "Wallet instance proof jti missing")
         if (!usedClientProofs.add(proofId)) throw ProtocolException("invalid_client", "Wallet instance proof replay")
-        checkKey(EcPublicKey.fromJwk(jwk), body.arr("x5c"))
+        checkKey(PublicKey.fromJwk(jwk), body.arr("x5c"))
         val jwt = buildJwt(type = "JWT", key = pki.walletProviderSigner, expiresIn = 5.minutes) {
             put("iss", id)
             put("sub", id)
@@ -111,7 +111,7 @@ class WalletProviderService(
         var weakest = KeyStorage.STRONGBOX
         val jwks = keys.map { k ->
             val jwk = k.obj("jwk") ?: throw ProtocolException("invalid_request", "jwk required")
-            val s = checkKey(EcPublicKey.fromJwk(jwk), k.arr("x5c"))
+            val s = checkKey(PublicKey.fromJwk(jwk), k.arr("x5c"))
             if (s.ordinal < weakest.ordinal) weakest = s
             jwk
         }
@@ -132,7 +132,7 @@ class WalletProviderService(
     }
 
     /** Validates an optional Android attestation chain for [key]; returns the storage level. */
-    private suspend fun checkKey(key: EcPublicKey, x5c: JsonArray?): KeyStorage {
+    private suspend fun checkKey(key: PublicKey, x5c: JsonArray?): KeyStorage {
         if (x5c == null || x5c.isEmpty()) return KeyStorage.SOFTWARE
         val chain = X509CertChain(x5c.map { X509Cert(kotlinx.io.bytestring.ByteString((it as JsonPrimitive).content.fromBase64())) })
         try {
@@ -140,7 +140,7 @@ class WalletProviderService(
         } catch (e: Exception) {
             throw ProtocolException("invalid_key_attestation", "Attestation chain is invalid: ${e.message}", e)
         }
-        if (chain.certificates.first().ecPublicKey != key) {
+        if (chain.certificates.first().publicKey != key) {
             throw ProtocolException("invalid_key_attestation", "Attestation chain does not certify the presented key")
         }
         if (requireGoogleRoot) {

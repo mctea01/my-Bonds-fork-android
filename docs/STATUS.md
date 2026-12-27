@@ -62,7 +62,8 @@ P4 之後合併的工作：
 
 | 功能 | 狀態 | 備註 |
 |---|---|---|
-| OpenID4VCI 1.0 與草案 11 至 13 領卡 | 可用 | 用戶端驗證依授權伺服器選擇（錢包證明、private_key_jwt、公開用戶端） |
+| OpenID4VCI 1.0 與草案 11 至 13 領卡 | 可用 | 用戶端驗證依授權伺服器選擇（錢包證明、private_key_jwt、公開用戶端）；加入畫面的詳細資訊列出發行端簽章演算法與裝置金鑰演算法（ES256、ES384、ES512、EdDSA、ML-DSA-44／65／87），預設 ES256（發行端不收時用它接受的第一種），發行端允許批次發證時可選多種，同一張證件各收一份，出示時用查驗方接受的那一份；錢包沒有金鑰的演算法（例如草案階段的複合簽章）只列出、不能選；Android 硬體金鑰的 ES384、ES512、EdDSA 與 ML-DSA 待實機驗證 |
+| 後量子密碼學 | 部分可用 | 簽章：ML-DSA-44／65／87（FIPS 204，JOSE 與 COSE 依 RFC 9964）可用於裝置金鑰、領卡證明、SD-JWT VC 與 mdoc 出示、did:key 與 did:jwk，也能驗證發行端、查驗端與憑證鏈的 ML-DSA 簽章；以自己的測試伺服器與 RFC 9964 附錄的範例驗證，未與其他實作互通測試。Android 17 起 Keystore 回報支援時用硬體金鑰（ML-DSA-65、87），否則用軟體金鑰。加密仍是 ECDH-ES：ML-KEM 的 JOSE 登錄是草案，介面（`Jwe.methods`）已備妥。零知識證明、Bonds、TWDIW 與 DC API 的 ISO 18013-7 Annex C 受格式限制，仍是 P-256 |
 | 格式：mdoc、SD-JWT VC、W3C VC（JWT、JSON-LD、Data Integrity、bbs-2023） | 可用 | bbs-2023 可選功能的發證是 DIW 擴充 |
 | OpenID4VP 1.0（DCQL、transaction data）與舊版草案 | 可用 | 加密的 request object：`request_uri_method=post` 時以 `wallet_metadata.jwks` 登錄每次新產生的金鑰（不重用、不能追蹤），支援未簽章與先簽後加密（Nested JWT）；GET、以值傳遞與 DC API 沒有登錄金鑰的管道，加密的請求會被拒絕；只有測試驗證端的自動測試，未與外部查驗方互通 |
 | Digital Credentials API 出示與收卡 | 可用 | 只有 W3C 格式的卡片（如 TWDIW）不會出現在系統選擇器 |
@@ -81,7 +82,7 @@ P4 之後合併的工作：
 | Bonds（離線出示、查驗、身分證卡、年齡證明） | 可用 | |
 | Microsoft Entra Verified ID | 可用；需同意專門聲明 | |
 | EUDI 參考實作、OpenID4VCI 草案 11／13 | 可用 | |
-| MyData、行動自然人憑證、zkPassport | 可用；各需同意專門聲明 | 行動自然人憑證需要 SP 帳號，發布版本不內建 |
+| MyData、行動自然人憑證、zkPassport | 可用；各需同意專門聲明 | 行動自然人憑證需要 SP 帳號，發布版本不內建；ZIP 讀取以中央目錄的宣告大小計入 256 MB 上限，未壓縮項目長度不符或 ZIP64 數值超出檔案即拒絕 |
 
 ### 3.3 文件與簽章
 
@@ -105,7 +106,7 @@ P4 之後合併的工作：
 |---|---|---|
 | 年齡證明（OpenAC） | 可用 | 主機、藍牙、區網、動態 QR；預設 zkID 6.0.0（`openac-age-v2`），回應 Bonds 的請求需另外下載可選的 v1 檔案 |
 | 網站查驗證明（zkTLS，TLSNotary） | 可用 | 查驗頁：學信網學籍報告（中、英文）、移民署入出國日期證明書；手機實測 11–12 秒、峰值約 0.45–0.48 GB。入口：「使用」與「從清單選擇」不需文件；文件內容頁只在文件符合查驗頁時顯示，並帶入文件印出的號碼（認文件與帶入號碼的規則在版型包，已安裝的錢包更新版型包後才有）。學信網的規則已用真實的學籍報告（中、英文版）核對：認得文件、讀得出驗證碼 |
-| mdoc 零知識出示（Longfellow） | 可用 | 只支援 P-256 發行端；Windows 沒有 Longfellow 函式庫 |
+| mdoc 零知識出示（Longfellow） | 可用 | 只支援 P-256 發行端，且發行端簽章的保護標頭只能有 alg（ES256），含 x5t 等其他標頭的 mdoc 不列入零知識查詢（電路限制）；Windows 沒有 Longfellow 函式庫 |
 | zkPDF | 可用；手機上很慢 | 版型：福州大學在學證明、國家移民管理局通行證關聯查詢結果與出入境記錄（2 頁；第 2 版以 `claimSets` 接受台胞證與港澳通行證，持有端用最新版本）；欄位可在任一頁（每頁一串證明，最多 4 頁），其他頁整頁不公開（[p4-circuits.md](design/p4-circuits.md) 第 3.13 節）。手機實測（arm64-v8a、15 GB）約 670–730 秒、峰值約 2.4–2.5 GB，建議改在電腦版或自架主機產生；版型與電路的 Release 見 [release-assets.md](release-assets.md) |
 | zkPassport 查驗與回應 | 可用 | 回應可在手機、自架證明器或臨時證明器產生（人臉比對由手機比對並簽署後也可轉送，伺服器 PR #38）；兩支本錢包之間可經服務端轉送、區網或藍牙交換（這些路徑無法確認查驗方網域，接受前一律強提示確認），設定可預先下載註冊表狀態與電路後離線查驗與回應，離線結果標示註冊表狀態的日期（[zkpassport.md](design/zkpassport.md) 第 5.7、5.8 節）；揭露的生日與到期日以 ISO 日期放進查詢結果（官方 SDK 以日期讀取，2026-11-19 修正）；憑證包裡的 Aadhaar（UIDAI）憑證以自己的類型計入憑證樹（2026-11-16 起的憑證包含這類憑證，之前錢包算出的樹根與註冊表不符，證明停在 `certificates_root`，2026-11-20 修正）；人臉比對只在 Android 版回應，且只能用本專案電路（請求方須列出 `diw`），桌面版拒絕；查驗端接受官方與本專案的人臉比對證明並標示等級0.23.0 起完整性證明多輸出驗證方式（公開輸入 3 個），查驗端改依電路版本切開並要求晶片讀取，單純揭露日期不再多產生 `compare_expiry`／`compare_birthdate`（官方查驗端拒收，本錢包查驗端顯示「證明組無法解讀」）；2026-12-10 內建電路版本改為 0.23.0，持有端（手機與伺服器）讀鏈上電路註冊表的最新根與其 manifest 動態選版本，新版本證明失敗時以內建版本重試並記下不再嘗試；改了電路介面的新版本仍需更新 App（[zkpassport.md](design/zkpassport.md) 第 5.9 節） |
 
@@ -116,7 +117,7 @@ P4 之後合併的工作：
 | Android arm64-v8a、x86_64 | APK、AAB、分割 APK 組 | 全部；Barretenberg 5（舊 zkPassport 電路）在 Play 版是隨選模組 |
 | Android armeabi-v7a、x86 | 同一個 APK | 沒有證明後端，只有相片解碼 |
 | Windows x86_64 | .msi、jar | 年齡證明、zkTLS、zkPDF、zkPassport；沒有 Longfellow |
-| Linux x86_64 | AppImage、jar | 全部（glibc 2.38、libstdc++ 13、x86-64-v2 以上）；較舊的系統或 CPU 自動改用相容版：年齡證明、zkTLS、OPRF、BBS，沒有 zkPDF 與 zkPassport |
+| Linux x86_64 | AppImage、jar | 全部（glibc 2.38、libstdc++ 13、x86-64-v2 以上）；較舊的系統或 CPU 自動改用相容版：年齡證明、zkTLS、OPRF、BBS，沒有 zkPDF 與 zkPassport 的證明與驗算（只能檢查敘述，供服務端轉交驗算） |
 | macOS arm64（14 以上） | 只有 jar | 全部 |
 | Linux ARM64 | 沒有安裝檔與 CI | 原生函式庫可交叉建置；Linux 的 Barretenberg 改用 clang 編譯（GCC 版對 P-256 簽章電路算出不同的驗證金鑰）後，ARM64 交叉建置尚未重新驗證 |
 | iOS | 未開始（P6） | |
@@ -158,7 +159,7 @@ P4 之後合併的工作：
 |---|---|
 | 近距離 | 兩支手機的 NFC 交握（協商式、靜態）、NFC 資料傳輸、HCE 與多錢包並存、感應查驗（N1 至 N7） |
 | DC API | 多重簽章請求、系統選擇器多張證件、收卡 |
-| 發證與出示 | 公開發證端（EUDI）以錢包證明或公開用戶端領卡、mdoc transaction_data、付款交易、VICAL 與 RICAL、外部查驗方加密的 request object（`request_uri_method=post`） |
+| 發證與出示 | 公開發證端（EUDI）以錢包證明或公開用戶端領卡、以 ES384、ES512、EdDSA 裝置金鑰領卡與出示（TEE）、以 ML-DSA-65 與 ML-DSA-87 硬體金鑰領卡與出示（Android 17 以上，TEE 與 StrongBox）、mdoc transaction_data、付款交易、VICAL 與 RICAL、外部查驗方加密的 request object（`request_uri_method=post`） |
 | TWDIW | 新版夥伴卡領卡、平台改版後的出示重測 |
 | 簽章 | 自然人憑證卡與 CSC 的 B-LTA、延長保存、PDF 可見簽章（以 Acrobat 檢查）、PIV、OpenPGP 卡（YubiKey NFC 與 USB） |
 | 文件 | 交換檔真實樣本、C2PA 相機與編修軟體樣本、錢包簽出的 C2PA 檔（含 GIF、TIFF、SVG、音訊、JPEG XL、BMFF、PDF、ZIP 等容器與 C2PA 2.5 新增的文字、只附加文字、MIDI、Ogg、Parquet、ONNX、SafeTensors、BlockFact、WARC、直播串流，與更新 manifest、壓縮 manifest、多部分資產雜湊、錢包發行的身分彙整）在 c2pa-rs、contentcredentials.org 與 Adobe Content Authenticity 的檢查結果、自然人憑證卡與 PIV 的 RSA-PSS 簽章（卡片原始 RSA）、分享到常用 App 的檔名 |

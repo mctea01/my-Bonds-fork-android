@@ -21,6 +21,7 @@ import kotlinx.serialization.json.putJsonObject
 import io.ktor.http.encodeURLParameter
 import kotlin.io.encoding.Base64
 import diw.wallet.core.zk.ZkBrowserProof
+import diw.wallet.core.zk.ZkProofChecker
 
 /** Data a zkPassport request can ask the holder to disclose (the SDK's query keys). */
 enum class ZkPassportField(val key: String) {
@@ -503,6 +504,11 @@ data class ZkPassportConfig(
      * network addresses it listens on and its BLE service id. The app listens; [ZkPassportSession.nearby] reads what arrives.
      */
     val diwNearby: ZkPassportDiwNearby? = null,
+    /**
+     * Verifies the proofs when this device's library can check everything but them ([ZkProofChecker]); the request,
+     * registries, keys and disclosed values are still checked here first. Null needs Barretenberg on this device.
+     */
+    val proofChecker: ZkProofChecker? = null,
 ) {
     fun verifierApiAllowed(): Boolean = verifierApiNow?.invoke() ?: verifierApi
 }
@@ -575,6 +581,8 @@ data class ZkPassportResult(
     val registryAsOf: Long? = null,
     /** The proofs as checked, for a verifier that checks them again itself; empty when they were not checked here. */
     val proofs: List<ZkBrowserProof> = emptyList(),
+    /** Who verified the proofs when this device did not ([ZkPassportConfig.proofChecker]); null when it did or nobody has. */
+    val checkedBy: String? = null,
 )
 
 sealed interface ZkPassportState {

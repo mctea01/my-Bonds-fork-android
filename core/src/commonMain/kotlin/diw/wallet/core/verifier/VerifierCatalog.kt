@@ -6,6 +6,8 @@ import diw.wallet.core.document.derived.DocumentFields
 import diw.wallet.core.document.derived.IdentityBundle
 import diw.wallet.core.document.derived.TravelDocumentFields
 import diw.wallet.core.i18n.ct
+import diw.wallet.core.profile.bonds.BondsMoicaOnline
+import diw.wallet.core.profile.bonds.BondsNationalId
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.addJsonObject
@@ -93,6 +95,16 @@ object VerifierCatalog {
     }
 
     /**
+     * The national ID card a Bonds holder signs with the citizen certificate (vc+moica), asked for in the Bonds dialect
+     * by claim name. The card states over18AtIssuance only when it could read the birth date.
+     */
+    private fun bondsNationalId(labels: ClaimLabels): Type = with(BondsNationalId) {
+        Type("bonds-national-id", BondsMoicaOnline.FORMAT, TYPE, ct("core_catalog_national_id"), claimOrder.map { name ->
+            Field(listOf(name), labels.label(listOf(name), emptyMap(), claimLabels.getValue(name)), preset = name == "name" || name == "birthdate", always = name != CLAIM_OVER_18)
+        })
+    }
+
+    /**
      * Every type, standard ones first. [language] (BCP 47) names the standard types' claims; the wallet's own types
      * use core's messages ([ct]), so a caller that shows another language than the default sets both.
      */
@@ -108,6 +120,7 @@ object VerifierCatalog {
         travel(),
         document(),
         identity(),
+        bondsNationalId(labels),
     )
 
     /** [types] as JSON, for pages. */
