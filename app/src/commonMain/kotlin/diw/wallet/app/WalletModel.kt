@@ -769,6 +769,11 @@ class WalletModel(val platform: PlatformServices) {
                 val cert = X509Cert.fromPem(resp.bodyAsText())
                 if (trust.addAnchor(role, TrustEnvironment.TEST, cert, name, official = false, source = base)) added++
             }
+            // The issuer that signs with ML-DSA has its own root; servers of earlier versions do not publish it.
+            http.get("$base/pki/iaca-ml-dsa.pem").takeIf { it.status.isSuccess() }?.let { resp ->
+                val cert = X509Cert.fromPem(resp.bodyAsText())
+                if (trust.addAnchor(TrustRole.ISSUER, TrustEnvironment.TEST, cert, "DIW TEST ML-DSA IACA", official = false, source = base)) added++
+            }
             message.value = tr(Res.string.msg_imported_test, added)
         } catch (e: Exception) {
             message.value = tr(Res.string.msg_import_failed, e.message.toString())

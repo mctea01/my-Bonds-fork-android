@@ -48,7 +48,7 @@
 - **領取**：OpenID4VCI 1.0 與 draft 11 至 13。支援：
   - pre-authorized code（含交易碼）與 authorization code（PKCE、PAR）；
   - DPoP、錢包證明、批次與延遲發證、回應加密；
-  - 裝置金鑰演算法（ES256、ES384、ES512、EdDSA）：加入時在詳細資訊列出預設值並可改選，發行端允許批次發證時，同一張證件可以同時持有多種演算法；
+  - 裝置金鑰演算法（ES256、ES384、ES512、EdDSA，以及後量子的 ML-DSA-44、ML-DSA-65、ML-DSA-87）：加入時在詳細資訊列出預設值並可改選，發行端允許批次發證時，同一張證件可以同時持有多種演算法；
   - 用戶端驗證依授權伺服器中繼資料選擇錢包證明（`attest_jwt_client_auth`）、`private_key_jwt` 或公開用戶端；正式錢包後端（Wallet Provider）可在「設定 > 互通」設定，須先向發證端註冊。
 - **格式**：ISO mdoc、IETF SD-JWT VC、W3C VC（JWT、JSON-LD、Data Integrity、包在 SD-JWT 中的 W3C VC）。Data Integrity 含 bbs-2023：每次出示即時衍生、只揭露選定欄位，並支援匿名持有者綁定與假名。
 - **Digital Credentials API**：瀏覽器與其他 App 可經系統選擇器要求出示，也可要求存入證件（OpenID4VCI）。

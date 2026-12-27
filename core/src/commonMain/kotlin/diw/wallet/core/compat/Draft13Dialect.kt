@@ -74,7 +74,7 @@ class Draft13Dialect(
         val kid = context.header.str("kid")
         val method = doc.methods.singleOrNull() ?: kid?.let { doc.find(it) }
             ?: throw ProtocolException("invalid_credential", "No verification method in $iss matches kid '$kid'")
-        val key = (method.key as? VerificationKey.Ec)?.key ?: throw ProtocolException("invalid_credential", "Issuer DID key is not an EC key")
+        val key = method.key.publicKey ?: throw ProtocolException("invalid_credential", "Unsupported issuer DID key type")
         return DialectIssuerKey(key, "Issuer key comes from the issuer DID $iss, not from an X.509 anchor", "DID " + iss.split(':').take(2).joinToString(":"))
     }
 }

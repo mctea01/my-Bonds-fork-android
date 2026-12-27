@@ -1,5 +1,8 @@
 package diw.wallet.core.oid4vci
 
+import org.multipaz.crypto.PrivateKey
+import diw.wallet.core.jose.Jwe
+import diw.wallet.core.jose.ContentEncryption
 import diw.wallet.core.i18n.ct
 import diw.wallet.core.compat.DialectSet
 import diw.wallet.core.compat.Draft11Dialect
@@ -75,11 +78,7 @@ import kotlinx.serialization.json.putJsonObject
 import org.multipaz.crypto.Algorithm
 import org.multipaz.crypto.AsymmetricKey
 import org.multipaz.crypto.Crypto
-import org.multipaz.crypto.EcCurve
-import org.multipaz.crypto.EcPrivateKey
-import org.multipaz.crypto.EcPublicKey
 import org.multipaz.crypto.PublicKey
-import org.multipaz.crypto.JsonWebEncryption
 import org.multipaz.credential.Credential
 import org.multipaz.credential.SecureAreaBoundCredential
 import org.multipaz.document.Document
@@ -154,7 +153,7 @@ class IssuanceSession internal constructor(
     internal var attestationChallenge: String? = null
     internal var clientAuthMethod: String? = null
     /** Response encryption key of each deferred transaction; issuers may encrypt the deferred response with it. */
-    internal val responseKeys = mutableMapOf<String, EcPrivateKey>()
+    internal val responseKeys = mutableMapOf<String, PrivateKey>()
 
     val txCode: TxCode? get() = offer?.preAuthorized?.txCode
     val offeredConfigurations: List<CredentialConfiguration>
@@ -327,10 +326,8 @@ class Oid4vciClient(
 
     private suspend fun newDpop(asMeta: AuthServerMetadata): DpopSigner? {
         if (!asMeta.usesDpop) return null
-        val supported = asMeta.dpopAlgorithms
-        if ("ES256" !in supported && "ESP256" !in supported) return null
-        val alg = if ("ES256" in supported) Algorithm.ES256 else Algorithm.ESP256
-        return DpopSigner(AsymmetricKey.AnonymousExplicit(Crypto.createEcPrivateKey(EcCurve.P256), alg))
+        val key = DpopSigner.newKey(asMeta.dpopAlgorithms) ?: return null
+        return DpopSigner(key)
     }
 
     // ---------------------------------------------------------------- authorization
@@ -808,7 +805,7 @@ class Oid4vciClient(
             val needsDid = config.prefersDidKid || (style != null && style.kid != ProofKid.JWK)
             return keys.map { key ->
                 val info = key.secureArea.createKey(null, prepared.getValue(key))
-                val did = if (needsDid) HolderKey.didFor(info.ecPublicKey, didMethodFor(config)) else null
+                val did = if (needsDid) HolderKey.didFor(info.publicKey, didMethodFor(config)) else null
                 W3cVcCredential.createKeyBound(document, CredentialDomains.W3C, config.format.wire, config.types, key.secureArea, info.alias, false, did, bbsSecrets)
             }
         }
@@ -895,8 +892,8 @@ class Oid4vciClient(
 
     /** The key's algorithm, checked against the issuer's list ([algs]; empty when the issuer gives none). */
     private fun proofAlgorithm(holder: HolderKey, algs: List<String>): KeyAlgorithm =
-        KeyAlgorithm.ofCurve(holder.publicKey.curve)?.takeIf { a -> algs.isEmpty() || algs.any(a::matches) }
-            ?: throw ProtocolException("unsupported_proof_alg", "Issuer accepts $algs, key curve is ${holder.publicKey.curve}")
+        KeyAlgorithm.of(holder.publicKey)?.takeIf { a -> algs.isEmpty() || algs.any(a::matches) }
+            ?: throw ProtocolException("unsupported_proof_alg", "Issuer accepts $algs, the key signs with ${KeyAlgorithm.of(holder.publicKey)?.jose}")
 
     private suspend fun proofJwt(
         session: IssuanceSession,
@@ -981,39 +978,36 @@ class Oid4vciClient(
         url: String,
         plainBody: JsonObject,
         token: AccessToken,
-        reuseKey: EcPrivateKey? = null,
+        reuseKey: PrivateKey? = null,
         signingHolder: HolderKey? = null,
     ): Pair<HttpStatusCode, JsonObject> {
         val issuer = session.issuer
         val respEnc = issuer.responseEncryption
         val reqEnc = issuer.requestEncryption
         val encryptResponse = respEnc != null && (respEnc.required || (preferEncryption && reqEnc != null))
-        val responseKey = if (encryptResponse) reuseKey ?: Crypto.createEcPrivateKey(EcCurve.P256) else null
+        val responseKey = if (encryptResponse) reuseKey ?: Jwe.methodFor(respEnc.algValues).createKey() else null
         val encValue = respEnc?.let { pickEnc(it.encValues) }
         val responseJwk = responseKey?.publicKey?.toJwk()
         val body1_0 = if (responseJwk != null) {
             JsonObject(plainBody + ("credential_response_encryption" to buildJsonObject {
                 put("jwk", JsonObject(responseJwk + mapOf(
-                    "alg" to JsonPrimitive("ECDH-ES"),
+                    "alg" to JsonPrimitive(Jwe.methodOf(responseKey)!!.alg),
                     "use" to JsonPrimitive("enc"),
                     "kid" to JsonPrimitive(PlatformCrypto.randomBytes(8).toBase64Url()),
                 )))
-                put("enc", encValue!!.joseAlgorithmIdentifier)
+                put("enc", encValue!!.jose)
             }))
         } else plainBody
         val body = session.compat.first { it.adaptRequestBody(issuer, body1_0) } ?: body1_0
         val encryptRequest = reqEnc != null && (reqEnc.required || encryptResponse)
         val (contentType, payload) = if (encryptRequest) {
-            val jwk = reqEnc!!.jwks.filterIsInstance<JsonObject>().firstOrNull {
-                (it.str("alg") == null || it.str("alg") == "ECDH-ES") && it.str("kty") == "EC" && (it.str("use") == null || it.str("use") == "enc")
-            } ?: throw ProtocolException("unsupported_encryption", "No usable ECDH-ES key in credential_request_encryption")
-            val jwe = JsonWebEncryption.encrypt(
-                claimsSet = body,
-                recipientPublicKey = EcPublicKey.fromJwk(jwk),
-                encAlg = pickEnc(reqEnc.encValues),
-                apu = PlatformCrypto.randomBytes(16).let { ByteString(it) },
-                apv = PlatformCrypto.randomBytes(16).let { ByteString(it) },
-                kid = jwk.str("kid"),
+            val recipient = Jwe.recipient(reqEnc!!.jwks)
+                ?: throw ProtocolException("unsupported_encryption", "No usable encryption key (${Jwe.algorithms.joinToString()}) in credential_request_encryption")
+            val jwe = recipient.encrypt(
+                claims = body,
+                enc = pickEnc(reqEnc.encValues).algorithm,
+                apu = ByteString(PlatformCrypto.randomBytes(16)),
+                apv = ByteString(PlatformCrypto.randomBytes(16)),
             )
             ContentType("application", "jwt") to jwe
         } else ContentType.Application.Json to body.toString()
@@ -1040,7 +1034,7 @@ class Oid4vciClient(
             text.isBlank() -> JsonObject(emptyMap())
             isJwe -> {
                 val k = responseKey ?: throw ProtocolException("invalid_credential_response", "Encrypted response that was not requested")
-                JsonWebEncryption.decrypt(text.trim(), AsymmetricKey.AnonymousExplicit(k, Algorithm.ECDH_P256))
+                Jwe.decrypt(text.trim(), k)
             }
             else -> {
                 if (responseKey != null && resp.status.isSuccess()) {
@@ -1055,12 +1049,10 @@ class Oid4vciClient(
         return resp.status to json
     }
 
-    private fun pickEnc(values: List<String>): Algorithm {
-        val prefs = listOf("A128GCM", "A256GCM", "A192GCM")
-        val name = if (values.isEmpty()) "A128GCM" else prefs.firstOrNull { it in values }
+    /** The offered content encryptions come first, whatever order the issuer lists. */
+    private fun pickEnc(values: List<String>): ContentEncryption =
+        ContentEncryption.select((ContentEncryption.offered + ContentEncryption.names).filter { it in values }.ifEmpty { values })
             ?: throw ProtocolException("unsupported_encryption", "No supported enc in $values")
-        return Algorithm.fromJoseAlgorithmIdentifier(name)
-    }
 
     /** Resource server call with access token and DPoP, retrying once on use_dpop_nonce (RFC 9449 Section 9). */
     private suspend fun withDpopRetry(
@@ -1102,7 +1094,7 @@ class Oid4vciClient(
         val byKey = mutableMapOf<PublicKey?, Credential>()
         for (c in pending) {
             val key = when (c) {
-                is SecureAreaBoundCredential -> c.secureArea.getKeyInfo(c.alias).ecPublicKey
+                is SecureAreaBoundCredential -> c.secureArea.getKeyInfo(c.alias).publicKey
                 is W3cVcCredential -> c.holderPublicKey()
                 else -> null
             }

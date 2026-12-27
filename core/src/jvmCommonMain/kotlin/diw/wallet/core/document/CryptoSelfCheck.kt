@@ -4,8 +4,12 @@ import diw.wallet.core.document.mrtd.BerTlv
 import diw.wallet.core.document.mrtd.LdsFile
 import diw.wallet.core.document.mrtd.MrtdDump
 import diw.wallet.core.document.mrtd.MrtdOids
+import diw.wallet.core.holder.KeyAlgorithm
+import diw.wallet.core.jose.Jws
+import diw.wallet.core.jose.VerificationKey
 import diw.wallet.core.trust.TrustDecision
 import diw.wallet.core.trust.TrustRole
+import kotlinx.serialization.json.put
 import org.bouncycastle.asn1.ASN1EncodableVector
 import org.bouncycastle.asn1.ASN1Integer
 import org.bouncycastle.asn1.ASN1ObjectIdentifier
@@ -27,7 +31,9 @@ import org.bouncycastle.cms.jcajce.JcaSignerInfoGeneratorBuilder
 import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder
 import org.bouncycastle.tsp.TimeStampRequestGenerator
 import org.bouncycastle.tsp.TimeStampTokenGenerator
+import org.multipaz.crypto.AsymmetricKey
 import org.multipaz.crypto.X509Cert
+import org.multipaz.webtoken.buildJwt
 import java.math.BigInteger
 import java.security.KeyPair
 import java.security.KeyPairGenerator
@@ -40,7 +46,7 @@ import kotlin.time.Instant
 /**
  * Checks that this runtime can verify the signatures documents carry, through the same provider and code the
  * inspector uses: a travel document security object signed with each algorithm issuing states use, and an RFC 3161
- * time stamp. Every key and value is made up on the spot. A runtime that cannot load the provider's algorithms (a
+ * time stamp, and a signature by each kind of device key. Every key and value is made up on the spot. A runtime that cannot load the provider's algorithms (a
  * native executable built without their reflection metadata) fails here instead of calling genuine documents invalid.
  */
 object CryptoSelfCheck {
@@ -125,6 +131,24 @@ object CryptoSelfCheck {
         }
     }
 
+    /**
+     * A signature with a new key of each device key algorithm, made and verified the way proofs and presentations are.
+     * Post-quantum ones are found by reflection, so a stripped or native build may lack them.
+     */
+    suspend fun deviceKeys(): List<Result> = KeyAlgorithm.entries.map { algorithm ->
+        val name = "device key ${algorithm.jose}"
+        try {
+            check(algorithm.supported) { "not implemented by the crypto library of this build" }
+            val key = algorithm.createPrivateKey()
+            val jwt = buildJwt(type = "self-check+jwt", key = AsymmetricKey.anonymous(key)) { put("n", 1) }
+            Jws.parse(jwt).verify(VerificationKey.of(key.publicKey))
+            Result(name, true)
+        } catch (e: Throwable) {
+            Result(name, false, e::class.simpleName + ": " + e.message)
+        }
+    }
+
     /** Every check, in order; all must pass. */
-    suspend fun run(): List<Result> = ALGORITHMS.map { (algorithm, key) -> passiveAuthentication(algorithm, key.first, key.second) } + timestamp()
+    suspend fun run(): List<Result> =
+        ALGORITHMS.map { (algorithm, key) -> passiveAuthentication(algorithm, key.first, key.second) } + timestamp() + deviceKeys()
 }

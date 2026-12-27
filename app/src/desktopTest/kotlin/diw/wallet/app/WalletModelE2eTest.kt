@@ -11,6 +11,7 @@ import diw.wallet.app.res.msg_user_cancelled
 import diw.wallet.core.document.sign.SignatureLevel
 import diw.wallet.core.profile.bonds.BondsCredentialSource
 import diw.wallet.core.holder.KeyAlgorithm
+import diw.wallet.core.holder.keyAlgorithm
 import diw.wallet.core.oid4vci.IssuanceResult
 import diw.wallet.core.oid4vci.issuanceRecord
 import diw.wallet.core.util.str
@@ -360,14 +361,15 @@ class WalletModelE2eTest {
             m.handleUri(offer(listOf("pid_sd_jwt_multi_alg", "pid_sd_jwt_es384"), grant = "authorization_code"))
             val review = m.issuance.first { it is IssuanceUi.Review || it is IssuanceUi.Failed }
             assertIs<IssuanceUi.Review>(review, "review: $review")
-            m.acceptOffer(review, null, algorithms = mapOf("pid_sd_jwt_multi_alg" to setOf(KeyAlgorithm.EDDSA, KeyAlgorithm.ES256)))
+            m.acceptOffer(review, null, algorithms = mapOf("pid_sd_jwt_multi_alg" to setOf(KeyAlgorithm.ML_DSA_65, KeyAlgorithm.ES256)))
             val done = m.issuance.first { it is IssuanceUi.Done || it is IssuanceUi.Failed }
             assertIs<IssuanceUi.Done>(done, "issuance: $done")
             assertTrue(done.failures.isEmpty(), "failures: ${done.failures}")
+            suspend fun copies(r: IssuanceResult.Issued) = r.credentials.map { it.keyAlgorithm() }.groupingBy { it }.eachCount()
             val (multi, only384) = done.results.map { assertIs<IssuanceResult.Issued>(it) }
-            assertEquals("ES256（2 份）、EdDSA（1 份）", CredentialDetails.keyAlgorithms(multi.credentials))
+            assertEquals(mapOf<KeyAlgorithm?, Int>(KeyAlgorithm.ES256 to 2, KeyAlgorithm.ML_DSA_65 to 1), copies(multi))
             // No choice was made here: the issuer takes ES384 only, which is then the default.
-            assertEquals("ES384（3 份）", CredentialDetails.keyAlgorithms(only384.credentials))
+            assertEquals(mapOf<KeyAlgorithm?, Int>(KeyAlgorithm.ES384 to 3), copies(only384))
             assertEquals(1, p.pinPrompts, "one PIN for keys of every algorithm")
         }
     }
@@ -384,7 +386,7 @@ class WalletModelE2eTest {
         start()
         val (m, _) = newWallet()
         val review = withTimeout(60.seconds) {
-            m.handleUri(offer(listOf("pid_sd_jwt_multi_alg", "mdl_mdoc_multi_alg", "pid_sd_jwt_ml_dsa")))
+            m.handleUri(offer(listOf("pid_sd_jwt_multi_alg", "mdl_mdoc_multi_alg", "pid_sd_jwt_composite")))
             assertIs<IssuanceUi.Review>(m.issuance.first { it is IssuanceUi.Review || it is IssuanceUi.Failed })
         }
         suspend fun shot(name: String, height: Int, click: List<Pair<Float, Float>> = emptyList()) {
@@ -408,7 +410,7 @@ class WalletModelE2eTest {
         m.updateSettings { it.copy(showDetails = true) }.join()
         shot("algorithms-details", 2300)
         withTimeout(60.seconds) {
-            m.acceptOffer(review, null, listOf("pid_sd_jwt_multi_alg"), mapOf("pid_sd_jwt_multi_alg" to setOf(KeyAlgorithm.ES256, KeyAlgorithm.EDDSA)))
+            m.acceptOffer(review, null, listOf("pid_sd_jwt_multi_alg"), mapOf("pid_sd_jwt_multi_alg" to setOf(KeyAlgorithm.ES256, KeyAlgorithm.ML_DSA_65)))
             val done = assertIs<IssuanceUi.Done>(m.issuance.first { it is IssuanceUi.Done || it is IssuanceUi.Failed })
             m.refreshDocuments().join()
             m.screen.value = Screen.DocumentDetail(done.results.single().document.identifier, from = Screen.Home)

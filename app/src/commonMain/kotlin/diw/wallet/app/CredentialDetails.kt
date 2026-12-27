@@ -244,7 +244,7 @@ object CredentialDetails {
         val statusList = (payload?.get("status") as? JsonObject)?.get("status_list") as? JsonObject
         val status = statusList?.let { statusReference(it.text("uri"), (it["idx"] as? JsonPrimitive)?.longOrNull) }.orEmpty()
         val jwk = (payload?.get("cnf") as? JsonObject)?.get("jwk") as? JsonObject
-        val holderKey = jwk?.let { keyRows(runCatching { EcPublicKey.fromJwk(it) }.getOrNull(), it.text("kty")) }.orEmpty()
+        val holderKey = jwk?.let { keyRows(runCatching { PublicKey.fromJwk(it) }.getOrNull(), it.text("kty")) }.orEmpty()
         val other = buildList {
             payload?.text("sub")?.let { add(DetailRow(tr(Res.string.cd_sub), it)) }
             payload?.text("_sd_alg")?.let { add(DetailRow(tr(Res.string.cd_sd_alg), it)) }
@@ -338,7 +338,7 @@ object CredentialDetails {
         val type = when (key) {
             is EcPublicKey -> "${kty ?: "EC"} ${key.curve.name}"
             is RsaPublicKey -> "RSA ${key.modulus.size * 8}"
-            is MlDsaPublicKey -> key.algorithm.name
+            is MlDsaPublicKey -> key.algorithm.joseAlgorithmIdentifier ?: key.algorithm.name
             is HybridPublicKey -> key.algorithm.name
             else -> kty ?: "?"
         }
@@ -631,7 +631,13 @@ object CredentialDetails {
                     else runCatching { c.signatureAlgorithm.name }.getOrNull() ?: c.signatureAlgorithmOid),
             )),
             DetailSection(tr(Res.string.cert_public_key), listOfNotNull(
-                (runCatching { c.ecPublicKey.curve.name }.getOrNull()?.let { "EC $it" }
+                (runCatching { c.publicKey }.getOrNull()?.let { k ->
+                    when (k) {
+                        is EcPublicKey -> "EC ${k.curve.name}"
+                        is MlDsaPublicKey -> k.algorithm.joseAlgorithmIdentifier
+                        else -> null
+                    }
+                }
                     ?: if (c.signatureAlgorithmOid == SM3_WITH_SM2) tr(Res.string.cert_sm2) else null)?.let { DetailRow(tr(Res.string.cert_alg_curve), it) },
                 runCatching { c.subjectKeyIdentifier }.getOrNull()?.let { DetailRow(tr(Res.string.cert_ski), hex(it)) },
             )),

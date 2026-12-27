@@ -17,7 +17,6 @@ import org.multipaz.cbor.Cbor
 import org.multipaz.cose.Cose
 import org.multipaz.cose.CoseNumberLabel
 import org.multipaz.crypto.Algorithm
-import org.multipaz.crypto.EcPublicKey
 import org.multipaz.crypto.PublicKey
 import org.multipaz.crypto.X509Cert
 import org.multipaz.mdoc.issuersigned.IssuerNamespaces
@@ -54,7 +53,7 @@ class CredentialInspector(
         compact: String,
         expectedVct: String?,
         expectedIssuer: String,
-        holderKey: EcPublicKey?,
+        holderKey: PublicKey?,
         compat: DialectSet? = null,
     ): InspectedCredential {
         val sdJwt = try {
@@ -69,9 +68,9 @@ class CredentialInspector(
         // only possible through an enabled dialect.
         var dialectReason: String? = null
         var issuerDid: String? = null
-        val issuerKey: EcPublicKey = if (chain != null) {
+        val issuerKey: PublicKey = if (chain != null) {
             X509CertChainCheck.validate(chain)
-            chain.first().ecPublicKey
+            chain.first().publicKey
         } else {
             val iss = sdJwt.issuer ?: expectedIssuer
             val standard = if (isAcceptableEndpoint(iss, allowInsecureLoopback)) {
@@ -114,7 +113,7 @@ class CredentialInspector(
     suspend fun inspectMdoc(
         issuerSignedBytes: ByteArray,
         expectedDocType: String?,
-        holderKey: EcPublicKey?,
+        holderKey: PublicKey?,
     ): InspectedCredential {
         val issuerSigned = try {
             Cbor.decode(issuerSignedBytes)
@@ -128,7 +127,7 @@ class CredentialInspector(
         val algId = issuerAuth.protectedHeaders[CoseNumberLabel(Cose.COSE_LABEL_ALG)]?.asNumber?.toInt()
             ?: throw ProtocolException("invalid_credential", "issuerAuth has no alg")
         try {
-            Cose.coseSign1Check(chain.first().ecPublicKey, null, issuerAuth, Algorithm.fromCoseAlgorithmIdentifier(algId))
+            Cose.coseSign1Check(chain.first().publicKey, null, issuerAuth, Algorithm.fromCoseAlgorithmIdentifier(algId))
         } catch (e: Exception) {
             throw ProtocolException("invalid_credential", "issuerAuth signature is invalid", e)
         }
@@ -152,6 +151,6 @@ class CredentialInspector(
     }
 
     /** SD-JWT VC issuer metadata (/.well-known/jwt-vc-issuer) key lookup. */
-    private suspend fun resolveJwtVcIssuerKey(issuer: String, kid: String?): EcPublicKey =
+    private suspend fun resolveJwtVcIssuerKey(issuer: String, kid: String?): PublicKey =
         JwtVcIssuerKeys(httpClient, allowInsecureLoopback).resolve(issuer, kid)
 }

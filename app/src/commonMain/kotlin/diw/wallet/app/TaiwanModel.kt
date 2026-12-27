@@ -67,6 +67,7 @@ import kotlinx.io.bytestring.decodeToString
 import org.multipaz.credential.Credential
 import org.multipaz.crypto.Algorithm
 import org.multipaz.crypto.AsymmetricKey
+import org.multipaz.crypto.EcPublicKey
 import org.multipaz.document.Document
 import org.multipaz.sdjwt.credential.KeyBoundSdJwtVcCredential
 import org.multipaz.revocation.RevocationCheckState
@@ -724,7 +725,7 @@ class TaiwanModel(private val model: WalletModel) {
         BondsCardKind.JWT_VC -> {
             val cred = card.credential as W3cVcCredential
             val key = cred.holderKey() ?: throw ProtocolException("credential_unavailable", tr(Res.string.tw_no_holder_key))
-            BondsOfflinePresentation.presentJwtVc(request, cred.raw, key.signingKey("ES256"), key.publicKey, cred.holderDid, model.didResolver())
+            BondsOfflinePresentation.presentJwtVc(request, cred.raw, key.signingKey("ES256"), key.ecPublicKey, cred.holderDid, model.didResolver())
         }
     }
 
@@ -971,7 +972,7 @@ class TaiwanModel(private val model: WalletModel) {
                 val result = BondsOfflineVerifier(
                     model.didResolver(),
                     { iss, kid ->
-                        withTimeoutOrNull(STATUS_TIMEOUT) { metadata.resolve(iss, kid) }
+                        withTimeoutOrNull(STATUS_TIMEOUT) { metadata.resolve(iss, kid) } as? EcPublicKey
                             ?: throw ProtocolException("invalid_credential", tr(Res.string.tw_issuer_key_offline))
                     },
                     documentTrust = model.files.trustSource,

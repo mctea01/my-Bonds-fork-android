@@ -54,6 +54,7 @@ import org.multipaz.crypto.Crypto
 import org.multipaz.crypto.EcCurve
 import org.multipaz.crypto.EcPublicKey
 import org.multipaz.crypto.JsonWebEncryption
+import org.multipaz.crypto.PublicKey
 import org.multipaz.documenttype.knowntypes.DrivingLicense
 import org.multipaz.documenttype.knowntypes.EUPersonalID
 import org.multipaz.mdoc.issuersigned.buildIssuerNamespaces
@@ -141,7 +142,8 @@ class IssuerService(
     private val tokens = ConcurrentHashMap<String, TokenInfo>()
     private val cNonces = ConcurrentHashMap<String, Long>()
     private val deferred = ConcurrentHashMap<String, DeferredTx>()
-    private val statusLists = mapOf("sdjwt" to StatusListState(2), "mdoc" to StatusListState(1))
+    private val statusLists = mapOf("sdjwt" to StatusListState(2), "mdoc" to StatusListState(1),
+        "sdjwt-ml-dsa" to StatusListState(2), "mdoc-ml-dsa" to StatusListState(1))
     private val usedJti = ConcurrentHashMap.newKeySet<String>()
 
     /** Notification events received, for assertions. */
@@ -162,13 +164,13 @@ class IssuerService(
         }
     }
 
-    private fun sdJwtConfig(scope: String, name: String, proofs: JsonObject?) = buildJsonObject {
+    private fun sdJwtConfig(scope: String, name: String, proofs: JsonObject?, signingAlg: String = "ES256") = buildJsonObject {
         put("format", "dc+sd-jwt")
         put("vct", EUPersonalID.EUPID_VCT)
         put("scope", scope)
         if (proofs != null) {
             putJsonArray("cryptographic_binding_methods_supported") { add("jwk") }
-            putJsonArray("credential_signing_alg_values_supported") { add("ES256") }
+            putJsonArray("credential_signing_alg_values_supported") { add(signingAlg) }
             put("proof_types_supported", proofs)
         }
         putJsonObject("credential_metadata") {
@@ -203,10 +205,12 @@ class IssuerService(
             }
         }))
         put("pid_sd_jwt_deferred", sdJwtConfig("pid_deferred", "測試身分憑證（延遲）", jwtProof(false)))
-        // Several device key algorithms, one of which the wallet has no keys for; then none but P-384, and none it has.
+        // Several device key algorithms, one of which the wallet has no keys for; then none but P-384, none it has, and
+        // ML-DSA for both the device key and the issuer signature.
         put("pid_sd_jwt_multi_alg", sdJwtConfig("pid_multi_alg", "測試身分憑證（多種演算法）", jwtProof(false, MULTI_ALG)))
         put("pid_sd_jwt_es384", sdJwtConfig("pid_es384", "測試身分憑證（ES384）", jwtProof(false, listOf("ES384"))))
-        put("pid_sd_jwt_ml_dsa", sdJwtConfig("pid_ml_dsa", "測試身分憑證（ML-DSA）", jwtProof(false, listOf("ML-DSA-65"))))
+        put("pid_sd_jwt_ml_dsa", sdJwtConfig("pid_ml_dsa", "測試身分憑證（ML-DSA）", jwtProof(false, listOf("ML-DSA-65")), signingAlg = "ML-DSA-65"))
+        put("pid_sd_jwt_composite", sdJwtConfig("pid_composite", "測試身分憑證（複合簽章）", jwtProof(false, listOf(COMPOSITE))))
         put("pid_sd_jwt_keyless", sdJwtConfig("pid_keyless", "測試身分憑證（無金鑰）", null))
         // Draft-era / W3C-style configuration (as TWDIW publishes): legacy media type, no vct, type list instead.
         put("w3c_sd_jwt_legacy", buildJsonObject {
@@ -240,14 +244,15 @@ class IssuerService(
         put("w3c_ldp_vc_nym", bbsPrivateConfig("w3c_ldp_nym", "測試卡（bbs-2023 假名）", listOf(BbsFeature.PSEUDONYM)))
         put("mdl_mdoc", mdlConfig("mdl", "測試行動駕照", jwtProof(false)))
         put("mdl_mdoc_multi_alg", mdlConfig("mdl_multi_alg", "測試行動駕照（多種演算法）", jwtProof(false, MULTI_ALG)))
+        put("mdl_mdoc_ml_dsa", mdlConfig("mdl_ml_dsa", "測試行動駕照（ML-DSA）", jwtProof(false, listOf("ML-DSA-65")), signingAlg = -49))
     }
 
-    private fun mdlConfig(scope: String, name: String, proofs: JsonObject) = buildJsonObject {
+    private fun mdlConfig(scope: String, name: String, proofs: JsonObject, signingAlg: Int = -7) = buildJsonObject {
         put("format", "mso_mdoc")
         put("doctype", DrivingLicense.MDL_DOCTYPE)
         put("scope", scope)
         putJsonArray("cryptographic_binding_methods_supported") { add("cose_key") }
-        putJsonArray("credential_signing_alg_values_supported") { add(-7) }
+        putJsonArray("credential_signing_alg_values_supported") { add(signingAlg) }
         put("proof_types_supported", proofs)
         putJsonObject("credential_metadata") {
             putJsonArray("display") { addJsonObject { put("name", name); put("locale", "zh-TW") } }
@@ -639,10 +644,10 @@ class IssuerService(
     }
 
     /** Verifies the proofs object and returns the holder keys to issue to. */
-    private suspend fun holderKeys(config: JsonObject, proofs: JsonObject?): List<EcPublicKey> {
+    private suspend fun holderKeys(config: JsonObject, proofs: JsonObject?): List<PublicKey> {
         if (proofs == null || proofs.size != 1) throw IssuerError(HttpStatusCode.BadRequest, "invalid_proof", "Exactly one proof type is required")
         val types = config.obj("proof_types_supported")!!
-        val result = mutableListOf<EcPublicKey>()
+        val result = mutableListOf<PublicKey>()
         val usedNonces = mutableSetOf<String>()
         proofs.arr("jwt")?.let { jwts ->
             val info = types.obj("jwt") ?: throw IssuerError(HttpStatusCode.BadRequest, "invalid_proof", "jwt proofs not accepted")
@@ -663,10 +668,10 @@ class IssuerService(
                 val ka = jws.header.str("key_attestation")
                 val keys = if (ka != null) verifyKeyAttestation(ka, null, info) else {
                     if (attestationRequired) throw IssuerError(HttpStatusCode.BadRequest, "invalid_proof", "key_attestation required")
-                    listOf(jws.jwk?.let { EcPublicKey.fromJwk(it) } ?: didKey(jws.header.str("kid")))
+                    listOf(jws.jwk?.let { PublicKey.fromJwk(it) } ?: didKey(jws.header.str("kid")))
                 }
                 val signer = keys.firstOrNull { k ->
-                    runCatching { jws.verify(VerificationKey.Ec(k)); true }.getOrDefault(false)
+                    runCatching { jws.verify(VerificationKey.of(k)); true }.getOrDefault(false)
                 } ?: throw IssuerError(HttpStatusCode.BadRequest, "invalid_proof", "Proof signature does not match a presented key")
                 result += if (ka != null) keys else listOf(signer)
             }
@@ -683,15 +688,14 @@ class IssuerService(
         return result.distinct()
     }
 
-    /** The EC key a proof kid names (a did:key or did:jwk URL). */
-    private suspend fun didKey(kid: String?): EcPublicKey {
+    /** The key a proof kid names (a did:key or did:jwk URL). */
+    private suspend fun didKey(kid: String?): PublicKey {
         if (kid == null || !kid.startsWith("did:")) throw IssuerError(HttpStatusCode.BadRequest, "invalid_proof", "jwk or DID kid required")
-        val key = runCatching { didResolver.resolveKey(kid.substringBefore('#'), kid).key }.getOrNull() as? VerificationKey.Ec
-            ?: throw IssuerError(HttpStatusCode.BadRequest, "invalid_proof", "kid does not resolve to an EC key")
-        return key.key
+        return runCatching { didResolver.resolveKey(kid.substringBefore('#'), kid).key.publicKey }.getOrNull()
+            ?: throw IssuerError(HttpStatusCode.BadRequest, "invalid_proof", "kid does not resolve to a usable key")
     }
 
-    private suspend fun verifyKeyAttestation(jwt: String, nonce: String?, proofInfo: JsonObject): List<EcPublicKey> {
+    private suspend fun verifyKeyAttestation(jwt: String, nonce: String?, proofInfo: JsonObject): List<PublicKey> {
         val jws = Jws.parse(jwt)
         if (jws.typ != "key-attestation+jwt") throw IssuerError(HttpStatusCode.BadRequest, "invalid_proof", "key attestation typ")
         val chain = jws.x5c?.certificates ?: throw IssuerError(HttpStatusCode.BadRequest, "invalid_proof", "key attestation x5c")
@@ -706,7 +710,7 @@ class IssuerService(
         if (accepted.isNotEmpty() && p.strList("key_storage").none { it in accepted }) {
             throw IssuerError(HttpStatusCode.BadRequest, "invalid_proof", "key storage level not accepted")
         }
-        return p.arr("attested_keys").orEmpty().map { EcPublicKey.fromJwk(it as JsonObject) }
+        return p.arr("attested_keys").orEmpty().map { PublicKey.fromJwk(it as JsonObject) }
     }
 
     // ---------------------------------------------------------------- credential minting and status
@@ -727,7 +731,7 @@ class IssuerService(
         val b = StatusList.Builder(s.bits)
         val size = maxOf(s.next, 16)
         for (i in 0 until size) b.addStatus(i, s.statuses[i] ?: 0)
-        return b.build().compress(10.minutes).serializeAsJwt(pki.documentSigner, statusListUri(list))
+        return b.build().compress(10.minutes).serializeAsJwt(if (list.endsWith(ML_DSA_LIST)) pki.postQuantumSigner else pki.documentSigner, statusListUri(list))
     }
 
     /** Key set referenced by jku in W3C-style credentials. */
@@ -737,7 +741,7 @@ class IssuerService(
     }
 
     /** TWDIW-style SD-JWT: typ vc+sd-jwt, key via kid + jku, DID issuer, no vct, disclosures under vc.credentialSubject. */
-    private suspend fun mintW3cSdJwt(holder: EcPublicKey): String {
+    private suspend fun mintW3cSdJwt(holder: PublicKey): String {
         val now = Clock.System.now().epochSeconds
         val disclosures = listOf("name" to "林哲全", "cardNumber" to "A123").map { (k, v) ->
             buildJsonArray { add(PlatformCrypto.randomBytes(16).toBase64Url()); add(k); add(v) }.toString().encodeToByteArray().toBase64Url()
@@ -815,18 +819,24 @@ class IssuerService(
         }
     }
 
-    private suspend fun issueOne(config: JsonObject, holder: EcPublicKey?): String {
+    private suspend fun issueOne(config: JsonObject, holder: PublicKey?): String {
         val now = Clock.System.now()
         if (config.str("scope") == "w3c_legacy") return mintW3cSdJwt(holder!!)
+        // Multipaz checks a status list against the root of the credential it belongs to, so each issuer signs its own.
+        val postQuantum = config.str("scope") in POST_QUANTUM_SCOPES
+        val signer = if (postQuantum) pki.postQuantumSigner else pki.documentSigner
+        val listSuffix = if (postQuantum) ML_DSA_LIST else ""
         return if (config.str("format") == "mso_mdoc") {
-            val idx = allocateStatus("mdoc")
-            issuedStatus.add(0, "mdoc" to idx)
-            mintMdoc(holder!!, idx)
+            val list = "mdoc$listSuffix"
+            val idx = allocateStatus(list)
+            issuedStatus.add(0, list to idx)
+            mintMdoc(signer, holder!!, list, idx)
         } else {
-            val idx = allocateStatus("sdjwt")
-            issuedStatus.add(0, "sdjwt" to idx)
+            val list = "sdjwt$listSuffix"
+            val idx = allocateStatus(list)
+            issuedStatus.add(0, list to idx)
             SdJwt.create(
-                issuerKey = pki.documentSigner,
+                issuerKey = signer,
                 kbKey = holder,
                 claims = buildJsonObject {
                     put("given_name", "哲全"); put("family_name", "林"); put("birthdate", "1990-01-01"); put("nationality", "TW")
@@ -837,14 +847,14 @@ class IssuerService(
                     put("iat", now.epochSeconds)
                     put("exp", (now + 365.days).epochSeconds)
                     putJsonObject("status") {
-                        putJsonObject("status_list") { put("idx", idx); put("uri", statusListUri("sdjwt")) }
+                        putJsonObject("status_list") { put("idx", idx); put("uri", statusListUri(list)) }
                     }
                 },
             ).compactSerialization
         }
     }
 
-    private suspend fun mintMdoc(holder: EcPublicKey, statusIdx: Int): String {
+    private suspend fun mintMdoc(signer: AsymmetricKey.X509CertifiedExplicit, holder: PublicKey, statusList: String, statusIdx: Int): String {
         val now = Clock.System.now().truncateToWholeSeconds()
         val ns = buildIssuerNamespaces {
             addNamespace(DrivingLicense.MDL_NAMESPACE) {
@@ -859,20 +869,28 @@ class IssuerService(
             signedAt = now, validFrom = now, validUntil = now + 365.days, expectedUpdate = null,
             digestAlgorithm = Algorithm.SHA256, valueDigests = ns.getValueDigests(Algorithm.SHA256),
             deviceKey = holder,
-            revocationStatus = RevocationStatus.StatusList(statusIdx, statusListUri("mdoc"), null),
+            revocationStatus = RevocationStatus.StatusList(statusIdx, statusListUri(statusList), null),
         )
         val tagged = Cbor.encode(Tagged(Tagged.ENCODED_CBOR, Bstr(Cbor.encode(mso.toDataItem()))))
-        val prot = mapOf<CoseLabel, DataItem>(CoseNumberLabel(Cose.COSE_LABEL_ALG) to Algorithm.ES256.coseAlgorithmIdentifier!!.toDataItem())
-        val unprot = mapOf<CoseLabel, DataItem>(CoseNumberLabel(Cose.COSE_LABEL_X5CHAIN) to pki.documentSigner.certChain.toDataItem())
-        val issuerAuth = Cbor.encode(Cose.coseSign1Sign(pki.documentSigner, tagged, true, prot, unprot).toDataItem())
+        val prot = mapOf<CoseLabel, DataItem>(CoseNumberLabel(Cose.COSE_LABEL_ALG) to coseAlgorithm(signer))
+        val unprot = mapOf<CoseLabel, DataItem>(CoseNumberLabel(Cose.COSE_LABEL_X5CHAIN) to signer.certChain.toDataItem())
+        val issuerAuth = Cbor.encode(Cose.coseSign1Sign(signer, tagged, true, prot, unprot).toDataItem())
         return Cbor.encode(buildCborMap {
             put("nameSpaces", ns.toDataItem())
             put("issuerAuth", RawCbor(issuerAuth))
         }).toBase64Url()
     }
 
+    private fun coseAlgorithm(key: AsymmetricKey): DataItem =
+        (if (key.publicKey is EcPublicKey) Algorithm.ES256 else key.algorithm).coseAlgorithmIdentifier!!.toDataItem()
+
     companion object {
-        private val MULTI_ALG = listOf("ES256", "ES384", "EdDSA", "ML-DSA-65")
+        /** A composite signature, still an IETF draft: the wallet has no keys for it. */
+        private const val COMPOSITE = "ML-DSA-65-ES256"
+        private val MULTI_ALG = listOf("ES256", "ES384", "EdDSA", "ML-DSA-65", COMPOSITE)
+        /** Configurations the issuer signs with ML-DSA, so neither signature of a presentation is classical. */
+        private const val ML_DSA_LIST = "-ml-dsa"
+        private val POST_QUANTUM_SCOPES = setOf("pid_ml_dsa", "mdl_ml_dsa")
         const val EXAMPLES_V2 = "https://www.w3.org/ns/credentials/examples/v2"
 
         fun parseForm(text: String): Parameters = parseQueryString(text)

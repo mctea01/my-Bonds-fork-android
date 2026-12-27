@@ -1,0 +1,119 @@
+{
+  "comment": "What Multipaz reaches by reflection for ML-DSA and ML-KEM, through the bridge classes in MLDSABridge.kt and MLKEMBridge.kt; delete together with them.",
+  "reflection": [
+    {
+      "type": "org.bouncycastle.pqc.crypto.mldsa.MLDSAParameters",
+      "allPublicConstructors": true,
+      "allPublicMethods": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "org.bouncycastle.pqc.crypto.mldsa.MLDSAKeyGenerationParameters",
+      "allPublicConstructors": true,
+      "allPublicMethods": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "org.bouncycastle.pqc.crypto.mldsa.MLDSAKeyPairGenerator",
+      "allPublicConstructors": true,
+      "allPublicMethods": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "org.bouncycastle.pqc.crypto.mldsa.MLDSAPublicKeyParameters",
+      "allPublicConstructors": true,
+      "allPublicMethods": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "org.bouncycastle.pqc.crypto.mldsa.MLDSAPrivateKeyParameters",
+      "allPublicConstructors": true,
+      "allPublicMethods": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "org.bouncycastle.pqc.crypto.mldsa.MLDSASigner",
+      "allPublicConstructors": true,
+      "allPublicMethods": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "org.bouncycastle.pqc.crypto.mlkem.MLKEMParameters",
+      "allPublicConstructors": true,
+      "allPublicMethods": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "org.bouncycastle.pqc.crypto.mlkem.MLKEMKeyGenerationParameters",
+      "allPublicConstructors": true,
+      "allPublicMethods": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "org.bouncycastle.pqc.crypto.mlkem.MLKEMKeyPairGenerator",
+      "allPublicConstructors": true,
+      "allPublicMethods": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "org.bouncycastle.pqc.crypto.mlkem.MLKEMPublicKeyParameters",
+      "allPublicConstructors": true,
+      "allPublicMethods": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "org.bouncycastle.pqc.crypto.mlkem.MLKEMPrivateKeyParameters",
+      "allPublicConstructors": true,
+      "allPublicMethods": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "org.bouncycastle.pqc.crypto.mlkem.MLKEMGenerator",
+      "allPublicConstructors": true,
+      "allPublicMethods": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "org.bouncycastle.pqc.crypto.mlkem.MLKEMExtractor",
+      "allPublicConstructors": true,
+      "allPublicMethods": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "org.bouncycastle.crypto.AsymmetricCipherKeyPair",
+      "allPublicConstructors": true,
+      "allPublicMethods": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "org.bouncycastle.crypto.CipherParameters",
+      "allPublicConstructors": true,
+      "allPublicMethods": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "org.bouncycastle.crypto.KeyGenerationParameters",
+      "allPublicConstructors": true,
+      "allPublicMethods": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "org.bouncycastle.crypto.SecretWithEncapsulation",
+      "allPublicConstructors": true,
+      "allPublicMethods": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "org.bouncycastle.crypto.params.AsymmetricKeyParameter",
+      "allPublicConstructors": true,
+      "allPublicMethods": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "org.bouncycastle.crypto.params.ParametersWithContext",
+      "allPublicConstructors": true,
+      "allPublicMethods": true,
+      "allPublicFields": true
+    }
+  ]
+}

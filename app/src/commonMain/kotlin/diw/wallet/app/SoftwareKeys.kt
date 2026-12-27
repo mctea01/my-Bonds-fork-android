@@ -20,7 +20,7 @@ import org.multipaz.storage.Storage
  * Linux phones, PC). Keys that need user authentication are sealed with the App PIN.
  */
 suspend fun softwareBackend(storage: Storage, pinPrompt: suspend (String) -> String?): KeyBackend {
-    return KeyBackend(SoftwareSecureArea.create(storage), KeyProtection.SOFTWARE, KeyAlgorithm.entries.toSet()) { _, userAuth, algorithm ->
+    return KeyBackend(SoftwareSecureArea.create(storage), KeyProtection.SOFTWARE, KeyAlgorithm.entries.filter { it.supported }.toSet()) { _, userAuth, algorithm ->
         val b = SoftwareCreateKeySettings.Builder().setAlgorithm(algorithm.keyAlgorithm)
         if (userAuth) {
             val pin = pinPrompt(tr(Res.string.sk_set_pin))

@@ -48,9 +48,11 @@ data class KeyAlgorithmOptions(
             if (type == "attestation") return fixed(KeyAlgorithmChoice.ATTESTATION_PROOF)
             if (listed.isEmpty()) return fixed(KeyAlgorithmChoice.NOT_LISTED)
             val dataIntegrity = type == "di_vp" || type == "ldp_vp"
-            fun accepts(algorithm: KeyAlgorithm, identifier: String) =
-                if (dataIntegrity) algorithm.cryptosuite != null && (identifier == algorithm.cryptosuite || algorithm.matches(identifier))
-                else algorithm.matches(identifier)
+            // A JSON-LD credential is presented with a Data Integrity proof, whatever proof the issuance uses.
+            val needsCryptosuite = dataIntegrity || config.format == CredentialFormatId.LDP_VC
+            fun accepts(algorithm: KeyAlgorithm, identifier: String) = algorithm.supported &&
+                (!needsCryptosuite || algorithm.cryptosuite != null) &&
+                (algorithm.matches(identifier) || dataIntegrity && identifier == algorithm.cryptosuite)
             return KeyAlgorithmOptions(
                 choice = KeyAlgorithmChoice.LISTED,
                 listed = listed,

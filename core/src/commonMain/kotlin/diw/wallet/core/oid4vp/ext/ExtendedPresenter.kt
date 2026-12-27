@@ -1,5 +1,10 @@
 package diw.wallet.core.oid4vp.ext
 
+import org.multipaz.crypto.PublicKey
+import diw.wallet.core.holder.KeyAlgorithm
+import diw.wallet.core.holder.keyAlgorithm
+import diw.wallet.core.jose.Jwe
+import diw.wallet.core.jose.ContentEncryption
 import diw.wallet.core.did.DidKeys
 import diw.wallet.core.did.DidResolver
 import diw.wallet.core.holder.HolderIdentities
@@ -60,9 +65,6 @@ import org.multipaz.cbor.buildCborArray
 import org.multipaz.credential.SecureAreaBoundCredential
 import org.multipaz.crypto.Algorithm
 import org.multipaz.crypto.Crypto
-import org.multipaz.crypto.EcCurve
-import org.multipaz.crypto.EcPublicKey
-import org.multipaz.crypto.JsonWebEncryption
 import org.multipaz.document.Document
 import org.multipaz.document.DocumentStore
 import org.multipaz.mdoc.credential.MdocCredential
@@ -295,7 +297,7 @@ class ExtendedPresenter(
             }
         }
         for (c in prepared.chosen.filter { it.credential.family == CredentialFamily.SD_JWT_VC }) {
-            val token = sdJwtPresentation(c, holders[c], audience, request.nonce)
+            val token = sdJwtPresentation(request, c, holders[c], audience)
             if (prepared.dcql != null) dcqlTokens.getOrPut(c.queryId!!) { mutableListOf() } += JsonPrimitive(token)
             else {
                 val idx = tokens.size
@@ -432,16 +434,16 @@ class ExtendedPresenter(
         return c.memberPaths + (DerivedCredentials.withOpenings(names) - names).filter { it in held }.map { listOf(it) }
     }
 
-    private suspend fun sdJwtPresentation(c: ChosenCredential, holder: HolderKey?, audience: String, nonce: String): String {
+    private suspend fun sdJwtPresentation(request: ValidatedAuthorizationRequest, c: ChosenCredential, holder: HolderKey?, audience: String): String {
         val base = embedded(c)
         if (holder == null) return base
-        val alg = joseAlg(holder.publicKey)
+        val alg = joseAlg(request, holder, c)
         val kb = signJws(
             buildJsonObject { put("alg", alg); put("typ", "kb+jwt") },
             buildJsonObject {
                 put("iat", Clock.System.now().epochSeconds)
                 put("aud", audience)
-                put("nonce", nonce)
+                put("nonce", request.nonce)
                 put("sd_hash", PlatformCrypto.sha256(base.encodeToByteArray()).toBase64Url())
             },
             holder.signingKey(alg),
@@ -449,13 +451,17 @@ class ExtendedPresenter(
         return base + kb
     }
 
+    /** The alg header of the holder's signature, by the name the verifier lists for the format of [c]. */
+    private fun joseAlg(request: ValidatedAuthorizationRequest, holder: HolderKey, c: ChosenCredential): String =
+        joseAlg(holder.publicKey, WalletCredential.holderAlgorithms(request.clientMetadata, c.credential.formats).orEmpty())
+
     // ---------------------------------------------------------------- W3C presentations
 
     private suspend fun jwtVp(request: ValidatedAuthorizationRequest, holder: HolderKey, group: List<ChosenCredential>, audience: String, dialect: PresentationDialect?): String {
         val vcs = group.map { it.credential to embedded(it) }
         dialect?.jwtVp(VpInput(request, holder, vcs))?.let { return it }
         val did = holder.did ?: HolderKey.didFor(holder.publicKey, "did:jwk")
-        val alg = joseAlg(holder.publicKey)
+        val alg = joseAlg(request, holder, group.first())
         val now = Clock.System.now().epochSeconds
         val v2 = group.all { (it.credential.w3c?.get("@context") as? JsonArray)?.firstOrNull()?.let { c -> (c as? JsonPrimitive)?.content } == W3cVc.CONTEXT_V2 }
         return signJws(
@@ -561,7 +567,11 @@ class ExtendedPresenter(
                     // The whole document was asked for.
                     c.credential.json.flatMap { (ns, v) -> (v as JsonObject).keys.map { MdocRequestedClaim(docType = cred.docType, namespaceName = ns, dataElementName = it, intentToRetain = c.intentToRetain) } }
                 }
-                addDocument(MdocDocument.fromPresentment(sessionTranscript = transcript, credential = cred, requestedClaims = claims))
+                val accepted = WalletCredential.holderAlgorithms(request.clientMetadata, c.credential.formats).orEmpty()
+                addDocument(MdocDocument.fromPresentment(
+                    sessionTranscript = transcript, credential = cred, requestedClaims = claims,
+                    deviceSignatureAlgorithm = c.credential.credential.keyAlgorithm()?.coseAlgorithm(accepted),
+                ))
             }
         }
         return Cbor.encode(response.toDataItem()).toBase64Url()
@@ -624,36 +634,28 @@ class ExtendedPresenter(
         }
     }
 
-    /** JWE (ECDH-ES) of the response to a key in client_metadata (jwks or jwks_uri), honouring pre-1.0 parameter names. */
+    /** JWE of the response to a key in client_metadata (jwks or jwks_uri), honouring pre-1.0 parameter names. */
     private suspend fun encrypt(request: ValidatedAuthorizationRequest, params: JsonObject, mdocNonce: String?): String {
         val meta = request.clientMetadata ?: throw ProtocolException("invalid_request", "client_metadata missing for an encrypted response")
         val keys = meta.obj("jwks")?.arr("keys") ?: meta.str("jwks_uri")?.let { uri ->
             if (!isAcceptableEndpoint(uri, allowInsecureLoopback)) throw ProtocolException("invalid_request", "jwks_uri must be https")
             parseJsonObject(httpClient.get(uri).bodyAsText()).arr("keys")
         } ?: throw ProtocolException("invalid_request", "No encryption keys in client_metadata")
-        val jwk = keys.filterIsInstance<JsonObject>().firstOrNull {
-            (it.str("use") == null || it.str("use") == "enc") && (it.str("alg") == null || it.str("alg") == "ECDH-ES") && (it.str("kty") == "EC" || it.str("kty") == "OKP")
-        } ?: throw ProtocolException("invalid_request", "No usable ECDH-ES key in client_metadata")
+        val recipient = Jwe.recipient(keys)
+            ?: throw ProtocolException("invalid_request", "No usable encryption key (${Jwe.algorithms.joinToString()}) in client_metadata")
         val encName = meta.str("authorization_encrypted_response_enc")
-            ?: meta.strList("encrypted_response_enc_values_supported").firstOrNull { it in setOf("A128GCM", "A192GCM", "A256GCM") }
-            ?: "A128GCM"
-        return JsonWebEncryption.encrypt(
-            claimsSet = params,
-            recipientPublicKey = EcPublicKey.fromJwk(jwk),
-            encAlg = Algorithm.fromJoseAlgorithmIdentifier(encName),
+            ?: (ContentEncryption.select(meta.strList("encrypted_response_enc_values_supported")) ?: ContentEncryption.DEFAULT).jose
+        return recipient.encrypt(
+            claims = params,
+            enc = Algorithm.fromJoseAlgorithmIdentifier(encName),
             apu = (mdocNonce ?: PlatformCrypto.randomBytes(16).toBase64Url()).encodeToByteString(),
             apv = request.nonce.encodeToByteString(),
-            kid = jwk.str("kid"),
         )
     }
 
     companion object {
-        fun joseAlg(key: EcPublicKey): String = when (key.curve) {
-            EcCurve.P384 -> "ES384"
-            EcCurve.P521 -> "ES512"
-            EcCurve.ED25519 -> "EdDSA"
-            else -> "ES256"
-        }
+        fun joseAlg(key: PublicKey, accepted: List<String> = emptyList()): String =
+            KeyAlgorithm.of(key)?.joseHeader(accepted) ?: throw ProtocolException("unsupported_key", "The device key has no supported signature algorithm")
 
         /** W3C credential members that identify the card rather than describe its holder. */
         private val STRUCTURAL_MEMBERS = setOf("type", "@context", "issuer", "credentialSchema", "credentialStatus", "iss", "vct")

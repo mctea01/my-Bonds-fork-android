@@ -86,7 +86,10 @@ class WalletFixture(
         if (trustVerifierRoot && pki != null) {
             trust.addAnchor(TrustRole.VERIFIER, TrustEnvironment.TEST, pki.readerRootCert, "DIW TEST Verifier Root", false, "test")
         }
-        if (trustIssuer && pki != null) trust.addAnchor(TrustRole.ISSUER, TrustEnvironment.TEST, pki.iacaCert, "DIW TEST IACA", false, "test")
+        if (trustIssuer && pki != null) {
+            trust.addAnchor(TrustRole.ISSUER, TrustEnvironment.TEST, pki.iacaCert, "DIW TEST IACA", false, "test")
+            trust.addAnchor(TrustRole.ISSUER, TrustEnvironment.TEST, pki.postQuantumIacaCert, "DIW TEST ML-DSA IACA", false, "test")
+        }
         holder = Oid4vpHolder(httpClient, trust, source, env, policy, holderIdentities, lanHttp = lanHttp)
         return this
     }

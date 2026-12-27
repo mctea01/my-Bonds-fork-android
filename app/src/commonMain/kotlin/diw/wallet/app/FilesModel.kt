@@ -2650,7 +2650,7 @@ class FilesModel(private val model: WalletModel) {
         // claim signatures require one (C2PA 14.5.1).
         val kept = t.get(certKey)?.toByteArray()
         val cert = kept?.takeIf { !selfIssuedNeedsRenewal(it) } ?: DocumentSigning.selfIssuedCertificate(
-            spki(key.publicKey), subject, { data -> key.signingKey("ES256").sign(data).toDerEncoded() }, SignerKeyType.EC_P256, 3650,
+            spki(key.ecPublicKey), subject, { data -> key.signingKey("ES256").sign(data).toDerEncoded() }, SignerKeyType.EC_P256, 3650,
         ).also { if (kept == null) t.insert(certKey, ByteString(it)) else t.update(certKey, ByteString(it)) }
         return object : DocumentSigner {
             override val certificateChain = listOf(cert)
@@ -2703,12 +2703,12 @@ class FilesModel(private val model: WalletModel) {
     private suspend fun aggregatorSigner(edDsa: Boolean): IcaSigner {
         if (!edDsa) {
             val key = identity(HolderIdentities.IDENTITY_AGGREGATOR)
-            return IcaSigner.of(key.publicKey) { data -> key.signingKey("ES256").signEc(data).toCoseEncoded() }
+            return IcaSigner.of(key.ecPublicKey) { data -> key.signingKey("ES256").signEc(data).toCoseEncoded() }
         }
         val backend = model.backends.firstOrNull { !it.protection.hardware && KeyAlgorithm.EDDSA in it.algorithms } ?: throw SigningException(tr(Res.string.msg_ica_no_ed25519))
         val key = model.holderIdentities.getOrCreate(HolderIdentities.IDENTITY_AGGREGATOR_EDDSA, "did:jwk", backend.secureArea,
             backend.settings(ByteString(PlatformCrypto.randomBytes(16)), true, KeyAlgorithm.EDDSA))
-        return IcaSigner.of(key.publicKey) { data -> key.signingKey().signEc(data).toCoseEncoded() }
+        return IcaSigner.of(key.ecPublicKey) { data -> key.signingKey().signEc(data).toCoseEncoded() }
     }
 
     /** The progress line while [choice] signs (a card asks to be held to the reader again). */

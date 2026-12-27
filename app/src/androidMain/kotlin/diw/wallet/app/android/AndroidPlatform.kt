@@ -429,12 +429,20 @@ class AndroidPlatform(private val context: Context) : PlatformServices {
         val software = softwareBackend(storage, pinPrompt)
         val secure = deviceSecure
         // StrongBox is only required to support P-256; the TEE has the other NIST curves, and Ed25519 since KeyMint 2.
-        val ed25519 = AndroidKeystoreSecureArea.Capabilities().curve25519Supported
-        val teeAlgorithms = KeyAlgorithm.entries.filter { it != KeyAlgorithm.EDDSA || ed25519 }.toSet()
+        // KeyMint 5 (Android 17) adds ML-DSA-65 and ML-DSA-87, where the device has it. Whatever is missing here is left
+        // to software keys.
+        val capabilities = AndroidKeystoreSecureArea.Capabilities()
+        val mlDsa = setOf(KeyAlgorithm.ML_DSA_65, KeyAlgorithm.ML_DSA_87)
+        val teeAlgorithms = buildSet {
+            addAll(listOf(KeyAlgorithm.ES256, KeyAlgorithm.ES384, KeyAlgorithm.ES512))
+            if (capabilities.curve25519Supported) add(KeyAlgorithm.EDDSA)
+            if (capabilities.mlDsaSupported) addAll(mlDsa)
+        }
+        val strongBoxAlgorithms = setOf(KeyAlgorithm.ES256) + if (capabilities.strongBoxMlDsaSupported) mlDsa else emptySet()
         fun hw(strongBox: Boolean) = KeyBackend(
             keystore,
             if (strongBox) KeyProtection.STRONGBOX else KeyProtection.TEE,
-            if (strongBox) setOf(KeyAlgorithm.ES256) else teeAlgorithms,
+            if (strongBox) strongBoxAlgorithms else teeAlgorithms,
         ) { challenge, userAuth, algorithm ->
             AndroidKeystoreCreateKeySettings.Builder(attestationChallenge(challenge))
                 .setAlgorithm(algorithm.keyAlgorithm)

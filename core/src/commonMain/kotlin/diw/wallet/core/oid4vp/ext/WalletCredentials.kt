@@ -125,11 +125,17 @@ class WalletCredential(
 
         /** Whether the verifier takes a holder signature with [algorithm] in one of [formats]; a verifier that lists nothing takes any. */
         private fun verifierAccepts(metadata: JsonObject?, formats: Set<String>, algorithm: KeyAlgorithm): Boolean {
-            val supported = metadata?.let { it["vp_formats_supported"] ?: it["vp_formats"] } as? JsonObject ?: return true
-            val lists = supported.filterKeys { it in formats }.values.filterIsInstance<JsonObject>().flatMap { entry ->
-                HOLDER_ALG_MEMBERS.mapNotNull { entry[it] as? JsonArray }
-            }.map { list -> list.mapNotNull { (it as? JsonPrimitive)?.contentOrNull } }
-            return lists.isEmpty() || lists.any { list -> list.any { algorithm.matches(it) || it == algorithm.cryptosuite } }
+            val listed = holderAlgorithms(metadata, formats) ?: return true
+            return listed.any { algorithm.matches(it) || it == algorithm.cryptosuite }
+        }
+
+        /** The identifiers the verifier lists for holder signatures in [formats]; null when it lists none. */
+        fun holderAlgorithms(metadata: JsonObject?, formats: Set<String>): List<String>? {
+            val supported = metadata?.let { it["vp_formats_supported"] ?: it["vp_formats"] } as? JsonObject ?: return null
+            return supported.filterKeys { it in formats }.values.filterIsInstance<JsonObject>()
+                .flatMap { entry -> HOLDER_ALG_MEMBERS.mapNotNull { entry[it] as? JsonArray } }
+                .ifEmpty { return null }
+                .flatMap { list -> list.mapNotNull { (it as? JsonPrimitive)?.contentOrNull } }
         }
 
         suspend fun from(doc: Document, c: Credential): WalletCredential? = when (c) {

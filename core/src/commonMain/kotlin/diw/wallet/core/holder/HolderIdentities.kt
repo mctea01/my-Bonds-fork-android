@@ -9,6 +9,7 @@ import kotlinx.serialization.Serializable
 import org.multipaz.crypto.Algorithm
 import org.multipaz.crypto.AsymmetricKey
 import org.multipaz.crypto.EcPublicKey
+import org.multipaz.crypto.PublicKey
 import org.multipaz.securearea.CreateKeySettings
 import org.multipaz.securearea.KeyInfo
 import org.multipaz.securearea.SecureArea
@@ -27,7 +28,11 @@ class HolderKey(
     val did: String? = null,
 ) {
     val alias: String get() = keyInfo.alias
-    val publicKey: EcPublicKey get() = keyInfo.ecPublicKey
+    val publicKey: PublicKey get() = keyInfo.publicKey
+
+    /** The key for formats defined for elliptic curve keys only (TWDIW, Bonds, Microsoft Verified ID and the like). */
+    val ecPublicKey: EcPublicKey get() = publicKey as? EcPublicKey
+        ?: throw ProtocolException("unsupported_key", "This format needs an elliptic curve device key")
 
     /** Signing key for JOSE/COSE with [alg] (a JOSE name); the key's own algorithm when null. */
     fun signingKey(alg: String? = null): AsymmetricKey.AnonymousSecureAreaBased = AsymmetricKey.AnonymousSecureAreaBased(
@@ -44,8 +49,8 @@ class HolderKey(
     fun withDid(did: String?): HolderKey = HolderKey(secureArea, keyInfo, shared, did)
 
     companion object {
-        /** Holder DID of [key] for [method]: did:key:jwk_jcs (TWDIW), did:key (curve multicodec) or did:jwk. */
-        suspend fun didFor(key: EcPublicKey, method: String): String = when (method) {
+        /** Holder DID of [key] for [method]: did:key:jwk_jcs (TWDIW), did:key (key type multicodec) or did:jwk. */
+        suspend fun didFor(key: PublicKey, method: String): String = when (method) {
             DID_KEY_JWK_JCS -> DidKeys.didKeyJwkJcs(key)
             "did:key" -> DidKeys.didKey(key)
             "did:jwk", "did" -> DidKeys.didJwk(key)
@@ -77,7 +82,7 @@ class HolderIdentities(
         val t = table()
         val bytes = DiwJson.encodeToString(StoredIdentity.serializer(), stored).encodeToByteString()
         if (t.get(profile) == null) t.insert(profile, bytes) else t.update(profile, bytes)
-        return HolderKey(secureArea, info, shared = true, did = HolderKey.didFor(info.ecPublicKey, didMethod))
+        return HolderKey(secureArea, info, shared = true, did = HolderKey.didFor(info.publicKey, didMethod))
     }
 
     /** The profile's key, or null when it was never created or its key is gone. */
@@ -85,11 +90,11 @@ class HolderIdentities(
         val stored = table().get(profile)?.let { DiwJson.decodeFromString(StoredIdentity.serializer(), it.decodeToString()) } ?: return null
         val area = secureAreas.getImplementation(stored.secureArea) ?: return null
         val info = runCatching { area.getKeyInfo(stored.alias) }.getOrNull() ?: return null
-        return HolderKey(area, info, shared = true, did = HolderKey.didFor(info.ecPublicKey, stored.didMethod))
+        return HolderKey(area, info, shared = true, did = HolderKey.didFor(info.publicKey, stored.didMethod))
     }
 
     /** The shared key of whichever profile holds [publicKey]. */
-    suspend fun findByPublicKey(publicKey: EcPublicKey): HolderKey? {
+    suspend fun findByPublicKey(publicKey: PublicKey): HolderKey? {
         for (p in table().enumerate()) find(p)?.let { if (it.publicKey == publicKey) return it }
         return null
     }

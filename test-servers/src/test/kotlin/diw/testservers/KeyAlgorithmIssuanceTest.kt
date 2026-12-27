@@ -47,6 +47,11 @@ import kotlin.test.assertTrue
 
 /** Issuers that accept several device key algorithms: what the holder can choose, and what is received and presented. */
 class KeyAlgorithmIssuanceTest {
+    private companion object {
+        const val MDL_QUERY =
+            """{"credentials":[{"id":"mdl","format":"mso_mdoc","meta":{"doctype_value":"org.iso.18013.5.1.mDL"},"claims":[{"path":["org.iso.18013.5.1","given_name"]}]}]}"""
+    }
+
     private val port = ServerSocket(0).use { it.localPort }
     private val base = "http://localhost:$port"
     private lateinit var servers: TestServers
@@ -125,7 +130,7 @@ class KeyAlgorithmIssuanceTest {
         }.bodyAsText()).jsonObject
         assertIs<PresentationOutcome.Posted>(w.holder.respondDefault(w.holder.prepare(w.holder.resolveUri(created["uri"]!!.jsonPrimitive.content))))
         val result = servers.httpClient.get("$base/verifier/sessions/${created["id"]!!.jsonPrimitive.content}").bodyAsText()
-        return DiwJson.parseToJsonElement(result).jsonObject["status"]!!.jsonPrimitive.content
+        return DiwJson.parseToJsonElement(result).jsonObject["status"]!!.jsonPrimitive.content.also { if (it != "passed") println(result) }
     }
 
     @Test
@@ -135,9 +140,9 @@ class KeyAlgorithmIssuanceTest {
         val config = session.offeredConfigurations.single()
         val options = session.keyAlgorithms(config)
         assertEquals(KeyAlgorithmChoice.LISTED, options.choice)
-        assertEquals(listOf(KeyAlgorithm.ES256, KeyAlgorithm.ES384, KeyAlgorithm.EDDSA), options.usable)
+        assertEquals(listOf(KeyAlgorithm.ES256, KeyAlgorithm.ES384, KeyAlgorithm.EDDSA, KeyAlgorithm.ML_DSA_65), options.usable)
         assertEquals(KeyAlgorithm.ES256, options.default)
-        assertEquals(listOf("ML-DSA-65"), options.unusable)
+        assertEquals(listOf("ML-DSA-65-ES256"), options.unusable)
         assertEquals(3, options.maxAlgorithms)
         assertEquals(listOf(KeyAlgorithm.ES256), session.chosenKeyAlgorithms(config))
         session.chooseKeyAlgorithms(config, setOf(KeyAlgorithm.EDDSA, KeyAlgorithm.ES256))
@@ -165,13 +170,12 @@ class KeyAlgorithmIssuanceTest {
     @Test
     fun everyAlgorithmPassesTheVerifier() = runBlocking<Unit> {
         val w = start()
-        for (a in listOf(KeyAlgorithm.ES384, KeyAlgorithm.EDDSA)) {
+        for (a in listOf(KeyAlgorithm.ES384, KeyAlgorithm.EDDSA, KeyAlgorithm.ML_DSA_65)) {
             for (config in listOf("pid_sd_jwt_multi_alg", "mdl_mdoc_multi_alg")) {
                 val r = issue(w, config, a)
                 assertEquals(listOf<KeyAlgorithm?>(a), algorithms(r.credentials))
                 assertTrue(r.credentials.all { it.domain in listOf(CredentialDomains.SD_JWT_OTHER_ALG, CredentialDomains.MDOC_OTHER_ALG) })
-                val dcql = if (config.startsWith("pid")) null else
-                    """{"credentials":[{"id":"mdl","format":"mso_mdoc","meta":{"doctype_value":"org.iso.18013.5.1.mDL"},"claims":[{"path":["org.iso.18013.5.1","given_name"]}]}]}"""
+                val dcql = if (config.startsWith("pid")) null else MDL_QUERY
                 assertEquals("passed", verify(w, dcql), "$config with $a")
                 w.documentStore.deleteDocument(r.document.identifier)
             }
@@ -212,11 +216,44 @@ class KeyAlgorithmIssuanceTest {
     @Test
     fun issuerWithNoUsableAlgorithmIsRecognised() = runBlocking<Unit> {
         val w = start()
-        val session = client(w).session("pid_sd_jwt_ml_dsa")
+        val session = client(w).session("pid_sd_jwt_composite")
         val options = session.keyAlgorithms(session.offeredConfigurations.single())
         assertFalse(options.possible)
         assertNull(options.default)
-        assertEquals(listOf("ML-DSA-65"), options.unusable)
+        assertEquals(listOf("ML-DSA-65-ES256"), options.unusable)
+    }
+
+    /**
+     * Post-quantum from issuer to verifier: the root, the document signer and the device key all use ML-DSA. Such an
+     * issuer takes nothing else, so ML-DSA is the default without a choice.
+     */
+    @Test
+    fun postQuantumCredentialsAreIssuedAndVerified() = runBlocking<Unit> {
+        val w = start()
+        for (config in listOf("pid_sd_jwt_ml_dsa", "mdl_mdoc_ml_dsa")) {
+            val c = client(w)
+            val session = c.session(config)
+            val offered = session.offeredConfigurations.single()
+            assertEquals(listOf(KeyAlgorithm.ML_DSA_65), session.chosenKeyAlgorithms(offered))
+            val r = assertIs<IssuanceResult.Issued>(c.issue(session, config, session.chosenKeyAlgorithms(offered).map { keys(w, it) }))
+            assertEquals("DIW TEST ML-DSA IACA", r.document.issuanceRecord!!.anchorName)
+            assertEquals(listOf<KeyAlgorithm?>(KeyAlgorithm.ML_DSA_65), algorithms(r.credentials))
+            val dcql = if (config.startsWith("pid")) null else MDL_QUERY
+            assertEquals("passed", verify(w, dcql), config)
+            if (config.startsWith("pid")) assertEquals("ML-DSA-65", presentPid(w, listOf("ML-DSA-65")))
+            w.documentStore.deleteDocument(r.document.identifier)
+        }
+    }
+
+    /** One card for both worlds: a classical copy for today's verifiers, a post-quantum one for those that ask for it. */
+    @Test
+    fun oneCardServesClassicalAndPostQuantumVerifiers() = runBlocking<Unit> {
+        val w = start()
+        issue(w, "pid_sd_jwt_multi_alg", KeyAlgorithm.ES256, KeyAlgorithm.ML_DSA_65)
+        assertEquals("ES256", presentPid(w, listOf("ES256")))
+        assertEquals("ES256", presentPid(w, listOf("ML-DSA-65", "ES256")))
+        assertEquals("ML-DSA-65", presentPid(w, listOf("ML-DSA-65")))
+        assertEquals("passed", verify(w))
     }
 
     /** A small batch still covers every algorithm: keys are taken from the requests in turn. */
@@ -243,6 +280,40 @@ class KeyAlgorithmIssuanceTest {
         assertEquals(KeyAlgorithm.ES256, picked("""{"vp_formats":{"mso_mdoc":{"alg":["EdDSA"]}}}"""))
     }
 
+    /** The extended engine also writes the name the verifier listed, not only a key that fits it. */
+    @Test
+    fun extendedEngineUsesTheListedName() = runBlocking<Unit> {
+        val w = start()
+        issue(w, "pid_sd_jwt_multi_alg", KeyAlgorithm.ES256, KeyAlgorithm.EDDSA, KeyAlgorithm.ML_DSA_65)
+        val received = java.util.concurrent.LinkedBlockingQueue<String>()
+        val verifier = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
+        verifier.createContext("/response") { x ->
+            received += x.requestBody.readBytes().decodeToString()
+            x.sendResponseHeaders(200, 2); x.responseBody.use { it.write("{}".encodeToByteArray()) }
+        }
+        verifier.start()
+        try {
+            suspend fun alg(listed: String): String {
+                val uri = "http://localhost:${verifier.address.port}/response"
+                val definition = """{"id":"pid","input_descriptors":[{"id":"pid","format":{"vc+sd-jwt":{}},"constraints":{"fields":[{"path":["$.family_name"]}]}}]}"""
+                val request = io.ktor.http.URLBuilder("openid4vp://").apply {
+                    mapOf(
+                        "client_id" to "redirect_uri:$uri", "response_type" to "vp_token", "response_mode" to "direct_post",
+                        "response_uri" to uri, "nonce" to "n-0S6_WzA2Mj", "state" to "s1", "presentation_definition" to definition,
+                        "client_metadata" to """{"vp_formats":{"vc+sd-jwt":{"kb-jwt_alg_values":["$listed"]}}}""",
+                    ).forEach { (k, v) -> parameters.append(k, v) }
+                }.buildString()
+                assertIs<PresentationOutcome.Posted>(w.holder.respondDefault(w.holder.prepare(w.holder.resolveUri(request))))
+                val token = io.ktor.http.parseQueryString(received.take())["vp_token"]!!
+                val header = token.substringAfterLast('~').substringBefore('.').fromBase64Url().decodeToString()
+                return DiwJson.parseToJsonElement(header).jsonObject["alg"]!!.jsonPrimitive.content
+            }
+            for (name in listOf("ES256", "EdDSA", "Ed25519", "ML-DSA-65")) assertEquals(name, alg(name))
+        } finally {
+            verifier.stop(0)
+        }
+    }
+
     @Test
     fun listsAreReadPerProofType() = runBlocking<Unit> {
         val w = start()
@@ -258,8 +329,13 @@ class KeyAlgorithmIssuanceTest {
         assertEquals("ES256", KeyAlgorithm.ES256.coseAlgorithm(listOf("-9", "-7")).name)
         assertEquals("Ed25519", KeyAlgorithm.EDDSA.joseHeader(listOf("Ed25519")))
         assertEquals("EdDSA", KeyAlgorithm.EDDSA.joseHeader(emptyList()))
-        // Data Integrity proofs are listed by cryptosuite; there is none for P-521 here.
-        assertEquals(listOf(KeyAlgorithm.ES256, KeyAlgorithm.ES384), options(proof("di_vp", """["ecdsa-jcs-2019","ES512"]""")).usable)
+        // ESP384 is a COSE name: a list that uses it for JWTs is understood, and answered with the JOSE name ES384.
+        assertTrue(KeyAlgorithm.ES384.matches("ESP384"))
+        assertEquals("ES384", KeyAlgorithm.ES384.joseHeader(listOf("ESP256", "ESP384")))
+        assertEquals("ML-DSA-65", KeyAlgorithm.ML_DSA_65.joseHeader(listOf("ML-DSA-65")))
+        assertEquals(listOf(KeyAlgorithm.ML_DSA_65, KeyAlgorithm.ML_DSA_87, KeyAlgorithm.ML_DSA_44), options(proof("cwt", "[-48,-49,-50]")).usable)
+        // Data Integrity proofs are listed by cryptosuite; there is none for P-521 or ML-DSA here.
+        assertEquals(listOf(KeyAlgorithm.ES256, KeyAlgorithm.ES384), options(proof("di_vp", """["ecdsa-jcs-2019","ES512","ML-DSA-65"]""")).usable)
         assertEquals(listOf(KeyAlgorithm.EDDSA), options(proof("di_vp", """["eddsa-jcs-2022"]""")).usable)
         // An attestation proof lists the attestation's algorithms, not the device key's.
         assertEquals(KeyAlgorithmChoice.ATTESTATION_PROOF, options(proof("attestation", """["ES384"]""")).choice)
