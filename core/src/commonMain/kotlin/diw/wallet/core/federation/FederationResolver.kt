@@ -453,7 +453,7 @@ class FederationResolver(
         val confirmed = anchor.keys.map { jwkThumbprint(it) }.toSet()
         val withdrawn = confirmed - configuration.jwks.map { jwkThumbprint(it) }.toSet()
         val compromised = if (withdrawn.isEmpty()) null
-            else historicalKeys(configuration, configuration.jwks).filter { it.compromised }.map { it.thumbprint }.toSet()
+            else historicalKeys(configuration, configuration.jwks)?.filter { it.compromised }?.map { it.thumbprint }?.toSet()
         observed(configuration, anchor, compromised)
         return true
     }
@@ -742,11 +742,11 @@ class FederationResolver(
     }
 
     /**
-     * The keys an entity retired, from its historical keys endpoint (section 8.7), signed by one of [keys]. Empty when
-     * it publishes none or the answer does not verify.
+     * The keys an entity retired, from its historical keys endpoint (section 8.7), signed by one of [keys]; null
+     * when it names no such endpoint or the answer cannot be read or verified, which says nothing about any key.
      */
-    suspend fun historicalKeys(configuration: EntityStatement, keys: List<JsonObject>): List<HistoricalKey> {
-        val endpoint = configuration.endpoint(HISTORICAL_KEYS_ENDPOINT) ?: return emptyList()
+    suspend fun historicalKeys(configuration: EntityStatement, keys: List<JsonObject>): List<HistoricalKey>? {
+        val endpoint = configuration.endpoint(HISTORICAL_KEYS_ENDPOINT) ?: return null
         return try {
             val claims = signedBy(Jws.parse(fetchBody(endpoint, "application/$JWK_SET_TYPE")), JWK_SET_TYPE, configuration.sub, keys)
             claims.arr("keys").orEmpty().mapNotNull { it as? JsonObject }.mapNotNull { k ->
@@ -755,7 +755,7 @@ class FederationResolver(
             }
         } catch (e: Exception) {
             if (e is CancellationException) throw e
-            emptyList()
+            null
         }
     }
 
