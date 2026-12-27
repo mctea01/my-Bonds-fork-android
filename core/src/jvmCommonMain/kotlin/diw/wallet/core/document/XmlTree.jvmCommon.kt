@@ -1,7 +1,9 @@
 package diw.wallet.core.document
 
 import org.w3c.dom.Attr
+import org.w3c.dom.Document
 import org.w3c.dom.Element
+import org.w3c.dom.Entity
 import org.w3c.dom.Node
 
 actual object XmlTree {
@@ -12,9 +14,22 @@ actual object XmlTree {
         if (order != null) {
             val cursor = Cursor(order)
             val tree = convert(root, cursor)
-            if (cursor.ok && cursor.next == order.size) return XmlTreeDocument(tree, doc.doctype?.systemId)
+            if (cursor.ok && cursor.next == order.size) return XmlTreeDocument(tree, doc.doctype?.systemId, unparsed(doc))
         }
-        return XmlTreeDocument(convert(root, null), doc.doctype?.systemId)
+        return XmlTreeDocument(convert(root, null), doc.doctype?.systemId, unparsed(doc))
+    }
+
+    actual fun text(bytes: ByteArray): String = XmlLimits.text(bytes)
+
+    /** Only entities with a notation (NDATA); one without would be text, and its file is not read. */
+    private fun unparsed(doc: Document): List<XmlUnparsedEntity> {
+        val all = doc.doctype?.entities ?: return emptyList()
+        return (0 until all.length).mapNotNull { i ->
+            val e = all.item(i) as? Entity ?: return@mapNotNull null
+            val notation = e.notationName ?: return@mapNotNull null
+            val file = e.systemId?.trim()?.ifEmpty { null } ?: return@mapNotNull null
+            XmlUnparsedEntity(e.nodeName, file, notation)
+        }
     }
 
     /** The attribute names of each start tag as written, in document order (the DOM gives them sorted by name). */

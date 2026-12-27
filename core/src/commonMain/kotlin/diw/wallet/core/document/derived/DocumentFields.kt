@@ -1,7 +1,10 @@
 package diw.wallet.core.document.derived
 
 import diw.wallet.core.document.OpenCertInfo
+import diw.wallet.core.document.XmlElement
+import diw.wallet.core.document.XmlTree
 import diw.wallet.core.document.official.OfficialDocument
+import diw.wallet.core.document.official.OfficialDocuments
 import diw.wallet.core.document.official.OfficialEntry
 import diw.wallet.core.i18n.ct
 import diw.wallet.core.profile.bonds.HolderDerivedTypes
@@ -67,32 +70,38 @@ object DocumentFields {
             k.replace(Regex("([a-z0-9])([A-Z])"), "$1 $2").replace('_', ' ').trim().replaceFirstChar { it.uppercase() }
         }
 
-    private val letterFields = listOf(
-        Triple("letterSender", "發文機關", Regex("<發文機關>.*?<全銜>(.*?)</全銜>", RegexOption.DOT_MATCHES_ALL)),
-        Triple("letterRecipient", "受文者", Regex("<受文者>.*?<全銜>(.*?)</全銜>", RegexOption.DOT_MATCHES_ALL)),
-        Triple("letterDate", "發文日期", Regex("<發文日期>.*?<年月日>(.*?)</年月日>", RegexOption.DOT_MATCHES_ALL)),
-        Triple("letterSubject", "主旨", Regex("<主旨>.*?<文字>(.*?)</文字>", RegexOption.DOT_MATCHES_ALL)),
-    )
-
-    /** An official letter (函, DTD 104_2) in XML: sender, recipient, date, number and subject. */
-    fun fromOfficialLetter(xml: String): List<DerivedClaim> {
-        if (!xml.contains("<函")) return emptyList()
+    /**
+     * An official letter (函, DTD 104_2) in XML: sender, recipient, date, number and subject. Each value is read inside
+     * its own element and left out when the letter does not state it there: a letter whose 受文者 only refers to the
+     * exchange form (交換表) names no recipient, and the first 正本 is not one.
+     */
+    fun fromOfficialLetter(xml: ByteArray): List<DerivedClaim> {
+        val root = XmlTree.parse(xml)?.root?.takeIf { it.name == "函" } ?: return emptyList()
         val out = ArrayList<DerivedClaim>()
-        for ((name, label, re) in letterFields) re.find(xml)?.let { m -> value(unescape(m.groupValues[1]))?.let { out.add(DerivedClaim(name, it, label)) } }
-        Regex("<發文字號>.*?<字>(.*?)</字>.*?<年度>(.*?)</年度>.*?<流水號>(.*?)</流水號>", RegexOption.DOT_MATCHES_ALL).find(xml)?.let { m ->
-            val (word, year, serial) = m.destructured
-            value(unescape(word) + "字第" + year + serial + "號")?.let { out.add(DerivedClaim("letterNumber", it, "發文字號")) }
-        }
+        fun add(name: String, label: String, text: String?) { text?.let { value(it) }?.let { out.add(DerivedClaim(name, it, label)) } }
+        add("letterSender", "發文機關", root.all("發文機關").mapNotNull { partyName(it) }.distinct().joinToString("、"))
+        add("letterRecipient", "受文者", root.child("受文者")?.let { partyName(it) })
+        add("letterDate", "發文日期", root.child("發文日期")?.child("年月日")?.text)
+        add("letterSubject", "主旨", root.child("主旨")?.child("文字")?.deepText())
+        add("letterNumber", "發文字號", root.child("發文字號")?.let { OfficialDocuments.numberText(it) })
         return out
     }
+
+    /** The one party an element names itself: an agency or company (全銜), a unit (單位名) or a person (姓名). */
+    private fun partyName(e: XmlElement): String? =
+        e.children.singleOrNull { it.name == "全銜" || it.name == "單位名" || it.name == "姓名" }?.text?.ifBlank { null }
 
     /** Labels [fromOfficialLetter] already gives a letter under its own claim names. */
     private val letterLabels = setOf("發文機關", "受文者", "發文日期", "主旨", "發文字號")
 
+    /** Lists of everyone a document goes to; the other parties on them are not the holder's to put in a credential. */
+    private val partyLists = setOf("正本", "副本", "出席者", "列席者")
+
     /**
      * The fields of any official document (簽, 令, 便簽, 會勘通知單, forms): the labelled values of its main part, its
      * subject, and for an online approval file who made the final decision (決行) and when. A letter's sender,
-     * recipient, date, number and subject come from [fromOfficialLetter] instead.
+     * recipient, date, number and subject come from [fromOfficialLetter] instead. A 受文者 that only refers to the
+     * exchange form is not a recipient, and the lists of all recipients are left out.
      */
     fun fromOfficial(doc: OfficialDocument): List<DerivedClaim> {
         val out = ArrayList<DerivedClaim>()
@@ -100,7 +109,8 @@ object DocumentFields {
         out.add(DerivedClaim("officialKind", doc.category?.takeIf { it != doc.kind }?.let { "${doc.kind}（$it）" } ?: doc.kind, "公文類別"))
         if (!letter) doc.subject?.let { value(it) }?.let { out.add(DerivedClaim("officialSubject", it, "主旨")) }
         doc.sections.firstOrNull { it.title == null }?.entries?.forEach { e ->
-            if (e is OfficialEntry.Field && !(letter && e.label in letterLabels)) value(e.value)?.let { out.add(DerivedClaim(e.label, it, e.label)) }
+            val skipped = e is OfficialEntry.Field && (letter && e.label in letterLabels || e.label in partyLists || doc.recipientsByForm && e.label == "受文者")
+            if (e is OfficialEntry.Field && !skipped) value(e.value)?.let { out.add(DerivedClaim(e.label, it, e.label)) }
         }
         doc.steps.lastOrNull { it.action == "決行" }?.let { s ->
             s.signer?.let { value(it) }?.let { out.add(DerivedClaim("officialDecidedBy", it, "決行者")) }
@@ -401,5 +411,4 @@ object DocumentFields {
         return list.filter { seen.add(it.name) }.take(MAX_FIELDS)
     }
 
-    private fun unescape(s: String) = s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&amp;", "&")
 }

@@ -78,6 +78,7 @@
 | [research/multipaz-eudi-ms.md](research/multipaz-eudi-ms.md) | Multipaz、EUDI 參考實作與 Microsoft Entra Verified ID |
 | [research/documents-signatures.md](research/documents-signatures.md) | 簽章電子文件格式（PAdES、CAdES、XAdES、OFD、ASiC、時戳）與驗證 |
 | [research/official-document-files.md](research/official-document-files.md) | 電子公文檔案結構、線上簽核點、檔案管理局健檢類別與錢包的對應 |
+| [research/official-document-practice-gap.md](research/official-document-practice-gap.md) | 2026-12-27 電子公文的現行規則、實際收發文與 Bonds-iOS 的實作，對照錢包的差距與修正順序 |
 | [research/zkp-verifier.md](research/zkp-verifier.md) | ZKP 全景、驗證者身分與意圖揭露、信任分級 UI |
 | [research/decentralized-trust.md](research/decentralized-trust.md) | 2026-12-24 自簽發內容的去中心化互信：OpenPGP Web of Trust、背書憑證、同服務端投票與服務端再簽發（兩層簽章）；決定先不做 |
 | [research/p4-benchmarks.md](research/p4-benchmarks.md) | P4 證明系統的效能量測 |

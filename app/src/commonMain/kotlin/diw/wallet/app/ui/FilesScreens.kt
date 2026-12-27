@@ -73,6 +73,7 @@ import diw.wallet.core.document.c2pa.C2paLiveMethod
 import diw.wallet.core.document.c2pa.DigitalSourceTypes
 import diw.wallet.core.document.official.OfficialDocument
 import diw.wallet.core.document.official.OfficialEntry
+import diw.wallet.core.document.official.OfficialMessage
 import diw.wallet.core.document.official.OfficialItem
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.runtime.LaunchedEffect
@@ -267,6 +268,8 @@ fun FilesTab(model: WalletModel) {
 /** The sites that issue documents: in the app where a web view exists (downloads are saved directly), else the browser. */
 @Composable
 fun DocumentSourcesScreen(model: WalletModel) {
+    val busy by model.files.busy.collectAsState()
+    val error by model.files.error.collectAsState()
     fun open(src: diw.wallet.app.DocumentSource) {
         if (model.platform.embeddedBrowser) model.screen.value = Screen.Portal(src.id) else model.platform.openBrowser(src.url)
     }
@@ -284,6 +287,10 @@ fun DocumentSourcesScreen(model: WalletModel) {
         SectionTitle(stringResource(Res.string.files_other_sources))
         DocumentSources.others.forEach { src -> ActionRow(WalletIcons.Government, src.name, src.detail) { open(src) } }
         SectionTitle(stringResource(Res.string.files_official_exchange))
+        ActionRow(WalletIcons.Add, stringResource(Res.string.files_import_official), stringResource(Res.string.files_import_official_text), enabled = busy == null) {
+            model.files.pickAndImport()
+        }
+        FilesBusyLine(model, busy, error)
         ActionRow(WalletIcons.Send, stringResource(Res.string.files_exchange), stringResource(Res.string.files_exchange_text), enabled = false) {}
     }
 }
@@ -406,6 +413,8 @@ private fun OfficialContainerSection(model: WalletModel, f: StoredFile, files: L
         Text(stringResource(Res.string.files_container_empty), style = MaterialTheme.typography.bodySmall)
     }
     val open = { m: StoredFile -> model.screen.value = Screen.FileDetail(m.id) }
+    val official by produceState<FilesModel.OfficialFiles?>(null, f.id, files) { value = model.files.officialFiles(f) }
+    official?.takeIf { !it.isEmpty }?.let { OfficialFilesView(it, open) }
     val l = layout
     if (l != null) {
         ContainerHealth(l, listOf(f) + members)
@@ -436,6 +445,71 @@ private fun OfficialContainerSection(model: WalletModel, f: StoredFile, files: L
             ActionRow(WalletIcons.Share, stringResource(Res.string.files_container_share), stringResource(Res.string.files_container_share_text)) { model.files.exportContainer(f, share = true) }
         }
     }
+}
+
+/** What the document says about the files that travel with it: its message, attachments, readable copy and recipients. */
+@Composable
+private fun OfficialFilesView(o: FilesModel.OfficialFiles, open: (StoredFile) -> Unit) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        o.message?.let { OfficialMessageView(it) }
+        o.missingMessage?.let { MissingMessageView(it) }
+        if (o.sameNumber.isNotEmpty()) {
+            Text(stringResource(Res.string.files_official_same_number), style = MaterialTheme.typography.bodySmall)
+            o.sameNumber.forEach { m -> FileRow(m) { open(m) } }
+        }
+        if (o.attachments.isNotEmpty()) {
+            val missing = o.missing
+            VerdictPill(
+                if (missing.isEmpty()) Verdict.PASS else Verdict.CAUTION,
+                if (missing.isEmpty()) stringResource(Res.string.files_declared_complete, o.attachments.size) else stringResource(Res.string.files_declared_missing, missing.size, o.attachments.size),
+            )
+            missing.forEach { m ->
+                Text(
+                    when {
+                        m.elsewhere != null -> stringResource(Res.string.files_declared_elsewhere, m.declared.name)
+                        !m.declared.usable -> stringResource(Res.string.files_declared_unusual, m.declared.name)
+                        else -> stringResource(Res.string.files_declared_absent, m.declared.name)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
+        if (o.extra.isNotEmpty()) {
+            Text(stringResource(Res.string.files_declared_extra, o.extra.joinToString(stringResource(Res.string.sep_list)) { it.name }), style = MaterialTheme.typography.bodySmall)
+        }
+        if (o.attachmentsElsewhere) Text(stringResource(Res.string.files_official_download), style = MaterialTheme.typography.bodySmall)
+        o.readable.forEach { m -> LabelValue(stringResource(Res.string.files_official_readable), m.name, small = true, onClick = { open(m) }) }
+        o.missingForm?.let { Text(stringResource(Res.string.files_official_form_missing, it), style = MaterialTheme.typography.bodySmall) }
+        if (o.recipients.isNotEmpty()) {
+            CollapsibleSection(stringResource(Res.string.files_official_recipients), o.recipients.size, initiallyExpanded = o.recipients.size <= 5, key = "recipients") {
+                o.recipients.take(MAX_RECIPIENTS).forEach { LabelValue(it.label, it.value, small = true) }
+                if (o.recipients.size > MAX_RECIPIENTS) Text(stringResource(Res.string.files_official_more_recipients, o.recipients.size - MAX_RECIPIENTS), style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+/** Recipients of an exchange form shown with the document; the form itself lists all of them. */
+private const val MAX_RECIPIENTS = 50
+
+/** The document names a message form that is not here, so what it says about the document is not known. */
+@Composable
+private fun MissingMessageView(name: String) {
+    VerdictCard(Verdict.CAUTION, stringResource(Res.string.files_official_message_missing), listOf(stringResource(Res.string.files_official_message_missing_text, name)))
+}
+
+/** What a message form means for the holder: a corrected or mistaken document no longer stands. */
+@Composable
+private fun OfficialMessageView(m: OfficialMessage) {
+    val (title, text) = when (m) {
+        OfficialMessage.BODY_CORRECTED -> Res.string.official_message_body_title to Res.string.official_message_body
+        OfficialMessage.ATTACHMENTS_CORRECTED -> Res.string.official_message_attachments_title to Res.string.official_message_attachments
+        OfficialMessage.BOTH_CORRECTED -> Res.string.official_message_both_title to Res.string.official_message_both
+        OfficialMessage.SENT_BY_MISTAKE -> Res.string.official_message_mistake_title to Res.string.official_message_mistake
+        OfficialMessage.TEST -> Res.string.official_message_test_title to Res.string.official_message_test
+        OfficialMessage.RESENT_UNCHANGED -> Res.string.official_message_unchanged_title to Res.string.official_message_unchanged
+    }
+    VerdictCard(if (m == OfficialMessage.RESENT_UNCHANGED) Verdict.PASS else Verdict.CAUTION, stringResource(title), listOf(stringResource(text)))
 }
 
 /**
@@ -1769,6 +1843,7 @@ private fun OfficialDocumentView(doc: OfficialDocument) {
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(doc.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+        doc.message?.let { OfficialMessageView(it) }
         doc.sections.forEach { section ->
             section.title?.let { Text(it, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp)) }
             section.entries.forEach { e ->
@@ -2515,6 +2590,10 @@ fun FileDeriveScreen(model: WalletModel, screen: Screen.FileDerive) {
             if (f.timestamps.any { it.trusted }) VerdictPill(Verdict.PASS, stringResource(Res.string.derive_has_timestamp))
             f.source?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         }
+        // A document sent by mistake or replaced can still be made into a credential, but not without saying so.
+        val official by produceState<FilesModel.OfficialFiles?>(null, f) { value = if (model.files.isOfficialMain(f)) model.files.officialFiles(f) else null }
+        official?.message?.takeIf { it != OfficialMessage.RESENT_UNCHANGED }?.let { OfficialMessageView(it) }
+        official?.missingMessage?.let { MissingMessageView(it) }
         SectionTitle(stringResource(Res.string.derive_step_fields))
         if (fields == null) Text(stringResource(Res.string.derive_reading), style = MaterialTheme.typography.bodySmall)
         if (fields?.locked == true) {

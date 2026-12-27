@@ -1,6 +1,6 @@
 # 專案現況
 
-最後更新：2026-12-27（文件重新整理：本頁只留目前狀態，README 的功能清單移到 [features.md](features.md)；歷史金鑰暫時讀不到時，聯盟金鑰的「已外洩」標記不再消失）。
+最後更新：2026-12-27（電子公文改依規範讀取附件、受文者、發文機關與文書訊息，並支援匯入從商工電子公文等交換系統下載的檔案，見 [research/official-document-practice-gap.md](research/official-document-practice-gap.md)）。
 
 性質：現行。這一頁是專案狀態的唯一來源：做到哪裡、還缺什麼、哪些等實機驗證。支援的格式與功能說明見 [features.md](features.md)，變更經過看 git 紀錄與各設計文件。
 
@@ -65,9 +65,9 @@
 | 簽署：自然人憑證卡、PIV、OpenPGP 卡、PKCS#11、PKCS#12、系統金鑰、錢包金鑰、CSC、行動自然人憑證 | 可用 | CSC 的 `authorization_details`（RFC 9396）未做 |
 | 保證層級 B-B 到 B-LTA、PDF 認證簽章、可見簽章、延長保存 | 可用 | |
 | OFD 預覽、發票欄位、數位簽章與電子印章 | 可用 | SM2 金鑰只用於 OFD；名稱寫錯的頁面與資源檔會還原並加註，其他結構檔寫錯則不處理 |
-| 電子公文容器、線上簽核點、交換檔（.en、.esw）讀取 | 可用 | .esw 不解密；交換檔尚無真實樣本比對 |
-| 公文交換收發 | 停用列 | 需要機關的公文電子交換帳號與憑證 |
-| 衍生憑證（SD-JWT VC、vc+moica）、Bonds 身分證卡；可改用持有人自己的 X.509 或 OpenPGP 金鑰簽署 | 可用 | |
+| 電子公文容器、線上簽核點、交換檔（.en、.esw）讀取 | 可用 | 可匯入從商工電子公文等交換系統下載的 .di、.sw、附件與 PDF（多選或 ZIP），並列出缺件。下載的公文沒有簽章，無法證明來源。不同公文有內容相同的附件、交換表單或文書訊息檔時各存一筆。.esw 不解密；.en、.esw 尚無真實樣本比對 |
+| 公文交換收發 | 停用列 | 需要機關或公司的公文電子交換帳號與憑證；錢包只匯入已下載的檔案 |
+| 衍生憑證（SD-JWT VC、vc+moica）、Bonds 身分證卡；可改用持有人自己的 X.509 或 OpenPGP 金鑰簽署 | 可用 | 2026-12-27 以前由電子公文（.di）衍生的憑證，「受文者」與「發文機關」可能是錯的，請核對並重新簽發。受文者在交換表單時不放入憑證 |
 | 大陸出入境記錄的解析 | 可用 | 「国家移民管理局」版面依公開樣張以虛構資料測試，尚無真實 PDF |
 | 電子護照、護照衍生憑證、彙整身分憑證、Photo ID mdoc | 可用 | 尚未以真實文件驗收彙整；規則見 [zkpassport.md](design/zkpassport.md#54-z4-文件與憑證整合) |
 | 取件入口（MyData、MyDoc、移民署、稅務入口網等） | 可用 | 桌面版以外部瀏覽器開啟；MyData 自動填入以真實頁面驗證過，未在手機實測 |
@@ -123,7 +123,7 @@ Windows 與 Linux 的 CPU 支援 AVX2 時自動使用較快的 `-v3` 程式庫�
 | CSC `authorization_details` | RFC 9396 | 可測的服務 |
 | CAWG 身分聲明的預設編碼 | 規格要求決定性編碼，c2pa-rs 以自己的欄位順序驗證；預設照規格 | c2pa-rs 修正或使用者決定 |
 | France Identité 互通 | 協定已具備，缺合作夥伴登錄 | 使用者決定是否申請 |
-| 台灣 G2C | 尚無公開標準，只留接口 | 外部 |
+| 台灣 G2C | 尚無公開標準，只留接口；政府規劃 117 年提供民眾端服務 | 外部 |
 | AGP 10 前的模組調整 | 屆時 `core` 改用 `com.android.kotlin.multiplatform.library`，`app` 的 Android 進入點拆成獨立模組 | AGP 10 發佈前排程 |
 | Code scanning 剩餘告警 | 規格必須使用的演算法、取件網頁必須的 JavaScript 與證明器的憑證釘選，屬設計需要或誤報 | 使用者以 won't fix／false positive 關閉 |
 
@@ -140,7 +140,7 @@ Windows 與 Linux 的 CPU 支援 AVX2 時自動使用較快的 `-v3` 程式庫�
 | 發證與出示 | 公開發證端（EUDI）以錢包證明或公開用戶端領卡、以 ES384、ES512、EdDSA 裝置金鑰領卡與出示（TEE）、以 ML-DSA-65 與 ML-DSA-87 硬體金鑰領卡與出示（Android 17 以上，TEE 與 StrongBox）、mdoc transaction_data、付款交易、VICAL 與 RICAL、外部查驗方加密的 request object（`request_uri_method=post`） |
 | TWDIW | 新版夥伴卡領卡、平台改版後的出示重測 |
 | 簽章 | 自然人憑證卡與 CSC 的 B-LTA、延長保存、PDF 可見簽章（以 Acrobat 檢查）、PIV、OpenPGP 卡（YubiKey NFC 與 USB） |
-| 文件 | 交換檔真實樣本、C2PA 相機與編修軟體樣本、錢包簽出的 C2PA 檔（含 GIF、TIFF、SVG、音訊、JPEG XL、BMFF、PDF、ZIP 等容器與 C2PA 2.5 新增的文字、只附加文字、MIDI、Ogg、Parquet、ONNX、SafeTensors、BlockFact、WARC、直播串流，與更新 manifest、壓縮 manifest、多部分資產雜湊、錢包發行的身分彙整）在 c2pa-rs、contentcredentials.org 與 Adobe Content Authenticity 的檢查結果、自然人憑證卡與 PIV 的 RSA-PSS 簽章（卡片原始 RSA）、分享到常用 App 的檔名 |
+| 文件 | 電子公文匯入（多選與 ZIP）和 .di 宣告的附件、Big5 舊檔在 Android 上的讀取、交換檔真實樣本、C2PA 相機與編修軟體樣本、錢包簽出的 C2PA 檔（含 GIF、TIFF、SVG、音訊、JPEG XL、BMFF、PDF、ZIP 等容器與 C2PA 2.5 新增的文字、只附加文字、MIDI、Ogg、Parquet、ONNX、SafeTensors、BlockFact、WARC、直播串流，與更新 manifest、壓縮 manifest、多部分資產雜湊、錢包發行的身分彙整）在 c2pa-rs、contentcredentials.org 與 Adobe Content Authenticity 的檢查結果、自然人憑證卡與 PIV 的 RSA-PSS 簽章（卡片原始 RSA）、分享到常用 App 的檔名 |
 | 查驗方（P5） | 兩機線上查驗（服務端轉送與區網直連）、近距離 QR + 藍牙查驗與聲明、X.509 與 OpenPGP 卡證據、Bonds 藍牙加密與對原版 Bonds 的未加密傳輸 |
 | 臨時證明器 | 手機掃描配對碼後，以電腦產生 zkPassport 與 zkPDF 證明、擔任 zkTLS 查驗主機 |
 | 信任聯盟 | 加入服務端時一併信任聯盟、`/verify` 與發證端經聯盟取得信任、更換錨點金鑰的彈窗 |

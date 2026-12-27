@@ -31,11 +31,20 @@ data class XmlElement(
     }
 }
 
-/** A parsed XML document and the system identifier of its DOCTYPE, if any (such as "104_2_utf8.dtd"). */
-data class XmlTreeDocument(val root: XmlElement, val systemId: String?)
+/** A file the DOCTYPE declares as an unparsed entity: `<!ENTITY name SYSTEM "file" NDATA notation>`. It is never opened. */
+data class XmlUnparsedEntity(val name: String, val file: String, val notation: String)
+
+/**
+ * A parsed XML document, the system identifier of its DOCTYPE, if any (such as "104_2_utf8.dtd"), and the files the
+ * DOCTYPE declares as unparsed entities (other entities are not listed).
+ */
+data class XmlTreeDocument(val root: XmlElement, val systemId: String?, val unparsed: List<XmlUnparsedEntity> = emptyList())
 
 /** XML parsing that never loads external DTDs or entities; a leading byte order mark is accepted. */
 expect object XmlTree {
     /** The document, or null when [bytes] is not well formed XML. */
     fun parse(bytes: ByteArray): XmlTreeDocument?
+
+    /** The text of [bytes] in the encoding the document declares (older official documents are Big5). */
+    fun text(bytes: ByteArray): String
 }

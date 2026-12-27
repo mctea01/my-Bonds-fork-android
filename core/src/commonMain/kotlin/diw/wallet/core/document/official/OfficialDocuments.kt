@@ -2,6 +2,7 @@ package diw.wallet.core.document.official
 
 import diw.wallet.core.document.XmlElement
 import diw.wallet.core.document.XmlTree
+import diw.wallet.core.i18n.ct
 import kotlinx.io.bytestring.ByteString
 import org.multipaz.asn1.OID
 import org.multipaz.crypto.X509Cert
@@ -56,20 +57,54 @@ data class OfficialDocument(
     val sections: List<OfficialSection>,
     val flow: List<OfficialFlowNode> = emptyList(),
     val steps: List<OfficialStep> = emptyList(),
+    /** The 受文者 only refers to the exchange form (交換表) that lists the recipients; its text names nobody. */
+    val recipientsByForm: Boolean = false,
+    /** The code of a message form (文書訊息代碼, 1 to 6): what became of the document it is about, see [OfficialMessage]. */
+    val message: OfficialMessage? = null,
+    /** The 附件 line names a place to download attachments from (a web address, or the code a download page asks for). */
+    val attachmentsElsewhere: Boolean = false,
 )
+
+/** What a message form (文書訊息表單, .dm) says about the document it travels with (規範附錄 6 表 6-16). */
+enum class OfficialMessage(val code: String, val title: String) {
+    BODY_CORRECTED("1", "文書本文修正重發"),
+    ATTACHMENTS_CORRECTED("2", "附件修正重發"),
+    BOTH_CORRECTED("3", "本文附件修正重發"),
+    SENT_BY_MISTAKE("4", "錯發"),
+    TEST("5", "測試"),
+    RESENT_UNCHANGED("6", "本文附件未修正重發"),
+    ;
+
+    /** A new version was sent, so an earlier copy of the document no longer stands. */
+    val replacesEarlier: Boolean get() = this == BODY_CORRECTED || this == ATTACHMENTS_CORRECTED || this == BOTH_CORRECTED
+
+    companion object {
+        /** The message of a 文書訊息代碼 element; the DTD gives an absent code the value 1. */
+        fun of(e: XmlElement): OfficialMessage? {
+            val code = e.attributes["代碼"]?.trim() ?: return BODY_CORRECTED
+            return entries.firstOrNull { it.code == code }
+        }
+    }
+}
 
 /** Reads official documents from XML into what a person reads, never showing the XML itself. */
 object OfficialDocuments {
     /** Root elements of the DTD 104 series and the forms that travel with them. */
     val KINDS = setOf(
-        "函", "書函", "令", "公告", "簽", "稿", "便簽", "開會通知單", "會勘通知單", "會銜公文會辦單", "公文會辦單",
+        "函", "書函", "令", "公告", "簽", "稿", "便簽", "開會通知單", "會勘通知單", "會銜公文會辦單", "公文會辦單", "簽稿會核單",
         "線上簽核", "文書訊息表單", "交換表單", "跨機關陳核會稿交換表單",
     ) + ExchangeFiles.ROOTS
+
+    /** Documents sent to others through the document exchange. */
+    val SENT_KINDS = setOf("函", "書函", "令", "公告", "開會通知單", "會勘通知單")
 
     private val dtd = Regex("(^|/)104_[A-Za-z0-9_-]+(_utf8)?\\.dtd$", RegexOption.IGNORE_CASE)
 
     /** File name extensions the official document exchange uses. */
     val EXTENSIONS = setOf("di", "si", "sw", "co", "dm", "en", "esw")
+
+    /** The element naming the one PDF that holds the document and its attachments. */
+    internal const val MERGED_FILE = "內含本文與附件之可攜式文件檔名"
 
     /** The document in [bytes], or null when it is not XML or not an official document. */
     fun parse(bytes: ByteArray): OfficialDocument? {
@@ -78,13 +113,21 @@ object OfficialDocuments {
         return if (known) read(doc.root) else null
     }
 
+    /** The sender and number (發文字號) that identify a sent document, the same for every version sent again; null without a number. */
+    fun numberOf(bytes: ByteArray): Pair<String, String>? {
+        val root = XmlTree.parse(bytes)?.root ?: return null
+        val number = root.child("發文字號")?.let { numberText(it) }?.trim()?.ifEmpty { null } ?: return null
+        val sender = root.child("發文機關")?.let { e -> e.child("機關代碼")?.text?.ifBlank { null } ?: e.deepText() }.orEmpty()
+        return sender to number
+    }
+
     /** The document whose root element is [root]. */
     fun read(root: XmlElement): OfficialDocument {
         if (root.name == "線上簽核") return approval(root)
         if (root.name == "交換表單") return roster(root)
         if (root.name in ExchangeFiles.ROOTS) return ExchangeFiles.read(root)
         val category = root.children.firstOrNull { it.name.endsWith("類別") }?.let { code(it) }
-        val agency = root.all("發文機關").mapNotNull { it.child("全銜")?.text?.ifBlank { null } }
+        val agency = root.all("發文機關").mapNotNull { e -> (e.child("全銜") ?: e.child("單位名"))?.text?.ifBlank { null } }
             .ifEmpty { listOfNotNull(root.child("全銜")?.text?.ifBlank { null }) }
         val kindName = category?.takeIf { it != root.name && it.isNotBlank() } ?: root.name
         val title = (agency.joinToString("、") + " " + kindName).trim()
@@ -94,7 +137,12 @@ object OfficialDocuments {
         // An XAdES or XMLDSig signature added to the document is checked and shown as a signature, not as content.
         readInto(root, main, sections, skip = { it.name.endsWith("類別") || it.name == "Signature" })
         sections.add(0, OfficialSection(null, main))
-        return OfficialDocument(root.name, category, title, subject, sections.filter { it.entries.isNotEmpty() })
+        return OfficialDocument(
+            root.name, category, title, subject, sections.filter { it.entries.isNotEmpty() },
+            recipientsByForm = root.child("受文者")?.child("交換表") != null,
+            message = root.takeIf { it.name == "文書訊息表單" }?.child("文書訊息代碼")?.let { OfficialMessage.of(it) },
+            attachmentsElsewhere = root.child("附件")?.child("文字")?.deepText()?.let { t -> elsewhere.containsMatchIn(t) } == true,
+        )
     }
 
     // ---------------------------------------------------------------- general documents
@@ -106,12 +154,28 @@ object OfficialDocuments {
         }
     }
 
+    private val elsewhere = Regex("https?://|www\\.|識別碼|下載區", RegexOption.IGNORE_CASE)
+
     private val partyLeaves = setOf("全銜", "機關代碼", "單位代碼")
+
+    /** Elements naming the parties of a document, each party a name followed by what belongs to it. */
+    private val partyElements = setOf("發文機關", "受文者", "正本", "副本", "主持人", "出席者", "列席者")
+    private val partyNames = setOf("全銜", "單位名", "姓名", "總稱")
+    private val partyParts = partyNames + setOf("職稱", "機關代碼", "單位代碼", "含附件", MERGED_FILE)
     private val personLeaves = setOf("姓名", "職稱", "電話", "單位", "單位名")
 
     private fun entry(c: XmlElement, out: MutableList<OfficialEntry>, sections: MutableList<OfficialSection>) {
         val names = c.children.map { it.name }.toSet()
         when {
+            c.name == "文書訊息代碼" -> {
+                val m = OfficialMessage.of(c)
+                field(out, label(c.name), m?.let { "${it.title}（代碼 ${it.code}）" } ?: "代碼 ${code(c)}")
+            }
+            c.name == "受文者" && names == setOf("交換表") ->
+                field(out, label(c.name), c.deepText().ifBlank { ct("core_official_recipients_in_form") })
+            // The file names are entity references, listed with the container.
+            c.name == "附件" && names == setOf("文字", "附件檔名") -> field(out, label(c.name), c.child("文字")?.deepText().orEmpty())
+            c.name in partyElements && names.all { it in partyParts } && names.any { it in partyNames } -> parties(c, out)
             c.name == "段落" -> paragraph(c)?.let(out::add)
             c.name == "條列" -> item(c).let { out.add(OfficialEntry.Paragraph(null, null, listOf(it))) }
             c.name == "主旨" || c.name.endsWith("事由") ->
@@ -176,7 +240,6 @@ object OfficialDocuments {
             "4" -> "退文"
             else -> code
         }
-        "文書訊息代碼" -> "代碼 $code"
         else -> code
     }
 
@@ -186,6 +249,26 @@ object OfficialDocuments {
         if (i <= 0) return t.ifEmpty { null }?.let { "聯絡方式" to it }
         val v = t.substring(i + 1).trim()
         return if (v.isEmpty()) null else t.substring(0, i).trim() to v
+    }
+
+    private val courtesy = setOf("君", "先生", "女士", "小姐")
+
+    /** The parties of [e] on one line, each with its title and whether it gets the attachments (含附件 or 不含附件, as written). */
+    private fun parties(e: XmlElement, out: MutableList<OfficialEntry>) {
+        val list = ArrayList<String>()
+        val merged = ArrayList<String>()
+        for (c in e.children) {
+            val text = c.text.trim().ifEmpty { null } ?: continue
+            when (c.name) {
+                in partyNames -> list.add(text)
+                "職稱" -> if (list.isNotEmpty()) list[list.lastIndex] = if (text in courtesy) list.last() + text else text + " " + list.last()
+                "含附件" -> if (list.isNotEmpty()) list[list.lastIndex] = list.last() + "（$text）"
+                MERGED_FILE -> merged.add(text)
+            }
+        }
+        if (list.isEmpty()) e.child("機關代碼")?.let { field(out, label(e.name) + "代碼", it.text) }
+        else field(out, label(e.name), list.joinToString("、"))
+        merged.forEach { field(out, MERGED_FILE, it) }
     }
 
     private fun person(e: XmlElement): String? {
@@ -208,14 +291,14 @@ object OfficialDocuments {
         return text.ifBlank { null }
     }
 
-    /** "檔管字第1100000001號"; a number of a 簽 without its word is "1100000001". */
-    private fun numberText(e: XmlElement): String? {
+    /** "檔管字第1100000001號"; a number of a 簽 without its word is "1100000001"; a number written as one text (文字) is that text. */
+    internal fun numberText(e: XmlElement): String? {
         val n = if (e.name == "文號") e else e.child("文號") ?: e.descendants("文號").firstOrNull()
         val year = n?.child("年度")?.text.orEmpty()
         val serial = n?.child("流水號")?.text.orEmpty()
         val branch = n?.child("支號")?.text.orEmpty()
         val word = e.child("字")?.text.orEmpty()
-        if (year.isBlank() && serial.isBlank()) return null
+        if (year.isBlank() && serial.isBlank()) return e.child("文字")?.deepText()?.ifBlank { null }
         val number = year + serial + if (branch.isNotBlank()) "-$branch" else ""
         return if (word.isBlank()) number else "${word}字第${number}號"
     }
@@ -241,22 +324,31 @@ object OfficialDocuments {
 
     // ---------------------------------------------------------------- 交換表單 (.sw)
 
-    /** The exchange form lists receivers one after another (全銜, 機關代碼, 單位代碼, 本別); one line per receiver. */
+    /**
+     * The exchange form lists receivers one after another: an agency or company (全銜), a unit (單位名) or a person
+     * (姓名), then what belongs to it (codes, 含附件 or 不含附件, 本別); one line per receiver.
+     */
     private fun roster(root: XmlElement): OfficialDocument {
         val rows = ArrayList<OfficialEntry>()
         var name: String? = null
         var codes = ArrayList<String>()
         var copy: String? = null
+        var attachments: String? = null
+        var merged: String? = null
         fun flush() {
             val n = name ?: return
             val code = codes.filter { it.isNotBlank() }.joinToString(" ")
-            rows.add(OfficialEntry.Field(copy ?: "受文者", if (code.isEmpty()) n else "$n（$code）"))
-            name = null; codes = ArrayList(); copy = null
+            rows.add(OfficialEntry.Field(copy ?: "受文者", (if (code.isEmpty()) n else "$n（$code）") + (attachments?.let { "，$it" } ?: "")))
+            field(rows, MERGED_FILE, merged.orEmpty())
+            name = null; codes = ArrayList(); copy = null; attachments = null; merged = null
         }
         for (c in root.children) {
             when (c.name) {
-                "全銜" -> { flush(); name = c.text.ifBlank { null } }
+                in partyNames -> { flush(); name = c.text.ifBlank { null } }
+                "職稱" -> name = name?.let { n -> c.text.ifBlank { null }?.let { if (it in courtesy) n + it else "$it $n" } ?: n }
                 "機關代碼", "單位代碼" -> codes.add(c.text)
+                "含附件" -> attachments = c.text.ifBlank { null }
+                MERGED_FILE -> merged = c.text.ifBlank { null }
                 "本別" -> copy = c.children.firstNotNullOfOrNull { code(it) } ?: c.deepText().ifBlank { null }
                 else -> { flush(); entry(c, rows, ArrayList()) }
             }

@@ -3,6 +3,8 @@ package diw.wallet.core.document.official
 import diw.wallet.core.document.DocCrypto
 import diw.wallet.core.document.XmlElement
 import diw.wallet.core.document.XmlTree
+import diw.wallet.core.document.XmlTreeDocument
+import diw.wallet.core.i18n.ct
 import org.multipaz.util.fromBase64
 
 /** One reason for or against putting a file in an official document's container, as the holder reads it. */
@@ -61,11 +63,23 @@ data class BundleMatch(val evidence: List<BundleEvidence>) {
     val suggested: Boolean get() = supported && !contradicted
 }
 
+/** What a file is to the official document whose DOCTYPE declares it. */
+enum class DeclaredRole { ATTACHMENT, EXCHANGE_FORM, MESSAGE }
+
+/**
+ * A file the official document declares by name. The name is only compared with files the holder has; one that is not
+ * a plain file name (a path or an address) is [usable] = false and is never matched.
+ */
+data class DeclaredFile(val role: DeclaredRole, val name: String, val usable: Boolean) {
+    fun names(fileName: String): Boolean = usable && name.equals(fileName.trim(), ignoreCase = true)
+}
+
 /**
  * An official document travels with related files: the exchange form (.sw) listing whom it is sent to, the online
- * approval file (.si), message forms (.dm) and attachments. Nothing in the files names the document they belong to
- * for sure, so the wallet collects the hints (same file name, receivers that match the document's 受文者, 正本 and 副本,
- * the attachment field naming the file) and the holder confirms before files are put together.
+ * approval file (.si), message forms (.dm) and attachments. The document's DOCTYPE names its attachments, form and
+ * message, but by file name only, without a digest, so another document's file can have the same name. The wallet
+ * therefore collects the hints (a declared name, the same file name, receivers that match the document's 受文者, 正本,
+ * 副本 and attendees) and the holder confirms before files are put together.
  */
 object OfficialBundles {
     /** Root elements of the forms that accompany a document rather than being one. */
@@ -77,6 +91,45 @@ object OfficialBundles {
         if (ext in setOf("sw", "si", "dm", "co", "en", "esw")) return false
         val root = XmlTree.parse(bytes)?.root ?: return false
         return root.name in OfficialDocuments.KINDS && root.name !in FORMS
+    }
+
+    /**
+     * The files the official document in [bytes] declares: attachments in the order the document lists them, its
+     * exchange form and its message form. Empty for a document that declares none.
+     */
+    fun declared(bytes: ByteArray): List<DeclaredFile> = XmlTree.parse(bytes)?.let(::declared).orEmpty()
+
+    private fun declared(doc: XmlTreeDocument): List<DeclaredFile> {
+        val files = doc.unparsed.associateBy { it.name }
+        val attached = doc.root.descendants("附件檔名").flatMap { it.attributes["附件名"].orEmpty().split(Regex("\\s+")) }.filter { it.isNotEmpty() }
+        val forms = doc.root.descendants("交換表").mapNotNull { it.attributes["交換表單"]?.trim() }.toSet()
+        val order = (attached + doc.unparsed.map { it.name }).distinct().mapNotNull { files[it] }
+        return order.map { e ->
+            val ext = e.file.substringAfterLast('.', "").lowercase()
+            val role = when {
+                e.name in attached -> DeclaredRole.ATTACHMENT
+                e.name in forms || ext == "sw" -> DeclaredRole.EXCHANGE_FORM
+                ext == "dm" || e.notation == "DM" -> DeclaredRole.MESSAGE
+                else -> DeclaredRole.ATTACHMENT
+            }
+            DeclaredFile(role, e.file, isFileName(e.file))
+        }.distinct()
+    }
+
+    private fun isFileName(name: String): Boolean =
+        name.isNotBlank() && name != "." && name != ".." && name.none { it == '/' || it == '\\' || it == ':' || it.code < 0x20 || it in DIRECTION }
+
+    /** Characters that change the direction of text, which can show a file's extension as another one. */
+    private const val DIRECTION = "\u061C\u200E\u200F\u202A\u202B\u202C\u202D\u202E\u2066\u2067\u2068\u2069"
+
+    /** The PDFs [bytes] (a document or its exchange form) says hold the document together with its attachments. */
+    fun mergedFiles(bytes: ByteArray): List<String> =
+        XmlTree.parse(bytes)?.root?.descendants(OfficialDocuments.MERGED_FILE).orEmpty().map { it.text.trim() }.filter { isFileName(it) }.distinct()
+
+    /** True when [name] is the printable copy (本文呈現檔) of the document [mainName]: "A1_di.pdf", or "A1.pdf" as offices also name it. */
+    fun isRendering(mainName: String, name: String): Boolean {
+        val base = mainName.substringBeforeLast('.')
+        return base.isNotBlank() && (name.equals("${base}_di.pdf", ignoreCase = true) || name.equals("$base.pdf", ignoreCase = true))
     }
 
     /** True when [name] is a file of the official document exchange (.di, .sw, .si, .dm, .co, .en, .esw). */
@@ -156,7 +209,19 @@ object OfficialBundles {
                     evidence.add(BundleEvidence("簽核檔「${a.name}」列出同名檔案，但內容不同", false))
             }
         }
-        val doc = XmlTree.parse(main)?.root
+        val tree = XmlTree.parse(main)
+        val doc = tree?.root
+        val named = tree?.let(::declared).orEmpty().firstOrNull { it.names(candidateName) }
+        when (named?.role) {
+            DeclaredRole.ATTACHMENT -> evidence.add(BundleEvidence(ct("core_official_declared_attachment"), true))
+            DeclaredRole.EXCHANGE_FORM -> evidence.add(BundleEvidence(ct("core_official_declared_form"), true))
+            DeclaredRole.MESSAGE -> evidence.add(BundleEvidence(ct("core_official_declared_message"), true))
+            null -> when {
+                doc != null && isRendering(mainName, candidateName) -> evidence.add(BundleEvidence(ct("core_official_rendering"), true))
+                doc != null && doc.descendants(OfficialDocuments.MERGED_FILE).any { it.text.trim().equals(candidateName, ignoreCase = true) } ->
+                    evidence.add(BundleEvidence(ct("core_official_merged"), true))
+            }
+        }
         val other = if (candidateName.substringAfterLast('.', "").lowercase() in BINARY_EXTENSIONS) null else XmlTree.parse(candidate)?.root
         if (doc != null && other != null) {
             when (other.name) {
@@ -189,39 +254,52 @@ object OfficialBundles {
                 }
             }
             // Drafts and versions of one case are all documents; an approval that signed both settles it.
-            if (!approved && other.name == doc.name && other != doc && other.name !in FORMS) {
+            if (!approved && named == null && other.name == doc.name && other != doc && other.name !in FORMS) {
                 evidence.add(BundleEvidence("這也是一份「${other.name}」，通常是另一份公文", false))
             }
         }
-        if (doc != null && other == null) {
-            // Attachments are named in the document's 附件 field.
-            val attachments = doc.descendants("附件").joinToString(" ") { it.deepText() } + " " + doc.descendants("附件檔名").joinToString(" ") { it.deepText() }
-            if (candidateName.isNotBlank() && attachments.contains(candidateName.substringBeforeLast('.'))) {
+        if (doc != null && other == null && named == null) {
+            // Some documents only write the attachment's name in the text of the 附件 field.
+            val attachments = doc.descendants("附件").joinToString(" ") { it.deepText() }
+            if (otherBase.isNotBlank() && attachments.contains(otherBase)) {
                 evidence.add(BundleEvidence("公文的附件欄列出這個檔名", true))
             }
         }
         return BundleMatch(evidence)
     }
 
-    /** The exchange form's receivers against the document's 受文者, 正本 and 副本, by full name or agency code. */
+    /** Elements that name whom a document goes to; notices (開會通知單, 會勘通知單) name attendees instead of 正本. */
+    private val receiverParts = listOf("受文者", "正本", "副本", "主持人", "出席者", "列席者")
+    private val receiverNames = listOf("全銜", "單位名", "姓名")
+
+    /**
+     * The exchange form's receivers against those the document names, by name or agency code. No match counts against
+     * the form, unless the document names some of its receivers only as a group (總稱, such as every county).
+     */
     private fun receivers(doc: XmlElement, form: XmlElement): BundleEvidence? {
         val names = HashSet<String>()
         val codes = HashSet<String>()
-        for (part in listOf("受文者", "正本", "副本")) {
+        var group = false
+        for (part in receiverParts) {
             for (e in doc.descendants(part)) {
-                e.descendants("全銜").forEach { names.add(norm(it.text)) }
+                receiverNames.forEach { n -> e.descendants(n).forEach { names.add(norm(it.text)) } }
                 if (e.children.isEmpty()) e.text.split('、', '，', ',').forEach { names.add(norm(it)) }
                 e.descendants("機關代碼").forEach { codes.add(norm(it.text)) }
+                if (e.descendants("總稱").any { it.text.isNotBlank() }) group = true
             }
         }
         names.removeAll { it.isEmpty() }
         codes.removeAll { it.isEmpty() || it.all { c -> c == '○' } }
-        val listed = form.descendants("全銜").map { norm(it.text) }.filter { it.isNotEmpty() }.distinct()
+        val listed = receiverNames.flatMap { form.descendants(it) }.map { norm(it.text) }.filter { it.isNotEmpty() }.distinct()
         val formCodes = form.descendants("機關代碼").map { norm(it.text) }.filter { it.isNotEmpty() && !it.all { c -> c == '○' } }
         if (listed.isEmpty() || (names.isEmpty() && codes.isEmpty())) return null
-        val hits = listed.count { it in names } + formCodes.distinct().count { it in codes }
-        return if (hits > 0) BundleEvidence("交換表單的 ${listed.size} 個發送對象中，有 $hits 個與公文的受文者、正本或副本相符", true)
-        else BundleEvidence("交換表單的發送對象與公文的受文者、正本、副本都不相同", false)
+        val byName = listed.count { it in names }
+        val hits = if (byName > 0) byName else formCodes.distinct().count { it in codes }
+        return when {
+            hits > 0 -> BundleEvidence("交換表單的 ${listed.size} 個發送對象中，有 $hits 個與公文的受文者、正本或副本相符", true)
+            group -> null
+            else -> BundleEvidence("交換表單的發送對象與公文的受文者、正本、副本都不相同", false)
+        }
     }
 
     /** Extensions of files that are never XML (attachments and page images), so they are not parsed as such. */

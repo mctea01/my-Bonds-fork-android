@@ -166,7 +166,7 @@ object ExchangeFiles {
             f("處理序號", root.child("processid")?.text),
             f("發文端流水號", root.child("applicationid")?.text),
             f("回復時間", root.child("msgtime")?.text),
-            f("訊息代碼", code?.let { if (it == "0") "0（使用者確認收文）" else it }),
+            f("訊息代碼", code?.let { if (it == "0") "0（使用者確認收文）" else if ((it.toIntOrNull() ?: 0) < 0) "$it（使用者退文）" else it }),
             f("訊息說明", root.child("msgnote")?.deepText()),
         )
         return OfficialDocument(MESSAGE, null, "交換確認訊息檔", null, listOf(OfficialSection(null, entries)))
