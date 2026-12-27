@@ -17,22 +17,25 @@ import diw.wallet.core.util.obj
 import diw.wallet.core.util.str
 import diw.wallet.core.util.strList
 import io.ktor.client.HttpClient
-import io.ktor.client.request.forms.submitForm
-import io.ktor.client.request.get
+import io.ktor.client.request.forms.prepareForm
 import io.ktor.client.request.header
-import io.ktor.client.statement.bodyAsText
+import io.ktor.client.request.prepareGet
+import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.URLBuilder
 import io.ktor.http.Url
 import io.ktor.http.isSuccess
 import io.ktor.http.parameters
+import io.ktor.utils.io.readRemaining
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.io.bytestring.decodeToString
 import kotlinx.io.bytestring.encodeToByteString
+import kotlinx.io.readByteArray
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonArray
@@ -337,6 +340,11 @@ class FederationResolver(
     private val onAnchorKeys: suspend (PublishedAnchorKeys) -> Unit = {},
     /** Whether a Trust Anchor's resolve endpoint may be asked for a chain that cannot be assembled here; a resolver must not ask itself. */
     private val askAnchors: Boolean = true,
+    /**
+     * Called before each request with its URL and, for a POST, the form's trust_mark. An answer stands in for the
+     * request, for the endpoints of the entity that runs the resolver; an exception refuses it.
+     */
+    private val answer: suspend (url: String, trustMark: String?) -> String? = { _, _ -> null },
 ) {
     private val skew = 2.minutes.inWholeSeconds
 
@@ -440,6 +448,33 @@ class FederationResolver(
             else historicalKeys(configuration, configuration.jwks).filter { it.compromised }.map { it.thumbprint }.toSet()
         observed(configuration, anchor, compromised)
         return true
+    }
+
+    /**
+     * The Entity Configurations at the top of the federations [entityId] belongs to: the superiors, however far up,
+     * that name none of their own, and [entityId] itself when it names none (section 4). They are only candidates for
+     * a Trust Anchor the user may choose; nothing here is verified against a trusted key. At most [limit] entities are
+     * read.
+     */
+    suspend fun topSuperiors(entityId: String, limit: Int = 16): List<EntityStatement> {
+        val found = ArrayList<EntityStatement>()
+        val seen = linkedSetOf(entityId)
+        val next = ArrayDeque(listOf(entityId))
+        var failure: Exception? = null
+        var read = 0
+        while (next.isNotEmpty() && read++ < limit) {
+            val configuration = try {
+                configuration(next.removeFirst()).also { it.checkTime(clock.now().epochSeconds, skew) }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                failure = failure ?: e
+                continue
+            }
+            if (configuration.authorityHints.isEmpty()) found += configuration
+            else configuration.authorityHints.filter { seen.add(it) }.forEach { next.addLast(it) }
+        }
+        if (found.isEmpty()) throw failure ?: ProtocolException("invalid_trust_chain", "$entityId names no reachable Trust Anchor")
+        return found
     }
 
     private suspend fun search(
@@ -673,11 +708,13 @@ class FederationResolver(
         if (!isAcceptableEndpoint(endpoint, allowInsecureLoopback)) return null
         return try {
             withTimeoutOrNull(STATUS_TIMEOUT) {
-                val r = http.submitForm(endpoint, parameters { append("trust_mark", jwt) }) { header(HttpHeaders.Accept, "application/$STATUS_RESPONSE_TYPE") }
+                val (status, body) = answer(endpoint, jwt)?.let { HttpStatusCode.OK to it } ?: http.prepareForm(endpoint, parameters { append("trust_mark", jwt) }) {
+                    header(HttpHeaders.Accept, "application/$STATUS_RESPONSE_TYPE")
+                }.execute { it.status to if (it.status.isSuccess()) limitedText(it, endpoint) else "" }
                 // The issuer answers 404 for a mark it did not issue or no longer knows.
-                if (r.status == HttpStatusCode.NotFound) return@withTimeoutOrNull false
-                if (!r.status.isSuccess()) return@withTimeoutOrNull null
-                val claims = signedBy(Jws.parse(r.bodyAsText().trim()), STATUS_RESPONSE_TYPE, issuer, keys)
+                if (status == HttpStatusCode.NotFound) return@withTimeoutOrNull false
+                if (!status.isSuccess()) return@withTimeoutOrNull null
+                val claims = signedBy(Jws.parse(body), STATUS_RESPONSE_TYPE, issuer, keys)
                 val issued = claims.long("iat") ?: return@withTimeoutOrNull null
                 val now = clock.now().epochSeconds
                 if (claims.str("trust_mark") != jwt || issued > now + skew || issued < now - STATUS_AGE) null else claims.str("status") == "active"
@@ -715,11 +752,18 @@ class FederationResolver(
 
     private suspend fun fetchBody(url: String, accept: String): String {
         if (!isAcceptableEndpoint(url, allowInsecureLoopback)) fail("Federation endpoints must use HTTPS: $url")
-        val r = http.get(url) { header(HttpHeaders.Accept, accept) }
-        if (!r.status.isSuccess()) fail("$url answered ${r.status.value}")
-        val text = r.bodyAsText()
-        if (text.length > MAX_STATEMENT) fail("$url returned more than $MAX_STATEMENT characters")
-        return text.trim()
+        answer(url, null)?.let { return it }
+        return http.prepareGet(url) { header(HttpHeaders.Accept, accept) }.execute { r ->
+            if (!r.status.isSuccess()) fail("$url answered ${r.status.value}")
+            limitedText(r, url)
+        }
+    }
+
+    /** The body of [r], read no further than a statement may be long: the host may be anyone's. */
+    private suspend fun limitedText(r: HttpResponse, url: String): String {
+        val bytes = r.bodyAsChannel().readRemaining(MAX_STATEMENT + 1L).readByteArray()
+        if (bytes.size > MAX_STATEMENT) fail("$url returned more than $MAX_STATEMENT bytes")
+        return bytes.decodeToString().trim()
     }
 
     /** RFC 5280 style host constraint: ".example.com" covers subdomains, "example.com" the host itself. */
@@ -744,14 +788,7 @@ class FederationResolver(
         return s
     }
 
-    private suspend fun fetch(url: String): String {
-        if (!isAcceptableEndpoint(url, allowInsecureLoopback)) fail("Federation endpoints must use HTTPS: $url")
-        val r = http.get(url) { header(HttpHeaders.Accept, "application/entity-statement+jwt") }
-        if (!r.status.isSuccess()) fail("$url answered ${r.status.value}")
-        val text = r.bodyAsText()
-        if (text.length > MAX_STATEMENT) fail("$url returned more than $MAX_STATEMENT characters")
-        return text.trim()
-    }
+    private suspend fun fetch(url: String): String = fetchBody(url, "application/entity-statement+jwt")
 
     companion object {
         private const val MAX_STATEMENT = 256 * 1024

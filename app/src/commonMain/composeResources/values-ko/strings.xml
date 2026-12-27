@@ -3397,6 +3397,11 @@
     <string name="server_federation">OpenID Federation: %1$s</string>
     <string name="server_federation_confirmed">신뢰 연합 확인: </string>
     <string name="server_federation_mismatch">신뢰 연합 \"%1$s\"에 등록된 루트 인증서 또는 웹 검증자가 서버가 보고한 것과 다릅니다. 신뢰하지 말고 운영자에게 확인하세요.</string>
+    <string name="server_federation_not_vouched">Trust Anchor \"%1$s\"이(가) 이미 사용자 지정 신뢰 페이지에 있지만 지금은 이 서버를 보증하지 않습니다. 해당 페이지에서 앵커의 키와 테스트 앵커 여부를 확인하세요.</string>
+    <string name="server_federation_untrusted">이 서버는 신뢰 연합 \"%1$s\"에 속하지만 아직 신뢰하지 않습니다. \"%2$s\"을(를) 누르면 함께 추가할 수 있습니다.</string>
+    <string name="server_federation_unknown">서버가 OpenID Federation의 %1$s라고 알렸지만 연합을 확인할 수 없습니다: %2$s</string>
+    <string name="server_federation_trust_text">이 서버는 OpenID Federation에 속하지만 지갑에 해당 연합의 Trust Anchor가 아직 없습니다. 선택하면 아래 앵커가 추가되고, 앵커가 보증하는 다른 검증자와 발급자도 신뢰됩니다(T2). 키 지문을 연합이 공개한 값과 비교하세요.</string>
+    <string name="server_federation_trust">이 서버의 신뢰 연합 \"%1$s\"도 신뢰</string>
     <string name="server_federation_verified">신뢰 연합 \"%1$s\"이(가) 이 서버의 루트 인증서와 웹 검증자를 확인하므로 지문을 한 글자씩 비교할 필요가 없습니다.</string>
     <string name="server_fingerprint_match">공유된 지문과 일치합니다.</string>
     <string name="server_fingerprint_mismatch">%1$s의 서명 루트 인증서가 공유된 지문과 달라 신뢰하지 않았습니다. 공유한 사람이나 운영자에게 확인하세요.</string>
@@ -3764,6 +3769,7 @@
     <string name="srv_sp_env_missing">서버가 모바일 시민 인증서 SP가 어느 환경에 속하는지 밝히지 않았습니다</string>
     <string name="srv_trust_failed">신뢰를 추가할 수 없음: </string>
     <string name="srv_trusted">신뢰하는 서버 %1$s(사용자가 가져옴, 신뢰 수준 T2)</string>
+    <string name="srv_trusted_federation">서버 %1$s 및 신뢰 연합 \"%2$s\"을(를) 신뢰함(사용자가 가져옴, 신뢰 수준 T2)</string>
     <string name="srv_trusting">운영 서버 신뢰 중</string>
     <string name="srv_url_mismatch_1">서버가 공개 URL을 입력하신 %2$s이(가) 아닌 %1$s(으)로 알리고 있습니다. 검증 링크, 릴레이, 웹사이트 검증은 모두 %3$s을(를) 사용합니다. </string>
     <string name="srv_url_mismatch_2">연결할 수 없으면 웹사이트 검증에 \"검증자에 연결할 수 없음\"이 표시됩니다. 운영자에게 public_url을 https://%1$s(으)로 설정하도록 요청하거나 %2$s에 연결할 수 있게 하세요.</string>

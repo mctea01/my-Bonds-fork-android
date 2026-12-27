@@ -3398,6 +3398,11 @@
     <string name="server_federation">OpenID Federation：%1$s</string>
     <string name="server_federation_confirmed">トラストフェデレーションによる確認：</string>
     <string name="server_federation_mismatch">トラストフェデレーション「%1$s」に登録されたルート証明書または Web 検証者が、サーバーの報告と異なります。信頼せず、運営者に確認してください。</string>
+    <string name="server_federation_not_vouched">Trust Anchor「%1$s」はすでに「カスタム信頼」ページにありますが、現在このサーバーを保証していません。同ページでアンカーの鍵と、テストアンカーかどうかを確認してください。</string>
+    <string name="server_federation_untrusted">このサーバーはトラストフェデレーション「%1$s」に属していますが、まだ信頼されていません。「%2$s」を押すと一緒に追加できます。</string>
+    <string name="server_federation_unknown">サーバーは OpenID Federation の %1$s であると報告していますが、フェデレーションを確認できませんでした：%2$s</string>
+    <string name="server_federation_trust_text">このサーバーは OpenID Federation に属していますが、その Trust Anchor はまだウォレットにありません。チェックすると以下のアンカーを追加し、アンカーが保証する他の検証者と発行者も信頼します（T2）。鍵フィンガープリントをフェデレーションが公開している値と照合してください。</string>
+    <string name="server_federation_trust">このトラストフェデレーション「%1$s」も信頼する</string>
     <string name="server_federation_verified">トラストフェデレーション「%1$s」がこのサーバーのルート証明書と Web 検証者を確認しているため、フィンガープリントを 1 文字ずつ照合する必要はありません。</string>
     <string name="server_fingerprint_match">共有されたフィンガープリントと一致しています。</string>
     <string name="server_fingerprint_mismatch">%1$s の署名ルート証明書が共有されたフィンガープリントと異なるため、信頼に追加しませんでした。共有した人または運営者に確認してください。</string>
@@ -3765,6 +3770,7 @@
     <string name="srv_sp_env_missing">サーバーは、モバイル市民証明書の SP がどの環境に属するかを示していません</string>
     <string name="srv_trust_failed">信頼を追加できません：</string>
     <string name="srv_trusted">サーバー %1$s を信頼済み（ユーザーがインポート、信頼レベル T2）</string>
+    <string name="srv_trusted_federation">サーバー %1$s とトラストフェデレーション「%2$s」を信頼しました（ユーザーがインポート、信頼レベル T2）</string>
     <string name="srv_trusting">本番サーバーを信頼しています</string>
     <string name="srv_url_mismatch_1">サーバーが公開 URL として設定しているのは %1$s で、入力された %2$s と異なります。検証リンク、中継、ウェブサイトでの検証はすべて %3$s を使用します。</string>
     <string name="srv_url_mismatch_2">接続できない場合、ウェブサイトでの検証に「検証者に接続できません」と表示されます。運営者に public_url を https://%1$s に変更してもらうか、%2$s に接続できるようにしてください。</string>

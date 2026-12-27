@@ -3408,6 +3408,11 @@
     <string name="server_federation">OpenID Federation: %1$s</string>
     <string name="server_federation_confirmed">Trust federation confirmation: </string>
     <string name="server_federation_mismatch">The root certificate or web verifier registered by the trust federation \"%1$s\" differs from what the server reports. Do not trust it, and check with the operator.</string>
+    <string name="server_federation_not_vouched">Its Trust Anchor \"%1$s\" is already on the Custom trust page but does not vouch for this server now. Check the anchor's keys there, and whether it is a test anchor.</string>
+    <string name="server_federation_untrusted">This server belongs to the federation \"%1$s\", which is not trusted yet. Use \"%2$s\" to add it.</string>
+    <string name="server_federation_unknown">The server says it is %1$s in an OpenID Federation, but its federation could not be confirmed: %2$s</string>
+    <string name="server_federation_trust_text">This server belongs to an OpenID Federation whose Trust Anchor is not in this wallet yet. When checked, the anchor below is added and the other verifiers and issuers it vouches for are trusted too (T2). Compare its key fingerprints with the values the federation published.</string>
+    <string name="server_federation_trust">Also trust its federation \"%1$s\"</string>
     <string name="server_federation_verified">The trust federation \"%1$s\" confirms this server's root certificate and web verifier, so there is no need to compare fingerprints character by character.</string>
     <string name="server_fingerprint_match">Matches the shared fingerprint.</string>
     <string name="server_fingerprint_mismatch">The signing root certificate of %1$s differs from the shared fingerprint, so it was not trusted. Check with the person who shared it or the operator.</string>
@@ -3775,6 +3780,7 @@
     <string name="srv_sp_env_missing">The server does not say which environment its mobile citizen digital certificate SP belongs to</string>
     <string name="srv_trust_failed">Cannot add trust: </string>
     <string name="srv_trusted">Trusted server %1$s (imported by the user, trust level T2)</string>
+    <string name="srv_trusted_federation">Trusted server %1$s and its federation \"%2$s\" (imported by the user, trust level T2)</string>
     <string name="srv_trusting">Trusting the production server</string>
     <string name="srv_url_mismatch_1">The server announces its public URL as %1$s, not the %2$s you entered. Check links, the relay and website checks all use %3$s; </string>
     <string name="srv_url_mismatch_2">if it cannot be reached, website checks show \"Cannot reach the verifier\". Ask the operator to set public_url to https://%1$s, or make %2$s reachable.</string>

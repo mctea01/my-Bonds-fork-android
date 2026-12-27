@@ -3408,6 +3408,11 @@
     <string name="server_federation">OpenID Federation：%1$s</string>
     <string name="server_federation_confirmed">信任聯盟確認：</string>
     <string name="server_federation_mismatch">信任聯盟「%1$s」登錄的根憑證或網頁查驗端與服務端回報的不同，請勿信任，並向業者確認。</string>
+    <string name="server_federation_not_vouched">根錨點「%1$s」已在「自訂信任」頁，但目前無法擔保這台服務端。請在該頁檢查錨點的金鑰，以及它是否為測試錨點。</string>
+    <string name="server_federation_untrusted">這台服務端屬於信任聯盟「%1$s」，錢包尚未信任該聯盟。按「%2$s」即可一併加入。</string>
+    <string name="server_federation_unknown">服務端表示自己是 OpenID Federation 的 %1$s，但無法確認它的聯盟：%2$s</string>
+    <string name="server_federation_trust_text">這台服務端屬於 OpenID Federation 信任聯盟，錢包還沒有這個聯盟的根錨點。勾選後會加入下列根錨點，由它擔保的其他查驗方與發證方也會被信任（T2）。請將金鑰指紋與聯盟公布的值比對。</string>
+    <string name="server_federation_trust">一併信任它的信任聯盟「%1$s」</string>
     <string name="server_federation_verified">由信任聯盟「%1$s」確認這台服務端的根憑證與網頁查驗端，不必再逐字比對指紋。</string>
     <string name="server_fingerprint_match">與分享的指紋相符。</string>
     <string name="server_fingerprint_mismatch">%1$s 的簽章根憑證和分享的指紋不同，沒有加入信任。請向分享的人或業者確認。</string>
@@ -3775,6 +3780,7 @@
     <string name="srv_sp_env_missing">服務端沒有說明它的行動自然人憑證 SP 屬於哪個環境</string>
     <string name="srv_trust_failed">無法加入信任：</string>
     <string name="srv_trusted">已信任服務端 %1$s（使用者匯入，信任等級 T2）</string>
+    <string name="srv_trusted_federation">已信任服務端 %1$s 與信任聯盟「%2$s」（使用者匯入，信任等級 T2）</string>
     <string name="srv_trusting">信任正式服務端</string>
     <string name="srv_url_mismatch_1">服務端設定的對外網址是 %1$s，和你填的 %2$s 不同。查驗連結、中繼與網頁查驗都會用 %3$s；</string>
     <string name="srv_url_mismatch_2">如果它連不到，網站查驗會顯示「無法連到查驗方」。請業者把 public_url 改成 https://%1$s，或讓 %2$s 可以連線。</string>

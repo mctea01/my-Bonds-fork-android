@@ -15,6 +15,7 @@ import diw.wallet.core.did.DidResolver
 import diw.wallet.core.holder.HolderIdentities
 import diw.wallet.core.env.EnvironmentPolicy
 import diw.wallet.core.env.TrustEnvironment
+import diw.wallet.core.federation.EntityStatement
 import diw.wallet.core.federation.FederationAnchor
 import diw.wallet.core.federation.FederationAnchors
 import diw.wallet.core.federation.FederationResolver
@@ -2399,17 +2400,8 @@ class WalletModel(val platform: PlatformServices) {
             val ec = FederationResolver(http, { emptyList() }, environmentPolicy.insecureLoopbackAllowed).configuration(id)
             ec.checkTime(kotlin.time.Clock.System.now().epochSeconds, 120)
             val organization = ec.metadata.obj("federation_entity")?.str("organization_name")
-            val jwks = kotlinx.serialization.json.buildJsonObject { put("keys", kotlinx.serialization.json.JsonArray(ec.jwks.map { publicJwk(it) })) }
-            val anchor = FederationAnchor(
-                entityId = id,
-                jwks = jwks.toString(),
-                name = name.trim().ifEmpty { organization ?: runCatching { io.ktor.http.Url(id).host }.getOrDefault(id) },
-                environment = environment.id,
-                addedAt = kotlin.time.Clock.System.now().epochSeconds,
-                keysIssuedAt = ec.iat,
-            )
             pendingFederationAnchor.value = PendingFederationAnchor(
-                anchor, organization, ec.authorityHints,
+                federationAnchor(ec, name, environment), organization, ec.authorityHints,
                 ec.jwks.map { FederationKeyMonitor.describe(it) },
             )
         } catch (e: Exception) {
@@ -2417,12 +2409,30 @@ class WalletModel(val platform: PlatformServices) {
         }
     }
 
+    /** The anchor to add for [configuration], named by the user, its organization_name or its host. */
+    fun federationAnchor(configuration: EntityStatement, name: String, environment: TrustEnvironment) = FederationAnchor(
+        entityId = configuration.sub,
+        jwks = kotlinx.serialization.json.buildJsonObject { put("keys", kotlinx.serialization.json.JsonArray(configuration.jwks.map { publicJwk(it) })) }.toString(),
+        name = name.trim().ifEmpty {
+            configuration.metadata.obj("federation_entity")?.str("organization_name")
+                ?: runCatching { io.ktor.http.Url(configuration.sub).host }.getOrDefault(configuration.sub)
+        },
+        environment = environment.id,
+        addedAt = kotlin.time.Clock.System.now().epochSeconds,
+        keysIssuedAt = configuration.iat,
+    )
+
+    /** Trusts [anchor] with the keys the user confirmed. */
+    suspend fun trustFederationAnchor(anchor: FederationAnchor) {
+        federationAnchors.put(anchor)
+        federationKeys.forget(anchor.entityId)
+    }
+
     fun confirmFederationAnchor() = scope.launch {
         val p = pendingFederationAnchor.value ?: return@launch
         pendingFederationAnchor.value = null
         try {
-            federationAnchors.put(p.anchor)
-            federationKeys.forget(p.anchor.entityId)
+            trustFederationAnchor(p.anchor)
             message.value = tr(Res.string.msg_ta_trusted, p.anchor.name)
             loadAnchors()
         } catch (e: Exception) {

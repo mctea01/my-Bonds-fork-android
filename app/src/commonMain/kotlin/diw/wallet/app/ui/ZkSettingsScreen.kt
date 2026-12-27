@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -35,6 +36,8 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import diw.wallet.app.FederationKeyMonitor
+import diw.wallet.app.ServerModel
 import diw.wallet.app.ServerStrings
 import diw.wallet.app.Screen
 import diw.wallet.app.WalletModel
@@ -434,16 +437,18 @@ private fun ServerSection(model: WalletModel) {
     }
     server.error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
     server.addressWarning?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+    server.last?.takeIf { trustedAny && it.url == settings.zkVerifierUrl }?.let { ServerFederationNote(it) }
     ServerShareSection(model)
     HorizontalDivider()
     ServerPolicySection(model)
 
     server.pending?.let { info ->
+        var trustFederation by remember(info) { mutableStateOf(info.offeredFederation != null) }
         AlertDialog(
             onDismissRequest = { model.server.dismiss() },
             title = { Text(stringResource(Res.string.zk_server_trust_title)) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(Res.string.zk_server_line, info.url), style = MaterialTheme.typography.bodySmall)
                     if (info.sha256 != null) {
                         Text(stringResource(Res.string.zk_server_root_subject, info.subject.toString()), style = MaterialTheme.typography.bodySmall)
@@ -464,12 +469,33 @@ private fun ServerSection(model: WalletModel) {
                             stringResource(Res.string.zk_server_trust_text_3),
                         style = MaterialTheme.typography.bodySmall,
                     )
+                    info.offeredFederation?.let { anchor ->
+                        HorizontalDivider()
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = trustFederation, onCheckedChange = { trustFederation = it })
+                            Text(ServerStrings.trustFederation(anchor.name), style = MaterialTheme.typography.bodyMedium)
+                        }
+                        Text(ServerStrings.TRUST_FEDERATION_TEXT, style = MaterialTheme.typography.bodySmall)
+                        Text(anchor.entityId, style = MaterialTheme.typography.bodySmall)
+                        anchor.keys.forEach { Text(FederationKeyMonitor.describe(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline) }
+                    }
+                    if (info.offeredFederation == null) ServerFederationNote(info)
                 }
             },
-            confirmButton = { TextButton(onClick = { model.server.confirm(info) }) { Text(if (info.sha256 != null) stringResource(Res.string.zk_server_trust_match) else stringResource(Res.string.zk_server_trust)) } },
+            confirmButton = { TextButton(onClick = { model.server.confirm(info, trustFederation) }) { Text(if (info.sha256 != null) stringResource(Res.string.zk_server_trust_match) else stringResource(Res.string.zk_server_trust)) } },
             dismissButton = { TextButton(onClick = { model.server.dismiss() }) { Text(stringResource(Res.string.action_cancel)) } },
         )
     }
+}
+
+/** That the server's federation is not trusted yet, or why it could not be confirmed. */
+@Composable
+private fun ServerFederationNote(info: ServerModel.Info) {
+    val entity = info.entityId ?: return
+    val offered = info.offeredFederation
+    val problem = info.federationProblem
+    val text = if (offered != null) ServerStrings.federationUntrusted(offered.name) else if (problem != null) ServerStrings.federationUnknown(entity, problem) else return
+    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
 }
 
 /**
