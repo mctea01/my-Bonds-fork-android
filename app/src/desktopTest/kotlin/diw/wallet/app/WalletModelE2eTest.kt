@@ -2269,6 +2269,111 @@ class WalletModelE2eTest {
         assertTrue(holder.files.members(main).isEmpty())
     }
 
+    /** A letter declaring two attachments and its exchange form, as a document exchange sends it (synthetic). */
+    private fun exchangedLetter(base: String, number: String, subject: String = "測試主旨") = ("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n" +
+        "<!DOCTYPE 函 SYSTEM \"104_2_utf8.dtd\"[\n<!ENTITY 表單 SYSTEM \"$base.sw\" NDATA DI>\n<!ENTITY a1 SYSTEM \"附件1.pdf\" NDATA _X>\n" +
+        "<!ENTITY a2 SYSTEM \"附件2.txt\" NDATA _X>\n<!NOTATION DI SYSTEM \"\">\n<!NOTATION _X SYSTEM \"\">\n]>\n" +
+        "<函><發文機關><全銜>測試機關</全銜><機關代碼>A00000000A</機關代碼></發文機關><受文者><交換表 交換表單=\"表單\"/></受文者>" +
+        "<發文字號><字>測試</字><文號><年度>115</年度><流水號>$number</流水號><支號/></文號></發文字號>" +
+        "<附件><文字>如文</文字><附件檔名 附件名=\"a1 a2\"/></附件><主旨><文字>$subject</文字></主旨><正本><全銜>甲公司</全銜></正本></函>").encodeToByteArray()
+
+    private fun exchangedForm(receiver: String = "甲公司") = ("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<交換表單><全銜>$receiver</全銜>" +
+        "<機關代碼>A1</機關代碼><含附件>含附件</含附件></交換表單>").encodeToByteArray()
+
+    private fun zipOf(vararg files: Pair<String, ByteArray>): ByteArray = java.io.ByteArrayOutputStream().also { out ->
+        java.util.zip.ZipOutputStream(out).use { z ->
+            for ((name, bytes) in files) {
+                z.putNextEntry(java.util.zip.ZipEntry(name))
+                z.write(bytes)
+                z.closeEntry()
+            }
+        }
+    }.toByteArray()
+
+    /**
+     * Files a company downloaded from a document exchange, picked together: the declared ones are suggested whatever
+     * they are named, an empty one is left out without stopping the rest, and the container says what is missing.
+     * The missing attachment picked later is offered to the document that waits for it.
+     */
+    @Test
+    fun downloadedOfficialFilesPickedTogetherAndLater() = runBlocking<Unit> {
+        val (holder, platform) = newWallet()
+        platform.picks = listOf(
+            PickedFile("D1.sw", exchangedForm()), PickedFile("附件1.pdf", "一".encodeToByteArray()), PickedFile("附件2.txt", ByteArray(0)),
+            PickedFile("D1.di", exchangedLetter("D1", "0000001")), PickedFile("D1_di.pdf", "本文".encodeToByteArray()), PickedFile("無關.txt", "x".encodeToByteArray()),
+        )
+        holder.files.pickAndImport().join()
+        assertNull(holder.files.error.value, "import: ${holder.files.error.value}")
+        assertTrue("附件2.txt" in holder.message.value.orEmpty(), "message: ${holder.message.value}")
+        val main = holder.files.files.value.first { it.name == "D1.di" }
+        val screen = assertIs<Screen.OfficialBundle>(holder.screen.value)
+        assertEquals(main.id, screen.mainId)
+        val candidates = holder.files.bundleCandidates(main, screen.only)
+        assertEquals(setOf("D1.sw", "附件1.pdf", "D1_di.pdf"), candidates.filter { it.match.suggested }.map { it.file.name }.toSet())
+        holder.files.confirmBundle(main, candidates.filter { it.match.suggested }.map { it.file.id }, screen.only, screen.next).join()
+
+        val before = assertNotNull(holder.files.officialFiles(main))
+        assertEquals(listOf("附件1.pdf" to true, "附件2.txt" to false), before.attachments.map { it.declared.name to (it.file != null) })
+        assertEquals(listOf("D1_di.pdf"), before.readable.map { it.name })
+        assertEquals(listOf("甲公司（A1），含附件"), before.recipients.map { it.value })
+        assertNull(before.missingForm)
+        assertTrue(before.extra.isEmpty())
+
+        // The missing attachment comes in on its own.
+        holder.files.import(PickedFile("附件2.txt", "二".encodeToByteArray()), FileOrigin.IMPORTED, null).join()
+        val again = assertIs<Screen.OfficialBundle>(holder.screen.value)
+        assertEquals(main.id, again.mainId)
+        val late = holder.files.bundleCandidates(main, again.only).single()
+        assertTrue(late.match.suggested)
+        holder.files.confirmBundle(main, listOf(late.file.id), again.only, again.next).join()
+        assertTrue(assertNotNull(holder.files.officialFiles(main)).missing.isEmpty())
+
+        // A file no document declares opens on its own.
+        holder.files.import(PickedFile("別的.txt", "y".encodeToByteArray()), FileOrigin.IMPORTED, null).join()
+        assertIs<Screen.FileDetail>(holder.screen.value)
+    }
+
+    /**
+     * Two documents in one archive, each with attachments of the same names in its own folder: each container gets
+     * the files of its folder. A document sent again under the same number points to the earlier one, and attachments
+     * saved before their document are offered with it.
+     */
+    @Test
+    fun downloadedOfficialFilesOfSeveralDocuments() = runBlocking<Unit> {
+        val (holder, platform) = newWallet()
+        val zip = zipOf(
+            "甲/D1.di" to exchangedLetter("D1", "0000001"), "甲/附件1.pdf" to "甲一".encodeToByteArray(), "甲/附件2.txt" to "甲二".encodeToByteArray(),
+            "乙/D2.di" to exchangedLetter("D2", "0000002"), "乙/附件1.pdf" to "乙一".encodeToByteArray(), "乙/附件2.txt" to ByteArray(0),
+        )
+        holder.files.import(PickedFile("download.zip", zip), FileOrigin.IMPORTED, null).join()
+        assertNull(holder.files.error.value, "import: ${holder.files.error.value}")
+        assertTrue("附件2.txt" in holder.message.value.orEmpty(), "message: ${holder.message.value}")
+        repeat(2) {
+            val screen = assertIs<Screen.OfficialBundle>(holder.screen.value)
+            val main = assertNotNull(holder.files.file(screen.mainId))
+            val ids = holder.files.bundleCandidates(main, screen.only).filter { it.match.suggested }.map { it.file.id }
+            holder.files.confirmBundle(main, ids, screen.only, screen.next).join()
+        }
+        val first = holder.files.files.value.first { it.name == "D1.di" }
+        val second = holder.files.files.value.first { it.name == "D2.di" }
+        assertEquals(setOf("甲一", "甲二"), holder.files.members(first).map { holder.files.data(it.id).decodeToString() }.toSet())
+        assertEquals(setOf("乙一"), holder.files.members(second).map { holder.files.data(it.id).decodeToString() }.toSet())
+        // Its empty attachment is missing; the file of that name belongs to the other document.
+        val status = assertNotNull(holder.files.officialFiles(second)).missing.single()
+        assertEquals("附件2.txt", status.declared.name)
+        assertEquals(first.id, status.elsewhere?.bundleOf)
+
+        // The first document again, corrected, under the same number; its form was saved before it.
+        holder.files.import(PickedFile("D3.sw", exchangedForm()), FileOrigin.IMPORTED, null).join()
+        holder.files.import(PickedFile("D3.di", exchangedLetter("D3", "0000001", subject = "修正主旨")), FileOrigin.IMPORTED, null).join()
+        val offered = assertIs<Screen.OfficialBundle>(holder.screen.value)
+        val corrected = assertNotNull(holder.files.file(offered.mainId))
+        assertEquals("D3.di", corrected.name)
+        assertEquals(listOf("D3.sw"), holder.files.bundleCandidates(corrected, offered.only).filter { it.match.suggested }.map { it.file.name })
+        assertEquals(listOf(first.id), assertNotNull(holder.files.officialFiles(corrected)).sameNumber.map { it.id })
+        assertTrue(platform.saved.isEmpty())
+    }
+
     /**
      * A ZIP with an online approval (.si) of two signing points: the container is built from the approval without
      * asking (the letter it lists first holds it, the files it signed join it), only the file it does not list is
