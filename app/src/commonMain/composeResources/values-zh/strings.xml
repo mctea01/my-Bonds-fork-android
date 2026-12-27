@@ -6049,4 +6049,23 @@
     <string name="core_bundle_scheme_tw_nhi">全民健康保險卡號（臺灣，換卡即變更）</string>
     <string name="core_bundle_social_insurance_number">社會保險／醫療保障號碼</string>
     <string name="core_bundle_scheme_cn_social_card">社會保障卡卡號（中國大陸，換卡即變更）</string>
+    <string name="cd_alg_cose">%1$s（COSE %2$d）</string>
+    <string name="cd_key_protection_of">金鑰保護（%1$s）</string>
+    <string name="credential_key_algorithm_count">%1$s（%2$d 份）</string>
+    <string name="credential_key_algorithms">裝置金鑰演算法</string>
+    <string name="flow_alg_attestation">發行端以金鑰證明確認金鑰，沒有列出金鑰演算法，使用 %1$s</string>
+    <string name="flow_alg_chosen">裝置金鑰使用 %1$s</string>
+    <string name="flow_alg_default">%1$s（預設）</string>
+    <string name="flow_alg_device">裝置金鑰演算法</string>
+    <string name="flow_alg_hint">裝置金鑰使用 %1$s（預設）；發行端也接受 %2$s，可在詳細資訊改選</string>
+    <string name="flow_alg_issuer">發行端簽章演算法</string>
+    <string name="flow_alg_issuer_note">由發行端決定，錢包無法指定</string>
+    <string name="flow_alg_issuer_unlisted">發行端未列出</string>
+    <string name="flow_alg_no_key">這張憑證不綁定裝置金鑰</string>
+    <string name="flow_alg_none">發行端只接受 %1$s，此錢包沒有這種金鑰，無法加入這張憑證</string>
+    <string name="flow_alg_not_listed">發行端沒有列出接受的演算法，使用 %1$s</string>
+    <string name="flow_alg_several_note">每份憑證只綁定一把金鑰、一種演算法。選擇多種時，同一張卡片會各收一份，出示時使用查驗方接受的那一份。發行端一次最多發給 %1$d 份</string>
+    <string name="flow_alg_shared">這個發行端的憑證共用同一把錢包金鑰，固定使用 %1$s</string>
+    <string name="flow_alg_single_note">每份憑證只綁定一把金鑰、一種演算法。這張憑證一次只發給一份，所以只能選一種</string>
+    <string name="flow_alg_unusable">此錢包沒有這種金鑰</string>
 </resources>

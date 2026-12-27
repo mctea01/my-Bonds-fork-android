@@ -9,6 +9,14 @@
 # Multipaz reaches the ML-DSA and ML-KEM lightweight API by reflection (org.multipaz.crypto.BouncyCastlePqc).
 -keep class org.bouncycastle.pqc.crypto.mldsa.** { *; }
 -keep class org.bouncycastle.pqc.crypto.mlkem.** { *; }
+# Those names are bridges of this project (core, MLDSABridge.kt and MLKEMBridge.kt); the inherited members are called too.
+-keep class org.bouncycastle.crypto.params.MLDSA* { *; }
+-keep class org.bouncycastle.crypto.params.MLKEM* { *; }
+-keep class org.bouncycastle.crypto.params.ParametersWithContext { *; }
+-keep class org.bouncycastle.crypto.generators.MLDSAKeyPairGenerator { *; }
+-keep class org.bouncycastle.crypto.generators.MLKEMKeyPairGenerator { *; }
+-keep class org.bouncycastle.crypto.signers.MLDSASigner { *; }
+-keep class org.bouncycastle.crypto.kems.MLKEM* { *; }
 -keep class org.bouncycastle.crypto.AsymmetricCipherKeyPair { *; }
 -keep class org.bouncycastle.crypto.SecretWithEncapsulation { *; }
 -keep class org.bouncycastle.crypto.KeyGenerationParameters { *; }

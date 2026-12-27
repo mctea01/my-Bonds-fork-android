@@ -5,6 +5,7 @@ import diw.wallet.app.WalletModel
 import diw.wallet.app.res.Res
 import diw.wallet.app.res.unlock_enter_pin
 import diw.wallet.app.tr
+import diw.wallet.core.document.CryptoSelfCheck
 import diw.wallet.core.zk.ZkResult
 import diw.wallet.core.zk.native.ZkNative
 import kotlinx.coroutines.runBlocking
@@ -19,7 +20,7 @@ import java.security.spec.ECGenParameterSpec
 
 /**
  * `--self-check [file]`: exercises what a native executable most often loses (the ZK library through JNA, SQLite,
- * Bouncy Castle, Skia, string resources, the clipboard, PC/SC and the wallet's own start-up) without a window, prints one line per
+ * Bouncy Castle, device key algorithms, Skia, string resources, the clipboard, PC/SC and the wallet's own start-up) without a window, prints one line per
  * check and, with [file], writes the same lines there (a Windows GUI executable has no console). Returns the exit
  * code: 0 when every required check passed. tools/desktop-native.sh runs it under the tracing agent and against the
  * native executable.
@@ -52,6 +53,12 @@ object SelfCheck {
                 val ok = Signature.getInstance("SHA256withECDSA", "BC").run { initVerify(pair.public); update(data); verify(signature) }
                 require(ok) { "signature did not verify" }
                 "P-256 signature"
+            }
+            // Multipaz finds ML-DSA by reflection; without it post-quantum keys would silently not be offered.
+            check("device-keys") {
+                val results = runBlocking { CryptoSelfCheck.deviceKeys() }
+                results.firstOrNull { !it.passed }?.let { throw IllegalStateException("${it.name}: ${it.detail}") }
+                results.joinToString(", ") { it.name.substringAfterLast(' ') }
             }
             check("resources") {
                 runBlocking { AppText.load("en"); AppText.load("zh") }

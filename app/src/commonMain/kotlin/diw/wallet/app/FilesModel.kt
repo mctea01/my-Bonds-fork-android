@@ -132,6 +132,7 @@ import diw.wallet.core.document.sign.TsaClient
 import diw.wallet.core.document.sign.TsaServices
 import diw.wallet.core.env.TrustEnvironment
 import diw.wallet.core.holder.HolderIdentities
+import diw.wallet.core.holder.KeyAlgorithm
 import diw.wallet.core.holder.HolderKey
 import diw.wallet.core.jose.PlatformCrypto
 import diw.wallet.core.oid4vci.CredentialDomains
@@ -2652,7 +2653,7 @@ class FilesModel(private val model: WalletModel) {
         // claim signatures require one (C2PA 14.5.1).
         val kept = t.get(certKey)?.toByteArray()
         val cert = kept?.takeIf { !selfIssuedNeedsRenewal(it) } ?: DocumentSigning.selfIssuedCertificate(
-            spki(key.publicKey), subject, { data -> key.signingKey("ES256").sign(data).toDerEncoded() }, SignerKeyType.EC_P256, 3650,
+            spki(key.ecPublicKey), subject, { data -> key.signingKey("ES256").sign(data).toDerEncoded() }, SignerKeyType.EC_P256, 3650,
         ).also { if (kept == null) t.insert(certKey, ByteString(it)) else t.update(certKey, ByteString(it)) }
         return object : DocumentSigner {
             override val certificateChain = listOf(cert)
@@ -2705,11 +2706,12 @@ class FilesModel(private val model: WalletModel) {
     private suspend fun aggregatorSigner(edDsa: Boolean): IcaSigner {
         if (!edDsa) {
             val key = identity(HolderIdentities.IDENTITY_AGGREGATOR)
-            return IcaSigner.of(key.publicKey) { data -> key.signingKey("ES256").signEc(data).toCoseEncoded() }
+            return IcaSigner.of(key.ecPublicKey) { data -> key.signingKey("ES256").signEc(data).toCoseEncoded() }
         }
-        val backend = model.backends.firstOrNull { it.ed25519 != null } ?: throw SigningException(tr(Res.string.msg_ica_no_ed25519))
-        val key = model.holderIdentities.getOrCreate(HolderIdentities.IDENTITY_AGGREGATOR_EDDSA, "did:jwk", backend.secureArea, backend.ed25519!!(true))
-        return IcaSigner.of(key.publicKey) { data -> key.signingKey().signEc(data).toCoseEncoded() }
+        val backend = model.backends.firstOrNull { !it.protection.hardware && KeyAlgorithm.EDDSA in it.algorithms } ?: throw SigningException(tr(Res.string.msg_ica_no_ed25519))
+        val key = model.holderIdentities.getOrCreate(HolderIdentities.IDENTITY_AGGREGATOR_EDDSA, "did:jwk", backend.secureArea,
+            backend.settings(ByteString(PlatformCrypto.randomBytes(16)), true, KeyAlgorithm.EDDSA))
+        return IcaSigner.of(key.ecPublicKey) { data -> key.signingKey().signEc(data).toCoseEncoded() }
     }
 
     /** The progress line while [choice] signs (a card asks to be held to the reader again). */

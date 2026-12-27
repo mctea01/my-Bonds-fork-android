@@ -6049,4 +6049,23 @@
     <string name="zktls_via_paired">透过已配对的临时证明器（zkTLS）</string>
     <string name="prover_paired">已与 %1$s 的临时证明器配对，可用于：%2$s。使用这些功能时可以选择交给它处理。</string>
     <string name="prover_paired_state">临时证明器：%1$s（%2$s）</string>
+    <string name="cd_alg_cose">%1$s（COSE %2$d）</string>
+    <string name="cd_key_protection_of">密钥保护（%1$s）</string>
+    <string name="credential_key_algorithm_count">%1$s（%2$d 份）</string>
+    <string name="credential_key_algorithms">设备密钥算法</string>
+    <string name="flow_alg_attestation">发行端以密钥证明确认密钥，没有列出密钥算法，使用 %1$s</string>
+    <string name="flow_alg_chosen">设备密钥使用 %1$s</string>
+    <string name="flow_alg_default">%1$s（默认）</string>
+    <string name="flow_alg_device">设备密钥算法</string>
+    <string name="flow_alg_hint">设备密钥使用 %1$s（默认）；发行端也接受 %2$s，可在详细信息改选</string>
+    <string name="flow_alg_issuer">发行端签章算法</string>
+    <string name="flow_alg_issuer_note">由发行端决定，钱包无法指定</string>
+    <string name="flow_alg_issuer_unlisted">发行端未列出</string>
+    <string name="flow_alg_no_key">这张凭证不绑定设备密钥</string>
+    <string name="flow_alg_none">发行端只接受 %1$s，此钱包没有这种密钥，无法加入这张凭证</string>
+    <string name="flow_alg_not_listed">发行端没有列出接受的算法，使用 %1$s</string>
+    <string name="flow_alg_several_note">每份凭证只绑定一把密钥、一种算法。选择多种时，同一张卡片会各收一份，出示时使用查验方接受的那一份。发行端一次最多发给 %1$d 份</string>
+    <string name="flow_alg_shared">这个发行端的凭证共用同一把钱包密钥，固定使用 %1$s</string>
+    <string name="flow_alg_single_note">每份凭证只绑定一把密钥、一种算法。这张凭证一次只发给一份，所以只能选一种</string>
+    <string name="flow_alg_unusable">此钱包没有这种密钥</string>
 </resources>
