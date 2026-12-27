@@ -32,6 +32,13 @@ class XmlLimitsTest {
     }
 
     @Test
+    fun externalDeclarationsAloneAreSkipped() {
+        val doc = assertNotNull(XmlTree.parse(document("<!ENTITY % ext SYSTEM \"ignored.dtd\">", "內容 &amp; x")))
+        assertEquals("內容 & x", doc.root.text)
+        assertTrue(doc.unparsed.isEmpty())
+    }
+
+    @Test
     fun textFollowsTheDeclaredEncoding() {
         val xml = "<?xml version=\"1.0\" encoding=\"Big5\"?><函>測試</函>"
         assertEquals(xml, XmlTree.text(xml.toByteArray(charset("Big5"))))

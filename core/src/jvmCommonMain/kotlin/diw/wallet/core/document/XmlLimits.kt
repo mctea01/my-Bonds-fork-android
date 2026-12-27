@@ -39,6 +39,7 @@ internal object XmlLimits {
             // Files and unparsed entities (attachments) add nothing: external entities are never loaded.
             if (!parameter) values.getOrPut(name) { ArrayList() }.add(value.orEmpty())
         }
+        if (values.isEmpty()) return
         val sizes = HashMap<String, Long>()
         fun size(name: String, open: Set<String>): Long {
             sizes[name]?.let { return it }
