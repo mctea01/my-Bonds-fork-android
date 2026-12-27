@@ -337,6 +337,8 @@ object SignedFileInspection {
         }
         val sigs = XmlDsig.verify(bytes, fileName ?: ct("core_xml_signature"), core, now) +
             if (ApprovalSignatures.isApproval(doc)) ApprovalSignatures.verify(bytes, core, now, related) else emptyList()
+        // Documents are signed on their way through the exchange, not in the file a recipient downloads.
+        if (official != null && sigs.isEmpty() && official.kind in diw.wallet.core.document.official.OfficialDocuments.SENT_KINDS) notes.add(ct("core_official_unsigned"))
         return base.copy(format = DocumentFormat.XML, title = title, signatures = sigs, notes = notes)
     }
 }

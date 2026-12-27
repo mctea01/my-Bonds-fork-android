@@ -841,7 +841,7 @@ class FilesModel(private val model: WalletModel) {
         givenName: String, bytes: ByteArray, origin: FileOrigin, source: String?, homes: List<StoredFile>,
         parentId: String? = null, archive: String? = null, forced: Boolean = false,
     ): StoredFile {
-        val name = TextEncodings.repairName(givenName)
+        val name = FileNameRepair.repair(givenName)
         val same = if (bytes.isEmpty()) emptyList() else DocCryptoUtil.hex(DocCrypto.digest("SHA-256", bytes)).let { sha -> files.value.filter { it.sha256 == sha } }
         val named = same.filter { it.name.equals(name, ignoreCase = true) }
         val owners = homes.ifEmpty { if (same.isEmpty()) emptyList() else waitingFor(name) }

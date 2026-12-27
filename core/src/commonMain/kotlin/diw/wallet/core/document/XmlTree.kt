@@ -35,8 +35,14 @@ data class XmlElement(
     }
 }
 
-/** A parsed XML document and the system identifier of its DOCTYPE, if any (such as "104_2_utf8.dtd"). */
-data class XmlTreeDocument(val root: XmlElement, val systemId: String?)
+/** A file the DOCTYPE declares as an unparsed entity: `<!ENTITY name SYSTEM "file" NDATA notation>`. It is never opened. */
+data class XmlUnparsedEntity(val name: String, val file: String, val notation: String)
+
+/**
+ * A parsed XML document, the system identifier of its DOCTYPE, if any (such as "104_2_utf8.dtd"), and the files the
+ * DOCTYPE declares as unparsed entities (other entities are not listed).
+ */
+data class XmlTreeDocument(val root: XmlElement, val systemId: String?, val unparsed: List<XmlUnparsedEntity> = emptyList())
 
 /**
  * XML as plain data, through the common [XmlParser] (no external DTDs or entities; a leading byte order mark is
@@ -47,8 +53,11 @@ object XmlTree {
     fun parse(bytes: ByteArray): XmlTreeDocument? {
         val doc = XmlParser.parseOrNull(bytes) ?: return null
         val root = doc.documentElement ?: return null
-        return XmlTreeDocument(convert(root), doc.doctypeSystemId)
+        return XmlTreeDocument(convert(root), doc.doctypeSystemId, doc.unparsedEntities.map { XmlUnparsedEntity(it.name, it.systemId, it.notation) })
     }
+
+    /** The text of [bytes] in the encoding the document declares (older official documents are Big5), as written. */
+    fun text(bytes: ByteArray): String = runCatching { XmlParser.text(bytes) }.getOrElse { bytes.decodeToString().removePrefix("\uFEFF") }
 
     private fun convert(e: DomElement): XmlElement {
         val attrs = LinkedHashMap<String, String>()

@@ -394,6 +394,8 @@ int8_t uniffi_diw_zk_fn_func_self_test(UniffiRustCallStatus *_Nonnull out_status
 );
 RustBuffer uniffi_diw_zk_fn_func_tls_fetch(RustBuffer host, int16_t port, RustBuffer request, int64_t maxRecv, RustBuffer extraRoots, int64_t timeoutMillis, UniffiRustCallStatus *_Nonnull out_status
 );
+int8_t uniffi_diw_zk_fn_func_ultrahonk_verify(int8_t legacy, RustBuffer vk, RustBuffer proof, RustBuffer publicInputs, RustBuffer crsDir, UniffiRustCallStatus *_Nonnull out_status
+);
 int8_t uniffi_diw_zk_fn_func_verify_age_presentation(RustBuffer documentsPath, RustBuffer nonce, RustBuffer claimName, int8_t claimFormat, int64_t cutoff, RustBuffer expectedIssuerKeyX, RustBuffer expectedIssuerKeyY, void * cancel, UniffiRustCallStatus *_Nonnull out_status
 );
 RustBuffer uniffi_diw_zk_fn_func_xml_parse(RustBuffer text, UniffiRustCallStatus *_Nonnull out_status
@@ -417,6 +419,8 @@ RustBuffer uniffi_diw_zk_fn_func_zkpassport_integrity_key_hash(RustBuffer key, U
 );
 RustBuffer uniffi_diw_zk_fn_func_zkpassport_legacy_backend(RustBuffer library, UniffiRustCallStatus *_Nonnull out_status
 );
+RustBuffer uniffi_diw_zk_fn_func_zkpassport_plan(RustBuffer requestJson, UniffiRustCallStatus *_Nonnull out_status
+);
 RustBuffer uniffi_diw_zk_fn_func_zkpassport_prove(RustBuffer commandJson, RustBuffer vkeyHash, RustBuffer crsDir, void * cancel, UniffiRustCallStatus *_Nonnull out_status
 );
 RustBuffer uniffi_diw_zk_fn_func_zkpassport_verify(RustBuffer requestJson, RustBuffer crsDir, UniffiRustCallStatus *_Nonnull out_status
@@ -424,6 +428,8 @@ RustBuffer uniffi_diw_zk_fn_func_zkpassport_verify(RustBuffer requestJson, RustB
 RustBuffer uniffi_diw_zk_fn_func_zkpassport_verify_legacy(RustBuffer requestJson, UniffiRustCallStatus *_Nonnull out_status
 );
 RustBuffer uniffi_diw_zk_fn_func_zkpdf_check(RustBuffer input, UniffiRustCallStatus *_Nonnull out_status
+);
+RustBuffer uniffi_diw_zk_fn_func_zkpdf_policy(RustBuffer spec, RustBuffer bundle, UniffiRustCallStatus *_Nonnull out_status
 );
 RustBuffer uniffi_diw_zk_fn_func_zkpdf_prove(RustBuffer input, void * cancel, int64_t progress, UniffiRustCallStatus *_Nonnull out_status
 );
@@ -750,6 +756,9 @@ int16_t uniffi_diw_zk_checksum_func_self_test(void
 int16_t uniffi_diw_zk_checksum_func_tls_fetch(void
     
 );
+int16_t uniffi_diw_zk_checksum_func_ultrahonk_verify(void
+    
+);
 int16_t uniffi_diw_zk_checksum_func_verify_age_presentation(void
     
 );
@@ -783,6 +792,9 @@ int16_t uniffi_diw_zk_checksum_func_zkpassport_integrity_key_hash(void
 int16_t uniffi_diw_zk_checksum_func_zkpassport_legacy_backend(void
     
 );
+int16_t uniffi_diw_zk_checksum_func_zkpassport_plan(void
+    
+);
 int16_t uniffi_diw_zk_checksum_func_zkpassport_prove(void
     
 );
@@ -793,6 +805,9 @@ int16_t uniffi_diw_zk_checksum_func_zkpassport_verify_legacy(void
     
 );
 int16_t uniffi_diw_zk_checksum_func_zkpdf_check(void
+    
+);
+int16_t uniffi_diw_zk_checksum_func_zkpdf_policy(void
     
 );
 int16_t uniffi_diw_zk_checksum_func_zkpdf_prove(void

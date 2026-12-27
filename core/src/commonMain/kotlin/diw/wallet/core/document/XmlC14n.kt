@@ -4,6 +4,7 @@ import diw.wallet.core.document.xml.DomDocument
 import diw.wallet.core.document.xml.DomElement
 import diw.wallet.core.document.xml.DomNode
 import diw.wallet.core.document.xml.DomParent
+import diw.wallet.core.document.xml.DomText
 import diw.wallet.core.document.xml.XmlNames
 import diw.wallet.core.document.xml.XmlParser
 import kotlin.io.encoding.Base64
@@ -35,6 +36,33 @@ object XmlParsing {
 
     fun text(e: DomElement?): String? = e?.textContent?.trim()
 
+    /**
+     * The text nodes of [doc] that are only layout: the text of an element that is nothing but whitespace with a line
+     * break in it, as written between tags by a program that indents a file it saves. An element with any other text
+     * of its own or a CDATA section is content and keeps every character, as does whitespace on one line and anything
+     * under xml:space="preserve".
+     */
+    fun layoutText(doc: DomDocument): List<DomNode> {
+        val out = ArrayList<DomNode>()
+        fun walk(e: DomElement, preserved: Boolean) {
+            val preserve = when (e.attributeNs(XmlNames.XML, "space")) {
+                "preserve" -> true
+                "default" -> false
+                else -> preserved
+            }
+            val own = ArrayList<DomText>()
+            var content = false
+            for (c in e.children) when (c) {
+                is DomText -> if (c.cdata) content = true else own.add(c)
+                is DomElement -> walk(c, preserve)
+                else -> {}
+            }
+            if (!preserve && !content && own.all { t -> t.value.all { it in " \t\r\n" } } && own.any { '\n' in it.value }) out.addAll(own)
+        }
+        doc.documentElement?.let { walk(it, false) }
+        return out
+    }
+
     /** The element whose ID-like attribute (Id, ID, id, xml:id, wsu:Id) equals [id]. */
     fun byId(doc: DomNode, id: String): DomElement? {
         fun walk(n: DomNode): DomElement? {
@@ -58,7 +86,7 @@ object XmlParsing {
 /**
  * XML canonicalization: Canonical XML 1.0 and 1.1 (with and without comments) and Exclusive XML Canonicalization
  * 1.0. The input is a whole document or an element (document subset of that element's subtree); [exclude] removes
- * nodes (the enveloped signature, or every signature for an XPath Filter 2.0 subtract).
+ * nodes (the enveloped signature, every signature for an XPath Filter 2.0 subtract, or layout text).
  */
 object XmlC14n {
     const val C14N = "http://www.w3.org/TR/2001/REC-xml-c14n-20010315"
@@ -91,12 +119,15 @@ object XmlC14n {
         val comments: Boolean,
         val exclusive: Boolean,
         val c11: Boolean,
-        val exclude: Collection<DomNode>,
+        exclude: Collection<DomNode>,
         val inclusivePrefixes: Set<String>,
     ) {
         val out = StringBuilder()
 
-        fun excluded(n: DomNode) = exclude.any { it === n }
+        // DomNode keeps identity equality, so a hash set finds a node of many (layout text) at once.
+        private val excludedNodes: Set<DomNode> = HashSet(exclude)
+
+        fun excluded(n: DomNode) = n in excludedNodes
 
         fun document(doc: DomDocument) {
             var seenRoot = false

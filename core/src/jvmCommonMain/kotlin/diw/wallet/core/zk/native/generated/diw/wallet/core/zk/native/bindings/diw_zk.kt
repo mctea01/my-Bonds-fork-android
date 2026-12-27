@@ -1032,6 +1032,12 @@ internal open class UniffiVTableCallbackInterfaceZkTlsRevealChooser(
 
 
 
+
+
+
+
+
+
 // For large crates we prevent `MethodTooLargeException` (see #2340)
 // N.B. the name of the extension is very misleading, since it is 
 // rather `InterfaceTooLargeException`, caused by too many methods 
@@ -1180,6 +1186,8 @@ fun uniffi_diw_zk_checksum_func_reblind_show(
 fun uniffi_diw_zk_checksum_func_self_test(
 ): Short
 fun uniffi_diw_zk_checksum_func_tls_fetch(
+): Short
+fun uniffi_diw_zk_checksum_func_ultrahonk_verify(
 ): Short
 fun uniffi_diw_zk_checksum_func_verify_age_presentation(
 ): Short
@@ -1526,6 +1534,8 @@ fun uniffi_diw_zk_fn_func_self_test(uniffi_out_err: UniffiRustCallStatus,
 ): Byte
 fun uniffi_diw_zk_fn_func_tls_fetch(`host`: RustBuffer.ByValue,`port`: Short,`request`: RustBuffer.ByValue,`maxRecv`: Long,`extraRoots`: RustBuffer.ByValue,`timeoutMillis`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
+fun uniffi_diw_zk_fn_func_ultrahonk_verify(`legacy`: Byte,`vk`: RustBuffer.ByValue,`proof`: RustBuffer.ByValue,`publicInputs`: RustBuffer.ByValue,`crsDir`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Byte
 fun uniffi_diw_zk_fn_func_verify_age_presentation(`documentsPath`: RustBuffer.ByValue,`nonce`: RustBuffer.ByValue,`claimName`: RustBuffer.ByValue,`claimFormat`: Byte,`cutoff`: Long,`expectedIssuerKeyX`: RustBuffer.ByValue,`expectedIssuerKeyY`: RustBuffer.ByValue,`cancel`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
 ): Byte
 fun uniffi_diw_zk_fn_func_xml_parse(`text`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1897,6 +1907,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_diw_zk_checksum_func_tls_fetch() != 50329.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_diw_zk_checksum_func_ultrahonk_verify() != 54659.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_diw_zk_checksum_func_verify_age_presentation() != 383.toShort()) {
@@ -7805,6 +7818,21 @@ public object FfiConverterSequenceTypeZkTlsCommitment: FfiConverterRustBuffer<Li
     uniffiRustCallWithError(ZkException) { _status ->
     UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_tls_fetch(
         FfiConverterString.lower(`host`),FfiConverterUShort.lower(`port`),FfiConverterByteArray.lower(`request`),FfiConverterULong.lower(`maxRecv`),FfiConverterSequenceByteArray.lower(`extraRoots`),FfiConverterULong.lower(`timeoutMillis`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Verifies one zero-knowledge UltraHonk (Poseidon2) proof under `vk` and nothing else: whoever asks decides what the
+         * public inputs mean. `legacy` uses the Barretenberg 5 library [zkpassport_legacy_backend] opened. False when the
+         * proof does not verify or is malformed; an error when this build cannot tell.
+         */
+    @Throws(ZkException::class) fun `ultrahonkVerify`(`legacy`: kotlin.Boolean, `vk`: kotlin.ByteArray, `proof`: kotlin.ByteArray, `publicInputs`: kotlin.ByteArray, `crsDir`: kotlin.String?): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    uniffiRustCallWithError(ZkException) { _status ->
+    UniffiLib.INSTANCE.uniffi_diw_zk_fn_func_ultrahonk_verify(
+        FfiConverterBoolean.lower(`legacy`),FfiConverterByteArray.lower(`vk`),FfiConverterByteArray.lower(`proof`),FfiConverterByteArray.lower(`publicInputs`),FfiConverterOptionalString.lower(`crsDir`),_status)
 }
     )
     }

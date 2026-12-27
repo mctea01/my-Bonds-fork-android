@@ -13,10 +13,10 @@ import diw.wallet.core.zk.ZkPdfWitness
 import diw.wallet.core.zk.ZkProofCheck
 import diw.wallet.core.zk.ZkProofChecker
 import diw.wallet.core.zk.ZkResult
-import diw.wallet.core.zk.native.bindings.ZkException
-import diw.wallet.core.zk.native.bindings.ZkPdfBundle
-import diw.wallet.core.zk.native.bindings.ZkPdfSegmentProof
-import diw.wallet.core.zk.native.bindings.zkpdfPolicy
+import diw.wallet.core.zk.ffi.ZkException
+import diw.wallet.core.zk.ffi.ZkPdfBundle
+import diw.wallet.core.zk.ffi.ZkPdfSegmentProof
+import diw.wallet.core.zk.ffi.zkpdfPolicy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -52,7 +52,7 @@ class ZkPdfDelegatedEngine(private val store: FileZkAssetStore, private val chec
             // A malformed or non-matching bundle is a rejection, as with the native engine.
             return@withContext ZkResult.Ok(null)
         } catch (e: ZkException) {
-            return@withContext ZkNative.failure(e)
+            return@withContext ZkNativeCalls.failure(e)
         } catch (_: IllegalArgumentException) {
             return@withContext ZkErrors.invalidInput
         }

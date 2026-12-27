@@ -148,6 +148,8 @@ object IosZkFfi : diw.wallet.core.zk.ffi.ZkFfiApi {
 
     override fun `tlsFetch`(`host`: kotlin.String, `port`: kotlin.UShort, `request`: kotlin.ByteArray, `maxRecv`: kotlin.ULong, `extraRoots`: List<kotlin.ByteArray>, `timeoutMillis`: kotlin.ULong): diw.wallet.core.zk.ffi.TlsFetchResult = call { diw.wallet.zknative.bindings.`tlsFetch`(`host`, `port`, `request`, `maxRecv`, `extraRoots`, `timeoutMillis`).toM() }
 
+    override fun `ultrahonkVerify`(`legacy`: kotlin.Boolean, `vk`: kotlin.ByteArray, `proof`: kotlin.ByteArray, `publicInputs`: kotlin.ByteArray, `crsDir`: kotlin.String?): kotlin.Boolean = call { diw.wallet.zknative.bindings.`ultrahonkVerify`(`legacy`, `vk`, `proof`, `publicInputs`, `crsDir`) }
+
     override fun `verifyAgePresentation`(`documentsPath`: kotlin.String, `nonce`: kotlin.String, `claimName`: kotlin.String, `claimFormat`: kotlin.UByte, `cutoff`: kotlin.ULong, `expectedIssuerKeyX`: kotlin.String, `expectedIssuerKeyY`: kotlin.String, `cancel`: diw.wallet.core.zk.ffi.ZkCancelToken): kotlin.Boolean = call { diw.wallet.zknative.bindings.`verifyAgePresentation`(`documentsPath`, `nonce`, `claimName`, `claimFormat`, `cutoff`, `expectedIssuerKeyX`, `expectedIssuerKeyY`, (`cancel` as ZkCancelTokenWrap).inner) }
 
     override fun `xmlParse`(`text`: kotlin.ByteArray): kotlin.ByteArray = call { diw.wallet.zknative.bindings.`xmlParse`(`text`) }
@@ -170,6 +172,8 @@ object IosZkFfi : diw.wallet.core.zk.ffi.ZkFfiApi {
 
     override fun `zkpassportLegacyBackend`(`library`: kotlin.String): kotlin.String = call { diw.wallet.zknative.bindings.`zkpassportLegacyBackend`(`library`) }
 
+    override fun `zkpassportPlan`(`requestJson`: kotlin.String): kotlin.String = call { diw.wallet.zknative.bindings.`zkpassportPlan`(`requestJson`) }
+
     override fun `zkpassportProve`(`commandJson`: kotlin.String, `vkeyHash`: kotlin.String, `crsDir`: kotlin.String, `cancel`: diw.wallet.core.zk.ffi.ZkCancelToken): kotlin.String = call { diw.wallet.zknative.bindings.`zkpassportProve`(`commandJson`, `vkeyHash`, `crsDir`, (`cancel` as ZkCancelTokenWrap).inner) }
 
     override fun `zkpassportVerify`(`requestJson`: kotlin.String, `crsDir`: kotlin.String?): kotlin.String = call { diw.wallet.zknative.bindings.`zkpassportVerify`(`requestJson`, `crsDir`) }
@@ -177,6 +181,8 @@ object IosZkFfi : diw.wallet.core.zk.ffi.ZkFfiApi {
     override fun `zkpassportVerifyLegacy`(`requestJson`: kotlin.String): kotlin.String = call { diw.wallet.zknative.bindings.`zkpassportVerifyLegacy`(`requestJson`) }
 
     override fun `zkpdfCheck`(`input`: diw.wallet.core.zk.ffi.ZkPdfProveInput): diw.wallet.core.zk.ffi.ZkPdfPlan = call { diw.wallet.zknative.bindings.`zkpdfCheck`(`input`.toB()).toM() }
+
+    override fun `zkpdfPolicy`(`spec`: diw.wallet.core.zk.ffi.ZkPdfVerifierSpec, `bundle`: diw.wallet.core.zk.ffi.ZkPdfBundle): diw.wallet.core.zk.ffi.ZkPdfVerified = call { diw.wallet.zknative.bindings.`zkpdfPolicy`(`spec`.toB(), `bundle`.toB()).toM() }
 
     override fun `zkpdfProve`(`input`: diw.wallet.core.zk.ffi.ZkPdfProveInput, `cancel`: diw.wallet.core.zk.ffi.ZkCancelToken, `progress`: diw.wallet.core.zk.ffi.ZkProgress): diw.wallet.core.zk.ffi.ZkPdfProveOutput = call { diw.wallet.zknative.bindings.`zkpdfProve`(`input`.toB(), (`cancel` as ZkCancelTokenWrap).inner, `progress`.toB()).toM() }
 

@@ -230,13 +230,21 @@ object XmlDsig {
         val coversWhole: Boolean,
         val method: String?,
         val qualifyingProperties: DomElement?,
+        /** Something matched only without the layout whitespace: the file was laid out again after signing. */
+        val reformatted: Boolean = false,
     )
 
     /**
      * Checks [sig] of [doc] for integrity only: each reference digest (detached references through [resolve]) and the
      * signature value over the canonical SignedInfo with the first certificate in KeyInfo.
+     *
+     * With [layout] (the layout text of [doc], [XmlParsing.layoutText]) a part of the document itself, or SignedInfo,
+     * that does not match as it stands is compared once more without that text. A match then counts as [Check.WARN]:
+     * the content is what was signed, the bytes are not. Files outside the document always have to match as they are.
      */
-    fun integrity(doc: DomDocument, sig: DomElement, resolve: (String) -> ByteArray? = { null }, ns: String? = DS): Integrity {
+    fun integrity(
+        doc: DomDocument, sig: DomElement, resolve: (String) -> ByteArray? = { null }, ns: String? = DS, layout: Lazy<List<DomNode>>? = null,
+    ): Integrity {
         val problems = ArrayList<String>()
         val notes = ArrayList<String>()
         val signedInfo = XmlParsing.child(sig, ns, "SignedInfo")!!
@@ -249,6 +257,7 @@ object XmlDsig {
 
         // References.
         var integrity = Check.PASS
+        var reformatted = false
         var coversWhole = false
         var signedPropsCovered = false
         val signedProps = qp?.let { XmlParsing.descendants(it, null, "SignedProperties").firstOrNull() }
@@ -271,8 +280,15 @@ object XmlDsig {
             val actual = digest(digestAlg, data)
             if (actual == null) { problems.add(ct("core_ref_digest_unsupported", uri ?: "")); integrity = worst(integrity, Check.NOT_CHECKED); continue }
             if (!actual.contentEquals(expected)) {
-                problems.add(ct("core_ref_modified", uri?.ifEmpty { ct("core_whole_document") } ?: ct("core_whole_document")))
-                integrity = Check.FAIL
+                val laidOut = layout != null && uri != null && (uri.isEmpty() || uri.startsWith("#")) &&
+                    referenceData(doc, sig, uri, transforms, resolve, layout.value)?.let { digest(digestAlg, it)?.contentEquals(expected) } == true
+                if (laidOut) {
+                    reformatted = true
+                    integrity = worst(integrity, Check.WARN)
+                } else {
+                    problems.add(ct("core_ref_modified", uri?.ifEmpty { ct("core_whole_document") } ?: ct("core_whole_document")))
+                    integrity = Check.FAIL
+                }
             }
             if (uri == "" && transforms.any { it.getAttribute("Algorithm") in setOf(ENVELOPED, FILTER2) }) coversWhole = true
             if (uri != null && uri.startsWith("#") && signedProps != null && signedProps.getAttribute("Id") == uri.removePrefix("#")) signedPropsCovered = true
@@ -292,17 +308,24 @@ object XmlDsig {
             alg == null || algId == null || value == null -> { problems.add(ct("core_sig_alg_unsupported", method)); integrity = worst(integrity, Check.NOT_CHECKED) }
             c14n !in XmlC14n.supported -> { problems.add(ct("core_c14n_unsupported", c14n)); integrity = worst(integrity, Check.NOT_CHECKED) }
             else -> {
-                val canonical = XmlC14n.canonicalize(signedInfo, c14n, inclusivePrefixes = inclusivePrefixes(c14nEl))
+                val prefixes = inclusivePrefixes(c14nEl)
                 val sigBytes = if (alg.second) runCatching { rawToDer(value) }.getOrDefault(value) else value
-                when (runCatching { Signatures.verify(signer.spki, algId, canonical, sigBytes) }.getOrDefault(false)) {
+                fun holds(canonical: ByteArray): Boolean? = runCatching { Signatures.verify(signer.spki, algId, canonical, sigBytes) }.getOrDefault(false)
+                when (holds(XmlC14n.canonicalize(signedInfo, c14n, inclusivePrefixes = prefixes))) {
                     true -> {}
-                    false -> { problems.add(ct("core_sig_value_mismatch")); integrity = Check.FAIL }
                     null -> { problems.add(ct("core_sig_alg_unsupported", method)); integrity = worst(integrity, Check.NOT_CHECKED) }
+                    false -> if (layout != null && holds(XmlC14n.canonicalize(signedInfo, c14n, layout.value, prefixes)) == true) {
+                        reformatted = true
+                        integrity = worst(integrity, Check.WARN)
+                    } else {
+                        problems.add(ct("core_sig_value_mismatch"))
+                        integrity = Check.FAIL
+                    }
                 }
             }
         }
 
-        return Integrity(integrity, problems, notes, signer, certs, coversWhole, method, qp)
+        return Integrity(integrity, problems, notes, signer, certs, coversWhole, method, qp, reformatted)
     }
 
     /**
@@ -323,7 +346,8 @@ object XmlDsig {
         else -> alg
     }
 
-    private fun worst(a: Check, b: Check): Check = if (a == Check.FAIL || b == Check.FAIL) Check.FAIL else if (a == Check.PASS) b else a
+    /** The graver of two results: a failure, then something that could not be checked, then a caveat. */
+    private fun worst(a: Check, b: Check): Check = listOf(Check.FAIL, Check.NOT_CHECKED, Check.WARN).firstOrNull { it == a || it == b } ?: Check.PASS
 
     private fun inclusivePrefixes(method: DomElement?): Set<String> = method?.let {
         XmlParsing.descendants(it, null, "InclusiveNamespaces").firstOrNull()?.getAttribute("PrefixList")
@@ -348,7 +372,10 @@ object XmlDsig {
         return bytes.toByteArray().decodeToString()
     }
 
-    private fun referenceData(doc: DomDocument, sig: DomElement, uri: String?, transforms: List<DomElement>, resolve: (String) -> ByteArray?): ByteArray? {
+    /** The octets a reference covers; [omit] are nodes of [doc] left out of what is canonicalized. */
+    private fun referenceData(
+        doc: DomDocument, sig: DomElement, uri: String?, transforms: List<DomElement>, resolve: (String) -> ByteArray?, omit: List<DomNode> = emptyList(),
+    ): ByteArray? {
         // Same-document references are node sets; detached ones are octets.
         var nodeSet: DomNode? = null
         var octets: ByteArray? = null
@@ -361,7 +388,7 @@ object XmlDsig {
             // A file name as written first (official document names may hold "+" or "%"), then URI-decoded.
             else -> octets = resolve(uri) ?: urlDecode(uri)?.let(resolve) ?: return null
         }
-        val exclude = ArrayList<DomNode>()
+        val exclude = ArrayList<DomNode>(omit)
         for (t in transforms) {
             val alg = t.getAttribute("Algorithm")
             when {

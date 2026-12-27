@@ -22,7 +22,9 @@ fun interface XmlEngine {
  * The bytes are always decoded here ([decode]); the text is then parsed by libxml2 in the native library when it is
  * loaded ([native], entity amplification within libxml2's limits), otherwise by the non-validating parser in pure
  * Kotlin below, which expands at most [MAX_ENTITY_EXPANSIONS] entity references adding at most [MAX_EXPANDED_CHARS]
- * characters, as the JDK parser allows.
+ * characters, as the JDK parser allows. Before either parser runs, the declarations of the internal subset are read
+ * in Kotlin and the document is refused when they could add more text than [MAX_ADDED] (or [GROWTH] times the
+ * document's length), so both parsers take the same documents.
  */
 object XmlParser {
     const val MAX_ENTITY_EXPANSIONS = 64_000
@@ -39,11 +41,26 @@ object XmlParser {
     /** The deepest entity nesting the Kotlin parser accepts, as libxml2. */
     const val MAX_ENTITY_DEPTH = 20
 
+    /** Characters the declarations of a document may add in all; a longer document may have [GROWTH] times its length. */
+    const val MAX_ADDED = 5_000_000L
+    const val GROWTH = 10
+
+    /** Entities one entity may go through to reach its text, in the bound on declarations. */
+    private const val MAX_NESTING = 16
+
+    /** Text entities a document with attribute declarations may declare: they are counted again with each one. */
+    private const val MAX_WITH_ATTRIBUTES = 500
+
+    private const val CAP = Long.MAX_VALUE / 1_000_000_000
+
     /** libxml2 in the native library, set when it loads. */
     @Volatile
     var native: XmlEngine? = null
 
-    /** The document in [bytes]; throws [XmlParseException] when it is not well-formed namespace-aware XML. */
+    /**
+     * The document in [bytes]; throws [XmlParseException] when it is not well-formed namespace-aware XML, is in an
+     * encoding that is not supported, or declares more text than the bound.
+     */
     fun parse(bytes: ByteArray): DomDocument = parseDecoded(decode(bytes))
 
     fun parseOrNull(bytes: ByteArray): DomDocument? = try {
@@ -62,15 +79,67 @@ object XmlParser {
     fun parseWith(engine: XmlEngine, bytes: ByteArray): DomDocument? = engine.events(decode(bytes).encodeToByteArray())?.let(XmlEvents::build)
 
     private fun parseDecoded(text: String): DomDocument {
-        native?.events(text.encodeToByteArray())?.let { return XmlEvents.build(it) }
-        return Parser(text).document()
+        val dtd = if ("<!DOCTYPE" in text) Parser(text).declarations().also { checkBound(text, it) } else null
+        // libxml2 refuses entity amplification beyond its own factor ("limit: ..."), also for documents within the
+        // bound above; those the Kotlin parser reads, as it does when the library is not loaded.
+        val events = try {
+            native?.events(text.encodeToByteArray())
+        } catch (e: XmlParseException) {
+            if (dtd == null || e.message?.startsWith("limit: ") != true) throw e
+            null
+        }
+        val doc = events?.let(XmlEvents::build) ?: Parser(text).document()
+        if (dtd != null) doc.unparsedEntities = dtd.general.mapNotNull { (name, e) ->
+            val file = e.systemId?.trim()?.ifEmpty { null }
+            if (e.unparsed && e.notation != null && file != null) DomUnparsedEntity(name, file, e.notation) else null
+        }
+        return doc
     }
 
     /**
-     * The text of [bytes]: UTF-8 or UTF-16 by byte order mark or by the first characters, otherwise the encoding
-     * the XML declaration names (UTF-8 when it names none), with line ends normalized to LF (XML 2.11).
+     * Fails when the declarations in [dtd] could add more text to [text] than the bound: the largest entity (with the
+     * entities it uses and the attribute defaults its tags bring) at every reference, and the largest set of attribute
+     * defaults at every tag.
      */
-    fun decode(bytes: ByteArray): String {
+    private fun checkBound(text: String, dtd: Dtd) {
+        val limit = maxOf(MAX_ADDED, text.length.toLong() * GROWTH)
+        val references = text.count { it == '&' }.toLong()
+        val tags = text.count { it == '<' }.toLong()
+        val entities = dtd.general.filterValues { it.value != null }
+        if (dtd.attributes.isNotEmpty() && entities.size > MAX_WITH_ATTRIBUTES) throw XmlParseException("XML declares too many entities")
+        val perTag = dtd.attributes.values.maxOfOrNull { defs ->
+            defs.entries.sumOf { (name, d) -> d.default?.let { name.length + it.length + 4L } ?: 0L }
+        } ?: 0L
+        val reference = Regex("&([^;&\\s#]+);")
+        val sizes = HashMap<String, Long>()
+        fun size(name: String, depth: Int): Long {
+            sizes[name]?.let { return it }
+            val value = entities[name]?.value ?: return 0
+            if (depth >= MAX_NESTING) throw XmlParseException("XML entities are nested too deeply")
+            val uses = reference.findAll(value).map { it.groupValues[1] }.groupingBy { it }.eachCount()
+            val own = value.length + 1L + value.count { it == '<' } * perTag
+            val n = uses.entries.fold(capped(own)) { sum, (inner, times) -> capped(sum + size(inner, depth + 1) * times) }
+            sizes[name] = n
+            return n
+        }
+        val largest = entities.keys.maxOfOrNull { size(it, 0) } ?: 0
+        val added = capped(tags * perTag) + capped(minOf(largest, CAP / (references + 1)) * references)
+        if (added > limit) throw XmlParseException("XML declarations add too much text")
+    }
+
+    private fun capped(n: Long) = n.coerceIn(0, CAP)
+
+    /**
+     * The text of [bytes], with line ends normalized to LF (XML 2.11): see [text].
+     */
+    fun decode(bytes: ByteArray): String = normalizeLineEnds(text(bytes))
+
+    /**
+     * The characters of [bytes] as written, without a byte order mark: UTF-8 or UTF-16 by byte order mark or by the
+     * first characters, otherwise the encoding the XML declaration names (UTF-8 when it names none). Fails for bytes
+     * that are not valid in it and for encodings that are not supported, or that do not write the declaration in ASCII.
+     */
+    fun text(bytes: ByteArray): String {
         val text = when {
             startsWith(bytes, 0xEF, 0xBB, 0xBF) -> utf8(bytes, 3)
             startsWith(bytes, 0xFE, 0xFF) -> utf16Declared(utf16(bytes, 2, bigEndian = true))
@@ -84,11 +153,13 @@ object XmlParser {
                     "us-ascii", "ascii" -> if (bytes.all { it >= 0 }) utf8(bytes, 0) else throw XmlParseException("Byte outside US-ASCII")
                     "iso-8859-1", "latin1", "iso_8859-1" -> CharArray(bytes.size) { (bytes[it].toInt() and 0xFF).toChar() }.concatToString()
                     "utf-16", "utf-16be", "utf-16le" -> throw XmlParseException("UTF-16 document without a byte order mark")
-                    else -> TextCharsets.decode(bytes, enc) ?: throw XmlParseException("Unsupported or invalid encoding $enc")
+                    // The declaration is ASCII, so an encoding that reads it otherwise is not the document's (EBCDIC).
+                    else -> TextCharsets.decode(bytes, enc)?.takeIf { it.startsWith("<?xml") }
+                        ?: throw XmlParseException("Unsupported or invalid encoding $enc")
                 }
             }
         }
-        return normalizeLineEnds(text.removePrefix("\uFEFF"))
+        return text.removePrefix("\uFEFF")
     }
 
     /** A UTF-16 document must not declare another encoding. */
@@ -127,13 +198,19 @@ object XmlParser {
     private fun normalizeLineEnds(s: String): String =
         if (s.indexOf('\r') < 0) s else s.replace("\r\n", "\n").replace('\r', '\n')
 
-    private class Entity(val value: String?, val external: Boolean, val unparsed: Boolean)
+    private class Entity(
+        val value: String?,
+        val external: Boolean,
+        val unparsed: Boolean,
+        val systemId: String? = null,
+        val notation: String? = null,
+    )
 
     private class AttDef(val type: String, val default: String?)
 
     /** What the internal subset declared, shared by the parsers of the document and of its entities. */
     private class Dtd {
-        val general = HashMap<String, Entity>()
+        val general = LinkedHashMap<String, Entity>()
         val parameter = HashMap<String, Entity>()
         val attributes = HashMap<String, LinkedHashMap<String, AttDef>>()
         var external = false
@@ -248,6 +325,15 @@ object XmlParser {
             misc(doc)
             if (!eof()) fail("Content after the root element")
             return doc
+        }
+
+        /** Reads the prolog up to the root element: the declarations of the internal subset, nothing of the content. */
+        fun declarations(): Dtd {
+            val doc = DomDocument()
+            if (peek("<?xml") && s.length > 5 && isSpace(s[5])) xmlDeclaration()
+            misc(doc)
+            if (peek("<!DOCTYPE")) doctype(doc)
+            return dtd
         }
 
         fun xmlDeclaration() {
@@ -483,17 +569,16 @@ object XmlParser {
             val n = name()
             requireSpace()
             val entity = if (peek("SYSTEM") || peek("PUBLIC")) {
-                externalId()
+                val (_, system) = externalId()
                 val hadSpace = skipSpace()
-                var unparsed = false
+                var notation: String? = null
                 if (peek("NDATA")) {
                     if (parameter || !hadSpace) fail("Misplaced NDATA")
                     pos += 5
                     requireSpace()
-                    name()
-                    unparsed = true
+                    notation = name()
                 }
-                Entity(null, external = true, unparsed = unparsed)
+                Entity(null, external = true, unparsed = notation != null, systemId = system, notation = notation)
             } else {
                 Entity(entityValue(quoted()), external = false, unparsed = false)
             }

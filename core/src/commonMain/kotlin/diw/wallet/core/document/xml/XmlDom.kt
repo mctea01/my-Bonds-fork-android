@@ -51,8 +51,15 @@ class DomDocument : DomParent() {
     var doctypeSystemId: String? = null
         internal set
 
+    /** The files the internal subset declares as unparsed entities (NDATA), in the order declared; never opened. */
+    var unparsedEntities: List<DomUnparsedEntity> = emptyList()
+        internal set
+
     override val textContent: String get() = documentElement?.textContent.orEmpty()
 }
+
+/** An unparsed entity: `<!ENTITY name SYSTEM "file" NDATA notation>`. */
+class DomUnparsedEntity(val name: String, val systemId: String, val notation: String)
 
 /** An attribute; namespace declarations are attributes too, in the namespace [XmlNames.XMLNS]. */
 class DomAttr(

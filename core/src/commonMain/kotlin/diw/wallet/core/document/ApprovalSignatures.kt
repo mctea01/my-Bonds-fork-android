@@ -7,6 +7,7 @@ import diw.wallet.core.document.sign.DocumentSigner
 import diw.wallet.core.document.sign.SignerKeyType
 import diw.wallet.core.document.xml.DomDocument
 import diw.wallet.core.document.xml.DomElement
+import diw.wallet.core.document.xml.DomNode
 import diw.wallet.core.document.xml.DomParent
 import diw.wallet.core.pki.Cert
 import diw.wallet.core.pki.Names
@@ -21,6 +22,10 @@ import kotlin.time.Instant
  * RSA-SHA256) refers to every file of the case by its file name (detached, digest of the file bytes, written with
  * the "xmldsig-more#sha256" URI), to the point's own Object and to the previous signing point, so the points form a
  * chain. The case files themselves (.di, attachments, page images) stay unchanged.
+ *
+ * Some systems sign the approval without its line breaks and indentation and then save it indented, so the parts of
+ * the file itself match only without that layout. Such a point is reported with a caveat ([Check.WARN]), never as
+ * passed; a change to any text, attribute or case file still fails.
  */
 internal object ApprovalSignatures {
     const val ROOT = "線上簽核"
@@ -43,13 +48,14 @@ internal object ApprovalSignatures {
     suspend fun verify(bytes: ByteArray, checks: CmsCore, now: Instant, related: Map<String, ByteArray>): List<SignatureInfo> {
         val doc = XmlParsing.parse(bytes)
         val list = points(doc)
+        val layout = lazy { XmlParsing.layoutText(doc) }
         return list.mapIndexed { i, (point, sig) ->
             val info = XmlParsing.child(point, null, "Object")?.let { XmlParsing.descendants(it, null, "異動資訊").firstOrNull() }
             val person = info?.let { XmlParsing.child(it, null, "簽核人員") }
             val name = person?.let { XmlParsing.text(XmlParsing.child(it, null, "姓名")) }?.ifBlank { null }
             val action = info?.let { XmlParsing.text(XmlParsing.child(it, null, "異動別")) }?.ifBlank { null }
             val label = ct("core_approval_point_n", i + 1) + (name?.let { ct("core_colon_value", it) } ?: "") + (action?.let { ct("core_parenthesized", it) } ?: "")
-            val checked = XmlDsig.integrity(doc, sig, { related[it] }, ns = null)
+            val checked = XmlDsig.integrity(doc, sig, { related[it] }, ns = null, layout = layout)
             val missing = template("core_ref_file_missing")
             val modified = template("core_ref_modified")
             val notes = checked.notes.map { n ->
@@ -69,7 +75,8 @@ internal object ApprovalSignatures {
             val previous = list.getOrNull(i - 1)?.first?.getAttribute("Id")
             if (previous != null && previous.isNotEmpty() && "#$previous" !in refs) notes.add(ct("core_approval_previous_unsigned"))
             notes.add(0, ct("core_approval_covers", fileRefs.size) + (if (previous != null && "#$previous" in refs) ct("core_approval_and_previous") else ""))
-            notes.addAll(conformance(doc, point, sig, checked.method, related))
+            if (checked.reformatted) notes.add(1, ct(if (checked.integrity == Check.WARN) "core_approval_reformatted" else "core_approval_reformatted_part"))
+            notes.addAll(conformance(doc, point, sig, checked.method, related, layout))
             val alg = XmlDsig.signatureName(checked.method)
             val claimed = info?.let { XmlParsing.text(XmlParsing.child(it, null, "簽章時間")) }?.let { ApprovalPoint.parseRocTime(it)?.epochSeconds }
             checks.evaluate(
@@ -102,7 +109,9 @@ internal object ApprovalSignatures {
      * RSA-SHA256 over Canonical XML 1.0, a 簽核流程 the point names, and a temporary card (借卡) confirmed by a
      * later signature with the person's own certificate (補簽追認) before filing.
      */
-    private fun conformance(doc: DomDocument, point: DomElement, sig: DomElement, method: String?, related: Map<String, ByteArray>): List<String> {
+    private fun conformance(
+        doc: DomDocument, point: DomElement, sig: DomElement, method: String?, related: Map<String, ByteArray>, layout: Lazy<List<DomNode>>,
+    ): List<String> {
         val out = ArrayList<String>()
         if (method != null && method != XmlDsig.RSA_SHA256) {
             out.add(ct("core_approval_alg_nonstandard", XmlDsig.signatureName(method)?.first ?: method))
@@ -122,13 +131,14 @@ internal object ApprovalSignatures {
             // A confirmation counts only when its own signature holds; an unsigned 補簽人員 added later proves nothing.
             val checks = XmlParsing.descendants(doc, null, "補簽人員").filter { it.getAttribute("URI").removePrefix("#") == id }.map { c ->
                 val sig2 = XmlParsing.child(c, null, "簽章資料")?.let { d -> XmlParsing.children(d).firstOrNull { it.localName == "Signature" && it.namespaceURI == null } }
-                sig2?.let { XmlDsig.integrity(doc, it, { name -> related[name] }, ns = null) }
+                sig2?.let { XmlDsig.integrity(doc, it, { name -> related[name] }, ns = null, layout = layout) }
             }
             out.add(when {
                 checks.isEmpty() -> ct("core_borrowed_unconfirmed")
-                checks.any { it?.integrity == Check.PASS } -> {
-                    val who = checks.first { it?.integrity == Check.PASS }!!.signer?.let { Names.cn(it.subject) }
-                    ct("core_borrowed_confirmed") + (who?.let { ct("core_borrowed_by", it) } ?: "")
+                checks.any { it?.integrity == Check.PASS || it?.integrity == Check.WARN } -> {
+                    val held = checks.firstOrNull { it?.integrity == Check.PASS } ?: checks.first { it?.integrity == Check.WARN }
+                    val who = held!!.signer?.let { Names.cn(it.subject) }
+                    ct(if (held.integrity == Check.PASS) "core_borrowed_confirmed" else "core_borrowed_confirmed_reformatted") + (who?.let { ct("core_borrowed_by", it) } ?: "")
                 }
                 checks.any { it?.integrity == Check.NOT_CHECKED } -> ct("core_borrowed_unknown")
                 else -> ct("core_borrowed_invalid")

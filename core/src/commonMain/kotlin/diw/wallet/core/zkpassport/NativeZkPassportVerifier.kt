@@ -1,11 +1,15 @@
 package diw.wallet.core.zkpassport
 
 import diw.wallet.core.jose.PlatformCrypto
+import diw.wallet.core.zk.ZkBrowserProof
+import diw.wallet.core.zk.ZkProofCheck
+import diw.wallet.core.zk.ZkProofChecker
 import diw.wallet.core.zk.ffi.ZkException
 import diw.wallet.core.zk.ffi.zkpassportCertificates
 import diw.wallet.core.zk.ffi.zkpassportCircuitRoot
 import diw.wallet.core.zk.ffi.zkpassportFacematchCircuits
 import diw.wallet.core.zk.ffi.zkpassportInspect
+import diw.wallet.core.zk.ffi.zkpassportPlan
 import diw.wallet.core.zk.ffi.zkpassportVerify
 import diw.wallet.core.zk.ffi.zkpassportVerifyLegacy
 import diw.wallet.core.zk.native.ZkDir
@@ -26,20 +30,30 @@ import io.ktor.websocket.Frame
 import io.ktor.websocket.WebSocketSession
 import io.ktor.websocket.close
 import io.ktor.websocket.readText
+import kotlin.concurrent.Volatile
+import kotlin.io.encoding.Base64
+import kotlin.time.Clock
+import kotlin.time.TimeSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.todayIn
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -56,11 +70,6 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.atStartOfDayIn
-import kotlinx.datetime.todayIn
-import kotlin.concurrent.Volatile
-import kotlin.time.Clock
 
 /**
  * zkPassport requests over the bridge, verified by the native checker (native/zkpassport-verify) with keys from the
@@ -78,6 +87,13 @@ class NativeZkPassportVerifier(
     /** zkPassport's bridge; tests point it at a local relay. */
     private val bridgeUrl: String = ZkPassportBridgeProtocol.URL,
     private val legacyReady: suspend () -> Boolean = { false },
+    /** How long a holder that answered over the DIW relay may stay away before the session fails. */
+    private val relayGraceMs: Long = RELAY_GRACE_MS,
+    /**
+     * Whether the library can check everything but the proofs (feature `zkcheck`), so a request with a
+     * [ZkPassportConfig.proofChecker] needs no Barretenberg here.
+     */
+    private val statementReady: suspend () -> Boolean = { false },
 ) : ZkPassportVerifier {
     init {
         ensurePlatformZkFfi()
@@ -125,6 +141,10 @@ class NativeZkPassportVerifier(
             finished = true
             job?.cancel()
         }
+
+        private val started = TimeSource.Monotonic.markNow()
+
+        private fun nowMs() = started.elapsedNow().inWholeMilliseconds
 
         private fun finish(s: ZkPassportState) {
             finished = true
@@ -204,11 +224,15 @@ class NativeZkPassportVerifier(
         /**
          * The room on the user's relay (DIW extension): the same bridge messages as binary frames, without the
          * bridge's own control messages. A room holds two connections and is gone when one leaves, so it is opened
-         * again while no holder has come, and the session fails when the holder that came over it leaves early.
+         * again: while no holder has come, and for [relayGraceMs] after a holder that came over it was lost. That
+         * holder joins again as well and repeats its frames, which the protocol takes once each.
          */
-        private suspend fun runRelay(r: ZkPassportDiwRelay) {
+        private suspend fun runRelay(r: ZkPassportDiwRelay) = coroutineScope {
             var failures = 0
+            var lostAt = 0L
             while (!finished && (via == null || via == VIA_RELAY)) {
+                val left = if (via == VIA_RELAY) lostAt + relayGraceMs - nowMs() else Long.MAX_VALUE
+                if (left <= 0) return@coroutineScope finish(ZkPassportState.Failed("connection"))
                 val ws = try {
                     withTimeout(CONNECT_MS) { client.webSocketSession(r.address) }
                 } catch (e: kotlinx.coroutines.CancellationException) {
@@ -216,40 +240,53 @@ class NativeZkPassportVerifier(
                 } catch (_: Exception) {
                     null
                 }
-                if (ws == null) {
-                    if (via == VIA_RELAY) return finish(ZkPassportState.Failed("connection"))
+                val opened = nowMs()
+                var heard = false
+                if (ws != null) {
+                    if (state.value == ZkPassportState.Connecting) state.value = ZkPassportState.Waiting(url)
+                    // A room the lost holder never comes back to is left once its time is up.
+                    val watch = if (left == Long.MAX_VALUE) null else launch {
+                        delay(left)
+                        if (!heard) {
+                            runCatching { ws.close() }
+                            ws.cancel()
+                        }
+                    }
+                    try {
+                        for (frame in ws.incoming) {
+                            if (frame !is Frame.Binary) continue
+                            val (replies, events) = protocolLock.withLock {
+                                protocol.receive(frame.data.decodeToString(), Clock.System.now().toEpochMilliseconds())
+                            }
+                            if (events.any { it == ZkPassportBridgeProtocol.Event.Handshake }) {
+                                if (via != null && via != VIA_RELAY) continue
+                                via = VIA_RELAY
+                            }
+                            if (replies.isNotEmpty() || events.isNotEmpty()) heard = true
+                            replies.forEach { ws.send(Frame.Binary(true, it.encodeToByteArray())) }
+                            for (event in events) handle(event)
+                            if (finished) break
+                        }
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        // A connection that was cancelled looks the same as this session being closed.
+                        currentCoroutineContext().ensureActive()
+                    } catch (_: Exception) {
+                        // Opened again below.
+                    } finally {
+                        watch?.cancel()
+                        runCatching { ws.close() }
+                    }
+                }
+                if (finished) break
+                if (heard) lostAt = nowMs()
+                // A relay that refuses the room closes it at once, which counts as a failure too.
+                if (ws != null && (heard || nowMs() - opened > MIN_ROOM_MS)) failures = 0 else failures++
+                if (via == null && failures > MAX_RECONNECTS) {
                     // The bridge still serves zkPassport's app; the relay is tried again a few times only.
-                    if (++failures > MAX_RECONNECTS) {
-                        relayDown = true
-                        return noWayLeft()
-                    }
-                    delay(1000L shl minOf(failures, 4))
-                    continue
+                    relayDown = true
+                    return@coroutineScope noWayLeft()
                 }
-                if (state.value == ZkPassportState.Connecting) state.value = ZkPassportState.Waiting(url)
-                failures = 0
-                try {
-                    for (frame in ws.incoming) {
-                        if (frame !is Frame.Binary) continue
-                        val (replies, events) = protocolLock.withLock {
-                            protocol.receive(frame.data.decodeToString(), Clock.System.now().toEpochMilliseconds())
-                        }
-                        if (events.any { it == ZkPassportBridgeProtocol.Event.Handshake }) {
-                            if (via != null && via != VIA_RELAY) continue
-                            via = VIA_RELAY
-                        }
-                        replies.forEach { ws.send(Frame.Binary(true, it.encodeToByteArray())) }
-                        for (event in events) handle(event)
-                        if (finished) break
-                    }
-                } catch (e: kotlinx.coroutines.CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    // Opened again below while no holder has come.
-                } finally {
-                    runCatching { ws.close() }
-                }
-                if (via == VIA_RELAY && !finished) return finish(ZkPassportState.Failed("connection"))
+                if (failures > 0) delay(1000L shl minOf(failures - 1, 3))
             }
         }
 
@@ -376,7 +413,9 @@ class NativeZkPassportVerifier(
     suspend fun verify(request: ZkPassportRequest, config: ZkPassportConfig, proofs: List<JsonObject>, queryResult: JsonElement): ZkPassportResult =
         withContext(Dispatchers.IO) {
             val dev = request.devMode
-            if (!nativeReady()) return@withContext ZkPassport.failure("native_unavailable", dev)
+            // Without Barretenberg here, everything but the proofs is still checked here and they go to the checker.
+            val elsewhere = if (nativeReady()) null else config.proofChecker?.takeIf { statementReady() }
+                ?: return@withContext ZkPassport.failure("native_unavailable", dev)
             val chain = ZkPassport.chain(dev)
             val bundle = JsonArray(proofs).toString()
             try {
@@ -444,10 +483,12 @@ class NativeZkPassportVerifier(
                     request.faceMatch?.let { put("facematch", ZkPassport.faceMatchPolicy(it)) }
                 }.toString()
                 // Circuits before 0.22.0 were keyed by Barretenberg 5, which an optional component brings.
-                val legacy = ZkPassport.legacyBackend(version) && legacyReady()
-                val result = ZkPassport.result(
-                    if (legacy) zkpassportVerifyLegacy(requestJson) else zkpassportVerify(requestJson, crsDirectory()?.let { ZkFiles.absolute(zkDirPath(it)) }),
-                )
+                val legacy = ZkPassport.legacyBackend(version) && (elsewhere != null || legacyReady())
+                val result = when {
+                    elsewhere != null -> checkedElsewhere(requestJson, version, elsewhere)
+                    legacy -> ZkPassport.result(zkpassportVerifyLegacy(requestJson))
+                    else -> ZkPassport.result(zkpassportVerify(requestJson, crsDirectory()?.let { ZkFiles.absolute(zkDirPath(it)) }))
+                }
                 if (result.errors.none { it.startsWith("vkey:") || it.startsWith("circuit_root") || it == "manifest_root" }) {
                     registry.remember(chain, version, manifest, vkeys - own.keys, hashes - own.keys)
                 }
@@ -478,6 +519,29 @@ class NativeZkPassportVerifier(
                 ZkPassport.failure("bundle", dev)
             }
         }
+
+    /**
+     * The result of [requestJson] with the proofs verified by [checker]: the native library checks everything else
+     * first and lists the proofs only when all of it holds, so nothing is sent for an answer that fails anyway.
+     */
+    private suspend fun checkedElsewhere(requestJson: String, version: String, checker: ZkProofChecker): ZkPassportResult {
+        val plan = Json.parseToJsonElement(zkpassportPlan(requestJson)).jsonObject
+        val proven = ZkPassport.result(plan.getValue("whenProven").toString())
+        val backend = if (ZkPassport.legacyBackend(version)) ZkBrowserProof.BB5 else ZkBrowserProof.BB6
+        val proofs = plan.getValue("proofs").jsonArray.map { e ->
+            val p = e.jsonObject
+            fun bytes(key: String) = Base64.decode(p.getValue(key).jsonPrimitive.content)
+            ZkBrowserProof(backend, p.getValue("name").jsonPrimitive.content, null, bytes("vk"), bytes("proof"), bytes("publicInputs"))
+        }
+        if (!proven.verified || proofs.isEmpty()) return proven.copy(verified = false, uniqueIdentifier = null)
+        return when (val answer = checker.check(proofs)) {
+            is ZkProofCheck.Verified -> proven.copy(checkedBy = answer.by)
+            is ZkProofCheck.Rejected -> proven.copy(
+                verified = false, uniqueIdentifier = null, errors = listOf("proof:${answer.label ?: "unknown"}:rejected"), checkedBy = answer.by,
+            )
+            is ZkProofCheck.Unchecked -> proven.copy(verified = false, uniqueIdentifier = null, errors = listOf("proof_unchecked:${answer.code}"))
+        }
+    }
 
     /**
      * The registry's CSCA keys of the issuing country against [anchors]: the disclosed issuing country, else the
@@ -534,6 +598,10 @@ class NativeZkPassportVerifier(
         private const val MAX_PROOFS = 32
         private const val PROJECT_FACEMATCH = "diw_facematch_"
         private const val MAX_VKEY = 16 * 1024
+        /** Longer than a relay needs to notice a connection that vanished, plus time for a phone to be back online. */
+        private const val RELAY_GRACE_MS = 5 * 60_000L
+        /** A room that lasted less was refused rather than left. */
+        private const val MIN_ROOM_MS = 2_000L
         private const val VIA_BRIDGE = "bridge"
         private const val VIA_RELAY = "relay"
         private const val VIA_NEARBY = "nearby"

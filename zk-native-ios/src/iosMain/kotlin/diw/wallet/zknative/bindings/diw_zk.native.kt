@@ -1638,6 +1638,12 @@ internal val UniffiVTableCallbackInterfaceZkTlsRevealChooserUniffiByValue.`uniff
 
 
 
+
+
+
+
+
+
 internal object UniffiLib {
     init {
             uniffiCallbackInterfaceZkProgress.register(this)
@@ -2654,6 +2660,21 @@ internal object UniffiLib {
         `timeoutMillis`,
         uniffiCallStatus,
     )
+    fun uniffi_diw_zk_fn_func_ultrahonk_verify(
+        `legacy`: Byte,
+        `vk`: RustBufferByValue,
+        `proof`: RustBufferByValue,
+        `publicInputs`: RustBufferByValue,
+        `crsDir`: RustBufferByValue,
+        uniffiCallStatus: UniffiRustCallStatus,
+    ): Byte = diw_zk.cinterop.uniffi_diw_zk_fn_func_ultrahonk_verify(
+        `legacy`,
+        `vk`,
+        `proof`,
+        `publicInputs`,
+        `crsDir`,
+        uniffiCallStatus,
+    )
     fun uniffi_diw_zk_fn_func_verify_age_presentation(
         `documentsPath`: RustBufferByValue,
         `nonce`: RustBufferByValue,
@@ -2743,6 +2764,13 @@ internal object UniffiLib {
         `library`,
         uniffiCallStatus,
     )
+    fun uniffi_diw_zk_fn_func_zkpassport_plan(
+        `requestJson`: RustBufferByValue,
+        uniffiCallStatus: UniffiRustCallStatus,
+    ): RustBufferByValue = diw_zk.cinterop.uniffi_diw_zk_fn_func_zkpassport_plan(
+        `requestJson`,
+        uniffiCallStatus,
+    )
     fun uniffi_diw_zk_fn_func_zkpassport_prove(
         `commandJson`: RustBufferByValue,
         `vkeyHash`: RustBufferByValue,
@@ -2777,6 +2805,15 @@ internal object UniffiLib {
         uniffiCallStatus: UniffiRustCallStatus,
     ): RustBufferByValue = diw_zk.cinterop.uniffi_diw_zk_fn_func_zkpdf_check(
         `input`,
+        uniffiCallStatus,
+    )
+    fun uniffi_diw_zk_fn_func_zkpdf_policy(
+        `spec`: RustBufferByValue,
+        `bundle`: RustBufferByValue,
+        uniffiCallStatus: UniffiRustCallStatus,
+    ): RustBufferByValue = diw_zk.cinterop.uniffi_diw_zk_fn_func_zkpdf_policy(
+        `spec`,
+        `bundle`,
         uniffiCallStatus,
     )
     fun uniffi_diw_zk_fn_func_zkpdf_prove(
@@ -3432,6 +3469,9 @@ internal object UniffiLib {
     fun uniffi_diw_zk_checksum_func_tls_fetch(
     ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_tls_fetch(
     )
+    fun uniffi_diw_zk_checksum_func_ultrahonk_verify(
+    ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_ultrahonk_verify(
+    )
     fun uniffi_diw_zk_checksum_func_verify_age_presentation(
     ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_verify_age_presentation(
     )
@@ -3465,6 +3505,9 @@ internal object UniffiLib {
     fun uniffi_diw_zk_checksum_func_zkpassport_legacy_backend(
     ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_zkpassport_legacy_backend(
     )
+    fun uniffi_diw_zk_checksum_func_zkpassport_plan(
+    ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_zkpassport_plan(
+    )
     fun uniffi_diw_zk_checksum_func_zkpassport_prove(
     ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_zkpassport_prove(
     )
@@ -3476,6 +3519,9 @@ internal object UniffiLib {
     )
     fun uniffi_diw_zk_checksum_func_zkpdf_check(
     ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_zkpdf_check(
+    )
+    fun uniffi_diw_zk_checksum_func_zkpdf_policy(
+    ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_zkpdf_policy(
     )
     fun uniffi_diw_zk_checksum_func_zkpdf_prove(
     ): Short = diw_zk.cinterop.uniffi_diw_zk_checksum_func_zkpdf_prove(
@@ -8171,6 +8217,25 @@ public actual fun `tlsFetch`(`host`: kotlin.String, `port`: kotlin.UShort, `requ
     })
 }
 
+/**
+ * Verifies one zero-knowledge UltraHonk (Poseidon2) proof under `vk` and nothing else: whoever asks decides what the
+ * public inputs mean. `legacy` uses the Barretenberg 5 library [zkpassport_legacy_backend] opened. False when the
+ * proof does not verify or is malformed; an error when this build cannot tell.
+ */
+@Throws(ZkException::class)
+public actual fun `ultrahonkVerify`(`legacy`: kotlin.Boolean, `vk`: kotlin.ByteArray, `proof`: kotlin.ByteArray, `publicInputs`: kotlin.ByteArray, `crsDir`: kotlin.String?): kotlin.Boolean {
+    return FfiConverterBoolean.lift(uniffiRustCallWithError(ZkExceptionErrorHandler) { uniffiRustCallStatus ->
+        UniffiLib.uniffi_diw_zk_fn_func_ultrahonk_verify(
+            FfiConverterBoolean.lower(`legacy`),
+            FfiConverterByteArray.lower(`vk`),
+            FfiConverterByteArray.lower(`proof`),
+            FfiConverterByteArray.lower(`publicInputs`),
+            FfiConverterOptionalString.lower(`crsDir`),
+            uniffiRustCallStatus,
+        )
+    })
+}
+
 @Throws(ZkException::class)
 public actual fun `verifyAgePresentation`(`documentsPath`: kotlin.String, `nonce`: kotlin.String, `claimName`: kotlin.String, `claimFormat`: kotlin.UByte, `cutoff`: kotlin.ULong, `expectedIssuerKeyX`: kotlin.String, `expectedIssuerKeyY`: kotlin.String, `cancel`: ZkCancelToken): kotlin.Boolean {
     return FfiConverterBoolean.lift(uniffiRustCallWithError(ZkExceptionErrorHandler) { uniffiRustCallStatus ->
@@ -8331,6 +8396,21 @@ public actual fun `zkpassportLegacyBackend`(`library`: kotlin.String): kotlin.St
 }
 
 /**
+ * Every check of [zkpassport_verify] except the proofs themselves, for a host without Barretenberg:
+ * `{"whenProven": result, "proofs": [{"name", "vk", "proof", "publicInputs"}]}` (base64). `whenProven` is what
+ * [zkpassport_verify] answers once every listed proof verifies under its key; the list is empty when a check failed.
+ */
+@Throws(ZkException::class)
+public actual fun `zkpassportPlan`(`requestJson`: kotlin.String): kotlin.String {
+    return FfiConverterString.lift(uniffiRustCallWithError(ZkExceptionErrorHandler) { uniffiRustCallStatus ->
+        UniffiLib.uniffi_diw_zk_fn_func_zkpassport_plan(
+            FfiConverterString.lower(`requestJson`),
+            uniffiRustCallStatus,
+        )
+    })
+}
+
+/**
  * Proves one `prove` command of [ZkPassportProofSession] with the full CRS in `crs_dir`. The key this
  * Barretenberg derives from the command's packaged circuit must hash to `vkey_hash`, the circuit's leaf in a
  * manifest already checked against the circuit registry, before the circuit runs on the chip data: a circuit the
@@ -8385,6 +8465,22 @@ public actual fun `zkpdfCheck`(`input`: ZkPdfProveInput): ZkPdfPlan {
     return FfiConverterTypeZkPdfPlan.lift(uniffiRustCallWithError(ZkExceptionErrorHandler) { uniffiRustCallStatus ->
         UniffiLib.uniffi_diw_zk_fn_func_zkpdf_check(
             FfiConverterTypeZkPdfProveInput.lower(`input`),
+            uniffiRustCallStatus,
+        )
+    })
+}
+
+/**
+ * Everything [zkpdf_verify] checks except the proofs themselves, without Barretenberg or its files: the bundle's
+ * shape and its public inputs against the statement. The bundle holds only when every segment's proof also
+ * verifies under its circuit's pinned key, which the caller has checked elsewhere ([ultrahonk_verify]).
+ */
+@Throws(ZkException::class)
+public actual fun `zkpdfPolicy`(`spec`: ZkPdfVerifierSpec, `bundle`: ZkPdfBundle): ZkPdfVerified {
+    return FfiConverterTypeZkPdfVerified.lift(uniffiRustCallWithError(ZkExceptionErrorHandler) { uniffiRustCallStatus ->
+        UniffiLib.uniffi_diw_zk_fn_func_zkpdf_policy(
+            FfiConverterTypeZkPdfVerifierSpec.lower(`spec`),
+            FfiConverterTypeZkPdfBundle.lower(`bundle`),
             uniffiRustCallStatus,
         )
     })

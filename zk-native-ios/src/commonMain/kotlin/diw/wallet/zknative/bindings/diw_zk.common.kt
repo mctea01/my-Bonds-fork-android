@@ -2193,6 +2193,14 @@ public expect fun `selfTest`(): kotlin.Boolean
 @Throws(ZkException::class)
 public expect fun `tlsFetch`(`host`: kotlin.String, `port`: kotlin.UShort, `request`: kotlin.ByteArray, `maxRecv`: kotlin.ULong, `extraRoots`: List<kotlin.ByteArray>, `timeoutMillis`: kotlin.ULong): TlsFetchResult
 
+/**
+ * Verifies one zero-knowledge UltraHonk (Poseidon2) proof under `vk` and nothing else: whoever asks decides what the
+ * public inputs mean. `legacy` uses the Barretenberg 5 library [zkpassport_legacy_backend] opened. False when the
+ * proof does not verify or is malformed; an error when this build cannot tell.
+ */
+@Throws(ZkException::class)
+public expect fun `ultrahonkVerify`(`legacy`: kotlin.Boolean, `vk`: kotlin.ByteArray, `proof`: kotlin.ByteArray, `publicInputs`: kotlin.ByteArray, `crsDir`: kotlin.String?): kotlin.Boolean
+
 @Throws(ZkException::class)
 public expect fun `verifyAgePresentation`(`documentsPath`: kotlin.String, `nonce`: kotlin.String, `claimName`: kotlin.String, `claimFormat`: kotlin.UByte, `cutoff`: kotlin.ULong, `expectedIssuerKeyX`: kotlin.String, `expectedIssuerKeyY`: kotlin.String, `cancel`: ZkCancelToken): kotlin.Boolean
 
@@ -2270,6 +2278,14 @@ public expect fun `zkpassportIntegrityKeyHash`(`key`: kotlin.String): kotlin.Str
 public expect fun `zkpassportLegacyBackend`(`library`: kotlin.String): kotlin.String
 
 /**
+ * Every check of [zkpassport_verify] except the proofs themselves, for a host without Barretenberg:
+ * `{"whenProven": result, "proofs": [{"name", "vk", "proof", "publicInputs"}]}` (base64). `whenProven` is what
+ * [zkpassport_verify] answers once every listed proof verifies under its key; the list is empty when a check failed.
+ */
+@Throws(ZkException::class)
+public expect fun `zkpassportPlan`(`requestJson`: kotlin.String): kotlin.String
+
+/**
  * Proves one `prove` command of [ZkPassportProofSession] with the full CRS in `crs_dir`. The key this
  * Barretenberg derives from the command's packaged circuit must hash to `vkey_hash`, the circuit's leaf in a
  * manifest already checked against the circuit registry, before the circuit runs on the chip data: a circuit the
@@ -2296,6 +2312,14 @@ public expect fun `zkpassportVerifyLegacy`(`requestJson`: kotlin.String): kotlin
 
 @Throws(ZkException::class)
 public expect fun `zkpdfCheck`(`input`: ZkPdfProveInput): ZkPdfPlan
+
+/**
+ * Everything [zkpdf_verify] checks except the proofs themselves, without Barretenberg or its files: the bundle's
+ * shape and its public inputs against the statement. The bundle holds only when every segment's proof also
+ * verifies under its circuit's pinned key, which the caller has checked elsewhere ([ultrahonk_verify]).
+ */
+@Throws(ZkException::class)
+public expect fun `zkpdfPolicy`(`spec`: ZkPdfVerifierSpec, `bundle`: ZkPdfBundle): ZkPdfVerified
 
 @Throws(ZkException::class)
 public expect fun `zkpdfProve`(`input`: ZkPdfProveInput, `cancel`: ZkCancelToken, `progress`: ZkProgress): ZkPdfProveOutput

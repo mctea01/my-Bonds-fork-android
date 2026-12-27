@@ -1136,6 +1136,7 @@ interface ZkFfiApi {
     fun `reblindShow`(`documentsPath`: kotlin.String, `cancel`: ZkCancelToken): OpenAcProofResult
     fun `selfTest`(): kotlin.Boolean
     fun `tlsFetch`(`host`: kotlin.String, `port`: kotlin.UShort, `request`: kotlin.ByteArray, `maxRecv`: kotlin.ULong, `extraRoots`: List<kotlin.ByteArray>, `timeoutMillis`: kotlin.ULong): TlsFetchResult
+    fun `ultrahonkVerify`(`legacy`: kotlin.Boolean, `vk`: kotlin.ByteArray, `proof`: kotlin.ByteArray, `publicInputs`: kotlin.ByteArray, `crsDir`: kotlin.String?): kotlin.Boolean
     fun `verifyAgePresentation`(`documentsPath`: kotlin.String, `nonce`: kotlin.String, `claimName`: kotlin.String, `claimFormat`: kotlin.UByte, `cutoff`: kotlin.ULong, `expectedIssuerKeyX`: kotlin.String, `expectedIssuerKeyY`: kotlin.String, `cancel`: ZkCancelToken): kotlin.Boolean
     fun `xmlParse`(`text`: kotlin.ByteArray): kotlin.ByteArray
     fun `zkpassportCertificates`(`packageJson`: kotlin.String): kotlin.String
@@ -1147,10 +1148,12 @@ interface ZkFfiApi {
     fun `zkpassportInspect`(`proofsJson`: kotlin.String): kotlin.String
     fun `zkpassportIntegrityKeyHash`(`key`: kotlin.String): kotlin.String
     fun `zkpassportLegacyBackend`(`library`: kotlin.String): kotlin.String
+    fun `zkpassportPlan`(`requestJson`: kotlin.String): kotlin.String
     fun `zkpassportProve`(`commandJson`: kotlin.String, `vkeyHash`: kotlin.String, `crsDir`: kotlin.String, `cancel`: ZkCancelToken): kotlin.String
     fun `zkpassportVerify`(`requestJson`: kotlin.String, `crsDir`: kotlin.String?): kotlin.String
     fun `zkpassportVerifyLegacy`(`requestJson`: kotlin.String): kotlin.String
     fun `zkpdfCheck`(`input`: ZkPdfProveInput): ZkPdfPlan
+    fun `zkpdfPolicy`(`spec`: ZkPdfVerifierSpec, `bundle`: ZkPdfBundle): ZkPdfVerified
     fun `zkpdfProve`(`input`: ZkPdfProveInput, `cancel`: ZkCancelToken, `progress`: ZkProgress): ZkPdfProveOutput
     fun `zkpdfVerify`(`spec`: ZkPdfVerifierSpec, `bundle`: ZkPdfBundle, `assetsDir`: kotlin.String): ZkPdfVerified
     fun `zktlsProve`(`channel`: ZkTlsChannel, `request`: ZkTlsRequest, `choose`: ZkTlsRevealChooser, `cancel`: ZkCancelToken, `requestHash`: kotlin.ByteArray, `verifierStaticPublic`: kotlin.ByteArray, `extraRootsDer`: List<kotlin.ByteArray>): ZkTlsTranscript
@@ -1226,6 +1229,7 @@ fun `reblindJwt`(`documentsPath`: kotlin.String, `cancel`: ZkCancelToken): OpenA
 fun `reblindShow`(`documentsPath`: kotlin.String, `cancel`: ZkCancelToken): OpenAcProofResult = ZkFfi.require().`reblindShow`(`documentsPath`, `cancel`)
 fun `selfTest`(): kotlin.Boolean = ZkFfi.require().`selfTest`()
 fun `tlsFetch`(`host`: kotlin.String, `port`: kotlin.UShort, `request`: kotlin.ByteArray, `maxRecv`: kotlin.ULong, `extraRoots`: List<kotlin.ByteArray>, `timeoutMillis`: kotlin.ULong): TlsFetchResult = ZkFfi.require().`tlsFetch`(`host`, `port`, `request`, `maxRecv`, `extraRoots`, `timeoutMillis`)
+fun `ultrahonkVerify`(`legacy`: kotlin.Boolean, `vk`: kotlin.ByteArray, `proof`: kotlin.ByteArray, `publicInputs`: kotlin.ByteArray, `crsDir`: kotlin.String?): kotlin.Boolean = ZkFfi.require().`ultrahonkVerify`(`legacy`, `vk`, `proof`, `publicInputs`, `crsDir`)
 fun `verifyAgePresentation`(`documentsPath`: kotlin.String, `nonce`: kotlin.String, `claimName`: kotlin.String, `claimFormat`: kotlin.UByte, `cutoff`: kotlin.ULong, `expectedIssuerKeyX`: kotlin.String, `expectedIssuerKeyY`: kotlin.String, `cancel`: ZkCancelToken): kotlin.Boolean = ZkFfi.require().`verifyAgePresentation`(`documentsPath`, `nonce`, `claimName`, `claimFormat`, `cutoff`, `expectedIssuerKeyX`, `expectedIssuerKeyY`, `cancel`)
 fun `xmlParse`(`text`: kotlin.ByteArray): kotlin.ByteArray = ZkFfi.require().`xmlParse`(`text`)
 fun `zkpassportCertificates`(`packageJson`: kotlin.String): kotlin.String = ZkFfi.require().`zkpassportCertificates`(`packageJson`)
@@ -1237,10 +1241,12 @@ fun `zkpassportFacematchStatement`(`requestJson`: kotlin.String): kotlin.String 
 fun `zkpassportInspect`(`proofsJson`: kotlin.String): kotlin.String = ZkFfi.require().`zkpassportInspect`(`proofsJson`)
 fun `zkpassportIntegrityKeyHash`(`key`: kotlin.String): kotlin.String = ZkFfi.require().`zkpassportIntegrityKeyHash`(`key`)
 fun `zkpassportLegacyBackend`(`library`: kotlin.String): kotlin.String = ZkFfi.require().`zkpassportLegacyBackend`(`library`)
+fun `zkpassportPlan`(`requestJson`: kotlin.String): kotlin.String = ZkFfi.require().`zkpassportPlan`(`requestJson`)
 fun `zkpassportProve`(`commandJson`: kotlin.String, `vkeyHash`: kotlin.String, `crsDir`: kotlin.String, `cancel`: ZkCancelToken): kotlin.String = ZkFfi.require().`zkpassportProve`(`commandJson`, `vkeyHash`, `crsDir`, `cancel`)
 fun `zkpassportVerify`(`requestJson`: kotlin.String, `crsDir`: kotlin.String?): kotlin.String = ZkFfi.require().`zkpassportVerify`(`requestJson`, `crsDir`)
 fun `zkpassportVerifyLegacy`(`requestJson`: kotlin.String): kotlin.String = ZkFfi.require().`zkpassportVerifyLegacy`(`requestJson`)
 fun `zkpdfCheck`(`input`: ZkPdfProveInput): ZkPdfPlan = ZkFfi.require().`zkpdfCheck`(`input`)
+fun `zkpdfPolicy`(`spec`: ZkPdfVerifierSpec, `bundle`: ZkPdfBundle): ZkPdfVerified = ZkFfi.require().`zkpdfPolicy`(`spec`, `bundle`)
 fun `zkpdfProve`(`input`: ZkPdfProveInput, `cancel`: ZkCancelToken, `progress`: ZkProgress): ZkPdfProveOutput = ZkFfi.require().`zkpdfProve`(`input`, `cancel`, `progress`)
 fun `zkpdfVerify`(`spec`: ZkPdfVerifierSpec, `bundle`: ZkPdfBundle, `assetsDir`: kotlin.String): ZkPdfVerified = ZkFfi.require().`zkpdfVerify`(`spec`, `bundle`, `assetsDir`)
 fun `zktlsProve`(`channel`: ZkTlsChannel, `request`: ZkTlsRequest, `choose`: ZkTlsRevealChooser, `cancel`: ZkCancelToken, `requestHash`: kotlin.ByteArray, `verifierStaticPublic`: kotlin.ByteArray, `extraRootsDer`: List<kotlin.ByteArray>): ZkTlsTranscript = ZkFfi.require().`zktlsProve`(`channel`, `request`, `choose`, `cancel`, `requestHash`, `verifierStaticPublic`, `extraRootsDer`)
