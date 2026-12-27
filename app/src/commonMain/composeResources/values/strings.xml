@@ -6125,4 +6125,10 @@
     <string name="files_official_message_missing">Message form missing</string>
     <string name="files_official_message_missing_text">The document comes with the message form %1$s, which is not in this container. It may say that the document was corrected, sent by mistake or only a test; import it or confirm with the sender.</string>
     <string name="files_pick_other">The document names another file for this: %1$s</string>
+    <string name="official_message_attachments_title">Attachments corrected and sent again</string>
+    <string name="official_message_body_title">Document corrected and sent again</string>
+    <string name="official_message_both_title">Document and attachments corrected and sent again</string>
+    <string name="official_message_mistake_title">Sent by mistake</string>
+    <string name="official_message_test_title">Test document</string>
+    <string name="official_message_unchanged_title">Sent again without changes</string>
 </resources>

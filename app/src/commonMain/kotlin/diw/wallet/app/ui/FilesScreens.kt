@@ -501,15 +501,15 @@ private fun MissingMessageView(name: String) {
 /** What a message form means for the holder: a corrected or mistaken document no longer stands. */
 @Composable
 private fun OfficialMessageView(m: OfficialMessage) {
-    val text = when (m) {
-        OfficialMessage.BODY_CORRECTED -> stringResource(Res.string.official_message_body)
-        OfficialMessage.ATTACHMENTS_CORRECTED -> stringResource(Res.string.official_message_attachments)
-        OfficialMessage.BOTH_CORRECTED -> stringResource(Res.string.official_message_both)
-        OfficialMessage.SENT_BY_MISTAKE -> stringResource(Res.string.official_message_mistake)
-        OfficialMessage.TEST -> stringResource(Res.string.official_message_test)
-        OfficialMessage.RESENT_UNCHANGED -> stringResource(Res.string.official_message_unchanged)
+    val (title, text) = when (m) {
+        OfficialMessage.BODY_CORRECTED -> Res.string.official_message_body_title to Res.string.official_message_body
+        OfficialMessage.ATTACHMENTS_CORRECTED -> Res.string.official_message_attachments_title to Res.string.official_message_attachments
+        OfficialMessage.BOTH_CORRECTED -> Res.string.official_message_both_title to Res.string.official_message_both
+        OfficialMessage.SENT_BY_MISTAKE -> Res.string.official_message_mistake_title to Res.string.official_message_mistake
+        OfficialMessage.TEST -> Res.string.official_message_test_title to Res.string.official_message_test
+        OfficialMessage.RESENT_UNCHANGED -> Res.string.official_message_unchanged_title to Res.string.official_message_unchanged
     }
-    VerdictCard(if (m == OfficialMessage.RESENT_UNCHANGED) Verdict.PASS else Verdict.CAUTION, m.title, listOf(text))
+    VerdictCard(if (m == OfficialMessage.RESENT_UNCHANGED) Verdict.PASS else Verdict.CAUTION, stringResource(title), listOf(stringResource(text)))
 }
 
 /**

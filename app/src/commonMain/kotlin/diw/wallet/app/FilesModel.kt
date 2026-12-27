@@ -1692,9 +1692,16 @@ class FilesModel(private val model: WalletModel) {
         val formBytes = form?.let { runCatching { data(it.id) }.getOrNull() }
         val recipients = formBytes?.takeIf { doc.recipientsByForm }?.let { OfficialDocuments.parse(it) }?.takeIf { it.kind == "交換表單" }
             ?.sections.orEmpty().flatMap { it.entries }.filterIsInstance<OfficialEntry.Field>()
-        val message = members.filter { it.name.endsWith(".dm", ignoreCase = true) }
-            .firstNotNullOfOrNull { m -> runCatching { OfficialDocuments.parse(data(m.id))?.message }.getOrNull() }
-        val missingMessage = declared.firstOrNull { it.role == DeclaredRole.MESSAGE }?.takeIf { find(it) == null && message == null }?.name
+        // The message form the document names decides; another one is only heard while that one is missing, or when
+        // the document names none, and then a warning counts before "sent again unchanged".
+        suspend fun messageOf(m: StoredFile) = runCatching { OfficialDocuments.parse(data(m.id))?.message }.getOrNull()
+        val declaredMessage = declared.firstOrNull { it.role == DeclaredRole.MESSAGE }
+        val messageFile = declaredMessage?.let { find(it) }
+        val missingMessage = declaredMessage?.name?.takeIf { messageFile == null }
+        val message = if (messageFile != null) messageOf(messageFile) else {
+            val others = members.filter { it.name.endsWith(".dm", ignoreCase = true) }.mapNotNull { messageOf(it) }
+            others.firstOrNull { it != OfficialMessage.RESENT_UNCHANGED } ?: others.firstOrNull().takeIf { missingMessage == null }
+        }
         val merged = OfficialBundles.mergedFiles(bytes) + formBytes?.let { OfficialBundles.mergedFiles(it) }.orEmpty()
         val listed = attachments.mapNotNull { it.file?.id }.toSet()
         val readable = members.filter { m -> m.id !in listed && (OfficialBundles.isRendering(main.name, m.name) || merged.any { it.equals(m.name, ignoreCase = true) }) }

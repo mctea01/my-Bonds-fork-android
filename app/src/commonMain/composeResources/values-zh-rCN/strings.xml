@@ -6125,4 +6125,10 @@
     <string name="files_official_message_missing">缺少文书消息档</string>
     <string name="files_official_message_missing_text">公文附有文书消息档 %1$s，但不在这份公文容器内。它可能写明这份公文是修正重发、错发或测试，请导入这个文件，或向发文机关确认。</string>
     <string name="files_pick_other">公文写明的是另一个文件：%1$s</string>
+    <string name="official_message_attachments_title">附件修正重发</string>
+    <string name="official_message_body_title">文书本文修正重发</string>
+    <string name="official_message_both_title">本文附件修正重发</string>
+    <string name="official_message_mistake_title">错发</string>
+    <string name="official_message_test_title">测试</string>
+    <string name="official_message_unchanged_title">本文附件未修正重发</string>
 </resources>

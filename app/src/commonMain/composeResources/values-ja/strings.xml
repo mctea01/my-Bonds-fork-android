@@ -6123,4 +6123,10 @@
     <string name="files_official_message_missing">メッセージ票がありません</string>
     <string name="files_official_message_missing_text">公文書にはメッセージ票 %1$s が付いていますが、このコンテナにありません。訂正による再送、誤送、テストと書かれている可能性があります。このファイルを取り込むか、発信機関に確認してください。</string>
     <string name="files_pick_other">公文書が示しているのは別のファイルです：%1$s</string>
+    <string name="official_message_attachments_title">添付を訂正して再送</string>
+    <string name="official_message_body_title">本文を訂正して再送</string>
+    <string name="official_message_both_title">本文と添付を訂正して再送</string>
+    <string name="official_message_mistake_title">誤送</string>
+    <string name="official_message_test_title">テスト</string>
+    <string name="official_message_unchanged_title">変更なしで再送</string>
 </resources>

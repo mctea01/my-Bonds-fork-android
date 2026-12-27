@@ -2438,6 +2438,15 @@ class WalletModelE2eTest {
         assertEquals(listOf("附件2.txt"), before.missing.map { it.declared.name })
         assertEquals("L3.dm", before.missingMessage)
 
+        // Another message form does not stand in for the one the document names.
+        platform.picks = listOf(PickedFile("A.dm", messageForm(6)))
+        holder.files.importIntoBundle(main).join()
+        val offered = assertIs<Screen.OfficialBundle>(holder.screen.value)
+        holder.files.confirmBundle(main, offered.only!!, offered.only, offered.next).join()
+        val other = assertNotNull(holder.files.officialFiles(main))
+        assertEquals("L3.dm", other.missingMessage)
+        assertNull(other.message)
+
         holder.files.import(attachments[1], FileOrigin.IMPORTED, null).join()
         confirmSuggested(holder)
         holder.files.import(PickedFile("L3.dm", messageForm(1)), FileOrigin.IMPORTED, null).join()
