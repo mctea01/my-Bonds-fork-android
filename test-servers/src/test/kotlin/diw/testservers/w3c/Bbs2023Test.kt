@@ -86,7 +86,7 @@ class Bbs2023Test {
         val vm = obj("addSignedSDBase.json")["proof"]!!.jsonObject["verificationMethod"]!!.jsonPrimitive.content
         val key = DidResolver(HttpClient()).resolveKey(vm.substringBefore('#'), vm).key
         assertIs<VerificationKey.Bls12381G2>(key)
-        assertContentEquals(pk, key.publicKey)
+        assertContentEquals(pk, key.encoded)
     }
 
     @Test fun canonicalizationMatchesVectors() = runBlocking<Unit> {

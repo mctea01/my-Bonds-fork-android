@@ -6,6 +6,7 @@ import org.jetbrains.compose.resources.StringResource
 import androidx.compose.ui.graphics.ImageBitmap
 import diw.wallet.core.document.sign.DocumentSigner
 import diw.wallet.core.document.sign.SigningException
+import diw.wallet.core.holder.KeyAlgorithm
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -36,11 +37,20 @@ enum class KeyProtection(val wire: String, private val displayNameRes: StringRes
 class KeyBackend(
     val secureArea: SecureArea,
     val protection: KeyProtection,
-    /** Settings of an Ed25519 key, where this secure area can make one (the software secure area). */
-    val ed25519: (suspend (userAuth: Boolean) -> CreateKeySettings)? = null,
-    /** challenge is the issuer nonce (Android attestation challenge); userAuth requests biometric or PIN per use. */
-    val settings: suspend (challenge: ByteString, userAuth: Boolean) -> CreateKeySettings,
-)
+    /** Key algorithms this secure area can create on this device. */
+    val algorithms: Set<KeyAlgorithm>,
+    private val create: suspend (challenge: ByteString, userAuth: Boolean, algorithm: KeyAlgorithm) -> CreateKeySettings,
+) {
+    /** A secure area with P-256 keys only (StrongBox, Secure Enclave). */
+    constructor(secureArea: SecureArea, protection: KeyProtection, create: suspend (challenge: ByteString, userAuth: Boolean) -> CreateKeySettings) :
+        this(secureArea, protection, setOf(KeyAlgorithm.ES256), { challenge, userAuth, _ -> create(challenge, userAuth) })
+
+    /** [challenge] is the issuer nonce (Android attestation challenge); [userAuth] requests biometric or PIN per use. */
+    suspend fun settings(challenge: ByteString, userAuth: Boolean, algorithm: KeyAlgorithm = KeyAlgorithm.ES256): CreateKeySettings {
+        require(algorithm in algorithms) { "${protection.wire} keys cannot use ${algorithm.jose}" }
+        return create(challenge, userAuth, algorithm)
+    }
+}
 
 /**
  * Bonds BLE link: the holder is the GATT peripheral advertising the verifier's one-time service UUID, notifies

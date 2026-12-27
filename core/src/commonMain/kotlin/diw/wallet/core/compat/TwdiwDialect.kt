@@ -227,7 +227,7 @@ class TwdiwDialect(
         if (!iss.startsWith("did:key:") && !iss.startsWith("did:jwk:")) return null
         val method = DidResolver(httpClient, allowInsecureLoopback).resolve(iss).methods.singleOrNull()
             ?: throw ProtocolException("invalid_credential", "Issuer DID $iss has no single key")
-        val key = (method.key as? VerificationKey.Ec)?.key ?: throw ProtocolException("invalid_credential", "Issuer DID key is not an EC key")
+        val key = method.key.publicKey ?: throw ProtocolException("invalid_credential", "Unsupported issuer DID key type")
         // Only the TWDIW shape (W3C credential under vc, no vct) is labelled TWDIW; an IETF SD-JWT VC whose iss is a
         // DID (walt.id and others) uses the same key lookup but follows no TWDIW specification.
         val twdiwShape = context.payload["vc"] != null && context.payload["vct"] == null

@@ -13,7 +13,7 @@ import org.multipaz.cbor.buildCborArray
 import org.multipaz.cbor.buildCborMap
 import org.multipaz.claim.Claim
 import org.multipaz.credential.Credential
-import org.multipaz.crypto.EcPublicKey
+import org.multipaz.crypto.PublicKey
 import org.multipaz.document.Document
 import org.multipaz.document.DocumentStore
 import org.multipaz.documenttype.DocumentTypeRepository
@@ -122,9 +122,9 @@ class W3cVcCredential : Credential {
     /** The credential as a W3C data model object (vc claim of a JWT, the JSON-LD document, or the SD-JWT payload's vc). */
     fun credentialJson(): JsonObject = W3cVc.credentialObject(raw, encoding)
 
-    suspend fun holderPublicKey(): EcPublicKey? {
+    suspend fun holderPublicKey(): PublicKey? {
         val a = alias ?: return null
-        return secureArea?.getKeyInfo(a)?.ecPublicKey
+        return secureArea?.getKeyInfo(a)?.publicKey
     }
 
     override suspend fun deserialize(dataItem: DataItem) {

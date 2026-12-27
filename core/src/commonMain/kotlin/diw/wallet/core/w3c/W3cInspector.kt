@@ -25,7 +25,7 @@ import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.isSuccess
 import kotlinx.serialization.json.JsonObject
-import org.multipaz.crypto.EcPublicKey
+import org.multipaz.crypto.PublicKey
 import org.multipaz.crypto.X509Cert
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -37,7 +37,7 @@ data class InspectedW3c(
     val issuer: String?,
     val subject: String?,
     /** Holder key the credential is bound to (cnf.jwk, or the key of a did:key/did:jwk subject); null when unbound. */
-    val boundKey: EcPublicKey?,
+    val boundKey: PublicKey?,
     /** Holder DID the credential is bound to, when it is bound to a DID. */
     val holderDid: String?,
     val issuerChain: List<X509Cert>?,
@@ -116,7 +116,7 @@ class W3cInspector(
                 } else null
                 if (dialectKey != null) {
                     reason = dialectKey.reason
-                    VerificationKey.Ec(dialectKey.key)
+                    VerificationKey.of(dialectKey.key)
                 } else {
                     reason = "Issuer key comes from the issuer DID $iss, not from an X.509 anchor"
                     dids.resolveKey(iss, jws.kid?.takeIf { it.startsWith("did:") || it.startsWith("#") }).key
@@ -142,7 +142,7 @@ class W3cInspector(
         val (from, until) = W3cVc.validity(vc, payload)
         val subject = W3cVc.subject(vc, payload)
         val cnf = payload.obj("cnf")?.obj("jwk")
-        val boundKey = cnf?.let { EcPublicKey.fromJwk(it) } ?: subject?.let { subjectKey(it) }
+        val boundKey = cnf?.let { PublicKey.fromJwk(it) } ?: subject?.let { subjectKey(it) }
         val trust = when {
             chain != null -> trustRegistry.decide(TrustRole.ISSUER, chain)
             iss != null && iss.startsWith("did:") -> didTrust.decideOrDefault(iss, TrustRole.ISSUER, reason!!)
@@ -193,9 +193,9 @@ class W3cInspector(
     }
 
     /** Key of a did:key or did:jwk subject (resolved locally); other subjects bind no key here. */
-    private suspend fun subjectKey(subject: String): EcPublicKey? {
+    private suspend fun subjectKey(subject: String): PublicKey? {
         if (!subject.startsWith("did:key:") && !subject.startsWith("did:jwk:")) return null
-        return (runCatching { dids.resolve(subject).methods.singleOrNull()?.key }.getOrNull() as? VerificationKey.Ec)?.key
+        return runCatching { dids.resolve(subject).methods.singleOrNull()?.key }.getOrNull()?.publicKey
     }
 
     private suspend fun jwtVcIssuerKey(issuer: String, kid: String?): VerificationKey {

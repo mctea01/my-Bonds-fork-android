@@ -3,6 +3,7 @@ package diw.testservers
 import diw.wallet.core.env.EnvironmentPolicy
 import diw.wallet.core.env.TrustEnvironment
 import diw.wallet.core.holder.HolderIdentities
+import diw.wallet.core.oid4vci.CredentialDomains
 import diw.wallet.core.oid4vp.Oid4vpHolder
 import diw.wallet.core.oid4vp.WalletTransactionTypes
 import diw.wallet.core.oid4vp.PresentationPolicy
@@ -79,13 +80,16 @@ class WalletFixture(
             documentStore = documentStore,
             documentTypeRepository = documentTypes,
             zkSystemRepository = zkSystemRepository,
-            domainsMdocSignature = listOf("mdoc"),
-            domainsKeyBoundSdJwt = listOf("sdjwt"),
+            domainsMdocSignature = CredentialDomains.mdocSignature,
+            domainsKeyBoundSdJwt = CredentialDomains.keyBoundSdJwt,
         )
         if (trustVerifierRoot && pki != null) {
             trust.addAnchor(TrustRole.VERIFIER, TrustEnvironment.TEST, pki.readerRootCert, "DIW TEST Verifier Root", false, "test")
         }
-        if (trustIssuer && pki != null) trust.addAnchor(TrustRole.ISSUER, TrustEnvironment.TEST, pki.iacaCert, "DIW TEST IACA", false, "test")
+        if (trustIssuer && pki != null) {
+            trust.addAnchor(TrustRole.ISSUER, TrustEnvironment.TEST, pki.iacaCert, "DIW TEST IACA", false, "test")
+            trust.addAnchor(TrustRole.ISSUER, TrustEnvironment.TEST, pki.postQuantumIacaCert, "DIW TEST ML-DSA IACA", false, "test")
+        }
         holder = Oid4vpHolder(httpClient, trust, source, env, policy, holderIdentities, lanHttp = lanHttp)
         return this
     }
@@ -124,7 +128,7 @@ class WalletFixture(
         cred.certify(sdJwt.compactSerialization.encodeToByteString())
     }
 
-    suspend fun issueMdl(pki: TestPki, authorizedTransactionNamespaces: List<String> = emptyList()) {
+    suspend fun issueMdl(pki: TestPki, authorizedTransactionNamespaces: List<String> = emptyList(), extraProtected: Map<CoseLabel, DataItem> = emptyMap()) {
         val nsData = buildIssuerNamespaces {
             addNamespace(DrivingLicense.MDL_NAMESPACE) {
                 addDataElement("given_name", Tstr("Che-Chuan"))
@@ -143,7 +147,7 @@ class WalletFixture(
             deviceKeyAuthorizedNamespaces = authorizedTransactionNamespaces,
         )
         val tagged = Cbor.encode(Tagged(Tagged.ENCODED_CBOR, Bstr(Cbor.encode(mso.toDataItem()))))
-        val prot = mapOf<CoseLabel, DataItem>(CoseNumberLabel(Cose.COSE_LABEL_ALG) to Algorithm.ES256.coseAlgorithmIdentifier!!.toDataItem())
+        val prot = mapOf<CoseLabel, DataItem>(CoseNumberLabel(Cose.COSE_LABEL_ALG) to Algorithm.ES256.coseAlgorithmIdentifier!!.toDataItem()) + extraProtected
         val unprot = mapOf<CoseLabel, DataItem>(CoseNumberLabel(Cose.COSE_LABEL_X5CHAIN) to pki.documentSigner.certChain.toDataItem())
         val issuerAuth = Cbor.encode(Cose.coseSign1Sign(pki.documentSigner, tagged, true, prot, unprot).toDataItem())
         cred.certify(ByteString(Cbor.encode(buildCborMap {

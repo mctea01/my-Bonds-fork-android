@@ -1,5 +1,6 @@
 package diw.wallet.core.oid4vp
 
+import diw.wallet.core.holder.KeyAlgorithm
 import diw.wallet.core.jose.VerificationKey
 
 /** A Verifier registered with the wallet out of band (client_id without prefix). */
@@ -54,12 +55,12 @@ object LanEndpoints {
 object WalletMetadata {
     val vpFormatsSupported = mapOf(
         "mso_mdoc" to mapOf(
-            "issuerauth_alg_values" to listOf(-7, -9, -35, -36, -8),
-            "deviceauth_alg_values" to listOf(-7, -9, -35, -36, -8)
+            "issuerauth_alg_values" to KeyAlgorithm.coseIdentifiers,
+            "deviceauth_alg_values" to KeyAlgorithm.coseIdentifiers
         ),
         "dc+sd-jwt" to mapOf(
-            "sd-jwt_alg_values" to listOf("ES256", "ES384", "ES512", "EdDSA", "RS256", "PS256"),
-            "kb-jwt_alg_values" to listOf("ES256", "ES384", "ES512", "EdDSA")
+            "sd-jwt_alg_values" to KeyAlgorithm.verifiableJoseNames,
+            "kb-jwt_alg_values" to KeyAlgorithm.joseNames
         )
     )
     val clientIdPrefixesSupported = listOf(
@@ -67,5 +68,5 @@ object WalletMetadata {
     )
     val responseModesSupported = listOf("direct_post", "direct_post.jwt", "dc_api", "dc_api.jwt")
     val responseTypesSupported = listOf("vp_token")
-    val requestObjectSigningAlgs = listOf("ES256", "ES384", "ES512", "EdDSA", "RS256", "PS256")
+    val requestObjectSigningAlgs = KeyAlgorithm.verifiableJoseNames
 }

@@ -1723,6 +1723,7 @@
     <string name="core_zip_size_mismatch">The extracted size of \"%1$s\" does not match</string>
     <string name="core_zip_too_large">The archive is larger than 256 MB when extracted</string>
     <string name="core_zip_too_many">The archive holds too many files</string>
+    <string name="core_zk_mdoc_not_provable">The issuer signature of the matching document has protected headers besides alg ES256, which the Longfellow zero-knowledge circuits cannot prove; this document can only be presented without zero-knowledge</string>
     <string name="core_zk_format_unsupported">This signature format cannot be used for zero-knowledge proofs</string>
     <string name="core_zkc_host_busy">The verification host is working on another check; try again later</string>
     <string name="core_zkc_host_unknown">The verification host cannot find this check request: it may have expired or been used; create a new one</string>
@@ -6036,4 +6037,23 @@
     <string name="core_bundle_scheme_tw_nhi">Taiwan National Health Insurance card number (changes with the card)</string>
     <string name="core_bundle_social_insurance_number">Social or health insurance number</string>
     <string name="core_bundle_scheme_cn_social_card">Mainland social security card number (changes with the card)</string>
+    <string name="cd_alg_cose">%1$s (COSE %2$d)</string>
+    <string name="cd_key_protection_of">Key protection (%1$s)</string>
+    <string name="credential_key_algorithm_count">%1$s (%2$d)</string>
+    <string name="credential_key_algorithms">Device key algorithm</string>
+    <string name="flow_alg_attestation">The issuer checks the key through a key attestation and does not state key algorithms; %1$s is used.</string>
+    <string name="flow_alg_chosen">Device key: %1$s</string>
+    <string name="flow_alg_default">%1$s (default)</string>
+    <string name="flow_alg_device">Device key algorithm</string>
+    <string name="flow_alg_hint">Device key: %1$s (default). The issuer also accepts %2$s; you can change this in the details.</string>
+    <string name="flow_alg_issuer">Issuer signature algorithm</string>
+    <string name="flow_alg_issuer_note">The issuer decides this one; the wallet cannot ask for a particular algorithm.</string>
+    <string name="flow_alg_issuer_unlisted">Not stated by the issuer</string>
+    <string name="flow_alg_no_key">This credential is not bound to a device key.</string>
+    <string name="flow_alg_none">The issuer only accepts %1$s, and this wallet has no keys of that kind, so this credential cannot be added.</string>
+    <string name="flow_alg_not_listed">The issuer does not state which algorithms it accepts; %1$s is used.</string>
+    <string name="flow_alg_several_note">Each copy of the credential is bound to one key with one algorithm. With several chosen, the same card holds a copy for each, and presenting uses one the verifier accepts. The issuer gives up to %1$d copies at a time.</string>
+    <string name="flow_alg_shared">Credentials of this issuer share one wallet key, which always uses %1$s.</string>
+    <string name="flow_alg_single_note">A credential is bound to one key with one algorithm. This one is issued one copy at a time, so only one can be chosen.</string>
+    <string name="flow_alg_unusable">This wallet has no keys of this kind</string>
 </resources>

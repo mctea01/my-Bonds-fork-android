@@ -1,5 +1,7 @@
 package diw.wallet.core.oid4vci
 
+import org.multipaz.crypto.Algorithm
+import diw.wallet.core.holder.KeyAlgorithm
 import diw.wallet.core.jose.PlatformCrypto
 import io.ktor.http.Url
 import kotlinx.serialization.json.put
@@ -35,6 +37,13 @@ class DpopSigner(val key: AsymmetricKey) {
     }
 
     companion object {
+        /** A session key for the most interoperable algorithm of [supported] (dpop_signing_alg_values_supported); null when there is none. */
+        suspend fun newKey(supported: List<String>): AsymmetricKey? {
+            val algorithm = KeyAlgorithm.entries.firstOrNull { a -> a.supported && supported.any(a::matches) } ?: return null
+            val name = algorithm.jose.takeIf { it in supported } ?: supported.first(algorithm::matches)
+            return AsymmetricKey.anonymous(algorithm.createPrivateKey(), Algorithm.fromJoseAlgorithmIdentifier(name))
+        }
+
         /** htu is the request URL without query and fragment (RFC 9449 Section 4.2). */
         fun htu(url: String): String = url.substringBefore('#').substringBefore('?')
 

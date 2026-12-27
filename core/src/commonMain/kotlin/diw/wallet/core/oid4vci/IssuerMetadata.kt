@@ -22,6 +22,8 @@ import diw.wallet.core.util.str
 import diw.wallet.core.util.strList
 import diw.wallet.core.util.wellKnownUrl
 import diw.wallet.core.util.wellKnownUrlAppended
+import diw.wallet.core.w3c.bbs.BbsFeature
+import diw.wallet.core.w3c.bbs.BbsProfile
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -34,6 +36,8 @@ import io.ktor.http.isSuccess
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlin.time.Clock
 
@@ -104,6 +108,7 @@ data class KeyAttestationRequirement(
 )
 
 data class ProofTypeInfo(
+    /** JOSE names, COSE numbers (cwt) or cryptosuites (di_vp), as text. */
     val signingAlgorithms: List<String>,
     val keyAttestationsRequired: KeyAttestationRequirement?,
 )
@@ -128,6 +133,12 @@ data class CredentialConfiguration(
     /** Credentials without cryptographic binding are issued keyless. */
     val keyBound: Boolean get() = bindingMethods.isNotEmpty() || proofTypes.isNotEmpty()
 
+    /** The proof type a request uses: jwt first, then attestation, Data Integrity and cwt; null when no usable type is listed. */
+    val proofTypeUsed: String? get() = PROOF_TYPES.firstOrNull { it in proofTypes }
+
+    /** The optional bbs-2023 feature a request for this configuration uses; such a request is for one credential. */
+    internal val bbsFeature: BbsFeature? get() = if (format == CredentialFormatId.LDP_VC) BbsProfile.choose(raw) else null
+
     /** DID methods the issuer binds to (did:key, did:jwk, did:web, or "did" for any); empty when keys are bound as JWK/COSE key. */
     val didMethods: List<String> get() = bindingMethods.filter { it == "did" || it.startsWith("did:") }
 
@@ -143,13 +154,22 @@ data class CredentialConfiguration(
         (format.isW3c && didMethods.any { it == "did" || it == "did:jwk" || it == "did:key" })
 
     companion object {
+        private val PROOF_TYPES = listOf("jwt", "attestation", "di_vp", "ldp_vp", "cwt")
+
+        /** Algorithm identifiers as text: JOSE names are strings, COSE identifiers numbers. */
+        private fun algorithms(json: JsonObject, name: String): List<String> = when (val e = json[name]) {
+            is JsonArray -> e.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+            is JsonPrimitive -> listOfNotNull(e.contentOrNull)
+            else -> emptyList()
+        }
+
         fun parse(id: String, json: JsonObject): CredentialConfiguration {
             val format = CredentialFormatId.fromWire(json.str("format"))
                 ?: throw ProtocolException("unsupported_credential_format", "Unsupported format '${json.str("format")}' for $id")
             val proofs = json.obj("proof_types_supported")?.mapNotNull { (name, v) ->
                 val o = v as? JsonObject ?: return@mapNotNull null
                 name to ProofTypeInfo(
-                    signingAlgorithms = o.strList("proof_signing_alg_values_supported"),
+                    signingAlgorithms = algorithms(o, "proof_signing_alg_values_supported"),
                     keyAttestationsRequired = o.obj("key_attestations_required")?.let {
                         KeyAttestationRequirement(it.strList("key_storage"), it.strList("user_authentication"))
                     },
@@ -165,8 +185,7 @@ data class CredentialConfiguration(
                 vct = json.str("vct"),
                 scope = json.str("scope"),
                 bindingMethods = json.strList("cryptographic_binding_methods_supported"),
-                signingAlgorithms = json.arr("credential_signing_alg_values_supported").orEmpty()
-                    .map { it.toString().trim('"') },
+                signingAlgorithms = algorithms(json, "credential_signing_alg_values_supported"),
                 proofTypes = proofs,
                 display = display,
                 claims = credentialMetadata?.arr("claims") ?: json.arr("claims"),

@@ -443,11 +443,13 @@ fun DocumentScreen(model: WalletModel, screen: Screen.DocumentDetail, scan: Scan
     var source by remember { mutableStateOf<String?>(null) }
     var webSource by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
     var count by remember { mutableStateOf(0) }
+    var keyAlgorithms by remember { mutableStateOf<String?>(null) }
     var showDetails by remember(settings.showDetails) { mutableStateOf(settings.showDetails) }
     var confirmDelete by remember { mutableStateOf(false) }
     LaunchedEffect(id) {
         val creds = doc.getCertifiedCredentials()
         count = creds.size
+        keyAlgorithms = runCatching { CredentialDetails.keyAlgorithms(creds) }.getOrNull()
         val first = creds.firstOrNull()
         // A derived credential's document and evidence objects are shown as checked evidence, not as raw data.
         val derived = DerivedCredentials.isDerived(record?.vct)
@@ -513,6 +515,7 @@ fun DocumentScreen(model: WalletModel, screen: Screen.DocumentDetail, scan: Scan
             LabelValue(stringResource(Res.string.credential_specs), CredentialDetails.specs(it).joinToString(stringResource(Res.string.sep_list)))
         }
         LabelValue(stringResource(Res.string.credential_uses), stringResource(Res.string.credential_uses_value, count))
+        keyAlgorithms?.let { LabelValue(stringResource(Res.string.credential_key_algorithms), it) }
         record?.keyStorage?.let { LabelValue(stringResource(Res.string.credential_key_protection), keyStorageLabel(it)) }
         TextButton(onClick = { showDetails = !showDetails }) { Text(if (showDetails) stringResource(Res.string.action_hide_details) else stringResource(Res.string.action_show_details)) }
         if (showDetails) {

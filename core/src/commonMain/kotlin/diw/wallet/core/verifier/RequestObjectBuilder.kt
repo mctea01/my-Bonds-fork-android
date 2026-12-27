@@ -1,5 +1,9 @@
 package diw.wallet.core.verifier
 
+import org.multipaz.crypto.PrivateKey
+import diw.wallet.core.holder.KeyAlgorithm
+import diw.wallet.core.jose.Jwe
+import diw.wallet.core.jose.ContentEncryption
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -9,7 +13,6 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import org.multipaz.crypto.AsymmetricKey
-import org.multipaz.crypto.EcPrivateKey
 import org.multipaz.webtoken.buildJwt
 import diw.wallet.core.verifier.declaration.signCompact
 
@@ -21,9 +24,9 @@ data class VerifierRequestSpec(
     val dcqlQuery: JsonObject,
     val responseUri: String? = null,
     val state: String? = null,
-    val encryptionKey: EcPrivateKey? = null,
+    val encryptionKey: PrivateKey? = null,
     val encryptionKid: String = "enc-1",
-    val encValues: List<String> = listOf("A128GCM", "A256GCM"),
+    val encValues: List<String> = ContentEncryption.offered,
     val expectedOrigins: List<String> = emptyList(),
     val verifierInfo: JsonArray? = null,
     val transactionData: List<String> = emptyList(),
@@ -38,7 +41,7 @@ object RequestObjectBuilder {
         val encJwk = spec.encryptionKey?.publicKey?.toJwk(buildJsonObject {
             put("kid", spec.encryptionKid)
             put("use", "enc")
-            put("alg", "ECDH-ES")
+            put("alg", (Jwe.methodOf(spec.encryptionKey) ?: throw IllegalArgumentException("Not an encryption key")).alg)
         })
         return buildJsonObject {
         put("response_type", "vp_token")
@@ -56,17 +59,17 @@ object RequestObjectBuilder {
         putJsonObject("client_metadata") {
             putJsonObject("vp_formats_supported") {
                 putJsonObject("mso_mdoc") {
-                    putJsonArray("issuerauth_alg_values") { add(-7); add(-9) }
-                    putJsonArray("deviceauth_alg_values") { add(-7); add(-9) }
+                    putJsonArray("issuerauth_alg_values") { KeyAlgorithm.coseIdentifiers.forEach { add(it) } }
+                    putJsonArray("deviceauth_alg_values") { KeyAlgorithm.coseIdentifiers.forEach { add(it) } }
                 }
                 putJsonObject("dc+sd-jwt") {
-                    putJsonArray("sd-jwt_alg_values") { add("ES256") }
-                    putJsonArray("kb-jwt_alg_values") { add("ES256") }
+                    putJsonArray("sd-jwt_alg_values") { KeyAlgorithm.joseNames.forEach { add(it) } }
+                    putJsonArray("kb-jwt_alg_values") { KeyAlgorithm.joseNames.forEach { add(it) } }
                 }
                 // W3C formats only when the query asks for them, so mdoc and SD-JWT VC requests stay as they were.
                 val formats = (spec.dcqlQuery["credentials"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.get("format")?.let { f -> (f as? kotlinx.serialization.json.JsonPrimitive)?.content } }.toSet()
                 for (f in formats.filter { it in PresentationVerifier.JWT_VC_FORMATS }) putJsonObject(f) {
-                    putJsonArray("alg_values") { add("ES256"); add("ES384"); add("EdDSA"); add("RS256") }
+                    putJsonArray("alg_values") { KeyAlgorithm.verifiableJoseNames.forEach { add(it) } }
                 }
                 for (f in formats.filter { it in PresentationVerifier.LDP_FORMATS }) putJsonObject(f) {
                     putJsonArray("proof_type_values") { add("DataIntegrityProof"); add("Ed25519Signature2020"); add("JsonWebSignature2020") }
