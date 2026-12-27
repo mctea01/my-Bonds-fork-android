@@ -80,6 +80,7 @@ class DeclaredFilesTest {
             ),
             OfficialBundles.declared(full).map { it.role to it.name },
         )
+        assertEquals("如文", value(parse(full), "附件"))
         assertTrue(OfficialBundles.declared(letter(recipient = "<全銜>甲公司</全銜>")).isEmpty())
     }
 

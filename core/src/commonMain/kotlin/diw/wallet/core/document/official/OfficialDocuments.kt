@@ -173,6 +173,8 @@ object OfficialDocuments {
             }
             c.name == "受文者" && names == setOf("交換表") ->
                 field(out, label(c.name), c.deepText().ifBlank { ct("core_official_recipients_in_form") })
+            // The file names are entity references, listed with the container.
+            c.name == "附件" && names == setOf("文字", "附件檔名") -> field(out, label(c.name), c.child("文字")?.deepText().orEmpty())
             c.name in partyElements && names.all { it in partyParts } && names.any { it in partyNames } -> parties(c, out)
             c.name == "段落" -> paragraph(c)?.let(out::add)
             c.name == "條列" -> item(c).let { out.add(OfficialEntry.Paragraph(null, null, listOf(it))) }

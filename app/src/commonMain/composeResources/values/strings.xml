@@ -6119,7 +6119,7 @@
     <string name="official_message_unchanged">The sender sent the same document again without changes.</string>
     <string name="files_declared_elsewhere">%1$s: not in this container; the wallet has a file with this name elsewhere, which may belong to another document</string>
     <string name="files_import_official">Import downloaded official documents</string>
-    <string name="files_import_official_text">For files your company or agency already downloaded from a document exchange such as the MOEA's for companies: pick the .di with its .sw, attachments and PDF together, or a ZIP of them. They carry no electronic signature, so the wallet cannot prove who sent them.</string>
+    <string name="files_import_official_text">For files your company or agency already downloaded from a document exchange such as the one the MOEA runs for companies: pick the .di with its .sw, attachments and PDF together, or a ZIP of them. They carry no electronic signature, so the wallet cannot prove who sent them.</string>
     <string name="files_pick_twin">Another file with this name came from the same archive as the document</string>
     <string name="msg_empty_skipped">; not imported because empty: %1$s (get it again from where you downloaded it)</string>
 </resources>
