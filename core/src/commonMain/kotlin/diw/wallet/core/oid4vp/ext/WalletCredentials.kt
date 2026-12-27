@@ -81,6 +81,21 @@ class WalletCredential(
         CredentialFamily.W3C_LDP -> setOf("ldp_vc", "ldp_vp", "ldp", "di_vc", "di_vp")
     }
 
+    /** The formats of the presentation the holder signs, where it is not the credential's own (a VP around a VC). */
+    private val presentationFormats: Set<String> get() = when (family) {
+        CredentialFamily.MDOC, CredentialFamily.SD_JWT_VC -> formats
+        CredentialFamily.W3C_JWT, CredentialFamily.W3C_SD_JWT -> setOf("jwt_vp", "jwt_vp_json", "jwt_vp_json-ld")
+        CredentialFamily.W3C_LDP -> setOf("ldp_vp", "ldp", "di_vp")
+    }
+
+    /**
+     * The identifiers the verifier ([metadata], its client_metadata) lists for the holder's signature over this
+     * credential; null when it lists none. A separate entry for the presentation decides: the credential's entry then
+     * limits the issuer's signature. OpenID4VP 1.0 has one entry for both.
+     */
+    fun holderAlgorithms(metadata: JsonObject?): List<String>? =
+        listedAlgorithms(metadata, presentationFormats) ?: listedAlgorithms(metadata, formats)
+
     val keyBound: Boolean get() = credential is SecureAreaBoundCredential || (credential as? W3cVcCredential)?.let { it.keyBound || it.bbsHolderBound } == true
 
     val raw: String get() = credential.issuerProvidedData.decodeToString()
@@ -113,7 +128,7 @@ class WalletCredential(
                         .mapNotNull { (algorithm, copies) ->
                             runCatching { from(doc, copies.minBy { it.usageCount }) }.getOrNull()?.let { algorithm to it }
                         }
-                    (perAlgorithm.firstOrNull { (algorithm, c) -> algorithm == null || verifierAccepts(verifierMetadata, c.formats, algorithm) }
+                    (perAlgorithm.firstOrNull { (algorithm, c) -> algorithm == null || c.holderAlgorithms(verifierMetadata).accepts(algorithm) }
                         ?: perAlgorithm.firstOrNull())?.second
                 }.forEach { out += it }
             }
@@ -123,14 +138,11 @@ class WalletCredential(
         /** Members of vp_formats_supported (1.0) and vp_formats (drafts) that limit the holder's signature. */
         private val HOLDER_ALG_MEMBERS = listOf("kb-jwt_alg_values", "deviceauth_alg_values", "alg_values", "alg", "cryptosuite_values")
 
-        /** Whether the verifier takes a holder signature with [algorithm] in one of [formats]; a verifier that lists nothing takes any. */
-        private fun verifierAccepts(metadata: JsonObject?, formats: Set<String>, algorithm: KeyAlgorithm): Boolean {
-            val listed = holderAlgorithms(metadata, formats) ?: return true
-            return listed.any { algorithm.matches(it) || it == algorithm.cryptosuite }
-        }
+        /** Whether a verifier with this list takes [algorithm]; one that lists nothing takes any. */
+        private fun List<String>?.accepts(algorithm: KeyAlgorithm): Boolean =
+            this == null || any { algorithm.matches(it) || it == algorithm.cryptosuite }
 
-        /** The identifiers the verifier lists for holder signatures in [formats]; null when it lists none. */
-        fun holderAlgorithms(metadata: JsonObject?, formats: Set<String>): List<String>? {
+        private fun listedAlgorithms(metadata: JsonObject?, formats: Set<String>): List<String>? {
             val supported = metadata?.let { it["vp_formats_supported"] ?: it["vp_formats"] } as? JsonObject ?: return null
             return supported.filterKeys { it in formats }.values.filterIsInstance<JsonObject>()
                 .flatMap { entry -> HOLDER_ALG_MEMBERS.mapNotNull { entry[it] as? JsonArray } }

@@ -453,7 +453,7 @@ class ExtendedPresenter(
 
     /** The alg header of the holder's signature, by the name the verifier lists for the format of [c]. */
     private fun joseAlg(request: ValidatedAuthorizationRequest, holder: HolderKey, c: ChosenCredential): String =
-        joseAlg(holder.publicKey, WalletCredential.holderAlgorithms(request.clientMetadata, c.credential.formats).orEmpty())
+        joseAlg(holder.publicKey, c.credential.holderAlgorithms(request.clientMetadata).orEmpty())
 
     // ---------------------------------------------------------------- W3C presentations
 
@@ -567,7 +567,7 @@ class ExtendedPresenter(
                     // The whole document was asked for.
                     c.credential.json.flatMap { (ns, v) -> (v as JsonObject).keys.map { MdocRequestedClaim(docType = cred.docType, namespaceName = ns, dataElementName = it, intentToRetain = c.intentToRetain) } }
                 }
-                val accepted = WalletCredential.holderAlgorithms(request.clientMetadata, c.credential.formats).orEmpty()
+                val accepted = c.credential.holderAlgorithms(request.clientMetadata).orEmpty()
                 addDocument(MdocDocument.fromPresentment(
                     sessionTranscript = transcript, credential = cred, requestedClaims = claims,
                     deviceSignatureAlgorithm = c.credential.credential.keyAlgorithm()?.coseAlgorithm(accepted),

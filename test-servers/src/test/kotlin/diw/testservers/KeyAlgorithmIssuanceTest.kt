@@ -12,6 +12,7 @@ import diw.wallet.core.oid4vci.Oid4vciClient
 import diw.wallet.core.oid4vci.PublicClientWalletProvider
 import diw.wallet.core.oid4vci.issuanceRecord
 import diw.wallet.core.oid4vp.PresentationOutcome
+import diw.wallet.core.oid4vp.ext.CredentialFamily
 import diw.wallet.core.oid4vp.ext.WalletCredential
 import diw.wallet.core.util.DiwJson
 import diw.wallet.core.util.ProtocolException
@@ -278,6 +279,23 @@ class KeyAlgorithmIssuanceTest {
         assertEquals(KeyAlgorithm.ES384, picked("""{"vp_formats_supported":{"dc+sd-jwt":{"kb-jwt_alg_values":["ES384","EdDSA"]}}}"""))
         assertEquals(KeyAlgorithm.EDDSA, picked("""{"vp_formats":{"vc+sd-jwt":{"kb-jwt_alg_values":["EdDSA"]}}}"""))
         assertEquals(KeyAlgorithm.ES256, picked("""{"vp_formats":{"mso_mdoc":{"alg":["EdDSA"]}}}"""))
+    }
+
+    /** A verifier may limit the issuer's signature (jwt_vc) and the holder's (jwt_vp) separately; only the latter is ours. */
+    @Test
+    fun holderAlgorithmsComeFromThePresentationFormat() = runBlocking<Unit> {
+        val w = start()
+        issue(w, "pid_sd_jwt_multi_alg", KeyAlgorithm.ES256)
+        val held = WalletCredential.load(w.documentStore).single()
+        fun listed(family: CredentialFamily, formats: String) =
+            WalletCredential(held.document, held.credential, family, held.json, null, emptyList(), null, null, null, null, null)
+                .holderAlgorithms(DiwJson.parseToJsonElement(formats).jsonObject)
+        val split = """{"vp_formats":{"jwt_vc":{"alg":["ES256"]},"jwt_vp":{"alg":["EdDSA"]},"ldp_vc":{"alg":["ES256"]}}}"""
+        assertEquals(listOf("EdDSA"), listed(CredentialFamily.W3C_JWT, split))
+        assertEquals(listOf("EdDSA"), listed(CredentialFamily.W3C_SD_JWT, split))
+        // One entry for both, as OpenID4VP 1.0 has it; and nothing listed for the format.
+        assertEquals(listOf("ES384"), listed(CredentialFamily.W3C_JWT, """{"vp_formats_supported":{"jwt_vc_json":{"alg_values":["ES384"]}}}"""))
+        assertNull(listed(CredentialFamily.MDOC, split))
     }
 
     /** The extended engine also writes the name the verifier listed, not only a key that fits it. */
