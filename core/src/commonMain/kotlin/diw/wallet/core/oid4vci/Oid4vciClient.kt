@@ -240,6 +240,8 @@ class Oid4vciClient(
     private val didTrust: DidTrust = DidTrust.NONE,
     /** OpenID Federation Trust Anchors; an issuer that resolves to one takes its metadata and tier from the chain. */
     federationAnchors: suspend () -> List<diw.wallet.core.federation.FederationAnchor> = { emptyList() },
+    /** Notes the keys a Trust Anchor publishes for the user to decide on ([diw.wallet.core.federation.FederationAnchors.observe]). */
+    onFederationAnchorKeys: suspend (diw.wallet.core.federation.PublishedAnchorKeys) -> Unit = {},
     /**
      * Called with the credential issuer before anything is fetched from it; throws to stop the session (the app
      * blocks issuers of services the holder switched off).
@@ -249,7 +251,7 @@ class Oid4vciClient(
     private val loopback = environment.insecureLoopbackAllowed
     private val metadata = MetadataFetcher(
         httpClient, trustRegistry, loopback, didTrust,
-        diw.wallet.core.federation.FederationResolver(httpClient, { federationAnchors() }, loopback),
+        diw.wallet.core.federation.FederationResolver(httpClient, { federationAnchors() }, loopback, onAnchorKeys = onFederationAnchorKeys),
     )
     private val offers = CredentialOfferResolver(httpClient, loopback)
     private val inspector = CredentialInspector(httpClient, trustRegistry, loopback, didTrust)

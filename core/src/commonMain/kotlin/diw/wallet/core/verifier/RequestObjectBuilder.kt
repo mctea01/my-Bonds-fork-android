@@ -102,4 +102,16 @@ object RequestObjectBuilder {
             for ((k, v) in claims) put(k, v)
         }
     }
+
+    /**
+     * Verifier metadata for an OpenID Federation entity (`openid_credential_verifier`): exactly what `client_metadata`
+     * says in a request for [formats], with the public JWK of [encryptionKey] as its only key.
+     */
+    suspend fun metadata(formats: Set<String>, encryptionKey: org.multipaz.crypto.EcPrivateKey, encryptionKid: String): JsonObject {
+        val query = buildJsonObject {
+            putJsonArray("credentials") { formats.forEach { f -> add(buildJsonObject { put("format", f) }) } }
+        }
+        val request = VerifierRequestSpec("", "direct_post.jwt", "", query, encryptionKey = encryptionKey, encryptionKid = encryptionKid)
+        return claims(request).getValue("client_metadata") as JsonObject
+    }
 }

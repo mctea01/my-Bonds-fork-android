@@ -1,6 +1,6 @@
 # 專案現況
 
-最後更新：2026-12-27（zkPassport 經服務端轉送時可斷線重連；相容版原生程式庫可檢查 zkPDF 與 zkPassport 的敘述，證明驗算可交給另一台，供網頁查驗端使用）。變更細節看 git 紀錄與各列備註。
+最後更新：2026-12-27（加入證件時可改選裝置金鑰演算法並可同時持有多種，含後量子的 ML-DSA；簽章與加密演算法集中成登錄表與介面）。變更細節看 git 紀錄與各列備註。
 
 這一頁是專案狀態的唯一來源：各階段、各功能目前做到哪裡、還缺什麼、哪些等實機驗證。其他文件不再各自寫「目前狀態」，需要時連到這裡。
 
@@ -68,7 +68,7 @@ P4 之後合併的工作：
 | OpenID4VP 1.0（DCQL、transaction data）與舊版草案 | 可用 | 加密的 request object：`request_uri_method=post` 時以 `wallet_metadata.jwks` 登錄每次新產生的金鑰（不重用、不能追蹤），支援未簽章與先簽後加密（Nested JWT）；GET、以值傳遞與 DC API 沒有登錄金鑰的管道，加密的請求會被拒絕；只有測試驗證端的自動測試，未與外部查驗方互通 |
 | Digital Credentials API 出示與收卡 | 可用 | 只有 W3C 格式的卡片（如 TWDIW）不會出現在系統選擇器 |
 | ISO 18013-5 近距離出示與查驗（NFC、QR、BLE；PC/SC 只讀） | 可用 | 兩機 NFC 互通待實機驗證 |
-| OpenID Federation 1.0（查驗方與發證端） | 可用 | |
+| OpenID Federation 1.0（查驗方、發證端與自架服務端） | 可用；X.509 與 DID 的查驗請求也可經聯盟取得信任，錨點換金鑰時，開啟 App 會以彈窗詢問採用新金鑰、移除舊金鑰；Trust Mark 驗證含委派與狀態查詢，信任鏈組不起來時可問錨點的 resolve 端點；加入服務端時，確認視窗會一併列出它所屬聯盟的根錨點供使用者信任 | 尚未以實機驗證；規格的 OpenID Connect 用戶端登錄（第 12 節）不適用，未做 |
 | 狀態清單（Token Status List、Bitstring、StatusList2021、RevocationList2020、IdentifierList） | 可用 | |
 | 查驗分頁：離線挑戰、感應查驗、年齡、網站查驗、zkPassport | 可用 | |
 | 查驗端 core（`PresentationVerifier`）：mdoc、SD-JWT VC、W3C VC（JWT 與 Data Integrity、bbs-2023）、衍生憑證；數位憑證 API 請求（`DcApiRequests`：OpenID4VP 簽章與未簽章、ISO 18013-7 附錄 C）與回應 | 可用 | 服務端網頁查驗端（`verifier`）用它查驗全部證件；W3C JWT 憑證不讀狀態清單（有狀態清單時標示未檢查）；附錄 C 與數位憑證 API 的實機出示待驗收。沒有 `claims` 的查詢與 `vc+sd-jwt` 格式名稱不再讓 Multipaz 的 DCQL 解析拋例外（2026-12-19 修正，服務端曾以 HTTP 400 拒絕護照衍生憑證）；護照衍生憑證與 Photo ID 附上 DG1 與 SOD、被動驗證在查驗端重做到信任的 CSCA 且每個出示欄位都與晶片相符時，保證層級為「機關簽章文件衍生」；Bonds MyData 問答（戶籍、所得、勞保）檢查憑證回答的就是請求的 `bonds_rule`（`VerifierSession.bondsRule`）、一次性簽發金鑰、釘選的類型雜湊與來源文件欄位，屬「持有人衍生」。驗過的 zkPDF 段落證明與 zkPassport 證明以 `ZkBrowserProof` 附在結果中（拆好公開輸入、附金鑰或釘選的金鑰檔名，標明 Barretenberg 6.0.0 或 5.0.0），供查驗端在別處重做密碼學檢查；`ZkPdfNativeEngine(verifyWithoutCrs = true)` 只用驗證金鑰驗證。`VerifierCatalog` 列出查驗頁可請求的憑證類型、欄位名稱與中文標示（2026-12-24）；錢包的錯誤回應（`access_denied` 等）在 `direct_post.jwt` 也以一般表單欄位送出，state 相符才當成持卡人的回答；`CryptoSelfCheck` 以自製的 SOD 與 RFC 3161 時戳檢查執行環境的簽章演算法（服務端原生執行檔曾缺 BouncyCastle 演算法，全部簽章驗證失敗）；欄位清單（`VerifierCatalog`）可指定語言，文件內容欄位名稱有五種語言 |
