@@ -3,12 +3,14 @@ package diw.wallet.core.zktls
 import diw.wallet.core.i18n.ct
 import diw.wallet.core.zk.native.bindings.ZkException
 import diw.wallet.core.zk.native.bindings.ZkTlsChannel
+import io.ktor.client.plugins.websocket.ClientWebSocketSession
 import io.ktor.websocket.DefaultWebSocketSession
 import io.ktor.websocket.Frame
 import io.ktor.websocket.WebSocketSession
 import io.ktor.websocket.close
 import io.ktor.websocket.readReason
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
@@ -167,10 +169,21 @@ class WebSocketChannel(private val session: WebSocketSession, private val firstR
         throw ZkException.Internal(ZkTlsChannels.ENDED)
     }
 
+    /**
+     * A Ktor client session drops the frames it has not written yet as soon as it is closed, among them the end of
+     * stream its peer needs to accept a finished proof. So a client first gives the peer [LINGER_MS] to close.
+     */
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
+        if (session is ClientWebSocketSession) {
+            runCatching { runBlocking { withTimeoutOrNull(LINGER_MS) { session.coroutineContext.job.join() } } }
+        }
         runCatching { runBlocking { withTimeoutOrNull(2_000) { session.close() } } }
         runCatching { session.cancel() }
+    }
+
+    companion object {
+        private const val LINGER_MS = 500L
     }
 }
 
