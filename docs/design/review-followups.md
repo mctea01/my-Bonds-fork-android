@@ -29,7 +29,7 @@
 |---|---|---|
 | TWDIW 應用簽章 | 改用獨立的應用金鑰照 1.0.14 的格式簽章，停用推測性的手機註冊與持有者金鑰退回；保留沒有應用簽章擴充的舊端點。官方平台是否接受未驗收。見 [驗收紀錄](../acceptance/twdiw-application-signature.md) 與 [1.0.14 分析](../research/twdiw-1.0.14/README.md) | `TwdiwEcosystemSignatureTest`、`TwdiwPlatformTest` |
 | B5 OpenID Federation 1.0 | `core/federation`：信任鏈建立與驗證、`trust_chain` 標頭、constraints、metadata policy、`signed_jwks_uri`／`jwks_uri`、Trust Mark；查驗方的 `openid_federation:` 請求與發證端中繼資料都走聯邦；「自訂信任」可加入 Trust Anchor。2026-12-27 補上：根錨點自己的 Entity Configuration 也可由已確認的金鑰驗證；X.509 或 DID 請求在其他來源都不認得時，若請求由該網域在聯邦公布的 `openid_credential_verifier` 金鑰簽署就採用聯邦的信任與名稱（`FederatedVerifiers`）；`openid_federation:` 請求以聯邦中繼資料取代 `client_metadata`；錨點換金鑰（規格 11.2）由使用者在開啟 App 時的彈窗確認採用新金鑰與移除舊金鑰（`FederationKeyMonitor`）；Trust Mark 的委派與狀態、歷史金鑰、錨點的 resolve 端點 | `FederationTest` |
-| B6 電子公文 `.en`、`.esw` | 依規範的 DTD 讀取信封檔、加密交換表單與交換確認訊息，結構化預覽；信封檔的雜湊當作公文容器的強證據。`.esw` 不解密（規範未指定對稱演算法） | `ExchangeFilesTest` |
+| B6 電子公文 `.en`、`.esw` | 依規範的 DTD 讀取信封檔、加密交換表單與交換確認訊息，結構化預覽；信封檔的雜湊當作公文容器的強證據。`.esw` 不解密（規範要求 AES 128 位元以上，但沒有公開封裝方式與加密模式） | `ExchangeFilesTest` |
 | B7 NFC 近距離實機測試 | 測試項目 N1 至 N7 寫入 [實機測試清單](../research/device-test-checklist.md)；設定加上「NFC 靜態交握」開關 | 等兩支手機實測 |
 | C8 PIV 簽章 | 自行實作 PIV APDU（`document/card/PivCard`），任何 PIV 卡皆可，NFC、USB CCID 與 PC/SC；簽署畫面列出各槽憑證，支援 RSA-2048 與 P-256 | 沒有自動測試，等實機驗收 |
 | C9 匯出直接分享 | 文件、文件與證據、公文容器、OpenCerts 附件與身分證卡都可分享（Android） | |
