@@ -1,6 +1,6 @@
 # Google Play 上架
 
-上架 Google Play 的目的是讓開發者帳號維持活動，不會因為不活躍而在 2026 年 12 月被關閉；同時讓 Android 使用者可以從 Play 安裝與更新。GitHub 的 nightly 仍是主要的測試發佈管道。
+上架 Google Play 的目的是讓開發者帳號維持活動，不會因為不活躍而在 2026 年 12 月被關閉；同時讓 Android 使用者可以從 Play 安裝與更新。App 已進入正式版，nightly 上傳到公開測試；GitHub 的 Releases 仍同時提供 APK。
 
 本文件記錄：上架前檢查的結果、Play Console 一次性設定、自動提交 workflow、商店資訊文字，以及 Play Console「應用程式內容」各表單建議的答案。答案依撰寫時（2026-11-05，P4 整合分支）的程式碼判斷；功能改變（特別是新增網路傳輸、分析或廣告 SDK、權限）時要同步更新本文件與 Play Console。
 
@@ -165,7 +165,7 @@ zkPassport 的官方 Android 人臉比對電路要驗證 Google 對 Play Integri
 
 ### 5.3 測試人員與意見回饋
 
-封閉測試的測試人員以 Google 群組管理（Play Console「測試 > 封閉測試 > 測試人員」）：`test-soyokaze@googlegroups.com` 與 `my-diw-walllet@googlegroups.com`；意見回饋網址填 `https://github.com/mctea01/my-Bonds-fork-android/issues`。測試人員以 `https://play.google.com/apps/testing/diw.wallet.app` 加入，步驟寫在 [README](../README.md#google-play-測試)；正式上架後刪除 README 中以註解標出的那一段，只保留商店頁連結。
+封閉測試的測試人員以 Google 群組管理（Play Console「測試 > 封閉測試 > 測試人員」）：`test-soyokaze@googlegroups.com` 與 `my-diw-walllet@googlegroups.com`；意見回饋網址填 `https://github.com/mctea01/my-Bonds-fork-android/issues`。測試人員以 `https://play.google.com/apps/testing/diw.wallet.app` 加入。
 
 ### 5.4 版本資訊
 
