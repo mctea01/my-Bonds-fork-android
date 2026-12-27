@@ -833,6 +833,7 @@
     <string name="core_catalog_group_opencerts">OpenCerts 证书</string>
     <string name="core_catalog_group_student">学信网学籍报告</string>
     <string name="core_catalog_identity">汇整身分凭证</string>
+    <string name="core_catalog_national_id">国民身分证卡（自然人凭证签章）</string>
     <string name="core_catalog_travel">护照衍生凭证</string>
     <string name="core_c14n_unsupported">不支持的标准化方法 %1$s</string>
     <string name="core_c2pa_allowed">允许</string>
@@ -6049,6 +6050,7 @@
     <string name="zktls_via_paired">透过已配对的临时证明器（zkTLS）</string>
     <string name="prover_paired">已与 %1$s 的临时证明器配对，可用于：%2$s。使用这些功能时可以选择交给它处理。</string>
     <string name="prover_paired_state">临时证明器：%1$s（%2$s）</string>
+    <string name="core_zk_mdoc_not_provable">符合的文档的发行端签章在保护标头中含有 alg（ES256）以外的字段，Longfellow 零知识电路无法证明；这份文档只能以一般方式出示</string>
     <string name="cd_alg_cose">%1$s（COSE %2$d）</string>
     <string name="cd_key_protection_of">密钥保护（%1$s）</string>
     <string name="credential_key_algorithm_count">%1$s（%2$d 份）</string>

@@ -19,7 +19,12 @@ data class ZkPlatformInfo(
 data class ZkCapability(val tier: ZkTier, val backends: Set<ZkBackend>, val reasons: Map<ZkBackend, String>)
 
 /** Reports actual loaded engines, including engines supplied outside the Rust library. */
-data class ZkNativeStatus(val backends: Set<ZkBackend>, val version: String)
+data class ZkNativeStatus(
+    val backends: Set<ZkBackend>,
+    val version: String,
+    /** The library checks the statements of zkPDF and zkPassport answers, whether or not it can verify the proofs. */
+    val statementChecks: Boolean = false,
+)
 
 /** Initial advisory limits; WP1 replaces these with measured limits. Units are MiB. */
 object ZkThresholds {

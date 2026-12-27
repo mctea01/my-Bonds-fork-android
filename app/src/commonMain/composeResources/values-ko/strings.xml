@@ -1713,6 +1713,7 @@
     <string name="core_zip_size_mismatch">\"%1$s\"의 압축 해제 크기가 일치하지 않습니다</string>
     <string name="core_zip_too_large">압축 파일을 풀면 256 MB를 초과합니다</string>
     <string name="core_zip_too_many">압축 파일에 파일이 너무 많습니다</string>
+    <string name="core_zk_mdoc_not_provable">해당 문서의 발급자 서명 보호 헤더에 alg(ES256) 이외의 항목이 있어 Longfellow 영지식 회로로 증명할 수 없습니다. 이 문서는 일반 방식으로만 제시할 수 있습니다</string>
     <string name="core_zk_format_unsupported">이 서명 형식은 영지식 증명에 사용할 수 없습니다</string>
     <string name="core_zkc_host_busy">검증 호스트가 다른 검증을 처리하고 있습니다. 잠시 후 다시 시도하세요</string>
     <string name="core_zkc_host_unknown">검증 호스트가 이 검증 요청을 찾을 수 없습니다. 만료되었거나 이미 사용되었을 수 있으니 새로 만드세요</string>
@@ -5955,6 +5956,7 @@
     <string name="core_catalog_group_opencerts">OpenCerts 증서</string>
     <string name="core_catalog_group_student">학신망(CHSI) 학적 보고서</string>
     <string name="core_catalog_identity">통합 신원 자격 증명</string>
+    <string name="core_catalog_national_id">국민신분증 카드(자연인 인증서 서명)</string>
     <string name="core_catalog_travel">여권 파생 자격 증명</string>
     <string name="core_field_amount_gross">세금 포함 합계</string>
     <string name="core_field_amount_net">세전 합계</string>

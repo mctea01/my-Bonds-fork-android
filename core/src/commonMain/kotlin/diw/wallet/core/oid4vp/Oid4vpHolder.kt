@@ -2,6 +2,7 @@ package diw.wallet.core.oid4vp
 
 import diw.wallet.core.did.DidResolver
 import diw.wallet.core.holder.HolderIdentities
+import diw.wallet.core.i18n.ct
 import diw.wallet.core.holder.HolderKey
 import diw.wallet.core.oid4vp.compat.TwdiwPresentationDialect
 import diw.wallet.core.profile.bonds.BondsHolderDerived
@@ -29,6 +30,7 @@ import diw.wallet.core.util.arr
 import diw.wallet.core.util.isAcceptableEndpoint
 import diw.wallet.core.util.obj
 import diw.wallet.core.util.str
+import diw.wallet.core.zk.LongfellowZk
 import io.ktor.client.HttpClient
 import io.ktor.client.request.forms.submitForm
 import io.ktor.client.statement.bodyAsText
@@ -38,6 +40,7 @@ import io.ktor.http.parameters
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.multipaz.credential.SecureAreaBoundCredential
+import org.multipaz.mdoc.credential.MdocCredential
 import org.multipaz.openid.dcql.DcqlCredentialQueryException
 import org.multipaz.presentment.PresentmentCredentialMatchSourceOpenID4VP
 import org.multipaz.presentment.PresentmentData
@@ -208,8 +211,39 @@ class Oid4vpHolder(
         } catch (e: DcqlCredentialQueryException) {
             throw ProtocolException("access_denied", "No stored credential satisfies the request", e)
         }
-        val filtered = filterHolderBinding(result, request)
+        val filtered = filterZkProvable(filterHolderBinding(result, request), request)
         return PreparedPresentation(request, filtered)
+    }
+
+    /**
+     * Multipaz matches an mso_mdoc_zk query on doctype and claims alone, so it offers mdocs the Longfellow circuits
+     * cannot prove (an issuer signature with protected headers besides alg ES256), which only fail once the proof is
+     * built. Those are removed here; a ZK query left with none fails before the holder is asked, never falling back to
+     * a plain mdoc.
+     */
+    private fun filterZkProvable(result: PresentmentData, request: ValidatedAuthorizationRequest): PresentmentData {
+        val zkQueries = request.dcqlQuery.arr("credentials").orEmpty()
+            .mapNotNull { it as? JsonObject }
+            .filter { it.str("format") == "mso_mdoc_zk" }
+            .mapNotNull { it.str("id") }
+            .toSet()
+        if (zkQueries.isEmpty()) return result
+        fun keep(match: org.multipaz.presentment.PresentmentCredentialMatch): Boolean {
+            val id = (match.source as? PresentmentCredentialMatchSourceOpenID4VP)?.credentialQuery?.id ?: return true
+            if (id !in zkQueries) return true
+            return (match.credential as? MdocCredential)?.let(LongfellowZk::canProve) ?: false
+        }
+        val reason = ct("core_zk_mdoc_not_provable")
+        val useCases = result.useCases.mapNotNull { useCase ->
+            val solutions = useCase.solutions.filter { solution -> solution.matches.all(::keep) }
+            when {
+                solutions.isNotEmpty() -> useCase.copy(solutions = solutions)
+                useCase.optional -> null
+                else -> throw ProtocolException("access_denied", reason)
+            }
+        }
+        if (useCases.isEmpty()) throw ProtocolException("access_denied", reason)
+        return result.copy(useCases = useCases)
     }
 
     /**

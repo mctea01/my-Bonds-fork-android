@@ -833,6 +833,7 @@
     <string name="core_catalog_group_opencerts">OpenCerts 證書</string>
     <string name="core_catalog_group_student">學信網學籍報告</string>
     <string name="core_catalog_identity">彙整身分憑證</string>
+    <string name="core_catalog_national_id">國民身分證卡（自然人憑證簽章）</string>
     <string name="core_catalog_travel">護照衍生憑證</string>
     <string name="core_c14n_unsupported">不支援的標準化方法 %1$s</string>
     <string name="core_c2pa_allowed">允許</string>
@@ -1722,6 +1723,7 @@
     <string name="core_zip_size_mismatch">「%1$s」解壓縮後大小不符</string>
     <string name="core_zip_too_large">壓縮檔解開後超過 256 MB</string>
     <string name="core_zip_too_many">壓縮檔內的檔案太多</string>
+    <string name="core_zk_mdoc_not_provable">符合的文件的發行端簽章在保護標頭中含有 alg（ES256）以外的欄位，Longfellow 零知識電路無法證明；這份文件只能以一般方式出示</string>
     <string name="core_zk_format_unsupported">這種簽章格式不能用於零知識證明</string>
     <string name="core_zkc_host_busy">查驗主機正在處理另一個查驗，請稍後再試</string>
     <string name="core_zkc_host_unknown">查驗主機找不到這個查驗請求：可能已過期或已經使用過，請重新建立</string>

@@ -833,6 +833,7 @@
     <string name="core_catalog_group_opencerts">OpenCerts certificate</string>
     <string name="core_catalog_group_student">CHSI student status report</string>
     <string name="core_catalog_identity">Identity bundle</string>
+    <string name="core_catalog_national_id">National ID card (signed with the citizen certificate)</string>
     <string name="core_catalog_travel">Passport-derived credential</string>
     <string name="core_c14n_unsupported">Unsupported canonicalization method %1$s</string>
     <string name="core_c2pa_allowed">allowed</string>
@@ -1722,6 +1723,7 @@
     <string name="core_zip_size_mismatch">The extracted size of \"%1$s\" does not match</string>
     <string name="core_zip_too_large">The archive is larger than 256 MB when extracted</string>
     <string name="core_zip_too_many">The archive holds too many files</string>
+    <string name="core_zk_mdoc_not_provable">The issuer signature of the matching document has protected headers besides alg ES256, which the Longfellow zero-knowledge circuits cannot prove; this document can only be presented without zero-knowledge</string>
     <string name="core_zk_format_unsupported">This signature format cannot be used for zero-knowledge proofs</string>
     <string name="core_zkc_host_busy">The verification host is working on another check; try again later</string>
     <string name="core_zkc_host_unknown">The verification host cannot find this check request: it may have expired or been used; create a new one</string>

@@ -1713,6 +1713,7 @@
     <string name="core_zip_size_mismatch">「%1$s」の展開後のサイズが一致しません</string>
     <string name="core_zip_too_large">アーカイブの展開後のサイズが 256 MB を超えます</string>
     <string name="core_zip_too_many">アーカイブ内のファイルが多すぎます</string>
+    <string name="core_zk_mdoc_not_provable">該当する文書の発行者署名の保護ヘッダーに alg（ES256）以外の項目があるため、Longfellow ゼロ知識回路では証明できません。この文書は通常の方法でのみ提示できます</string>
     <string name="core_zk_format_unsupported">この署名形式はゼロ知識証明に使用できません</string>
     <string name="core_zkc_host_busy">検証ホストは別の検証を処理中です。しばらくしてからもう一度お試しください</string>
     <string name="core_zkc_host_unknown">検証ホストがこの検証リクエストを見つけられません。期限切れか使用済みの可能性があります。新しく作成してください</string>
@@ -5956,6 +5957,7 @@
     <string name="core_catalog_group_opencerts">OpenCerts 証書</string>
     <string name="core_catalog_group_student">学信網（CHSI）の学籍レポート</string>
     <string name="core_catalog_identity">統合身元クレデンシャル</string>
+    <string name="core_catalog_national_id">国民身分証カード（自然人証明書による署名）</string>
     <string name="core_catalog_travel">パスポート派生クレデンシャル</string>
     <string name="core_field_amount_gross">税込合計</string>
     <string name="core_field_amount_net">税抜合計</string>

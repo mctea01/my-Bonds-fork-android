@@ -12,7 +12,7 @@ pub struct ZkPdfWindowInput {
     pub key_stream: Option<Vec<u8>>,
 }
 
-#[cfg(feature = "zkpdf")]
+#[cfg(feature = "zkcheck")]
 impl From<ZkPdfWindowInput> for zkpdf_prover::ZkPdfWindowInput {
     fn from(value: ZkPdfWindowInput) -> Self {
         Self {
@@ -26,7 +26,7 @@ impl From<ZkPdfWindowInput> for zkpdf_prover::ZkPdfWindowInput {
     }
 }
 
-#[cfg(feature = "zkpdf")]
+#[cfg(feature = "zkcheck")]
 impl From<zkpdf_prover::ZkPdfWindowInput> for ZkPdfWindowInput {
     fn from(value: zkpdf_prover::ZkPdfWindowInput) -> Self {
         Self {
@@ -47,7 +47,7 @@ pub struct ZkPdfRecord {
     pub strings: Vec<Vec<u8>>,
 }
 
-#[cfg(feature = "zkpdf")]
+#[cfg(feature = "zkcheck")]
 impl From<ZkPdfRecord> for zkpdf_prover::ZkPdfRecord {
     fn from(value: ZkPdfRecord) -> Self {
         Self {
@@ -58,7 +58,7 @@ impl From<ZkPdfRecord> for zkpdf_prover::ZkPdfRecord {
     }
 }
 
-#[cfg(feature = "zkpdf")]
+#[cfg(feature = "zkcheck")]
 impl From<zkpdf_prover::ZkPdfRecord> for ZkPdfRecord {
     fn from(value: zkpdf_prover::ZkPdfRecord) -> Self {
         Self {
@@ -75,7 +75,7 @@ pub struct ZkPdfAnchorInput {
     pub ordinal: u32,
 }
 
-#[cfg(feature = "zkpdf")]
+#[cfg(feature = "zkcheck")]
 impl From<ZkPdfAnchorInput> for zkpdf_prover::ZkPdfAnchorInput {
     fn from(value: ZkPdfAnchorInput) -> Self {
         Self {
@@ -85,7 +85,7 @@ impl From<ZkPdfAnchorInput> for zkpdf_prover::ZkPdfAnchorInput {
     }
 }
 
-#[cfg(feature = "zkpdf")]
+#[cfg(feature = "zkcheck")]
 impl From<zkpdf_prover::ZkPdfAnchorInput> for ZkPdfAnchorInput {
     fn from(value: zkpdf_prover::ZkPdfAnchorInput) -> Self {
         Self {
@@ -103,7 +103,7 @@ pub struct ZkPdfSlotInput {
     pub salt: Vec<u8>,
 }
 
-#[cfg(feature = "zkpdf")]
+#[cfg(feature = "zkcheck")]
 impl From<ZkPdfSlotInput> for zkpdf_prover::ZkPdfSlotInput {
     fn from(value: ZkPdfSlotInput) -> Self {
         Self {
@@ -115,7 +115,7 @@ impl From<ZkPdfSlotInput> for zkpdf_prover::ZkPdfSlotInput {
     }
 }
 
-#[cfg(feature = "zkpdf")]
+#[cfg(feature = "zkcheck")]
 impl From<zkpdf_prover::ZkPdfSlotInput> for ZkPdfSlotInput {
     fn from(value: zkpdf_prover::ZkPdfSlotInput) -> Self {
         Self {
@@ -134,7 +134,7 @@ pub struct ZkPdfDigitTable {
     pub codes: Vec<u32>,
 }
 
-#[cfg(feature = "zkpdf")]
+#[cfg(feature = "zkcheck")]
 impl From<ZkPdfDigitTable> for zkpdf_prover::ZkPdfDigitTable {
     fn from(value: ZkPdfDigitTable) -> Self {
         Self {
@@ -145,7 +145,7 @@ impl From<ZkPdfDigitTable> for zkpdf_prover::ZkPdfDigitTable {
     }
 }
 
-#[cfg(feature = "zkpdf")]
+#[cfg(feature = "zkcheck")]
 impl From<zkpdf_prover::ZkPdfDigitTable> for ZkPdfDigitTable {
     fn from(value: zkpdf_prover::ZkPdfDigitTable) -> Self {
         Self {
@@ -164,7 +164,7 @@ pub struct ZkPdfPredicateInput {
     pub cutoff: u32,
 }
 
-#[cfg(feature = "zkpdf")]
+#[cfg(feature = "zkcheck")]
 impl From<ZkPdfPredicateInput> for zkpdf_prover::ZkPdfPredicateInput {
     fn from(value: ZkPdfPredicateInput) -> Self {
         Self {
@@ -176,7 +176,7 @@ impl From<ZkPdfPredicateInput> for zkpdf_prover::ZkPdfPredicateInput {
     }
 }
 
-#[cfg(feature = "zkpdf")]
+#[cfg(feature = "zkcheck")]
 impl From<zkpdf_prover::ZkPdfPredicateInput> for ZkPdfPredicateInput {
     fn from(value: zkpdf_prover::ZkPdfPredicateInput) -> Self {
         Self {
@@ -200,7 +200,7 @@ pub struct ZkPdfProveInput {
     pub assets_dir: String,
 }
 
-#[cfg(feature = "zkpdf")]
+#[cfg(feature = "zkcheck")]
 impl From<ZkPdfProveInput> for zkpdf_prover::ZkPdfProveInput {
     fn from(value: ZkPdfProveInput) -> Self {
         Self {
@@ -216,7 +216,7 @@ impl From<ZkPdfProveInput> for zkpdf_prover::ZkPdfProveInput {
     }
 }
 
-#[cfg(feature = "zkpdf")]
+#[cfg(feature = "zkcheck")]
 impl From<zkpdf_prover::ZkPdfProveInput> for ZkPdfProveInput {
     fn from(value: zkpdf_prover::ZkPdfProveInput) -> Self {
         Self {
@@ -240,7 +240,7 @@ pub struct ZkPdfSegmentProof {
     pub public_inputs: Vec<u8>,
 }
 
-#[cfg(feature = "zkpdf")]
+#[cfg(feature = "zkcheck")]
 impl From<ZkPdfSegmentProof> for zkpdf_prover::ZkPdfSegmentProof {
     fn from(value: ZkPdfSegmentProof) -> Self {
         Self {
@@ -252,7 +252,7 @@ impl From<ZkPdfSegmentProof> for zkpdf_prover::ZkPdfSegmentProof {
     }
 }
 
-#[cfg(feature = "zkpdf")]
+#[cfg(feature = "zkcheck")]
 impl From<zkpdf_prover::ZkPdfSegmentProof> for ZkPdfSegmentProof {
     fn from(value: zkpdf_prover::ZkPdfSegmentProof) -> Self {
         Self {
@@ -270,7 +270,7 @@ pub struct ZkPdfBundle {
     pub segments: Vec<ZkPdfSegmentProof>,
 }
 
-#[cfg(feature = "zkpdf")]
+#[cfg(feature = "zkcheck")]
 impl From<ZkPdfBundle> for zkpdf_prover::ZkPdfBundle {
     fn from(value: ZkPdfBundle) -> Self {
         Self {
@@ -280,7 +280,7 @@ impl From<ZkPdfBundle> for zkpdf_prover::ZkPdfBundle {
     }
 }
 
-#[cfg(feature = "zkpdf")]
+#[cfg(feature = "zkcheck")]
 impl From<zkpdf_prover::ZkPdfBundle> for ZkPdfBundle {
     fn from(value: zkpdf_prover::ZkPdfBundle) -> Self {
         Self {
@@ -301,7 +301,7 @@ pub struct ZkPdfProveOutput {
     pub prove_ms: u64,
 }
 
-#[cfg(feature = "zkpdf")]
+#[cfg(feature = "zkcheck")]
 impl From<ZkPdfProveOutput> for zkpdf_prover::ZkPdfProveOutput {
     fn from(value: ZkPdfProveOutput) -> Self {
         Self {
@@ -316,7 +316,7 @@ impl From<ZkPdfProveOutput> for zkpdf_prover::ZkPdfProveOutput {
     }
 }
 
-#[cfg(feature = "zkpdf")]
+#[cfg(feature = "zkcheck")]
 impl From<zkpdf_prover::ZkPdfProveOutput> for ZkPdfProveOutput {
     fn from(value: zkpdf_prover::ZkPdfProveOutput) -> Self {
         Self {
@@ -341,7 +341,7 @@ pub struct ZkPdfWindowPublic {
     pub key_stream: Option<Vec<u8>>,
 }
 
-#[cfg(feature = "zkpdf")]
+#[cfg(feature = "zkcheck")]
 impl From<ZkPdfWindowPublic> for zkpdf_prover::ZkPdfWindowPublic {
     fn from(value: ZkPdfWindowPublic) -> Self {
         Self {
@@ -355,7 +355,7 @@ impl From<ZkPdfWindowPublic> for zkpdf_prover::ZkPdfWindowPublic {
     }
 }
 
-#[cfg(feature = "zkpdf")]
+#[cfg(feature = "zkcheck")]
 impl From<zkpdf_prover::ZkPdfWindowPublic> for ZkPdfWindowPublic {
     fn from(value: zkpdf_prover::ZkPdfWindowPublic) -> Self {
         Self {
@@ -376,7 +376,7 @@ pub struct ZkPdfAnchorPublic {
     pub total: u32,
 }
 
-#[cfg(feature = "zkpdf")]
+#[cfg(feature = "zkcheck")]
 impl From<ZkPdfAnchorPublic> for zkpdf_prover::ZkPdfAnchorPublic {
     fn from(value: ZkPdfAnchorPublic) -> Self {
         Self {
@@ -387,7 +387,7 @@ impl From<ZkPdfAnchorPublic> for zkpdf_prover::ZkPdfAnchorPublic {
     }
 }
 
-#[cfg(feature = "zkpdf")]
+#[cfg(feature = "zkcheck")]
 impl From<zkpdf_prover::ZkPdfAnchorPublic> for ZkPdfAnchorPublic {
     fn from(value: zkpdf_prover::ZkPdfAnchorPublic) -> Self {
         Self {
@@ -405,7 +405,7 @@ pub struct ZkPdfSlotPublic {
     pub after_anchor: u32,
 }
 
-#[cfg(feature = "zkpdf")]
+#[cfg(feature = "zkcheck")]
 impl From<ZkPdfSlotPublic> for zkpdf_prover::ZkPdfSlotPublic {
     fn from(value: ZkPdfSlotPublic) -> Self {
         Self {
@@ -416,7 +416,7 @@ impl From<ZkPdfSlotPublic> for zkpdf_prover::ZkPdfSlotPublic {
     }
 }
 
-#[cfg(feature = "zkpdf")]
+#[cfg(feature = "zkcheck")]
 impl From<zkpdf_prover::ZkPdfSlotPublic> for ZkPdfSlotPublic {
     fn from(value: zkpdf_prover::ZkPdfSlotPublic) -> Self {
         Self {
@@ -438,7 +438,7 @@ pub struct ZkPdfVerifierSpec {
     pub predicates: Vec<ZkPdfPredicateInput>,
 }
 
-#[cfg(feature = "zkpdf")]
+#[cfg(feature = "zkcheck")]
 impl From<ZkPdfVerifierSpec> for zkpdf_prover::ZkPdfVerifierSpec {
     fn from(value: ZkPdfVerifierSpec) -> Self {
         Self {
@@ -453,7 +453,7 @@ impl From<ZkPdfVerifierSpec> for zkpdf_prover::ZkPdfVerifierSpec {
     }
 }
 
-#[cfg(feature = "zkpdf")]
+#[cfg(feature = "zkcheck")]
 impl From<zkpdf_prover::ZkPdfVerifierSpec> for ZkPdfVerifierSpec {
     fn from(value: zkpdf_prover::ZkPdfVerifierSpec) -> Self {
         Self {
@@ -474,7 +474,7 @@ pub struct ZkPdfVerified {
     pub claim_digests: Vec<Vec<u8>>,
 }
 
-#[cfg(feature = "zkpdf")]
+#[cfg(feature = "zkcheck")]
 impl From<ZkPdfVerified> for zkpdf_prover::ZkPdfVerified {
     fn from(value: ZkPdfVerified) -> Self {
         Self {
@@ -484,7 +484,7 @@ impl From<ZkPdfVerified> for zkpdf_prover::ZkPdfVerified {
     }
 }
 
-#[cfg(feature = "zkpdf")]
+#[cfg(feature = "zkcheck")]
 impl From<zkpdf_prover::ZkPdfVerified> for ZkPdfVerified {
     fn from(value: zkpdf_prover::ZkPdfVerified) -> Self {
         Self {
@@ -507,7 +507,7 @@ pub struct ZkPdfPlan {
     pub public_input_bytes: u64,
 }
 
-#[cfg(feature = "zkpdf")]
+#[cfg(feature = "zkcheck")]
 impl From<ZkPdfPlan> for zkpdf_prover::ZkPdfPlan {
     fn from(value: ZkPdfPlan) -> Self {
         Self {
@@ -524,7 +524,7 @@ impl From<ZkPdfPlan> for zkpdf_prover::ZkPdfPlan {
     }
 }
 
-#[cfg(feature = "zkpdf")]
+#[cfg(feature = "zkcheck")]
 impl From<zkpdf_prover::ZkPdfPlan> for ZkPdfPlan {
     fn from(value: zkpdf_prover::ZkPdfPlan) -> Self {
         Self {
@@ -546,7 +546,7 @@ pub trait ZkProgress: Send + Sync {
     /// One-based position in the complete composition, emitted before the segment.
     fn on_progress(&self, kind: String, index: u32, total: u32);
 }
-#[cfg(feature = "zkpdf")]
+#[cfg(feature = "zkcheck")]
 fn error(value: zkpdf_prover::Error) -> ZkError {
     if value.0 == "cancelled" {
         ZkError::Cancelled
@@ -616,6 +616,27 @@ pub fn zkpdf_verify(
         #[cfg(not(feature = "zkpdf"))]
         {
             let _ = (spec, bundle, assets_dir);
+            Err(ZkError::Unsupported {
+                reason: "zkpdf_disabled".into(),
+            })
+        }
+    })
+}
+/// Everything [zkpdf_verify] checks except the proofs themselves, without Barretenberg or its files: the bundle's
+/// shape and its public inputs against the statement. The bundle holds only when every segment's proof also
+/// verifies under its circuit's pinned key, which the caller has checked elsewhere ([ultrahonk_verify]).
+#[uniffi::export]
+pub fn zkpdf_policy(spec: ZkPdfVerifierSpec, bundle: ZkPdfBundle) -> Result<ZkPdfVerified, ZkError> {
+    run_worker(64 * 1024 * 1024, ZkCancelToken::new(), move |_| {
+        #[cfg(feature = "zkcheck")]
+        {
+            zkpdf_prover::policy(&spec.into(), &bundle.into())
+                .map(Into::into)
+                .map_err(error)
+        }
+        #[cfg(not(feature = "zkcheck"))]
+        {
+            let _ = (spec, bundle);
             Err(ZkError::Unsupported {
                 reason: "zkpdf_disabled".into(),
             })

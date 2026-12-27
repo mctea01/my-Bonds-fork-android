@@ -648,7 +648,7 @@ class ZkPassportFlow(private val model: WalletModel, private val ui: MutableStat
             e.startsWith("proof:") && errors.any { it.startsWith("backend_legacy:") }
         }.map { e ->
             when {
-                e == "native_unavailable" -> tr(Res.string.zkp_err_native)
+                e == "native_unavailable" || e.startsWith("proof_unchecked:") -> tr(Res.string.zkp_err_native)
                 e == "registry_unreachable" -> tr(Res.string.zkp_err_registry) + "\n" + tr(Res.string.zkp_offline_hint)
                 e == "manifest_unavailable" || e == "circuit_unavailable" -> tr(Res.string.zkp_err_cdn) + "\n" + tr(Res.string.zkp_offline_hint)
                 e.startsWith("certificate_root") -> tr(Res.string.zkp_err_certificate_root)

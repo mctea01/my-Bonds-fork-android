@@ -12,7 +12,10 @@ crate-type = ["cdylib", "rlib"]
 [features]
 default = []
 bindgen = ["uniffi/cli"]
-zkpdf = ["dep:zkpdf-prover", "zkpdf-prover/bb", "dep:zkpassport-verify", "dep:zkpassport-ffi", "dep:zkpassport-core", "dep:serde_json", "dep:hex", "dep:base64", "dep:libloading", "oprf"]
+zkpdf = ["zkcheck", "zkpdf-prover/bb", "dep:zkpassport-ffi", "dep:zkpassport-core", "dep:serde_json", "dep:hex", "dep:base64", "dep:libloading", "oprf"]
+# Every check of zkPDF and zkPassport answers except the UltraHonk proofs (no Barretenberg): a host that cannot run
+# it checks the statement here and has the proofs alone verified elsewhere.
+zkcheck = ["dep:zkpdf-prover", "dep:zkpassport-verify"]
 # The project OPRF (zkPassport 5.5): light, no Barretenberg; zkPassport proving turns it on.
 oprf = ["dep:taceo-oprf-core", "dep:taceo-poseidon2", "dep:ark-babyjubjub", "dep:ark-ec", "dep:ark-ff", "dep:num-bigint", "dep:rand", "dep:serde_json"]
 tlsn = ["dep:zktls"]
