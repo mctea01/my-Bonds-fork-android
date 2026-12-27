@@ -1,6 +1,6 @@
 # 專案現況
 
-最後更新：2026-12-27（文件重新整理：本頁只留目前狀態，README 的功能清單移到 [features.md](features.md)；歷史金鑰暫時讀不到時，聯盟金鑰的「已外洩」標記不再消失）。
+最後更新：2026-12-27（研究確認電子公文的附件、受文者與文書訊息讀法和實務不符，列為待修，見 [research/official-document-practice-gap.md](research/official-document-practice-gap.md)）。
 
 性質：現行。這一頁是專案狀態的唯一來源：做到哪裡、還缺什麼、哪些等實機驗證。支援的格式與功能說明見 [features.md](features.md)，變更經過看 git 紀錄與各設計文件。
 
@@ -65,9 +65,9 @@
 | 簽署：自然人憑證卡、PIV、OpenPGP 卡、PKCS#11、PKCS#12、系統金鑰、錢包金鑰、CSC、行動自然人憑證 | 可用 | CSC 的 `authorization_details`（RFC 9396）未做 |
 | 保證層級 B-B 到 B-LTA、PDF 認證簽章、可見簽章、延長保存 | 可用 | |
 | OFD 預覽、發票欄位、數位簽章與電子印章 | 可用 | SM2 金鑰只用於 OFD；名稱寫錯的頁面與資源檔會還原並加註，其他結構檔寫錯則不處理 |
-| 電子公文容器、線上簽核點、交換檔（.en、.esw）讀取 | 可用 | .esw 不解密；交換檔尚無真實樣本比對 |
+| 電子公文容器、線上簽核點、交換檔（.en、.esw）讀取 | 部分 | 認不出 .di 宣告的附件，不提示缺件；受文者寫在交換表單時不顯示；文書訊息檔只顯示代碼，錯發與修正重發沒有提示；開會通知單的交換表單會被標成不相符（待修，見第 4 節）。.esw 不解密；交換檔尚無真實樣本比對 |
 | 公文交換收發 | 停用列 | 需要機關的公文電子交換帳號與憑證 |
-| 衍生憑證（SD-JWT VC、vc+moica）、Bonds 身分證卡；可改用持有人自己的 X.509 或 OpenPGP 金鑰簽署 | 可用 | |
+| 衍生憑證（SD-JWT VC、vc+moica）、Bonds 身分證卡；可改用持有人自己的 X.509 或 OpenPGP 金鑰簽署 | 可用 | 由電子公文（.di）衍生時，「受文者」可能誤填為第一個正本單位（待修，見第 4 節） |
 | 大陸出入境記錄的解析 | 可用 | 「国家移民管理局」版面依公開樣張以虛構資料測試，尚無真實 PDF |
 | 電子護照、護照衍生憑證、彙整身分憑證、Photo ID mdoc | 可用 | 尚未以真實文件驗收彙整；規則見 [zkpassport.md](design/zkpassport.md#54-z4-文件與憑證整合) |
 | 取件入口（MyData、MyDoc、移民署、稅務入口網等） | 可用 | 桌面版以外部瀏覽器開啟；MyData 自動填入以真實頁面驗證過，未在手機實測 |
@@ -123,7 +123,8 @@ Windows 與 Linux 的 CPU 支援 AVX2 時自動使用較快的 `-v3` 程式庫�
 | CSC `authorization_details` | RFC 9396 | 可測的服務 |
 | CAWG 身分聲明的預設編碼 | 規格要求決定性編碼，c2pa-rs 以自己的欄位順序驗證；預設照規格 | c2pa-rs 修正或使用者決定 |
 | France Identité 互通 | 協定已具備，缺合作夥伴登錄 | 使用者決定是否申請 |
-| 台灣 G2C | 尚無公開標準，只留接口 | 外部 |
+| 電子公文讀法與實務不符 | 先讀出 .di 宣告的附件、交換表單與文書訊息檔，並修正衍生憑證的受文者；其餘差距與順序見 [official-document-practice-gap.md](research/official-document-practice-gap.md) 第 4、5 節 | 使用者決定何時修正 |
+| 台灣 G2C | 尚無公開標準，只留接口；政府規劃 117 年提供民眾端服務 | 外部 |
 | AGP 10 前的模組調整 | 屆時 `core` 改用 `com.android.kotlin.multiplatform.library`，`app` 的 Android 進入點拆成獨立模組 | AGP 10 發佈前排程 |
 | Code scanning 剩餘告警 | 規格必須使用的演算法、取件網頁必須的 JavaScript 與證明器的憑證釘選，屬設計需要或誤報 | 使用者以 won't fix／false positive 關閉 |
 
