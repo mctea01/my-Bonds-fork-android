@@ -466,6 +466,10 @@ class FederationTest {
         resolver().check(anchor())
         assertEquals(listOf("ta-1"), kids(anchor().keysToRemove))
         assertEquals(thumbprints(listOf(old)), anchor().compromised)
+        // An answer that fails later takes nothing back.
+        f.served.remove("$ta/historical")
+        resolver().check(anchor())
+        assertEquals(thumbprints(listOf(old)), anchor().compromised)
         anchors.drop(ta, thumbprints(anchor().keysToRemove))
         assertEquals(listOf("ta-2"), kids(anchor().keys))
         assertTrue(anchor().withdrawn.isEmpty() && anchor().compromised.isEmpty())

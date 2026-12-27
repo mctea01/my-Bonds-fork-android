@@ -6,12 +6,13 @@
 |---|---|
 | App 怎麼用（給一般使用者） | [guides/user-guide.md](guides/user-guide.md) |
 | 專案現在做到哪裡、還缺什麼、哪些待實機驗證 | [STATUS.md](STATUS.md)（單頁，狀態的唯一來源） |
-| 有哪些功能、怎麼下載與建置 | [../README.md](../README.md) |
+| 專案是什麼、怎麼下載與建置 | [../README.md](../README.md) |
+| 支援哪些協定、格式與簽署方式 | [features.md](features.md) |
 | 開發規則、模組職責、各領域的實作要點 | [../AGENTS.md](../AGENTS.md) |
 | 某個領域的設計規格 | 下方「設計」中標為現行規格的文件 |
 | 第三方元件與授權 | [../NOTICE](../NOTICE)、[../LICENSE](../LICENSE)；App 關於頁的清單如何產生：[../third-party/README.md](../third-party/README.md) |
 
-多數工作只需要前三份。設計、研究與驗收文件在要動到該領域時才讀。
+多數工作只需要專案現況與開發規則。設計、研究與驗收文件在要動到該領域時才讀。
 
 ## 文件的性質
 
@@ -21,13 +22,14 @@
 - **規格**：某個領域的設計約定，仍然有效；實作狀態不寫在裡面，見 STATUS.md。
 - **紀錄**：撰寫當時的研究、規劃、驗收或實機結果，保留原貌、不回頭改寫。開頭註明日期，內容與現況不同處以 STATUS.md 與 AGENTS.md 為準。
 
-研究中提到的 `validation/` 原始記錄（實機 log、APK、伺服器輸出）只存在專案的共用資料夾，沒有收入 repo。正式服務端在另一個 repo [diw-wallet-server](https://github.com/mctea01/diw-wallet-server)。
+研究中提到的 `validation/` 原始記錄（實機 log、APK、伺服器輸出）只存在專案的共用資料夾，沒有收入 repo。正式服務端在另一個 repo [diw-wallet-server](https://github.com/mctea01/diw-wallet-server)，部署、設定與信任聯盟的文件在那裡的 `docs/`。
 
 ## 現況、使用與發佈
 
 | 文件 | 性質 | 內容 |
 |---|---|---|
 | [STATUS.md](STATUS.md) | 現行 | 階段、功能狀態、平台、未完成項目、待實機驗證、外部條件、相依版本 |
+| [features.md](features.md) | 現行 | 支援的協定、格式、信任來源、簽署方式、零知識證明與相容對象的完整清單 |
 | [release.md](release.md) | 現行 | CI 發佈的檔案、版本號規則、穩定版發佈、Windows 程式碼簽章、Android 選用元件、簽章 secrets、TWDIW 應用金鑰、縮減規則 |
 | [release-assets.md](release-assets.md) | 現行 | 版型包與電路、金鑰、見證計算圖的 Release：滾動與凍結發佈、釘選位置、`ZK assets` workflow、外部來源 |
 | [google-play.md](google-play.md) | 現行 | Google Play 上架：上架前檢查、簽署金鑰、自動提交 workflow、商店資訊、資料安全與內容分級答案 |

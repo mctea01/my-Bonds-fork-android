@@ -4,7 +4,7 @@
 
 以標準協議為核心（OpenID4VCI / OpenID4VP 1.0、SD-JWT VC、ISO mdoc），並相容台灣數位憑證皮夾（TWDIW）、Bonds、Microsoft Entra Verified ID 與 EUDI 參考實作。底層使用 [Multipaz](https://github.com/openwallet-foundation/multipaz)，介面以 Compose Multiplatform 撰寫（繁體中文、簡體中文、英文、日文與韓文，可自行加入其他語言，見 [docs/guides/translation.md](docs/guides/translation.md)；淺色、深色與多種主題顏色，Android 12 以上可跟隨 Material You 桌布配色，電腦版可跟隨系統強調色），目前提供 Android 與 Windows、Linux 桌面版，macOS 可用 jar 執行。
 
-> 狀態：開發中，版本線 0.5。標準核心、相容 Profile、文件與簽章、零知識證明、驗證者透明與主動查驗（P1 到 P5）都已在 main；iOS（P6）尚未開始，多數功能還沒有完整的實機驗收。各功能做到哪裡、還缺什麼，見 [專案現況](docs/STATUS.md)。正式與測試環境在同一個 App 內，測試環境的結果一律標示為不具效力。
+> 開發中（0.x 版），多數功能還沒有完整的實機驗收。各功能做到哪裡、還缺什麼，見[專案現況](docs/STATUS.md)。正式與測試環境在同一個 App 內，測試環境的結果一律標示為不具效力。
 
 ## 畫面
 
@@ -27,7 +27,7 @@
   - **查驗**：App 作為查驗方。
   - **紀錄**：只記欄位名稱，不記內容。
 
-  設定在右上齒輪，依用途分為安全與隱私、證件與出示、文件與簽章、信任、互通、開發者與測試、顯示、法律聲明與同意、關於九組，清單上直接顯示各組目前的設定。
+  設定在右上齒輪，依用途分成十組，清單上直接顯示各組目前的設定。
 - **信任一眼可辨**：發行端、查驗方與文件簽署者都標示信任等級。
   - **T1**：官方清單並經額外驗證。
   - **T2**：連到信任根，視為高可信。
@@ -43,89 +43,15 @@
 
 ## 功能
 
-### 數位憑證
+- **數位憑證**：以 OpenID4VCI 與 OpenID4VP 1.0（與舊版草案）領取及出示 mdoc、SD-JWT VC 與 W3C VC，支援瀏覽器的 Digital Credentials API、近距離出示（NFC、QR Code、藍牙）、憑證狀態，以及後量子的 ML-DSA 金鑰。
+- **查驗他人**：線上或近距離查驗，並以自己的查驗方身分說明是誰、為何查驗。
+- **信任**：X.509 信任錨點（含 AATL、EUTL、中國大陸 CA）、mdoc 簽署清單、DID、OpenID Federation 1.0 與使用者自行信任的對象，可在設定中加入或移除。
+- **文件與簽章**：檢查 PAdES、CAdES、XAdES、ASiC、OFD、電子公文、OpenPGP 與 C2PA 等簽章；以自然人憑證卡、PIV、OpenPGP 卡、憑證檔或遠端簽章服務簽署，可選到 B-LTA 的保證層級。
+- **衍生憑證與電子護照**：把文件轉成可出示的憑證並附上來源證據；以 NFC 讀取電子護照。
+- **零知識證明**：年齡證明、官方網站即時查驗（zkTLS）、mdoc、zkPDF 與 zkPassport，只交出查驗方要的結論或欄位；手機較慢時可在電腦、自己的服務端或臨時證明器產生。
+- **相容**：數位憑證皮夾（TWDIW）、Bonds、Microsoft Entra Verified ID 與 EUDI 參考實作，與標準路徑隔離。**注意**：由於數發部的系統更新而未公開實作細節，由數發部提供的憑證及驗證目前不支持使用；雖然有嘗試模擬部分內容，但不被系統接受，若有相關需求仍僅能使用官方 App。
 
-- **領取**：OpenID4VCI 1.0 與 draft 11 至 13。支援：
-  - pre-authorized code（含交易碼）與 authorization code（PKCE、PAR）；
-  - DPoP、錢包證明、批次與延遲發證、回應加密；
-  - 裝置金鑰演算法（ES256、ES384、ES512、EdDSA，以及後量子的 ML-DSA-44、ML-DSA-65、ML-DSA-87）：加入時在詳細資訊列出預設值並可改選，發行端允許批次發證時，同一張證件可以同時持有多種演算法；
-  - 用戶端驗證依授權伺服器中繼資料選擇錢包證明（`attest_jwt_client_auth`）、`private_key_jwt` 或公開用戶端；正式錢包後端（Wallet Provider）可在「設定 > 互通」設定，須先向發證端註冊。
-- **格式**：ISO mdoc、IETF SD-JWT VC、W3C VC（JWT、JSON-LD、Data Integrity、包在 SD-JWT 中的 W3C VC）。Data Integrity 含 bbs-2023：每次出示即時衍生、只揭露選定欄位，並支援匿名持有者綁定與假名。
-- **Digital Credentials API**：瀏覽器與其他 App 可經系統選擇器要求出示，也可要求存入證件（OpenID4VCI）。
-- **出示**：OpenID4VP 1.0（DCQL、transaction data 含 mdoc、DC API 的未簽章、簽章與多重簽章請求、加密的 request object）與舊版草案（Presentation Exchange、SIOPv2），以及 ISO/IEC 18013-5 近距離出示（NFC、QR Code 交握，BLE 或 NFC 傳輸）與 18013-7 Annex B、C。
-- **查驗**：以自己的查驗方身分（錢包內的憑證為主，可另附 X.509 或 OpenPGP 卡證據，並自選揭露的欄位）發出線上 OpenID4VP 查驗（服務端轉送或區網直連）與近距離 QR + 藍牙查驗，請求附簽章的查驗方聲明；以 NFC、USB 讀卡機或電腦 PC/SC 讀卡機讀取 mdoc；離線挑戰查驗 Bonds 相容證件與文件衍生憑證；年齡證明、官方網站即時查驗與 zkPassport 護照查驗（見[零知識證明](#零知識證明)）。
-- **狀態**：支援 IETF Token Status List、W3C Bitstring Status List、Status List 2021 與 Revocation List 2020，顯示規格原文的狀態。背景自動更新，依用途風險決定是否接受。
-- **信任**：
-  - X.509 信任錨點：政府憑證 GPKI、系統憑證庫、內建公開根憑證含中國大陸 CA 與國密 SM2（含 e簽寶公布的合作 CA，每月自動更新）、使用者匯入；中繼憑證（內建或匯入）只補足憑證鏈；
-  - 文件簽章與時戳另可依 Adobe 核可信任清單（AATL）與歐盟信任清單（EUTL），清單在 App 內驗證後離線保存並每週更新；
-  - mdoc 簽署清單：VICAL（發行端）與 RICAL（查驗方），須由使用者指定的清單發行者根憑證簽署，過期不再採用；
-  - DID：did:key、did:jwk、did:web、did:ion；
-  - OpenID Federation 1.0：查驗方與發證端都可經使用者加入的 Trust Anchor 解析信任鏈；
-  - DIF Linked Domains、TWDIW 信任清單與 Arbitrum 鏈上錨定、使用者自行信任的 DID。
-  - 自己匯入的根憑證、中繼憑證、mdoc 簽署清單與信任的 DID 集中在「設定 > 信任 > 自訂信任」，可隨時加入或移除。
-
-### 文件與簽章
-
-- **保存與檢查**：
-  - 支援 PAdES、CAdES（.p7s / .p7m）、XAdES 與 XMLDSig、ASiC、電子公文線上簽核（.si）、OFD 與 SES 電子印章、RFC 3161 時戳、OpenCerts、國密 SM2、OpenPGP 簽章，以及圖片、影音、PDF、ZIP 與 Office 檔、網頁與文字、記錄檔、MIDI、Ogg、AI 模型與資料檔（Parquet、ONNX、SafeTensors）、BlockFact 與網頁封存（WARC）的 C2PA 內容憑證與 CAWG 身分聲明，以及 C2PA 2.5 直播串流（CMAF 區段的逐段 manifest 與可驗證區段資訊）；內容憑證放在網路上的外部資料只在你要求時下載並比對；
-  - 圖片的 AI 生成與浮水印宣告（C2PA、IPTC 數位來源類型、軟綁定），提到 SynthID 或由 Google AI 生成時提供 Google 官方查驗頁（只讀宣告，不偵測浮水印）；
-  - 每個簽章分別顯示完整性、憑證鏈信任、時戳與簽署後的變更；
-  - 相同內容自動去重，同類的分年度文件可並存，並依項目整理。
-- **時戳與撤銷資訊**：可選擇 TSA，保存時可自動加時戳；時戳機構與文件內簽署者的憑證鏈和撤銷資訊（OCSP 優先，取不到才用 CRL）一併保存，公文容器可一次取得全部檔案的撤銷資訊；時戳可移除後重新取得；開啟文件時依目前的信任錨點重新判定。
-- **簽署**：
-  - 方式：自然人憑證卡、PIV 卡、OpenPGP 卡（含 YubiKey；Android NFC、USB 或 PC/SC 讀卡機）、PKCS#11、PKCS#12、系統金鑰、錢包金鑰、行動自然人憑證（需要 SP 帳號）；
-  - CSC v2 遠端簽章：內建 EUDI 測試服務，也可自行加入服務；
-  - 格式：PDF 以 PAdES 增量簽署，XML 以 XAdES，OFD 在文件內加數位簽章（SM2 金鑰為 GB/T 35275 國密簽章，其他金鑰為 PKCS#7，可加時戳；沒有 SM2 憑證時可建立自簽 SM2 憑證）或蓋 SES 電子印章（GB/T 38540，用制章機構發的 .esl 印章檔，或為 SM2 金鑰自製圓形／方形印章，可選頁面與位置），其他檔案以 CAdES 或 ASiC-E，電子公文在線上簽核檔（.si）加簽核點；圖片與其他檔案可加 C2PA 內容憑證與 CAWG 身分聲明（JPEG、PNG、WebP、GIF、TIFF、SVG、JPEG XL、WAV、MP3、FLAC、AVI、MP4／MOV／HEIC／AVIF、PDF、ZIP 與 Office 檔，以及 HTML、TTML、程式碼與 Markdown、純文字、log 與 JSON Lines、MIDI、Ogg、Parquet、ONNX、SafeTensors、BlockFact、WARC 內嵌，其他檔案與無法內嵌的檔案為外部清單，可宣告 AI 生成與是否允許 AI 訓練；MP4、MOV 與 CMAF 可簽為直播串流）；
-  - 保證層級：PAdES、CAdES、XAdES、ASiC-E 都可選 B-B、B-T（簽章時戳）、B-LT（再加憑證鏈與撤銷資訊，OCSP 優先）、B-LTA（再加保存時戳），簽完顯示實際達到的層級；
-  - PDF 可選認證簽章（不允許變更、只允許填表、允許填表與註解）與頁面上的可見簽章，已簽署的 PDF 可「延長保存」補上長期驗證資料與文件時戳；
-  - OpenPGP：以 OpenPGP 卡產生分離式簽章（.asc）、解開寄給自己的加密訊息，並可把檔案加密給清單中的收件人；
-  - 簽署畫面可展開技術細節；簽出的檔案以 EU DSS 交叉驗證。
-- **預覽與結構化解析**：
-  - 可預覽 PDF（含加密 PDF）、OFD（以文件內嵌字型繪製，沒有內嵌時用系統字型；含 JBIG2 圖片、裁切區、漸層與圖樣，電子印章顯示在蓋章位置）、圖片、XML、文字與 .p7m 內含的內容；
-  - 以結構化畫面呈現電子公文「函」與線上簽核、OpenCerts 證書、台灣入出國日期證明書、中國大陸出入境記錄、通行證關聯查詢結果、在學證明、中國大陸電子發票（OFD 的自訂標籤或文字層）與戶籍謄本（可切換住戶，本人優先）；
-  - OpenCerts 證書可離線顯示：OpenCerts 範例顯示程式的樣式內建於 App，其他證書由錢包排版，內容不離開手機。
-- **電子公文容器**：
-  - .di 與交換表單、簽核檔、附件（含 .doc 與 TIFF 頁面影像）放在同一個容器；
-  - 匯入的壓縮檔含簽核檔（.si）時，依簽核檔建立容器並放入它簽署的檔案，其餘檔案列出依據由使用者確認；
-  - 容器內依簽核點分兩層，每個檔案列在第一個簽署它的簽核點下，並顯示檔案是否齊全、與簽核時是否相同、簽核點簽章與撤銷資訊；
-  - 簽署公文時依文書及檔案管理電腦化作業規範在簽核檔加一個簽核點，涵蓋公文與附件，原檔不改動；驗證時列出不符規範之處，例如非 RSA-SHA256 或臨時憑證尚未補簽追認；
-  - 刪除公文時可選擇一併刪除容器內的檔案。
-- **電子護照**：以 NFC 讀取護照晶片（BAC、PACE、晶片驗證與主動驗證），以內建或匯入的 CSCA 做被動驗證；Android 可用相機掃描機讀區。讀出的資料可產生衍生憑證或 ISO 23220 Photo ID mdoc，也可作為彙整身分憑證的來源。
-- **彙整身分憑證**：獨立的憑證，以你的個人資訊為基礎（與身分證自發卡相同），彙整已有憑證、已簽署檔案與未簽署檔案中指向你的欄位（不限臺灣證件，推薦有簽章背書的來源），每個欄位標示來源與信任等級。
-- **匯出**：單一檔案可另存原檔，或連同時戳（.tsr）、憑證、OCSP 與 CRL 匯出成壓縮檔；公文容器匯出成壓縮檔，檔案保留原檔名，附證據與依簽核點整理的說明。Android 可直接分享到其他 App。
-- **衍生憑證**：任何文件都可轉成 SD-JWT VC，欄位從文件內容解析，並附上三種證據：
-  - 文件簽章檢查；
-  - 時戳；
-  - 自然人憑證簽章（與 Bonds vc+moica 相容）。
-
-  衍生憑證、彙整身分憑證、網站查驗的本機紀錄與 Photo ID 預設由錢包金鑰簽發，也可改用你自己的 X.509 憑證（自然人憑證卡、PIV、PKCS#11、系統金鑰、遠端簽章、PKCS#12）或 OpenPGP 卡簽署，查驗方依你的憑證評定信任等級（最高 T2）。
-- **取件入口**：MyData（下載後自動解壓、命名並解析）、MyDoc、教育部大專校院數位證書、戶政、地政、移民署、財政部稅務入口網。
-
-### 零知識證明
-
-證明只交出查驗方要的結論或欄位，信任等級沿用原本的發行端或網站，不因零知識證明而提高。
-
-- **年齡證明（OpenAC，與 Bonds 相容）**：以 TWDIW 有生日欄位的卡片或 Bonds 身分證卡，證明出生日期不晚於查驗方給的日期，不交出生日。可回應 Bonds 網頁的年齡請求；查驗方可用本 App 經主機、藍牙、同一個區域網路或動態 QR 查驗，Bonds App 與本 App 可互相查驗。
-- **官方網站即時查驗（zkTLS，TLSNotary）**：持有人用手機連到官方查詢頁（學信網學籍報告、移民署入出國日期證明書），查驗方只看到查詢結果與指定欄位，看不到持有人輸入的證號；查驗方可以是另一支手機（區域網路或中繼）或電腦版。查詢結果可存成網頁證明證件，之後再出示；不需要先有文件，已保存的證明文件則會自動帶入號碼。查驗頁以簽章的版型包發佈與更新。
-- **mdoc 零知識出示（Longfellow）**：近距離與 Digital Credentials API 的 mdoc 請求明確要求時，以零知識證明出示指定欄位，不揭露 MSO 與簽章。
-- **zkPDF**：證明已簽署 PDF 的指定頁寫著指定欄位，不交出整份文件（多頁文件的其他頁整頁不公開）；目前的版型是福州大學在學證明、國家移民管理局通行證關聯查詢結果與出入境記錄。在手機上產生很慢，建議在電腦版、自架主機（`tools/zk-prover-server`）或同一個內網的臨時證明器產生，結果仍由手機驗證。
-- **zkPassport**：查驗他人以 zkPassport 產生的護照證明，也可用已讀取的電子護照回應 zkPassport 請求；證明可在手機、自己的服務端或同一個內網的臨時證明器產生。人臉比對（FaceMatch）在 Android 版以本專案自己的電路提供（硬體金鑰證明版與自我聲明版），只有本專案的查驗端接受；zkPassport 官方的人臉比對證明只查驗、不產生。
-- **算力不足時由使用者選擇**：顯示估計時間，可仍在這台裝置產生、在電腦版或自己的主機產生，或不加零知識證據。
-
-### 相容
-
-由單一營運者集中提供的服務（數位憑證皮夾、Microsoft Verified ID、行動自然人憑證、MyData、zkPassport）各有專門聲明，首次使用前確認，不同意即停用該服務，其他功能不受影響；其餘相容處理常駐啟用。
-
-- **數位憑證皮夾（TWDIW）**：新版應用簽章格式與舊版領卡相容、發行端卡面與身分保證等級（IAL）、出示時更改憑證與知情同意書、卡片目錄、授權服務（依平台的快速授權列表與試營運授權列表分組）、信任清單與 Arbitrum 錨定。新版應用金鑰可在建置時合法提供，未提供時產生測試配對；官方平台是否接受本 App 的應用簽章還沒有驗收。**注意**：由於數發部的系統更新而未公開實作細節，由數發部提供的憑證及驗證目前不支持使用；雖然有嘗試模擬部分內容，但不被系統接受，若有相關需求仍僅能使用官方 App。
-- **Bonds**：
-  - 輪播 QR 與藍牙離線出示，以及作為查驗方（本 App 之間另可走區域網路與動態 QR）；
-  - 年齡證明（OpenAC）的出示與查驗；
-  - 以自然人憑證簽署的身分證卡（NationalIDCredential，vc+moica）與線上出示；
-  - 擴充來源 `a`，可出示任何綁定金鑰的證件。
-- **Microsoft Entra Verified ID**：`openid-vc://` 發行與出示、Linked Domains、Identity Hub 狀態清單。
-- **EUDI**：參考實作的發證、PID 出示，以及 CSC 遠端簽章的 `qes-approval` 授權。
-
-各方言只在對方使用該方言時介入，程式碼與標準路徑隔離。
+支援的格式、演算法與方式的完整清單見 [docs/features.md](docs/features.md)。由單一營運者集中提供的服務（數位憑證皮夾、Microsoft Verified ID、行動自然人憑證、MyData、zkPassport）首次使用前須同意專門聲明，不同意即停用該服務。
 
 ## 下載
 
@@ -163,7 +89,7 @@ DIW_SCREENSHOTS=build/shots ./gradlew :app:desktopTest --tests '*uiScreenshots' 
   - Windows 內建 PC/SC。
   - Linux 需安裝並啟動 `pcscd`。
   - 電腦只能讀取，不能以 NFC 出示。
-- **零知識證明的原生函式庫**：需要 Rust 1.99.1（`native/rust-toolchain.toml` 的固定版本，rustup 會自動安裝；Android 另需 cargo-ndk 與 NDK 28.2.13676358），沒有工具鏈時照常建置但不含零知識證明。`DIW_ZK_NATIVE=require` 強制建置、`skip` 不建置、`prebuilt` 不建置但要求 `native/dist` 已有函式庫（CI 由獨立工作建置後以 Artifacts 傳入；本機預設仍從原始碼建置）；`DIW_ZK_FEATURES=openac,tlsn,zkpdf` 連結年齡證明、zkTLS 與 zkPDF／zkPassport 後端（`openac` 需 protoc 與 libclang，`zkpdf` 需 CMake 與 Ninja）。各平台的建置方式見 [native/README.md](native/README.md)。
+- **零知識證明的原生函式庫**：需要 Rust（版本固定在 `native/rust-toolchain.toml`，rustup 會自動安裝；Android 另需 cargo-ndk 與 NDK 28.2.13676358），沒有工具鏈時照常建置但不含零知識證明。`DIW_ZK_NATIVE=require` 強制建置、`skip` 不建置、`prebuilt` 不建置但要求 `native/dist` 已有函式庫（CI 由獨立工作建置後以 Artifacts 傳入；本機預設仍從原始碼建置）；`DIW_ZK_FEATURES=openac,tlsn,zkpdf` 連結年齡證明、zkTLS 與 zkPDF／zkPassport 後端（`openac` 需 protoc 與 libclang，`zkpdf` 需 CMake 與 Ninja）。各平台的建置方式見 [native/README.md](native/README.md)。
 - **行動自然人憑證簽章**：需要內政部核發的 SP 帳號。建議放在正式服務端（[diw-wallet-server](https://github.com/mctea01/diw-wallet-server) 的 `twfido` 功能），App 內不放 SP 金鑰，簽署畫面預設「正式服務端的 SP」；也可在編譯時以 `DIW_MOICA_SP_SERVICE_ID`、`DIW_MOICA_SP_AES_KEY`、`DIW_MOICA_SP_ENV` 環境變數或 Gradle 屬性內建，不會提交進 repo。
 
 ### 本機測試伺服器
@@ -176,7 +102,9 @@ DIW_SCREENSHOTS=build/shots ./gradlew :app:desktopTest --tests '*uiScreenshots' 
 
 錢包的設定方式與領卡、出示的步驟見 [docs/guides/windows-local-test.md](docs/guides/windows-local-test.md)。
 
-正式環境的服務端（中繼、zkTLS 查驗主機與網頁證明回執、年齡查驗主機、網頁查驗、行動自然人憑證簽署、zkPassport 證明器）在 [diw-wallet-server](https://github.com/mctea01/diw-wallet-server)，可部署到自己的主機、Cloud Run 或 Cloudflare Containers。錢包在「設定 > 零知識證明 > 正式服務端」填入網址與存取權杖，按「加入信任」比對簽章根憑證的 SHA-256 後，服務端簽的查驗請求與回執以使用者匯入（T2）顯示。「分享設定」以 QR Code 或 `diw-server://` 連結把服務端交給別人（指紋一起分享，權杖只在勾選時包含），服務端在使用者信任的 OpenID Federation 中時不必逐字比對指紋。兩支手機之間只需一方有服務端：查驗方可掃描出示方的服務端 QR Code，兩方都有時依「雙方都有服務端時」的選擇協商使用哪一台。
+### 正式服務端
+
+需要公開主機的功能（中繼、網站查驗主機、網頁查驗、轉送信箱、證明器等）由 [diw-wallet-server](https://github.com/mctea01/diw-wallet-server) 提供，可部署到自己的主機、Cloud Run 或 Cloudflare Containers。沒有服務端時，其他功能照常使用。在錢包中加入、分享服務端與信任聯盟的步驟見[使用教程](docs/guides/user-guide.md#正式服務端與信任聯盟)。
 
 ## 專案結構
 
@@ -196,6 +124,7 @@ DIW_SCREENSHOTS=build/shots ./gradlew :app:desktopTest --tests '*uiScreenshots' 
 ## 文件
 
 - [使用教程](docs/guides/user-guide.md)：給一般使用者，說明安裝、加入與出示證件、文件與簽署、查驗他人、電子護照與電腦版的操作。App 內在「設定」第一列開啟。
+- [功能與支援範圍](docs/features.md)：協定、格式、簽署方式與相容對象的完整清單。
 - [專案現況](docs/STATUS.md)：單頁，各階段與功能的狀態、未完成項目與待實機驗證。
 - [AGENTS.md](AGENTS.md)：開發規則、模組職責與實作要點。貢獻前請先閱讀。
 - [docs/README.md](docs/README.md)：所有文件的索引，標明哪些是現行文件、設計規格或歷史紀錄。
