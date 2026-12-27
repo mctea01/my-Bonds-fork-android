@@ -73,6 +73,7 @@ import diw.wallet.core.zk.ZkPdfWitness
 import diw.wallet.core.zk.ZkPdfCost
 import diw.wallet.core.zk.ZkPdfEngine
 import diw.wallet.core.zk.ZkPdfStatement
+import diw.wallet.core.zk.ZkPairedProver
 import diw.wallet.core.zk.ZkProverHost
 import diw.wallet.core.zk.ZkResult
 import diw.wallet.core.document.derived.DerivedClaim
@@ -1185,16 +1186,18 @@ class FilesModel(private val model: WalletModel) {
     /**
      * A zkPDF proof to add to a derived credential: the template, the date conditions (at most two), the circuit
      * composition, and [extended] when the user chose to prove here against the device advice (longer time limit).
-     * [selfHosted] proves on the self-hosted prover of the settings instead, in the largest composition it offers
-     * that this device can verify.
+     * [place] SELF_HOSTED or PAIRED proves on the self-hosted prover of the settings or the paired temporary prover
+     * instead, in the largest composition it offers that this device can verify.
      */
     class ZkPdfChoice(
         val profileId: String,
         val predicates: List<ZkPdfPredicate>,
         val composition: String,
         val extended: Boolean,
-        val selfHosted: Boolean = false,
-    )
+        val place: ZkChoiceKind = ZkChoiceKind.ON_DEVICE,
+    ) {
+        val remote: Boolean get() = place == ZkChoiceKind.SELF_HOSTED || place == ZkChoiceKind.PAIRED
+    }
 
     /** The templates that fit [pdf] (unencrypted, or encrypted with an empty open password; one document signature). */
     private fun zkPdfMatches(pdf: ByteArray): List<ZkPdfMatch> = ZkPdfProfiles.latest(model.settings.testEnvironment).mapNotNull { profile ->
@@ -2865,10 +2868,10 @@ class FilesModel(private val model: WalletModel) {
         val zkPlan = zk?.let { choice ->
             val plan = zkPdfPlan(data, choice.profileId, choice.predicates)
             val local = model.zk.pdf() ?: throw SigningException(tr(Res.string.msg_no_zkpdf))
-            if (choice.selfHosted) {
-                val (remote, composition) = selfHostedProver(local)
+            if (choice.remote) {
+                val (remote, composition) = remoteProver(local, choice.place)
                 // A remote proof waits on the host's queue as well, so it gets the longer time limit.
-                Triple(ZkPdfChoice(choice.profileId, choice.predicates, composition, extended = true, selfHosted = true), plan, remote)
+                Triple(ZkPdfChoice(choice.profileId, choice.predicates, composition, extended = true, place = choice.place), plan, remote)
             } else {
                 if (!local.ready(choice.composition, true)) throw SigningException(tr(Res.string.msg_zkpdf_circuits))
                 Triple(choice, plan, local)
@@ -3214,7 +3217,11 @@ class FilesModel(private val model: WalletModel) {
         engine: ZkPdfEngine,
     ): ZkPdfCreated {
         val jwk = holderKey.toJwk()
-        val job = model.zk.prove(zkJobId(f.id), ZkProofKind.PDF, choice.extended, if (choice.selfHosted) tr(Res.string.zk_job_self_host, compositionTitle(choice.composition)) else compositionTitle(choice.composition)) { step ->
+        val job = model.zk.prove(zkJobId(f.id), ZkProofKind.PDF, choice.extended, when (choice.place) {
+            ZkChoiceKind.SELF_HOSTED -> tr(Res.string.zk_job_self_host, compositionTitle(choice.composition))
+            ZkChoiceKind.PAIRED -> tr(Res.string.zk_job_paired, compositionTitle(choice.composition))
+            else -> compositionTitle(choice.composition)
+        }) { step ->
             step(tr(Res.string.step_prepare))
             ZkPdfProofs.create(pdf, plan, jwk, choice.composition, engine, { kind, done, total ->
                 val text = tr(Res.string.step_zkpdf_progress, segmentName(kind), done, total)
@@ -3386,14 +3393,19 @@ class FilesModel(private val model: WalletModel) {
     }
 
     /**
-     * The self-hosted prover of the settings over [local], and the composition to prove in: the desktop one when the
-     * host has it (fewer, larger segments), else the phone one; either only when this device can verify it.
+     * The prover at [place] over [local]: the self-hosted one of the settings or the paired temporary one, and the
+     * composition to prove in: the desktop one when it has it (fewer, larger segments), else the phone one; either
+     * only when this device can verify it.
      */
-    private suspend fun selfHostedProver(local: ZkPdfEngine): Pair<RemoteZkPdfEngine, String> {
-        val s = model.settings
-        if (s.zkProverUrl.isEmpty()) throw SigningException(tr(Res.string.msg_no_self_host))
-        ZkProverHost.problem(s.zkProverUrl, model.platform::cleartextPermitted)?.let { throw SigningException(tr(Res.string.msg_self_host_bad, it)) }
-        val remote = RemoteZkPdfEngine(ZkProverHost(tr(Res.string.zk_self_host), s.zkProverUrl, s.zkProverToken), local, model.http)
+    private suspend fun remoteProver(local: ZkPdfEngine, place: ZkChoiceKind): Pair<RemoteZkPdfEngine, String> {
+        val remote = if (place == ZkChoiceKind.PAIRED) {
+            RemoteZkPdfEngine(model.prover.offering(ZkPairedProver.ZKPDF) ?: throw SigningException(tr(Res.string.msg_prover_not_paired)), local)
+        } else {
+            val s = model.settings
+            if (s.zkProverUrl.isEmpty()) throw SigningException(tr(Res.string.msg_no_self_host))
+            ZkProverHost.problem(s.zkProverUrl, model.platform::cleartextPermitted)?.let { throw SigningException(tr(Res.string.msg_self_host_bad, it)) }
+            RemoteZkPdfEngine(ZkProverHost(tr(Res.string.zk_self_host), s.zkProverUrl, s.zkProverToken), local, model.http)
+        }
         busy.value = tr(Res.string.step_connect_host)
         val offered = when (val r = remote.compositions()) {
             is ZkResult.Ok -> r.value

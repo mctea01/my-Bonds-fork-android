@@ -1735,6 +1735,7 @@
     <string name="core_zkh_https_only">このバージョンはセルフホストサーバーに https でのみ接続します。サーバーの前段に TLS リバースプロキシを置き、https の URL を使用してください</string>
     <string name="core_zkh_https_only_short">https の URL のみサポートしています</string>
     <string name="core_zkh_not_verified">証明がこのデバイスでの検証に合格しなかったため、クレデンシャルに書き込みませんでした</string>
+    <string name="core_zkh_pairing_ended">一時証明サーバーとのペアリングが終了しました。ペアリングコードをもう一度読み取ってください</string>
     <string name="core_zkh_public_https">公開インターネット上のホストは https を使用する必要があります</string>
     <string name="core_zkh_refused">セルフホストサーバーはこの証明を受け付けられません（HTTP %1$s）</string>
     <string name="core_zkh_unreachable">セルフホストサーバーに接続できません</string>
@@ -2762,6 +2763,7 @@
     <string name="msg_no_revocable">この文書には失効情報を取得できる署名がありません</string>
     <string name="msg_no_revocation">失効情報を取得できません</string>
     <string name="msg_no_self_host">設定の「ゼロ知識証明」ページにセルフホストのホストがまだ追加されていません</string>
+    <string name="msg_prover_not_paired">一時証明サーバーとのペアリングが終了しました。ペアリングコードをもう一度読み取ってください</string>
     <string name="msg_no_signing_cert">%1$s は signing_certificate を提供していません</string>
     <string name="msg_no_zkpdf">このバージョンまたはデバイスには zkPDF エンジンがありません</string>
     <string name="msg_no_zkpdf_verify">このバージョンまたはデバイスには zkPDF エンジンがないため、パソコン版から返された証明を検証できません</string>
@@ -4196,6 +4198,8 @@
     <string name="zk_host_text">サーバーは PDF 各ページの内容（開示するつもりのない項目を含む）と証明に必要な非公開データを受け取りますが、文書全体ではありません。</string>
     <string name="zk_host_title">文書をセルフホストサーバーに送信しますか？</string>
     <string name="zk_host_trust">自分で管理し信頼しているサーバーのみを使用してください。転送と保存はサーバーの責任で、結果は最長 1 時間保存されます。</string>
+    <string name="zk_paired_trust">自分で管理し信頼しているコンピューターのみを使用してください。データは転送中に暗号化され、そのプログラムのメモリにのみ存在します。結果は最長 10 分間保存され、プログラムを閉じると消えます。</string>
+    <string name="zk_paired_title">文書をペアリング済みの一時証明サーバーに送信しますか？</string>
     <string name="zk_host_verify">返された証明はまずこのデバイスで検証され、失敗した場合は使用されません。検証には回路の検証鍵が必要です。</string>
     <string name="zk_import_file">ファイルからインポート</string>
     <string name="zk_import_test_text">テスト環境では、署名のない検証ページ記述ファイルや zkPDF 文書テンプレート（.json）もインポートでき、テスト環境でのみ使用されます。検証ページはリクエストに添付されますが、文書テンプレートは双方でインポートする必要があり、相手もテスト環境を有効にする必要があります。</string>
@@ -4213,6 +4217,7 @@
     <string name="zk_job_desktop_import">%1$s、デスクトップ版の証明をインポート</string>
     <string name="zk_job_for_phone">%1$s、スマートフォンの代わりに作成</string>
     <string name="zk_job_self_host">%1$s、セルフホストサーバー</string>
+    <string name="zk_job_paired">%1$s、一時証明サーバー</string>
     <string name="zk_kind_mdoc_age">mdoc 年齢のゼロ知識証明</string>
     <string name="zk_kind_pdf">PDF 署名のゼロ知識証明</string>
     <string name="zk_kind_tls">ウェブサイト検証の証明</string>
@@ -4258,6 +4263,8 @@
     <string name="zk_segment_proof">証明</string>
     <string name="zk_segment_text">テキスト解析</string>
     <string name="zk_self_host">セルフホストサーバー</string>
+    <string name="prover_temporary_text">このデバイスが遅いかメモリが不足している場合は、自分のコンピューターで diw-server prover を実行し、表示されるペアリングコードを読み取ってください。zkPassport と zkPDF の証明を作成でき、zkTLS の照会では検証ホストの役割も担えます。同じプライベートネットワーク内でのみ有効で、プログラムまたはこのアプリを閉じると終了します。</string>
+    <string name="prover_temporary">一時証明サーバー</string>
     <string name="zk_server">本番サーバー</string>
     <string name="zk_server_add_trust">信頼に追加</string>
     <string name="zk_server_changed">このサーバーの署名用ルート証明書またはウェブ検証者の DID が、以前に信頼したものと異なります。運営者が鍵を変更した可能性もあれば、元のサーバーではない可能性もあります。運営者に確認してから「信頼を再確認」を押してください。</string>
@@ -4323,8 +4330,10 @@
     <string name="zkc_on_device_anyway">それでもこのデバイスで作成</string>
     <string name="zkc_peak">推定メモリピーク %1$s MB</string>
     <string name="zkc_self_hosted">セルフホストサーバーで作成</string>
+    <string name="zkc_paired">ペアリング済みの一時証明サーバーで作成</string>
     <string name="zkc_self_hosted_missing">先に設定の「ゼロ知識証明」ページでセルフホストサーバーを追加してください</string>
     <string name="zkc_self_hosted_text">サーバーは各ページの内容と証明に必要な非公開データを受け取りますが、文書全体ではありません。返された証明は使用前にこのデバイスで検証されます</string>
+    <string name="zkc_paired_text">%1$s のコンピューターは各ページの内容と証明に必要な非公開データを受け取りますが、文書全体ではありません。返された証明は使用前にこのデバイスで検証されます</string>
     <string name="zkc_without">ゼロ知識の証拠なし</string>
     <string name="zkc_without_text">%1$s。プライバシーは低くなります</string>
     <string name="zkk_device_desc">デバイス証明（ゼロ知識証明ではありません）：%1$s の記録をローカルで読み取ったもの</string>
@@ -4400,6 +4409,7 @@
     <string name="zktls_consent_text">このスマートフォンはウェブサイトに直接接続して照会します。相手は照会中に接続の検証に協力し、上に記載された部分だけを見ることができます。入力した内容はこのスマートフォンに残ります。</string>
     <string name="zktls_create_failed">ウェブサイト検証を作成できません：</string>
     <string name="zktls_creating_on_host">検証ホストでウェブサイト検証を作成しています</string>
+    <string name="zktls_creating_on_paired">一時証明サーバーでウェブサイト検証を作成しています</string>
     <string name="zktls_creating_request">ウェブサイト検証リクエストを作成しています</string>
     <string name="zktls_disclosed_bytes">開示されたレスポンスのバイト：</string>
     <string name="zktls_discloses">開示：照会ステータス、</string>
@@ -4424,6 +4434,7 @@
     <string name="zktls_host_line">検証ホスト：%1$s</string>
     <string name="zktls_host_passed">%1$s の報告：検証に合格</string>
     <string name="zktls_host_query_failed">検証ホスト経由で照会できません：</string>
+    <string name="zktls_paired_query_failed">一時証明サーバー経由で照会できません：</string>
     <string name="zktls_host_relay_down">、検証ホスト %1$s のリレー（/zktls/relay）にも接続できません</string>
     <string name="zktls_host_reported">検証ホストの報告：%1$s</string>
     <string name="zktls_host_unset">検証ホストが設定されていません（設定の「ゼロ知識証明」ページ）</string>
@@ -4433,6 +4444,7 @@
     <string name="zktls_local_fallback">このデバイスでは検証できないため（%1$s）、代わりに検証ホストが検証します。</string>
     <string name="zktls_make_qr">検証用 QR コードを作成</string>
     <string name="zktls_make_via_host">検証ホスト経由で zkTLS 証明を作成</string>
+    <string name="zktls_make_via_paired">一時証明サーバー経由で zkTLS 証明を作成</string>
     <string name="zktls_missing">非開示： </string>
     <string name="zktls_no_data">データが見つかりません</string>
     <string name="zktls_no_field">ページにこの項目がありません</string>
@@ -4522,6 +4534,8 @@
     <string name="zktls_version">TLS バージョン：%1$s</string>
     <string name="zktls_via_host">検証ホスト経由（zkTLS）</string>
     <string name="zktls_via_host_text">検証ホスト %1$s がこのスマートフォンと協力して照会し接続を検証した後、受領証を発行し、ほかの人も検証できるウェブサイト検証証明として保存されます。ホストは入力した内容を見ることができません。</string>
+    <string name="zktls_via_paired_text">%1$s のコンピューターがこのデバイスと協力して照会し接続を検証した後、自身の鍵で署名した受領証を発行し、ウェブサイト検証証明として保存されます。ほかの人も検証できますが、あなたのコンピューターの鍵を信頼するかどうかは相手が判断します。このコンピューターは入力した内容を見ることができません。</string>
+    <string name="zktls_via_paired">ペアリング済みの一時証明サーバー経由（zkTLS）</string>
     <string name="bbs_feature_baseline">選択的開示（bbs-2023）</string>
     <string name="bbs_feature_anonymous_holder_binding">匿名の保有者バインディング（bbs-2023）</string>
     <string name="bbs_feature_pseudonym">仮名（bbs-2023）</string>
@@ -4881,8 +4895,8 @@
     <string name="scan_camera_needed_mrz">機械読取ゾーンを読み取るにはカメラが必要です。</string>
     <string name="mrtd_scan_zone">カメラで機械読取ゾーンを読み取る</string>
     <string name="mrtd_scan_zone_text">ゾーンはこのデバイス上で読み取られ、下の項目の入力にだけ使われます。画像は保存されません。</string>
-    <string name="zkp_pair_done">%1$s の一時証明サーバーとペアリングしました。zkPassport リクエストに応答するとき、そこで証明を作成することを選べます。</string>
     <string name="zkp_pair_failed">ペアリングに失敗しました：%1$s</string>
+    <string name="prover_paired">%1$s の一時証明サーバーとペアリングしました。利用できる機能：%2$s。これらを使うとき、そこで処理することを選べます。</string>
     <string name="zkp_pair_err_link">ペアリングコードの形式が正しくないか、証明サーバーがプライベートネットワークのアドレスにありません。</string>
     <string name="zkp_pair_err_used">このペアリングコードは使用済みか期限切れです。証明サーバーで Enter キーを押して新しいコードを表示してください。</string>
     <string name="zkp_pair_err_refused">ペアリングコードが証明サーバーの現在のコードではありません。</string>
@@ -4902,8 +4916,8 @@
     <string name="zkp_remote_text">このデバイスが遅いかメモリが不足している場合は、自分のコンピューターで証明を作成できます。そのコンピューターで diw-server prover を実行して、表示されるペアリングコードを読み取る（同じプライベートネットワーク内でのみ有効で、プログラムを閉じると終了）か、詳細設定で自前の証明サーバーのアドレスとトークンを入力してください。リクエストごとに証明の作成場所を選べます。</string>
     <string name="zkp_remote_host">自前の証明サーバー：%1$s</string>
     <string name="zkp_remote_host_none">自前の証明サーバー：未設定</string>
-    <string name="zkp_remote_paired">一時証明サーバー：%1$s</string>
     <string name="zkp_remote_paired_none">一時証明サーバー：未ペアリング</string>
+    <string name="prover_paired_state">一時証明サーバー：%1$s（%2$s）</string>
     <string name="zkp_remote_scan">ペアリングコードを読み取る</string>
     <string name="zkp_remote_end">ペアリングを終了</string>
     <string name="core_jbig2_bad">JBIG2 画像を読み取れません（%1$s）</string>

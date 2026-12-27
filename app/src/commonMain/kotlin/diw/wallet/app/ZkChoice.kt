@@ -4,7 +4,7 @@ import diw.wallet.app.res.*
 import diw.wallet.app.res.Res
 
 /** Where a proof is produced when this device is short of resources (p4-zkp.md section 8). */
-enum class ZkChoiceKind { ON_DEVICE, DESKTOP, SELF_HOSTED, WITHOUT_ZK }
+enum class ZkChoiceKind { ON_DEVICE, DESKTOP, SELF_HOSTED, PAIRED, WITHOUT_ZK }
 
 data class ZkChoiceOption(
     val kind: ZkChoiceKind,
@@ -18,6 +18,8 @@ data class ZkChoiceOption(
 data class ZkChoiceContext(
     /** A self-hosted prover was added in the settings (zkPDF only). */
     val selfHostConfigured: Boolean = false,
+    /** The address of the paired temporary prover that offers zkPDF; null when there is none. */
+    val pairedProver: String? = null,
     /** What happens when the user goes on without a proof, e.g. "衍生憑證照一般方式產生"; null when there is no such path. */
     val withoutZk: String? = null,
     /** Whether a proof made by the desktop wallet can be imported here yet. */
@@ -60,7 +62,7 @@ fun zkChoiceOptions(readiness: ZkReadiness, context: ZkChoiceContext = ZkChoiceC
                     else -> tr(Res.string.zkc_desktop_import_missing)
                 },
                 enabled = readiness.kind.answersVerifier || context.desktopImport,
-                recommended = !readiness.recommended && (readiness.kind.answersVerifier || context.desktopImport),
+                recommended = !readiness.recommended && context.pairedProver == null && (readiness.kind.answersVerifier || context.desktopImport),
             ),
         )
         if (readiness.kind == ZkProofKind.PDF) add(
@@ -73,6 +75,10 @@ fun zkChoiceOptions(readiness: ZkReadiness, context: ZkChoiceContext = ZkChoiceC
                 recommended = false,
             ),
         )
+        if (readiness.kind == ZkProofKind.PDF) context.pairedProver?.let {
+            // Paired for this session on purpose, so it is the better choice when this device is not suited.
+            add(ZkChoiceOption(ZkChoiceKind.PAIRED, tr(Res.string.zkc_paired), tr(Res.string.zkc_paired_text, it), enabled = true, recommended = !readiness.recommended))
+        }
         context.withoutZk?.let {
             add(ZkChoiceOption(ZkChoiceKind.WITHOUT_ZK, tr(Res.string.zkc_without), tr(Res.string.zkc_without_text, it), enabled = true, recommended = false))
         }

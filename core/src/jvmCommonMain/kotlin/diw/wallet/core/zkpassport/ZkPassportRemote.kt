@@ -1,5 +1,7 @@
 package diw.wallet.core.zkpassport
 
+import diw.wallet.core.zk.ZkPairedProver
+import diw.wallet.core.zk.ZkProverTransport
 import io.ktor.client.HttpClient
 import io.ktor.client.request.header
 import io.ktor.client.request.request
@@ -12,6 +14,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -35,7 +39,6 @@ import java.security.SecureRandom
 import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
 import java.util.Base64
-import java.util.concurrent.atomic.AtomicLong
 import javax.crypto.Cipher
 import javax.crypto.Mac
 import javax.crypto.spec.GCMParameterSpec
@@ -52,17 +55,12 @@ import javax.net.ssl.X509TrustManager
  * zkPassport's bridge. The prover reads the registries from its own node with its own clock, as the phone would.
  */
 object ZkPassportRemote {
-    /** One call to the prover: status code and JSON body (null when there is none). */
-    fun interface Transport {
-        suspend fun call(method: String, path: String, body: JsonObject?): Pair<Int, JsonObject?>
-    }
-
     private const val JOBS = "/zkpassport/v1/jobs"
     private const val POLL_MS = 1000L
     private val json = Json { ignoreUnknownKeys = true }
 
     suspend fun prove(
-        transport: Transport,
+        transport: ZkProverTransport,
         chip: ZkPassportProver.Chip,
         job: ZkPassportProver.Job,
         progress: (ZkPassportProver.Progress) -> Unit,
@@ -151,7 +149,7 @@ object ZkPassportRemote {
     }
 
     /** The owner's self-hosted prover, reached with the app's HTTP client and its access token. */
-    class Host(private val http: HttpClient, url: String, private val token: String) : Transport {
+    class Host(private val http: HttpClient, url: String, private val token: String) : ZkProverTransport {
         private val base = url.trimEnd('/')
 
         override suspend fun call(method: String, path: String, body: JsonObject?): Pair<Int, JsonObject?> = try {
@@ -192,11 +190,15 @@ class ZkPassportPairedClient private constructor(
     private val link: Link,
     private val session: String,
     private val key: SecretKeySpec,
-) : ZkPassportPairedProver, ZkPassportRemote.Transport {
-    private val counter = AtomicLong(0)
+    override val features: Set<String>,
+) : ZkPairedProver {
+    private var counter = 0L
 
-    override suspend fun call(method: String, path: String, body: JsonObject?): Pair<Int, JsonObject?> {
-        val n = counter.incrementAndGet()
+    /** One call at a time: the prover refuses a counter that is not above the last one it saw. */
+    private val turn = Mutex()
+
+    override suspend fun call(method: String, path: String, body: JsonObject?): Pair<Int, JsonObject?> = turn.withLock {
+        val n = ++counter
         val claims = buildJsonObject {
             put("n", n)
             put("m", method)
@@ -205,10 +207,10 @@ class ZkPassportPairedClient private constructor(
         val auth = "DIW-Session $session." + encrypt(key, claims, "$AUTH $session")
         val sealed = body?.let { buildJsonObject { put("sealed", encrypt(key, it.toString().encodeToByteArray(), "$session $n request")) } }
         val (code, reply) = exchange(url, link, method, path, auth, sealed)
-        if (code !in 200..299 || reply == null) return code to reply
+        if (code !in 200..299 || reply == null) return@withLock code to reply
         val opened = (reply["sealed"] as? JsonPrimitive)?.contentOrNull?.let { decrypt(key, it, "$session $n response") }
             ?: throw ZkPassportProver.Failure("remote_protocol")
-        return code to ZkPassportRemote.parse(opened.decodeToString())
+        code to ZkPassportRemote.parse(opened.decodeToString())
     }
 
     override suspend fun end() {
@@ -235,7 +237,7 @@ class ZkPassportPairedClient private constructor(
             val url = query["u"]?.trimEnd('/') ?: return null
             val uri = runCatching { URI(url) }.getOrNull() ?: return null
             if (uri.scheme != "https" || uri.port !in 1..65535 || uri.rawPath.orEmpty().isNotEmpty() || uri.query != null) return null
-            // Passport data goes only to a private-network address the user's own computer has.
+            // Passport and document data goes only to a private-network address the user's own computer has.
             if (!privateLiteral(uri.host ?: return null)) return null
             val secret = runCatching { B64D.decode(query["p"]) }.getOrNull()?.takeIf { it.size == 32 } ?: return null
             val pin = runCatching { B64D.decode(query["c"]) }.getOrNull()?.takeIf { it.size == 32 } ?: return null
@@ -266,7 +268,9 @@ class ZkPassportPairedClient private constructor(
                 ?: throw ZkPassportProver.Failure("remote_protocol")
             val serverNonce = (reply["nonce"] as? JsonPrimitive)?.contentOrNull?.let { runCatching { B64D.decode(it) }.getOrNull() }
                 ?.takeIf { it.size == 16 } ?: throw ZkPassportProver.Failure("remote_protocol")
-            return ZkPassportPairedClient(url, factory, session, SecretKeySpec(hmac(secret, SESSION, nonce + serverNonce), "AES"))
+            // A prover from before zkPDF and zkTLS names no features; it proves zkPassport answers only.
+            val features = (reply["features"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }?.toSet() ?: setOf(ZkPairedProver.ZKPASSPORT)
+            return ZkPassportPairedClient(url, factory, session, SecretKeySpec(hmac(secret, SESSION, nonce + serverNonce), "AES"), features)
         }
 
         /** IPv4 private, loopback, link-local and 100.64/10, or IPv6 loopback, link-local and ULA; a literal only. */
@@ -352,7 +356,7 @@ class ZkPassportPairedClient private constructor(
             }
         }
 
-        /** A proof set is a few hundred KB; anything far larger is not the prover. */
+        /** A proof set is a few hundred KB to a few MB; anything far larger is not the prover. */
         private const val MAX_RESPONSE = 16 shl 20
 
         /** One header line without its CRLF, at most 8 KB. */

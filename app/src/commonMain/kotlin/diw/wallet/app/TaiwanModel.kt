@@ -238,15 +238,16 @@ sealed class OfflineUi {
         val preparing: Boolean = false,
         /** The file a kept result becomes evidence of, when this query was started from that file. */
         val forFile: String? = null,
-        /** The verifier host's status address for a session this device opened there, to read why a proof failed. */
-        val hostState: String? = null,
+        /** Reads the state of a session this device opened on a verifier host, to say why a proof failed. */
+        val hostState: (suspend () -> kotlinx.serialization.json.JsonObject?)? = null,
         /** Why the holder may not reach the verifier through the routes its server policy allows, and what to do. */
         val routeHint: String? = null,
     ) : OfflineUi()
 
     /**
      * The holder starts a web query: which page, and whether a verifier host takes part ([host], a zkTLS proof with
-     * its receipt) or this device reads the page alone (a device record). [fileId] is the file it is evidence of.
+     * its receipt) or this device reads the page alone (a device record). [paired] is the address of the paired
+     * temporary prover that can take the host's part. [fileId] is the file it is evidence of.
      */
     data class ZkTlsSelfPick(
         val fileId: String?,
@@ -254,6 +255,7 @@ sealed class OfflineUi {
         val testPages: Set<String>,
         val host: String?,
         val note: String?,
+        val paired: String? = null,
     ) : OfflineUi()
 
     /** Querying [profile] on this device alone: the inputs, and the picture code where the page has one. */

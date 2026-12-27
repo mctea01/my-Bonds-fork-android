@@ -3314,6 +3314,64 @@ class WalletModelE2eTest {
         assertEquals(Screen.FileDetail(file.id), m.screen.value)
     }
 
+    /**
+     * The same query with the paired temporary prover in the verifier host's part: its session is opened and read
+     * over the pairing's calls, and the receipt it signs is kept. Without zkTLS on that prover it is not offered.
+     */
+    @Test
+    fun zkTlsHolderQueryThroughAPairedProver() = runBlocking<Unit> {
+        servers = TestServers(base, TestPki.create(), zkTls = { true }).init()
+        server = servers.start(port, wait = false)
+        val (m, _) = newWallet()
+        org.junit.jupiter.api.Assumptions.assumeTrue(m.zk.tls() is diw.wallet.core.zk.ZkResult.Ok, "native library without tlsn")
+        val record = diw.testservers.zktls.ZkTlsRecordPage
+        val calls = mutableListOf<String>()
+        class Prover(override val features: Set<String>) : diw.wallet.core.zk.ZkPairedProver {
+            override val url = "https://192.168.1.20:8090"
+            private var token = ""
+            override suspend fun call(method: String, path: String, body: JsonObject?): Pair<Int, JsonObject?> {
+                calls += "$method ${path.substringBeforeLast('/')}"
+                val response = if (body == null) http.get("$base$path?token=$token") else http.post("$base$path") {
+                    contentType(ContentType.Application.Json)
+                    setBody(body.toString())
+                }
+                val reply = diw.wallet.core.util.DiwJson.parseToJsonElement(response.bodyAsText()).jsonObject
+                reply["token"]?.let { token = it.jsonPrimitive.content }
+                return response.status.value to reply
+            }
+            override suspend fun end() = Unit
+        }
+        suspend fun pick(): OfflineUi.ZkTlsSelfPick {
+            m.taiwan.zkTls.openSelf()
+            return assertIs<OfflineUi.ZkTlsSelfPick>(withTimeout(30.seconds) {
+                m.taiwan.offline.first { it is OfflineUi.ZkTlsSelfPick || it is OfflineUi.Failed }
+            })
+        }
+        m.prover.paired.value = Prover(setOf(diw.wallet.core.zk.ZkPairedProver.ZKPDF))
+        assertNull(pick().paired)
+        m.prover.paired.value = Prover(setOf(diw.wallet.core.zk.ZkPairedProver.ZKTLS))
+        val pick = pick()
+        assertEquals("https://192.168.1.20:8090", pick.paired)
+        m.taiwan.zkTls.selfThroughHost(pick, pick.pages.single { it.id == record.PROFILE_ID }, paired = true)
+        val consent = assertIs<OfflineUi.ZkTlsConsent>(withTimeout(30.seconds) {
+            m.taiwan.offline.first { it is OfflineUi.ZkTlsConsent || it is OfflineUi.Failed }
+        })
+        assertEquals("waiting", assertNotNull(consent.hostState)()!!.str("status"))
+        assertEquals(listOf("POST /zktls", "GET /zktls/sessions"), calls)
+        val before = m.documents.value.size
+        m.taiwan.zkTls.prove(consent, mapOf("serial" to record.SERIAL, "code" to record.CODE), keep = true)
+        val proved = assertIs<OfflineUi.ZkTlsHolderResult>(withTimeout(180.seconds) { m.taiwan.offline.first { it is OfflineUi.ZkTlsHolderResult } })
+        assertNull(proved.error, proved.error)
+        assertTrue(assertNotNull(proved.kept, proved.keepError).receipt)
+        assertEquals(before + 1, m.documents.value.size)
+
+        // The session ended there (the program was restarted): the wallet asks to pair again.
+        m.prover.end()
+        m.taiwan.zkTls.selfThroughHost(pick, pick.pages.single { it.id == record.PROFILE_ID }, paired = true)
+        val failed = assertIs<OfflineUi.Failed>(withTimeout(30.seconds) { m.taiwan.offline.first { it is OfflineUi.Failed } })
+        assertTrue("重新掃描配對碼" in failed.message, failed.message)
+    }
+
     /** A file offers only what its content supports; a website check also starts on its own, without a file. */
     @Test
     fun proofsOfferedByContent() = runBlocking<Unit> {

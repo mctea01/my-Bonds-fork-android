@@ -1745,6 +1745,7 @@
     <string name="core_zkh_https_only">這個版本只能以 https 連線自架主機，請在主機前加上 TLS 反向代理後使用 https 網址</string>
     <string name="core_zkh_https_only_short">只支援 https 網址</string>
     <string name="core_zkh_not_verified">證明未通過這台裝置的驗證，未寫入憑證</string>
+    <string name="core_zkh_pairing_ended">與臨時證明器的配對已結束，請重新掃描配對碼</string>
     <string name="core_zkh_public_https">公開網路上的主機必須使用 https</string>
     <string name="core_zkh_refused">自架主機無法接受這個證明（HTTP %1$s）</string>
     <string name="core_zkh_unreachable">無法連線到自架主機</string>
@@ -2772,6 +2773,7 @@
     <string name="msg_no_revocable">這份文件沒有可取得撤銷資訊的簽章</string>
     <string name="msg_no_revocation">無法取得撤銷資訊</string>
     <string name="msg_no_self_host">尚未在設定的「零知識證明」頁加入自架主機</string>
+    <string name="msg_prover_not_paired">與臨時證明器的配對已結束，請重新掃描配對碼</string>
     <string name="msg_no_signing_cert">%1$s 沒有提供 signing_certificate</string>
     <string name="msg_no_zkpdf">此版本或裝置沒有 zkPDF 引擎</string>
     <string name="msg_no_zkpdf_verify">此版本或裝置沒有 zkPDF 引擎，無法驗證電腦版回傳的證明</string>
@@ -4207,6 +4209,8 @@
     <string name="zk_host_text">主機會收到 PDF 各頁的內容（含不打算揭露的欄位）與證明需要的私密資料，但不是整份文件。</string>
     <string name="zk_host_title">把文件送到自架主機？</string>
     <string name="zk_host_trust">請只使用你自己管理、信任的主機；傳輸與保存由主機負責，結果最多保留一小時。</string>
+    <string name="zk_paired_trust">請只使用你自己管理、信任的電腦。資料在傳輸途中加密，只存在該程式的記憶體；結果最多保留十分鐘，關閉程式即消失。</string>
+    <string name="zk_paired_title">把文件送到已配對的臨時證明器？</string>
     <string name="zk_host_verify">回傳的證明會先在這台裝置驗證，不通過就不使用；驗證需要電路的驗證金鑰。</string>
     <string name="zk_import_file">從檔案匯入</string>
     <string name="zk_import_test_text">測試環境另可匯入未簽章的查驗頁描述檔與 zkPDF 文件版型（.json），只在測試環境使用；查驗頁會附在請求中，文件版型則雙方都要匯入，對方也須開啟測試環境。</string>
@@ -4224,6 +4228,7 @@
     <string name="zk_job_desktop_import">%1$s，匯入電腦版證明</string>
     <string name="zk_job_for_phone">%1$s，代手機產生</string>
     <string name="zk_job_self_host">%1$s，自架主機</string>
+    <string name="zk_job_paired">%1$s，臨時證明器</string>
     <string name="zk_kind_mdoc_age">mdoc 年齡零知識證明</string>
     <string name="zk_kind_pdf">PDF 簽章零知識證明</string>
     <string name="zk_kind_tls">網站查驗證明</string>
@@ -4269,6 +4274,8 @@
     <string name="zk_segment_proof">證明</string>
     <string name="zk_segment_text">文字解析</string>
     <string name="zk_self_host">自架主機</string>
+    <string name="prover_temporary_text">這台裝置較慢或記憶體不足時，可以在你自己的電腦上執行 diw-server prover 並掃描它顯示的配對碼。它可以產生 zkPassport 與 zkPDF 證明，也可以在 zkTLS 查詢中擔任查驗主機。只在同一個內網有效，關閉程式或這個 App 即結束。</string>
+    <string name="prover_temporary">臨時證明器</string>
     <string name="zk_server">正式服務端</string>
     <string name="zk_server_add_trust">加入信任</string>
     <string name="zk_server_changed">這台服務端的簽章根憑證或網頁查驗端 DID 和你先前信任的不同。可能是業者換了金鑰，也可能不是原本的服務端；請向業者確認後再按「重新確認信任」。</string>
@@ -4334,8 +4341,10 @@
     <string name="zkc_on_device_anyway">仍在這台裝置產生</string>
     <string name="zkc_peak">預估記憶體峰值 %1$s MB</string>
     <string name="zkc_self_hosted">送到自架主機產生</string>
+    <string name="zkc_paired">送到已配對的臨時證明器產生</string>
     <string name="zkc_self_hosted_missing">需先在設定的「零知識證明」頁加入自架主機</string>
     <string name="zkc_self_hosted_text">主機會收到各頁的內容與證明需要的私密資料，不是整份文件；回傳的證明會先在這台裝置驗證再使用</string>
+    <string name="zkc_paired_text">%1$s 的電腦會收到各頁的內容與證明需要的私密資料，不是整份文件；回傳的證明會先在這台裝置驗證再使用</string>
     <string name="zkc_without">不加零知識證據</string>
     <string name="zkc_without_text">%1$s；隱私較低</string>
     <string name="zkk_device_desc">裝置證明，不是零知識證明：本機讀取 %1$s 的紀錄</string>
@@ -4411,6 +4420,7 @@
     <string name="zktls_consent_text">這支手機會直接連到網站查詢，對方在查詢過程中協同驗證連線，只看得到上面列出的部分；你填的資料留在這支手機。</string>
     <string name="zktls_create_failed">無法建立網站查驗：</string>
     <string name="zktls_creating_on_host">向查驗主機建立網站查驗</string>
+    <string name="zktls_creating_on_paired">向臨時證明器建立網站查驗</string>
     <string name="zktls_creating_request">建立網站查驗請求</string>
     <string name="zktls_disclosed_bytes">揭露的回應位元組：</string>
     <string name="zktls_discloses">揭露：查詢狀態、</string>
@@ -4435,6 +4445,7 @@
     <string name="zktls_host_line">查驗主機：%1$s</string>
     <string name="zktls_host_passed">%1$s 回報：查驗通過</string>
     <string name="zktls_host_query_failed">無法透過查驗主機查詢：</string>
+    <string name="zktls_paired_query_failed">無法透過臨時證明器查詢：</string>
     <string name="zktls_host_relay_down">也連不到查驗主機 %1$s 的中繼（/zktls/relay）</string>
     <string name="zktls_host_reported">查驗主機回報：%1$s</string>
     <string name="zktls_host_unset">尚未設定查驗主機（設定的「零知識證明」頁）</string>
@@ -4444,6 +4455,7 @@
     <string name="zktls_local_fallback">這台裝置無法驗證（%1$s），改由查驗主機驗證。</string>
     <string name="zktls_make_qr">產生查驗 QR Code</string>
     <string name="zktls_make_via_host">透過查驗主機產生 zkTLS 證明</string>
+    <string name="zktls_make_via_paired">透過臨時證明器產生 zkTLS 證明</string>
     <string name="zktls_missing">沒有揭露 </string>
     <string name="zktls_no_data">沒有查到資料</string>
     <string name="zktls_no_field">頁面沒有此欄位</string>
@@ -4533,6 +4545,8 @@
     <string name="zktls_version">TLS 版本：%1$s</string>
     <string name="zktls_via_host">透過查驗主機（zkTLS）</string>
     <string name="zktls_via_host_text">查驗主機 %1$s 與這支手機協同查詢並驗證連線，簽發回執後存為網站查驗證明，他人可驗證。主機看不到你填的資料。</string>
+    <string name="zktls_via_paired_text">%1$s 的電腦與這台裝置協同查詢並驗證連線，以它自己的金鑰簽發回執，存為網站查驗證明。他人可以驗證，但要自行決定是否信任你電腦的金鑰。這台電腦看不到你填的資料。</string>
+    <string name="zktls_via_paired">透過已配對的臨時證明器（zkTLS）</string>
     <string name="bbs_feature_baseline">選擇性揭露（bbs-2023）</string>
     <string name="bbs_feature_anonymous_holder_binding">匿名持有者綁定（bbs-2023）</string>
     <string name="bbs_feature_pseudonym">假名（bbs-2023）</string>
@@ -4895,8 +4909,8 @@
     <string name="scan_camera_needed_mrz">需要相機權限才能讀取機讀區。</string>
     <string name="mrtd_scan_zone">用相機掃描機讀區</string>
     <string name="mrtd_scan_zone_text">機讀區在本機辨識，只用來填入下方欄位，不保存影像。</string>
-    <string name="zkp_pair_done">已與 %1$s 的臨時證明器配對。回應 zkPassport 請求時可以選擇在那裡產生證明。</string>
     <string name="zkp_pair_failed">配對失敗：%1$s</string>
+    <string name="prover_paired">已與 %1$s 的臨時證明器配對，可用於：%2$s。使用這些功能時可以選擇交給它處理。</string>
     <string name="zkp_pair_err_link">配對碼格式不正確，或證明器不在內網位址。</string>
     <string name="zkp_pair_err_used">這個配對碼已用過或已過期，請在證明器按 Enter 產生新的。</string>
     <string name="zkp_pair_err_refused">配對碼不是證明器目前的配對碼。</string>
@@ -4916,8 +4930,8 @@
     <string name="zkp_remote_text">這台裝置較慢或記憶體不足時，可以交給你自己的電腦產生證明：在電腦上執行 diw-server prover 並掃描它顯示的配對碼（只在同一個內網有效，關閉程式即結束），或在進階設定的自架主機填入網址與權杖。每個請求都可以選擇在哪裡產生證明。</string>
     <string name="zkp_remote_host">自架主機：%1$s</string>
     <string name="zkp_remote_host_none">自架主機：未設定</string>
-    <string name="zkp_remote_paired">臨時證明器：%1$s</string>
     <string name="zkp_remote_paired_none">臨時證明器：未配對</string>
+    <string name="prover_paired_state">臨時證明器：%1$s（%2$s）</string>
     <string name="zkp_remote_scan">掃描配對碼</string>
     <string name="zkp_remote_end">結束配對</string>
     <string name="core_jbig2_bad">JBIG2 圖片無法讀取（%1$s）</string>

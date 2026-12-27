@@ -6,6 +6,7 @@ import diw.wallet.app.res.Res
 import org.jetbrains.compose.resources.stringResource
 import diw.wallet.app.CscPrompt
 import diw.wallet.core.i18n.CoreText
+import diw.wallet.core.zk.ZkPairedProver
 import diw.wallet.core.zk.ZkPdfStatement
 import diw.wallet.core.document.sign.CscEnvironment
 import diw.wallet.core.document.sign.CscServices
@@ -2620,6 +2621,7 @@ fun FileDeriveScreen(model: WalletModel, screen: Screen.FileDerive) {
                 kind = ZkProofKind.PDF,
                 context = ZkChoiceContext(
                     selfHostConfigured = model.settings.zkProverUrl.isNotEmpty(),
+                    pairedProver = model.prover.offering(ZkPairedProver.ZKPDF)?.url,
                     withoutZk = stringResource(Res.string.derive_without_zk),
                     desktopImport = composition == ZkPdfStatement.PHONE,
                 ),
@@ -2632,8 +2634,8 @@ fun FileDeriveScreen(model: WalletModel, screen: Screen.FileDerive) {
                             FilesModel.ZkPdfChoice(zkMatch.profile.id, zkForm.predicates(zkMatch).first, composition, extended), issuer ?: IssuerChoice.Wallet)
                         ZkChoiceKind.DESKTOP -> model.files.exportZkPdfRequest(f, claims, timestamp, validDays,
                                 FilesModel.ZkPdfChoice(zkMatch.profile.id, zkForm.predicates(zkMatch).first, ZkPdfStatement.DESKTOP, extended = true))
-                        ZkChoiceKind.SELF_HOSTED -> model.files.derive(f, claims, timestamp, validDays,
-                            FilesModel.ZkPdfChoice(zkMatch.profile.id, zkForm.predicates(zkMatch).first, composition, extended = true, selfHosted = true),
+                        ZkChoiceKind.SELF_HOSTED, ZkChoiceKind.PAIRED -> model.files.derive(f, claims, timestamp, validDays,
+                            FilesModel.ZkPdfChoice(zkMatch.profile.id, zkForm.predicates(zkMatch).first, composition, extended = true, place = choice),
                             issuer ?: IssuerChoice.Wallet)
                         ZkChoiceKind.WITHOUT_ZK -> if (claims.isNotEmpty()) model.files.derive(f, claims, timestamp, validDays, issuer = issuer ?: IssuerChoice.Wallet)
                             else model.message.value = chooseOne

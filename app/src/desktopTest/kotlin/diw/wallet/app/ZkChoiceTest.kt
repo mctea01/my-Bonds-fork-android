@@ -51,4 +51,16 @@ class ZkChoiceTest {
         assertTrue(o.getValue(ZkChoiceKind.ON_DEVICE).recommended)
         assertEquals("在這台裝置產生", o.getValue(ZkChoiceKind.ON_DEVICE).title)
     }
+
+    @Test
+    fun aPairedProverIsOfferedForZkPdfOnly() {
+        val c = ZkChoiceContext(pairedProver = "https://192.168.1.20:8090")
+        val slow = options(ZkReadiness(ZkProofKind.PDF, true, "可用記憶體偏低", emptyList(), phone), c)
+        val paired = slow.getValue(ZkChoiceKind.PAIRED)
+        assertTrue(paired.enabled && paired.recommended && "192.168.1.20" in paired.detail)
+        assertFalse(slow.getValue(ZkChoiceKind.DESKTOP).recommended, "one choice is recommended")
+        assertFalse(options(ZkReadiness(ZkProofKind.PDF, true, null, emptyList(), desktop), c).getValue(ZkChoiceKind.PAIRED).recommended)
+        assertFalse(ZkChoiceKind.PAIRED in options(ZkReadiness(ZkProofKind.AGE, true, null, emptyList(), phone), c))
+        assertFalse(ZkChoiceKind.PAIRED in options(ZkReadiness(ZkProofKind.PDF, true, null, emptyList(), phone)))
+    }
 }

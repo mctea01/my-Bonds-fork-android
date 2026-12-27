@@ -38,6 +38,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
+import diw.wallet.core.zk.ZkPairedProver
 import diw.wallet.core.zk.native.bindings.ZkException
 import diw.wallet.core.zk.native.bindings.zkpassportFacematchNonce
 import diw.wallet.core.zk.native.bindings.zkpassportFacematchStatement
@@ -568,7 +569,7 @@ class JvmZkPassportHolder(
         throw ZkPassportAnswerFailure(e.code)
     }
 
-    override suspend fun pair(link: String): ZkPassportPairedProver = try {
+    override suspend fun pair(link: String): ZkPairedProver = try {
         ZkPassportPairedClient.pair(link, network)
     } catch (e: ZkPassportProver.Failure) {
         throw ZkPassportAnswerFailure(e.code)
@@ -668,10 +669,7 @@ class JvmZkPassportHolder(
                     // DG2 never leaves this device; the prover reads the registries from its own node.
                     is ZkPassportProverTarget.Host ->
                         ZkPassportRemote.prove(ZkPassportRemote.Host(http, target.url, target.token), ZkPassportProver.Chip(chip.sod, chip.dg1, null), job, step)
-                    is ZkPassportProverTarget.Paired -> {
-                        val client = target.prover as? ZkPassportPairedClient ?: throw ZkPassportProver.Failure("pairing_lost")
-                        ZkPassportRemote.prove(client, ZkPassportProver.Chip(chip.sod, chip.dg1, null), job, step)
-                    }
+                    is ZkPassportProverTarget.Paired -> ZkPassportRemote.prove(target.prover, ZkPassportProver.Chip(chip.sod, chip.dg1, null), job, step)
                 }.also { proved ->
                     // A prover from before FaceMatch ignores that part of the job; the answer would lack the proof.
                     if (job.faceMatch != null && proved.proofs.none { it.name.startsWith(PROJECT_FACEMATCH) || it.name.startsWith(PLATFORM_FACEMATCH) }) {

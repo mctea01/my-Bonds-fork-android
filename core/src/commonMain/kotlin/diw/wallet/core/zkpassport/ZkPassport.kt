@@ -21,6 +21,7 @@ import kotlinx.serialization.json.putJsonObject
 import io.ktor.http.encodeURLParameter
 import kotlin.io.encoding.Base64
 import diw.wallet.core.zk.ZkBrowserProof
+import diw.wallet.core.zk.ZkPairedProver
 import diw.wallet.core.zk.ZkProofChecker
 
 /** Data a zkPassport request can ask the holder to disclose (the SDK's query keys). */
@@ -422,15 +423,7 @@ sealed interface ZkPassportProverTarget {
     /** The owner's self-hosted prover with its access token. */
     data class Host(val url: String, val token: String) : ZkPassportProverTarget
     /** A temporary prover paired by its one-time QR code. */
-    data class Paired(val prover: ZkPassportPairedProver) : ZkPassportProverTarget
-}
-
-/** A session with a temporary prover (diw-server prover), kept in memory only. */
-interface ZkPassportPairedProver {
-    /** The prover's address, for the consent screen. */
-    val url: String
-    /** Ends the session on the prover; failures are ignored. */
-    suspend fun end()
+    data class Paired(val prover: ZkPairedProver) : ZkPassportProverTarget
 }
 
 /** Answers zkPassport requests with proofs made on this device or on the owner's prover. */
@@ -449,7 +442,7 @@ interface ZkPassportHolder {
         throw ZkPassportAnswerFailure("offline_unsupported")
 
     /** Pairs with a temporary prover from its one-time code (`diw-prover://v1?...`); throws [ZkPassportAnswerFailure]. */
-    suspend fun pair(link: String): ZkPassportPairedProver = throw ZkPassportAnswerFailure("pairing_unsupported")
+    suspend fun pair(link: String): ZkPairedProver = throw ZkPassportAnswerFailure("pairing_unsupported")
 
     /**
      * The statement of a face comparison with [chip]'s photo for a hardware key to sign: the app's version, the mode,

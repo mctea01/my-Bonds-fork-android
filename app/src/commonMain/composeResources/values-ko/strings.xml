@@ -1735,6 +1735,7 @@
     <string name="core_zkh_https_only">이 버전은 https로만 자체 호스팅 서버에 연결합니다. 서버 앞에 TLS 리버스 프록시를 두고 https URL을 사용하세요</string>
     <string name="core_zkh_https_only_short">https URL만 지원합니다</string>
     <string name="core_zkh_not_verified">증명이 이 기기에서 검증을 통과하지 못해 자격 증명에 기록하지 않았습니다</string>
+    <string name="core_zkh_pairing_ended">임시 증명기와의 페어링이 종료되었습니다. 페어링 코드를 다시 스캔하세요</string>
     <string name="core_zkh_public_https">공용 인터넷의 호스트는 https를 사용해야 합니다</string>
     <string name="core_zkh_refused">자체 호스팅 서버가 이 증명을 받아들일 수 없습니다(HTTP %1$s)</string>
     <string name="core_zkh_unreachable">자체 호스팅 서버에 연결할 수 없습니다</string>
@@ -2762,6 +2763,7 @@
     <string name="msg_no_revocable">이 문서에는 폐지 정보를 받을 수 있는 서명이 없습니다</string>
     <string name="msg_no_revocation">폐지 정보를 받을 수 없음</string>
     <string name="msg_no_self_host">설정의 영지식 증명 페이지에 아직 자체 호스트가 추가되지 않았습니다</string>
+    <string name="msg_prover_not_paired">임시 증명기와의 페어링이 종료되었습니다. 페어링 코드를 다시 스캔하세요</string>
     <string name="msg_no_signing_cert">%1$s에서 signing_certificate를 제공하지 않습니다</string>
     <string name="msg_no_zkpdf">이 버전 또는 기기에는 zkPDF 엔진이 없습니다</string>
     <string name="msg_no_zkpdf_verify">이 버전 또는 기기에는 zkPDF 엔진이 없어 PC 버전이 반환한 증명을 검증할 수 없습니다</string>
@@ -4195,6 +4197,8 @@
     <string name="zk_host_text">호스트는 PDF 페이지의 내용(공개할 생각이 없는 항목 포함)과 증명에 필요한 비공개 데이터를 받지만, 문서 전체는 받지 않습니다.</string>
     <string name="zk_host_title">문서를 자체 호스트로 보낼까요?</string>
     <string name="zk_host_trust">직접 관리하고 신뢰하는 호스트만 사용하세요. 전송과 저장은 호스트가 담당하며, 결과는 최대 1시간 동안 보관됩니다.</string>
+    <string name="zk_paired_trust">직접 관리하고 신뢰하는 컴퓨터만 사용하세요. 데이터는 전송 중 암호화되고 해당 프로그램의 메모리에만 존재합니다. 결과는 최대 10분 동안 보관되며 프로그램을 닫으면 사라집니다.</string>
+    <string name="zk_paired_title">문서를 페어링된 임시 증명기로 보낼까요?</string>
     <string name="zk_host_verify">반환된 증명은 먼저 이 기기에서 검증되며, 실패하면 사용되지 않습니다. 검증에는 회로의 검증 키가 필요합니다.</string>
     <string name="zk_import_file">파일에서 가져오기</string>
     <string name="zk_import_test_text">테스트 환경에서는 서명되지 않은 검증 페이지 설명과 zkPDF 문서 레이아웃(.json)도 가져올 수 있으며, 테스트 환경에서만 사용됩니다. 검증 페이지는 요청에 첨부되며, 문서 레이아웃은 양쪽 모두 가져와야 하고 상대방도 테스트 환경을 켜야 합니다.</string>
@@ -4212,6 +4216,7 @@
     <string name="zk_job_desktop_import">%1$s, 데스크톱 증명 가져옴</string>
     <string name="zk_job_for_phone">%1$s, 휴대폰용으로 만듦</string>
     <string name="zk_job_self_host">%1$s, 자체 호스트</string>
+    <string name="zk_job_paired">%1$s, 임시 증명기</string>
     <string name="zk_kind_mdoc_age">mdoc 영지식 나이 증명</string>
     <string name="zk_kind_pdf">PDF 서명 영지식 증명</string>
     <string name="zk_kind_tls">웹사이트 검증 증명</string>
@@ -4257,6 +4262,8 @@
     <string name="zk_segment_proof">증명</string>
     <string name="zk_segment_text">텍스트 파싱</string>
     <string name="zk_self_host">자체 호스트</string>
+    <string name="prover_temporary_text">이 기기가 느리거나 메모리가 부족하면 본인 소유의 컴퓨터에서 diw-server prover를 실행하고 표시되는 페어링 코드를 스캔하세요. zkPassport와 zkPDF 증명을 만들 수 있고, zkTLS 조회에서는 검증 호스트 역할도 할 수 있습니다. 같은 사설 네트워크에서만 유효하며 프로그램이나 이 앱을 닫으면 종료됩니다.</string>
+    <string name="prover_temporary">임시 증명기</string>
     <string name="zk_server">운영 서버</string>
     <string name="zk_server_add_trust">신뢰에 추가</string>
     <string name="zk_server_changed">이 서버의 서명 루트 인증서 또는 웹 검증자 DID가 이전에 신뢰한 것과 다릅니다. 운영자가 키를 변경했거나 원래 서버가 아닐 수 있습니다. 다시 신뢰 확인을 누르기 전에 운영자에게 확인하세요.</string>
@@ -4322,8 +4329,10 @@
     <string name="zkc_on_device_anyway">그래도 이 기기에서 만들기</string>
     <string name="zkc_peak">예상 최대 메모리 %1$s MB</string>
     <string name="zkc_self_hosted">자체 호스트 서버에서 만들기</string>
+    <string name="zkc_paired">페어링된 임시 증명기에서 만들기</string>
     <string name="zkc_self_hosted_missing">먼저 설정의 영지식 증명 페이지에서 자체 호스트 서버를 추가하세요</string>
     <string name="zkc_self_hosted_text">서버는 페이지 내용과 증명에 필요한 비공개 데이터를 받지만 문서 전체는 받지 않습니다. 반환된 증명은 사용 전에 이 기기에서 검증됩니다</string>
+    <string name="zkc_paired_text">%1$s의 컴퓨터는 페이지 내용과 증명에 필요한 비공개 데이터를 받지만 문서 전체는 받지 않습니다. 반환된 증명은 사용 전에 이 기기에서 검증됩니다</string>
     <string name="zkc_without">영지식 증거 없이</string>
     <string name="zkc_without_text">%1$s. 개인정보 보호 수준 낮음</string>
     <string name="zkk_device_desc">영지식 증명이 아닌 기기 증명: %1$s의 기록을 로컬에서 읽은 것</string>
@@ -4399,6 +4408,7 @@
     <string name="zktls_consent_text">이 휴대폰이 웹사이트에 직접 연결합니다. 상대방은 조회 중 연결 검증을 돕고 위에 나열된 부분만 볼 수 있으며, 입력한 내용은 이 휴대폰에만 남습니다.</string>
     <string name="zktls_create_failed">웹사이트 검증을 만들 수 없습니다: </string>
     <string name="zktls_creating_on_host">검증 호스트에 웹사이트 검증을 만드는 중</string>
+    <string name="zktls_creating_on_paired">임시 증명기에 웹사이트 검증을 만드는 중</string>
     <string name="zktls_creating_request">웹사이트 검증 요청을 만드는 중</string>
     <string name="zktls_disclosed_bytes">공개된 응답 바이트: </string>
     <string name="zktls_discloses">공개: 조회 상태, </string>
@@ -4423,6 +4433,7 @@
     <string name="zktls_host_line">검증 호스트: %1$s</string>
     <string name="zktls_host_passed">%1$s 보고: 검증 통과</string>
     <string name="zktls_host_query_failed">검증 호스트를 통해 조회할 수 없습니다: </string>
+    <string name="zktls_paired_query_failed">임시 증명기를 통해 조회할 수 없습니다: </string>
     <string name="zktls_host_relay_down">검증 호스트 %1$s의 릴레이(/zktls/relay)에도 연결할 수 없습니다</string>
     <string name="zktls_host_reported">검증 호스트 보고: %1$s</string>
     <string name="zktls_host_unset">검증 호스트가 설정되지 않았습니다(설정의 영지식 증명 페이지)</string>
@@ -4432,6 +4443,7 @@
     <string name="zktls_local_fallback">이 기기에서 검증할 수 없어(%1$s) 검증 호스트가 대신 검증합니다.</string>
     <string name="zktls_make_qr">검증 QR 코드 만들기</string>
     <string name="zktls_make_via_host">검증 호스트를 통해 zkTLS 증명 만들기</string>
+    <string name="zktls_make_via_paired">임시 증명기를 통해 zkTLS 증명 만들기</string>
     <string name="zktls_missing">공개 안 함: </string>
     <string name="zktls_no_data">데이터를 찾지 못했습니다</string>
     <string name="zktls_no_field">페이지에 없음</string>
@@ -4521,6 +4533,8 @@
     <string name="zktls_version">TLS 버전: %1$s</string>
     <string name="zktls_via_host">검증 호스트를 통해(zkTLS)</string>
     <string name="zktls_via_host_text">검증 호스트 %1$s이(가) 이 휴대폰과 함께 조회하며 연결을 검증한 뒤 영수증을 발급하고, 이는 다른 사람도 검증할 수 있는 웹사이트 검증 증명으로 저장됩니다. 호스트는 입력한 내용을 볼 수 없습니다.</string>
+    <string name="zktls_via_paired_text">%1$s의 컴퓨터가 이 기기와 함께 조회하며 연결을 검증한 뒤 자체 키로 서명한 영수증을 발급하고, 이는 웹사이트 검증 증명으로 저장됩니다. 다른 사람도 검증할 수 있지만 이 컴퓨터의 키를 신뢰할지는 그 사람이 결정합니다. 이 컴퓨터는 입력한 내용을 볼 수 없습니다.</string>
+    <string name="zktls_via_paired">페어링된 임시 증명기를 통해(zkTLS)</string>
     <string name="bbs_feature_baseline">선택적 공개(bbs-2023)</string>
     <string name="bbs_feature_anonymous_holder_binding">익명 보유자 바인딩(bbs-2023)</string>
     <string name="bbs_feature_pseudonym">가명(bbs-2023)</string>
@@ -4880,8 +4894,8 @@
     <string name="scan_camera_needed_mrz">기계 판독 영역을 읽으려면 카메라가 필요합니다.</string>
     <string name="mrtd_scan_zone">카메라로 기계 판독 영역 스캔</string>
     <string name="mrtd_scan_zone_text">기계 판독 영역은 이 기기에서 인식되어 아래 항목을 채우는 데만 사용되며, 이미지는 보관하지 않습니다.</string>
-    <string name="zkp_pair_done">%1$s의 임시 증명기와 페어링했습니다. zkPassport 요청에 응답할 때 그곳에서 증명을 만들도록 선택할 수 있습니다.</string>
     <string name="zkp_pair_failed">페어링 실패: %1$s</string>
+    <string name="prover_paired">%1$s의 임시 증명기와 페어링했습니다. 사용할 수 있는 기능: %2$s. 이 기능을 쓸 때 그곳에서 처리하도록 선택할 수 있습니다.</string>
     <string name="zkp_pair_err_link">페어링 코드 형식이 잘못되었거나 증명기가 사설 네트워크 주소에 있지 않습니다.</string>
     <string name="zkp_pair_err_used">이 페어링 코드는 이미 사용되었거나 만료되었습니다. 증명기에서 Enter를 눌러 새 코드를 만드세요.</string>
     <string name="zkp_pair_err_refused">페어링 코드가 증명기의 현재 코드가 아닙니다.</string>
@@ -4901,8 +4915,8 @@
     <string name="zkp_remote_text">이 기기가 느리거나 메모리가 부족하면 본인 소유의 컴퓨터에서 증명을 만들 수 있습니다. 컴퓨터에서 diw-server prover를 실행하고 표시되는 페어링 코드를 스캔하거나(같은 사설 네트워크에서만 유효하며 프로그램을 닫으면 종료됨), 고급 설정에서 자체 호스팅 증명기의 주소와 토큰을 입력하세요. 요청마다 증명을 만들 위치를 선택할 수 있습니다.</string>
     <string name="zkp_remote_host">자체 호스팅 증명기: %1$s</string>
     <string name="zkp_remote_host_none">자체 호스팅 증명기: 설정 안 됨</string>
-    <string name="zkp_remote_paired">임시 증명기: %1$s</string>
     <string name="zkp_remote_paired_none">임시 증명기: 페어링 안 됨</string>
+    <string name="prover_paired_state">임시 증명기: %1$s(%2$s)</string>
     <string name="zkp_remote_scan">페어링 코드 스캔</string>
     <string name="zkp_remote_end">페어링 종료</string>
     <string name="core_jbig2_bad">JBIG2 이미지를 읽을 수 없습니다(%1$s)</string>

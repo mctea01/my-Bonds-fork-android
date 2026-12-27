@@ -25,9 +25,11 @@ import io.ktor.client.plugins.websocket.webSocketSession
 import io.ktor.websocket.Frame
 import io.ktor.websocket.close
 import io.ktor.websocket.readBytes
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.multipaz.util.toBase64Url
@@ -226,6 +228,30 @@ class ZkTlsSessionTest {
             withTimeout(5_000) { while (servers.zkTlsRelay.size > 0) delay(20) }
         } finally {
             client.close()
+        }
+    }
+
+    /** The last bytes before a close, the end of stream of a finished proof, still reach the peer. */
+    @Test
+    fun aClosingChannelDeliversItsLastBytes() = runBlocking {
+        for (client in listOf(http, okHttp)) client.config { install(WebSockets) }.use { ws ->
+            repeat(20) { n ->
+                val room = "ws://localhost:$port/zktls/relay/" + ByteArray(16) { (it + n).toByte() }.toBase64Url()
+                val a = WebSocketChannel(ws.webSocketSession(room))
+                val b = WebSocketChannel(ws.webSocketSession(room))
+                val received = async(Dispatchers.IO) {
+                    var bytes = 0
+                    while (bytes < 18) bytes += runCatching { b.receive().size }.getOrNull() ?: break
+                    b.close()
+                    bytes
+                }
+                withContext(Dispatchers.IO) {
+                    a.send(ByteArray(2))
+                    a.send(ByteArray(16))
+                    a.close()
+                }
+                assertEquals(18, received.await(), "round $n")
+            }
         }
     }
 

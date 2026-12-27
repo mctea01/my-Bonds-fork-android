@@ -418,6 +418,14 @@ internal fun ZkTlsSelfPickView(model: WalletModel, s: OfflineUi.ZkTlsSelfPick) {
                     )
                 }
             }
+            s.paired?.let {
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(stringResource(Res.string.zktls_via_paired), style = MaterialTheme.typography.titleSmall)
+                        Text(stringResource(Res.string.zktls_via_paired_text, it), style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(stringResource(Res.string.zktls_phone_only), style = MaterialTheme.typography.titleSmall)
@@ -427,6 +435,9 @@ internal fun ZkTlsSelfPickView(model: WalletModel, s: OfflineUi.ZkTlsSelfPick) {
             }
         }
         Button(onClick = { model.taiwan.zkTls.selfThroughHost(s, page!!) }, enabled = page != null && s.host != null) { Text(stringResource(Res.string.zktls_make_via_host)) }
+        if (s.paired != null) {
+            Button(onClick = { model.taiwan.zkTls.selfThroughHost(s, page!!, paired = true) }, enabled = page != null) { Text(stringResource(Res.string.zktls_make_via_paired)) }
+        }
         OutlinedButton(onClick = { model.taiwan.zkTls.selfDirect(s, page!!) }, enabled = page != null) { Text(stringResource(Res.string.zktls_query_save_phone)) }
         OutlinedButton(onClick = { model.taiwan.zkTls.leave(s.fileId) }) { Text(stringResource(Res.string.action_cancel)) }
     }

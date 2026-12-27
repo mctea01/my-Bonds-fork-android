@@ -9,6 +9,7 @@ import diw.wallet.core.document.mrtd.Mrz
 import diw.wallet.core.document.mrtd.MrtdDump
 import diw.wallet.core.env.TrustEnvironment
 import diw.wallet.core.document.DocumentFormat
+import diw.wallet.core.zk.ZkPairedProver
 import diw.wallet.core.zkpassport.ZkPassport
 import diw.wallet.core.zkpassport.ZkPassportAnswer
 import diw.wallet.core.zkpassport.ZkPassportAnswerFailure
@@ -24,7 +25,6 @@ import diw.wallet.core.zkpassport.ZkPassportFaceMatchKind
 import diw.wallet.core.zkpassport.ZkPassportHolder
 import diw.wallet.core.zkpassport.ZkPassportField
 import diw.wallet.core.zkpassport.ZkPassportIncoming
-import diw.wallet.core.zkpassport.ZkPassportPairedProver
 import diw.wallet.core.zkpassport.ZkPassportPlayIntegrity
 import diw.wallet.core.zkpassport.ZkPassportProverTarget
 import diw.wallet.core.zkpassport.ZkPassportRequest
@@ -67,43 +67,6 @@ class ZkPassportFlow(private val model: WalletModel, private val ui: MutableStat
     private var session: ZkPassportSession? = null
     private var job: Job? = null
     private var answer: ZkPassportAnswer? = null
-
-    /** The temporary prover this wallet is paired with (diw-server prover); in memory only, gone with the app. */
-    val paired = MutableStateFlow<ZkPassportPairedProver?>(null)
-
-    /**
-     * Pairs with a temporary prover from its one-time code. Nothing about a passport is sent here: the consent screen
-     * of each request names where the proofs are made.
-     */
-    fun pair(link: String) {
-        if (!model.legal.enabled(Integration.ZKPASSPORT)) {
-            model.message.value = model.legal.disabledMessage(Integration.ZKPASSPORT)
-            return
-        }
-        val holder = model.platform.zk?.zkPassportHolder ?: run {
-            model.message.value = tr(Res.string.zkp_answer_no_engine)
-            return
-        }
-        model.scope.launch {
-            try {
-                val prover = holder.pair(link)
-                paired.value?.let { old -> runCatching { old.end() } }
-                paired.value = prover
-                model.message.value = tr(Res.string.zkp_pair_done, prover.url)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                model.message.value = tr(Res.string.zkp_pair_failed, answerFailure((e as? ZkPassportAnswerFailure)?.code ?: "other"))
-            }
-        }
-    }
-
-    /** Ends the session with the temporary prover. */
-    fun endPairing() {
-        val prover = paired.value ?: return
-        paired.value = null
-        model.scope.launch { runCatching { prover.end() } }
-    }
 
     /** What preparing offline use is doing now; null when idle. */
     val offlineProgress = MutableStateFlow<String?>(null)
@@ -191,7 +154,7 @@ class ZkPassportFlow(private val model: WalletModel, private val ui: MutableStat
         add(ZkPassportProverTarget.Device)
         val s = model.settings
         if (s.zkProverUrl.isNotEmpty() && s.zkProverToken.isNotEmpty()) add(ZkPassportProverTarget.Host(s.zkProverUrl, s.zkProverToken))
-        paired.value?.let { add(ZkPassportProverTarget.Paired(it)) }
+        model.prover.offering(ZkPairedProver.ZKPASSPORT)?.let { add(ZkPassportProverTarget.Paired(it)) }
     }
 
     /** Whether this device can prove itself (UltraHonk in its native library); null while not yet known. */
@@ -889,7 +852,7 @@ class ZkPassportFlow(private val model: WalletModel, private val ui: MutableStat
 
         fun answerFailure(code: String): String = when {
             code == "remote_unreachable" -> tr(Res.string.zkp_answer_err_remote_unreachable)
-            code == "remote_unauthorized" || code == "pairing_lost" -> tr(Res.string.zkp_answer_err_remote_auth)
+            code == "remote_unauthorized" -> tr(Res.string.zkp_answer_err_remote_auth)
             code == "remote_busy" -> tr(Res.string.zkp_answer_err_remote_busy)
             code == "remote_unavailable" -> tr(Res.string.zkp_answer_err_remote_unavailable)
             code == "remote_lost" -> tr(Res.string.zkp_answer_err_remote_lost)

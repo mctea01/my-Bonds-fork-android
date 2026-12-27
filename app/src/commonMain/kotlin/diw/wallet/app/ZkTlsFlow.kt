@@ -13,6 +13,7 @@ import diw.wallet.core.util.DiwJson
 import diw.wallet.core.util.ProtocolException
 import diw.wallet.core.util.str
 import diw.wallet.core.x509.displaySubject
+import diw.wallet.core.zk.ZkPairedProver
 import diw.wallet.core.zk.ZkResult
 import diw.wallet.core.zktls.WebProofCredentials
 import diw.wallet.core.zktls.ZkTlsCheck
@@ -309,9 +310,9 @@ class ZkTlsFlow(private val model: WalletModel, private val ui: MutableStateFlow
      * the connection without saying why, so its status is read for a few seconds while it records the failure.
      */
     private suspend fun hostReason(consent: OfflineUi.ZkTlsConsent): String? {
-        val url = consent.hostState ?: return null
+        val read = consent.hostState ?: return null
         repeat(HOST_REASON_TRIES) { attempt ->
-            val state = runCatching { DiwJson.parseToJsonElement(client.get(url).bodyAsText()) as? JsonObject }.getOrNull()
+            val state = runCatching { read() }.getOrNull()
             when (state?.str("status")) {
                 "failed" -> return state.str("reason")
                 "done", null -> return null
@@ -402,33 +403,33 @@ class ZkTlsFlow(private val model: WalletModel, private val ui: MutableStateFlow
             val (pages, testPages, note) = availablePages()
             val text = fileId?.let { model.files.file(it) }?.let { textOf(it) }
             val fitting = if (text == null) emptyList() else pages.filter { it.fits(text) }
-            ui.value = OfflineUi.ZkTlsSelfPick(fileId, fitting.ifEmpty { pages }, testPages, host(), note)
+            ui.value = OfflineUi.ZkTlsSelfPick(fileId, fitting.ifEmpty { pages }, testPages, host(), note, model.prover.offering(ZkPairedProver.ZKTLS)?.url)
         }
     }
 
     /**
      * A zkTLS proof of [profile] through the verifier host: the host opens a session for every field, and this device
-     * proves to it as to any verifier. The host's receipt is kept (a web-proof) and linked to the file.
+     * proves to it as to any verifier. The host's receipt is kept (a web-proof) and linked to the file. With [paired]
+     * the paired temporary prover takes the host's part, reached at its local network address.
      */
-    fun selfThroughHost(pick: OfflineUi.ZkTlsSelfPick, profile: ZkTlsProfile) {
+    fun selfThroughHost(pick: OfflineUi.ZkTlsSelfPick, profile: ZkTlsProfile, paired: Boolean = false) {
         stop()
-        ui.value = OfflineUi.Working(tr(Res.string.zktls_creating_on_host))
+        ui.value = OfflineUi.Working(if (paired) tr(Res.string.zktls_creating_on_paired) else tr(Res.string.zktls_creating_on_host))
         job = model.scope.launch {
             ui.value = try {
-                val base = host() ?: throw ProtocolException("unavailable", tr(Res.string.zktls_host_unset))
+                val prover = if (paired) model.prover.offering(ZkPairedProver.ZKTLS) ?: throw ProtocolException("unavailable", tr(Res.string.msg_prover_not_paired)) else null
+                val base = if (prover == null) host() ?: throw ProtocolException("unavailable", tr(Res.string.zktls_host_unset)) else null
                 val body = buildJsonObject {
                     put("profile", profile.id)
                     putJsonArray("fields") { profile.fields.forEach { add(it.name) } }
                     put("purpose", SELF_PURPOSE)
                 }
-                val created = createOnHost(base, body)
-                val link = created.str("request") ?: throw ProtocolException("server_error", "No request")
-                val state = created.str("sessionId")?.let { sid -> created.str("token")?.let { "$base/zktls/sessions/$sid?token=${it.encodeURLParameter()}" } }
-                consentFor(link, pick.fileId).copy(hostState = state)
+                val opened = if (prover != null) createOnPaired(prover, body) else createOnHost(base!!, body)
+                consentFor(opened.link, pick.fileId).copy(hostState = opened.state)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                OfflineUi.Failed(tr(Res.string.zktls_host_query_failed) + model.describe(e))
+                OfflineUi.Failed((if (paired) tr(Res.string.zktls_paired_query_failed) else tr(Res.string.zktls_host_query_failed)) + model.describe(e))
             }
             (ui.value as? OfflineUi.ZkTlsConsent)?.let { if (ZkTlsPrepare.needed(it.profile)) refreshCaptcha(it) }
         }
@@ -639,11 +640,21 @@ class ZkTlsFlow(private val model: WalletModel, private val ui: MutableStateFlow
         record(shown)
     }
 
+    /** A session opened on a verifier host: the request link, its id and how to read its state. */
+    private class HostSession(val link: String, val id: String, val state: suspend () -> JsonObject?)
+
+    private fun hostSession(created: JsonObject, state: (id: String, token: String) -> suspend () -> JsonObject?): HostSession {
+        val link = created.str("request") ?: throw ProtocolException("server_error", "No request")
+        val id = created.str("sessionId") ?: throw ProtocolException("server_error", "No session")
+        val token = created.str("token") ?: throw ProtocolException("server_error", "No token")
+        return HostSession(link, id, state(id, token))
+    }
+
     /**
      * Opens a session on the verifier host. The production server's access token goes only to that server; a host
      * that wants one and has none set gets a pointer to the setting.
      */
-    private suspend fun createOnHost(base: String, body: JsonObject): JsonObject {
+    private suspend fun createOnHost(base: String, body: JsonObject): HostSession {
         val token = model.server.tokenFor(base)
         val response = client.post("$base/zktls/sessions") {
             contentType(ContentType.Application.Json)
@@ -657,31 +668,45 @@ class ZkTlsFlow(private val model: WalletModel, private val ui: MutableStateFlow
         val created = DiwJson.parseToJsonElement(response.bodyAsText()) as? JsonObject
             ?: throw ProtocolException("server_error", "HTTP ${response.status.value}")
         if (!response.status.isSuccess()) throw ProtocolException("server_error", created.str("error_description") ?: "HTTP ${response.status.value}")
-        return created
+        return hostSession(created) { id, poll ->
+            { DiwJson.parseToJsonElement(client.get("$base/zktls/sessions/$id?token=${poll.encodeURLParameter()}").bodyAsText()) as? JsonObject }
+        }
+    }
+
+    /** Opens a session on the paired temporary prover, over the pairing's sealed calls instead of a token. */
+    private suspend fun createOnPaired(prover: ZkPairedProver, body: JsonObject): HostSession {
+        val (status, created) = try {
+            prover.call("POST", "/zktls/sessions", body)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            throw ProtocolException("unavailable", tr(Res.string.zkp_answer_err_remote_unreachable))
+        }
+        if (status == 401) throw ProtocolException("unauthorized", tr(Res.string.msg_prover_not_paired))
+        if (status !in 200..299 || created == null) throw ProtocolException("server_error", created?.str("error_description") ?: "HTTP $status")
+        return hostSession(created) { id, _ -> { prover.call("GET", "/zktls/sessions/$id", null).second } }
     }
 
     private suspend fun verifyOnHost(profile: ZkTlsProfile, fields: List<String>, purpose: String, note: String) {
-        val base = host() ?: throw ProtocolException("unavailable", tr(Res.string.zktls_no_host_note, note))
+        // The verifier host reaches a holder anywhere; a paired temporary prover only one on this network.
+        val base = host()
+        val prover = if (base == null) model.prover.offering(ZkPairedProver.ZKTLS) ?: throw ProtocolException("unavailable", tr(Res.string.zktls_no_host_note, note)) else null
         val body = buildJsonObject {
             put("profile", profile.id)
             putJsonArray("fields") { fields.forEach { add(it) } }
             put("purpose", purpose)
         }
-        val created = createOnHost(base, body)
-        val link = created.str("request") ?: throw ProtocolException("server_error", "No request")
-        val sid = created.str("sessionId") ?: throw ProtocolException("server_error", "No session")
-        val token = created.str("token") ?: throw ProtocolException("server_error", "No token")
-        val request = ZkTlsSessionRequest.read(ZkTlsSessionRequest.verify(ZkTlsSessionRequest.jwsOf(link), model.didResolver(),
+        val opened = if (prover != null) createOnPaired(prover, body) else createOnHost(base!!, body)
+        val request = ZkTlsSessionRequest.read(ZkTlsSessionRequest.verify(ZkTlsSessionRequest.jwsOf(opened.link), model.didResolver(),
             insecureHosts = insecureHosts()).request.payload(), insecureHosts())
-        val where = Url(base).host
-        ui.value = OfflineUi.ZkTlsVerifierWaiting(request, link, profile, where, local = false, note = note,
-            details = transportDetails(request) + listOf(tr(Res.string.zktls_host_line, base), tr(Res.string.zktls_request_id, sid)))
+        val address = base ?: prover!!.url
+        val where = Url(address).host
+        ui.value = OfflineUi.ZkTlsVerifierWaiting(request, opened.link, profile, where, local = false, note = note,
+            details = transportDetails(request) + listOf(tr(Res.string.zktls_host_line, address), tr(Res.string.zktls_request_id, opened.id)))
         var verdict: JsonObject? = null
         while (Clock.System.now() < request.expiresAt + GRACE) {
             delay(POLL)
-            val state = runCatching {
-                DiwJson.parseToJsonElement(client.get("$base/zktls/sessions/$sid?token=${token.encodeURLParameter()}").bodyAsText()) as? JsonObject
-            }.getOrNull() ?: continue
+            val state = runCatching { opened.state() }.getOrNull() ?: continue
             when (state.str("status")) {
                 "verifying" -> (ui.value as? OfflineUi.ZkTlsVerifierWaiting)?.takeIf { it.request == request && it.step == null }
                     ?.let { ui.value = it.copy(step = tr(Res.string.zktls_holder_connected)) }
