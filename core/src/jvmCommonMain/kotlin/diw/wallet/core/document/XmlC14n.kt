@@ -8,7 +8,7 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import javax.xml.parsers.DocumentBuilderFactory
 
-/** Namespace-aware XML parsing that never loads external DTDs or entities (also on Android). */
+/** Namespace-aware XML parsing that never loads external DTDs or entities and bounds declared ones (also on Android). */
 internal object XmlParsing {
     /**
      * Android's bundled DOM only accepts ASCII names, so a document whose root element or DOCTYPE is Chinese (every
@@ -23,7 +23,9 @@ internal object XmlParsing {
     }
 
     fun parse(bytes: ByteArray): Document {
+        XmlLimits.check(bytes)
         val f = factory()
+        runCatching { f.setFeature(javax.xml.XMLConstants.FEATURE_SECURE_PROCESSING, true) }
         f.isNamespaceAware = true
         f.isExpandEntityReferences = true
         f.isCoalescing = false
