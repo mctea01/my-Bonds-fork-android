@@ -542,6 +542,25 @@ class FederationTest {
         status = null
         assertEquals(listOf(type), verified(mark(), withStatus = true))
         assertEquals(emptyList(), verified(mark(expires = null), withStatus = true))
+
+        // An issuer without endpoints: the holder's own status endpoint, which knows nothing of the mark, is not asked.
+        val tm = "https://tm.example"
+        val issuer = party("tm-1")
+        anchor(listOf(tm))
+        f.served["$tm/.well-known/openid-federation"] = statement(issuer, buildJsonObject {
+            put("iss", tm); put("sub", tm); put("iat", now); put("exp", now + 3600); put("jwks", issuer.jwks); putJsonArray("authority_hints") { add(ta) }
+        })
+        f.served["$ta/fetch?sub=https%3A%2F%2Ftm.example"] = statement(f.taKey, buildJsonObject {
+            put("iss", ta); put("sub", tm); put("iat", now); put("exp", now + 3600); put("jwks", issuer.jwks)
+        })
+        val byIssuer = jwt("trust-mark+jwt", issuer, buildJsonObject { put("iss", tm); put("sub", rp); put("trust_mark_type", type); put("iat", now); put("exp", now + 600) })
+        val plain = EntityStatement.parse(f.chain[0]).claims
+        f.served["$rp/.well-known/openid-federation"] = statement(f.rpKey, JsonObject(plain + mapOf(
+            "metadata" to JsonObject((plain["metadata"] as JsonObject) + ("federation_entity" to buildJsonObject { put("federation_trust_mark_status_endpoint", "$rp/status") })),
+            "trust_marks" to buildJsonArray { addJsonObject { put("trust_mark_type", type); put("trust_mark", byIssuer) } },
+        )))
+        val resolver = FederationResolver(http, { listOf(f.anchor()) })
+        assertEquals(listOf(type), resolver.verifiedTrustMarkTypes(resolver.resolve(rp, FederationResolver.VERIFIER)))
     }
 
     @Test
@@ -564,6 +583,15 @@ class FederationTest {
         assertEquals(listOf(rp, ia, ta), r.path)
         assertEquals(4, r.fullChain.size)
         assertFailsWith<ProtocolException> { resolve(ask = false) }
+        // Also when the entity itself is down, but not for a host that says it has no Entity Configuration.
+        val leaf = f.served.remove("$rp/.well-known/openid-federation")!!
+        assertFailsWith<ProtocolException> { resolve() }
+        val failing = HttpClient(MockEngine { request ->
+            if (request.url.toString() == "$rp/.well-known/openid-federation") respond("", HttpStatusCode.ServiceUnavailable)
+            else f.served[request.url.toString()]?.let { respond(it) } ?: respond("", HttpStatusCode.NotFound)
+        })
+        assertEquals(listOf(rp, ia, ta), FederationResolver(failing, { listOf(anchor) }).resolve(rp, FederationResolver.VERIFIER).path)
+        f.served["$rp/.well-known/openid-federation"] = leaf
         // The chain is validated here: the resolver's signature alone is no proof.
         f.served[url] = response(f.taKey, listOf(f.chain[0], f.chain[2], config))
         assertFailsWith<ProtocolException> { resolve() }

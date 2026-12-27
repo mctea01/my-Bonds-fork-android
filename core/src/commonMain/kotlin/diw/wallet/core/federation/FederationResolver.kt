@@ -360,7 +360,15 @@ class FederationResolver(
 
     private suspend fun resolve(entityId: String, entityType: String?, trusted: List<FederationAnchor>): ResolvedEntity {
         if (trusted.isEmpty()) fail("No OpenID Federation Trust Anchor is configured")
-        val leaf = configuration(entityId)
+        val leaf = try {
+            configuration(entityId)
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            // The entity may be down for a moment while an anchor still holds its chain. A host that answers without
+            // a usable configuration is no federation entity, and the anchor need not hear whom the user met.
+            val down = e !is ProtocolException || e.code == UNAVAILABLE
+            return (if (askAnchors && down) resolveThroughAnchor(entityId, entityType, trusted) else null) ?: throw e
+        }
         trusted.firstOrNull { it.entityId == entityId }?.let { anchor ->
             return validate(listOf(leaf), observed(leaf, anchor), entityType, leaf)
         }
@@ -695,7 +703,8 @@ class FederationResolver(
         } else if (delegation != null) {
             fail("${anchor.sub} names no owner of the Trust Mark $type, so its delegation cannot be verified")
         }
-        val status = (source?.leafEndpoints ?: resolved.leafEndpoints)?.str(TRUST_MARK_STATUS_ENDPOINT)
+        // Only the issuer knows (section 8.4): the holder's own endpoint says nothing about another's mark.
+        val status = (source ?: resolved).leafEndpoints?.str(TRUST_MARK_STATUS_ENDPOINT)
         val active = status?.let { trustMarkActive(it, jwt, issuer, keys) }
         if (active == false) fail("$issuer does not confirm the Trust Mark $type")
         // Without an expiry only its issuer can tell that a mark still holds.
@@ -754,6 +763,7 @@ class FederationResolver(
         if (!isAcceptableEndpoint(url, allowInsecureLoopback)) fail("Federation endpoints must use HTTPS: $url")
         answer(url, null)?.let { return it }
         return http.prepareGet(url) { header(HttpHeaders.Accept, accept) }.execute { r ->
+            if (r.status.value >= 500) throw ProtocolException(UNAVAILABLE, "$url answered ${r.status.value}")
             if (!r.status.isSuccess()) fail("$url answered ${r.status.value}")
             limitedText(r, url)
         }
@@ -791,6 +801,8 @@ class FederationResolver(
     private suspend fun fetch(url: String): String = fetchBody(url, "application/entity-statement+jwt")
 
     companion object {
+        /** The code of an error for an entity whose server fails for now. */
+        private const val UNAVAILABLE = "temporarily_unavailable"
         private const val MAX_STATEMENT = 256 * 1024
         const val DELEGATION_TYPE = "trust-mark-delegation+jwt"
         const val STATUS_RESPONSE_TYPE = "trust-mark-status-response+jwt"
