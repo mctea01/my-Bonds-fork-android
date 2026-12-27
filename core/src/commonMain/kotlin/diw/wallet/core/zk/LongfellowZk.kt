@@ -4,6 +4,10 @@ import diw.wallet.core.i18n.ct
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.*
 import org.multipaz.cbor.DataItem
+import org.multipaz.cose.Cose
+import org.multipaz.cose.CoseNumberLabel
+import org.multipaz.crypto.Algorithm
+import org.multipaz.mdoc.credential.MdocCredential
 import org.multipaz.mdoc.response.MdocDocument
 import org.multipaz.mdoc.zkp.*
 import org.multipaz.mdoc.zkp.longfellow.LongfellowZkSystem
@@ -99,6 +103,15 @@ class LongfellowZk(platformName: String, nativeCheck: () -> String? = Longfellow
         IllegalArgumentException("Longfellow proof operation failed" + (cause?.message?.let { ": $it" } ?: ""), cause)
 
     companion object {
+        /**
+         * Whether the Longfellow circuits can prove [credential]: they take the issuer signature's protected header as
+         * exactly alg ES256, so an issuer that adds other protected headers (such as x5t) cannot be proven.
+         */
+        fun canProve(credential: MdocCredential): Boolean = runCatching {
+            val headers = credential.issuerAuth.protectedHeaders
+            headers.size == 1 && headers[CoseNumberLabel(Cose.COSE_LABEL_ALG)]?.asNumber == Algorithm.ES256.coseAlgorithmIdentifier!!.toLong()
+        }.getOrDefault(false)
+
         private fun copySpec(spec: ZkSystemSpec) = ZkSystemSpec(spec.id, spec.system).also { copy ->
             spec.params.forEach { (name, value) -> copy.addParam(name, value.toDataItem()) }
         }

@@ -9,6 +9,9 @@ import org.multipaz.cbor.Simple
 import org.multipaz.cbor.buildCborMap
 import org.multipaz.cbor.buildCborArray
 import org.multipaz.cbor.Tstr
+import org.multipaz.cose.Cose
+import org.multipaz.cose.CoseNumberLabel
+import diw.wallet.core.util.ProtocolException
 import org.multipaz.mdoc.zkp.ZkDocument
 import kotlinx.io.bytestring.ByteString
 import org.multipaz.util.toBase64Url
@@ -67,6 +70,27 @@ class LongfellowZkTest {
             rejects(document.copy(documentData = document.documentData.copy(deviceSigned = mapOf("extra" to mapOf("unproven" to Simple.TRUE)))))
             assertFalse(servers.presentationVerifier.verifyDcApi(outcome.data, session.session.copy(nonce = "different-nonce"), origin).passed)
 
+        } finally {
+            wallet.httpClient.close(); servers.httpClient.close()
+        }
+    }
+
+    @Test
+    fun mdocWithExtraProtectedHeaderIsNotOfferedForZk() = runBlocking<Unit> {
+        val zk = LongfellowZk(System.getProperty("os.name"))
+        org.junit.jupiter.api.Assumptions.assumeTrue(zk.unavailableReason == null)
+        val servers = TestServers("http://localhost:8080", TestPki.create()).init()
+        val wallet = WalletFixture(zkSystemRepository = zk.repository).init(servers.pki)
+        try {
+            // An issuer that also protects the x5t header: the circuits take the protected header as alg ES256 only.
+            val x5t = buildCborArray { add(-16); add(ByteArray(32)) }
+            wallet.issueMdl(servers.pki, extraProtected = mapOf(CoseNumberLabel(Cose.COSE_LABEL_X5T) to x5t))
+            val origin = "https://verifier.example"
+            val (_, protocol, data) = servers.verifier.createDcApi(origin, signed = false, encrypted = false, dcql = zk.ageOver18Query())
+            val request = wallet.holder.resolveDcApi(protocol, data, origin)
+            val error = assertFailsWith<ProtocolException> { wallet.holder.prepare(request) }
+            assertEquals("access_denied", error.code)
+            assertTrue("Longfellow" in error.message.orEmpty(), error.message)
         } finally {
             wallet.httpClient.close(); servers.httpClient.close()
         }
