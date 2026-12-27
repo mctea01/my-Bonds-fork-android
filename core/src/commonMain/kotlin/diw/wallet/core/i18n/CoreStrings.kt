@@ -1653,6 +1653,7 @@ object CoreStrings {
         "core_zip_too_large" to "壓縮檔解開後超過 256 MB",
         "core_zip_too_many" to "壓縮檔內的檔案太多",
         "core_zk_format_unsupported" to "這種簽章格式不能用於零知識證明",
+        "core_zk_mdoc_not_provable" to "符合的文件的發行端簽章在保護標頭中含有 alg（ES256）以外的欄位，Longfellow 零知識電路無法證明；這份文件只能以一般方式出示",
         "core_zkc_host_busy" to "查驗主機正在處理另一個查驗，請稍後再試",
         "core_zkc_host_unknown" to "查驗主機找不到這個查驗請求：可能已過期或已經使用過，請重新建立",
         "core_zkc_no_answer" to "查驗方沒有回應：對方可能已離開查驗畫面或關閉螢幕，請查驗方重新產生 QR code",
