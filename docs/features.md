@@ -29,7 +29,7 @@
   - 支援 PAdES、CAdES（.p7s / .p7m）、XAdES 與 XMLDSig、ASiC、電子公文線上簽核（.si）、OFD 與 SES 電子印章、RFC 3161 時戳、OpenCerts、國密 SM2、OpenPGP 簽章，以及圖片、影音、PDF、ZIP 與 Office 檔、網頁與文字、記錄檔、MIDI、Ogg、AI 模型與資料檔（Parquet、ONNX、SafeTensors）、BlockFact 與網頁封存（WARC）的 C2PA 內容憑證與 CAWG 身分聲明，以及 C2PA 2.5 直播串流（CMAF 區段的逐段 manifest 與可驗證區段資訊）；內容憑證放在網路上的外部資料只在你要求時下載並比對；
   - 圖片的 AI 生成與浮水印宣告（C2PA、IPTC 數位來源類型、軟綁定），提到 SynthID 或由 Google AI 生成時提供 Google 官方查驗頁（只讀宣告，不偵測浮水印）；
   - 每個簽章分別顯示完整性、憑證鏈信任、時戳與簽署後的變更；
-  - 相同內容自動去重，同類的分年度文件可並存，並依項目整理。
+  - 相同內容自動去重（不同公文各自需要的檔案除外），同類的分年度文件可並存，並依項目整理。
 - **時戳與撤銷資訊**：可選擇 TSA，保存時可自動加時戳；時戳機構與文件內簽署者的憑證鏈和撤銷資訊（OCSP 優先，取不到才用 CRL）一併保存，公文容器可一次取得全部檔案的撤銷資訊；時戳可移除後重新取得；開啟文件時依目前的信任錨點重新判定。
 - **簽署**：
   - 方式：自然人憑證卡、PIV 卡、OpenPGP 卡（含 YubiKey；Android NFC、USB 或 PC/SC 讀卡機）、PKCS#11、PKCS#12、系統金鑰、錢包金鑰、行動自然人憑證（需要 SP 帳號）；
