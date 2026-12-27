@@ -833,6 +833,7 @@
     <string name="core_catalog_group_opencerts">OpenCerts certificate</string>
     <string name="core_catalog_group_student">CHSI student status report</string>
     <string name="core_catalog_identity">Identity bundle</string>
+    <string name="core_catalog_national_id">National ID card (signed with the citizen certificate)</string>
     <string name="core_catalog_travel">Passport-derived credential</string>
     <string name="core_c14n_unsupported">Unsupported canonicalization method %1$s</string>
     <string name="core_c2pa_allowed">allowed</string>

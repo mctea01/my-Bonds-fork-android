@@ -5942,6 +5942,7 @@
     <string name="core_catalog_group_opencerts">OpenCerts 証書</string>
     <string name="core_catalog_group_student">学信網（CHSI）の学籍レポート</string>
     <string name="core_catalog_identity">統合身元クレデンシャル</string>
+    <string name="core_catalog_national_id">国民身分証カード（自然人証明書による署名）</string>
     <string name="core_catalog_travel">パスポート派生クレデンシャル</string>
     <string name="core_field_amount_gross">税込合計</string>
     <string name="core_field_amount_net">税抜合計</string>

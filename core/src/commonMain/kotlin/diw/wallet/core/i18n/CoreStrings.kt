@@ -492,6 +492,7 @@ object CoreStrings {
         "core_catalog_group_opencerts" to "OpenCerts 證書",
         "core_catalog_group_student" to "學信網學籍報告",
         "core_catalog_identity" to "彙整身分憑證",
+        "core_catalog_national_id" to "國民身分證卡（自然人憑證簽章）",
         "core_catalog_travel" to "護照衍生憑證",
         "core_cawg_alg_unsupported" to "簽章演算法 %1\$s 不在 C2PA 允許的清單",
         "core_cawg_cbor_invalid" to "身分宣告的 CBOR 不符合 CAWG 結構",

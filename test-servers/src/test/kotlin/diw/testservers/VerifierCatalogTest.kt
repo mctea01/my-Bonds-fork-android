@@ -5,6 +5,7 @@ import diw.wallet.core.document.derived.IdentityBundle
 import diw.wallet.core.document.derived.TravelDocumentFields
 import diw.wallet.core.env.EnvironmentPolicy
 import diw.wallet.core.i18n.CoreText
+import diw.wallet.core.profile.bonds.BondsNationalId
 import diw.wallet.core.trust.TrustRegistry
 import diw.wallet.core.verifier.PresentationVerifier
 import diw.wallet.core.verifier.VerifierCatalog
@@ -25,7 +26,7 @@ class VerifierCatalogTest {
     @Test
     fun everyTypeNamesItsClaimsWithLabels() {
         val types = VerifierCatalog.types()
-        assertEquals(listOf("eudi-pid-sdjwt", "eudi-pid-mdoc", "mdl", "photo-id", "travel-derived", "document-derived", "identity-bundle"), types.map { it.id })
+        assertEquals(listOf("eudi-pid-sdjwt", "eudi-pid-mdoc", "mdl", "photo-id", "travel-derived", "document-derived", "identity-bundle", "bonds-national-id"), types.map { it.id })
         types.forEach { t ->
             assertTrue(t.fields.isNotEmpty(), t.id)
             assertTrue(t.fields.any { it.preset }, "${t.id} asks for something by default")
@@ -46,6 +47,10 @@ class VerifierCatalogTest {
         assertTrue(document.freeClaims)
         assertTrue(document.fields.first { it.path == listOf(DerivedCredentials.CLAIM_TITLE) }.preset)
         assertTrue(document.fields.any { it.path == listOf("studentId") && it.group != null })
+        val national = type("bonds-national-id")
+        assertEquals("vc+moica" to BondsNationalId.TYPE, national.format to national.type)
+        assertEquals(BondsNationalId.claimOrder, national.fields.map { it.path.single() })
+        assertEquals(listOf("姓名", "出生日期"), national.fields.filter { it.preset }.map { it.label })
         // The JSON pages read carries every type.
         assertEquals(types.size, VerifierCatalog.json().size)
     }
