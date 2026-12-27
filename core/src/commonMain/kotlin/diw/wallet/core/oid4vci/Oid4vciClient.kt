@@ -209,8 +209,8 @@ class Oid4vciClient(
     private val didTrust: DidTrust = DidTrust.NONE,
     /** OpenID Federation Trust Anchors; an issuer that resolves to one takes its metadata and tier from the chain. */
     federationAnchors: suspend () -> List<diw.wallet.core.federation.FederationAnchor> = { emptyList() },
-    /** Keeps the keys a Trust Anchor rolled over to ([diw.wallet.core.federation.FederationAnchors.updateKeys]). */
-    onFederationAnchorKeys: suspend (diw.wallet.core.federation.FederationAnchor) -> Unit = {},
+    /** Notes the keys a Trust Anchor publishes for the user to decide on ([diw.wallet.core.federation.FederationAnchors.observe]). */
+    onFederationAnchorKeys: suspend (diw.wallet.core.federation.PublishedAnchorKeys) -> Unit = {},
     /**
      * Called with the credential issuer before anything is fetched from it; throws to stop the session (the app
      * blocks issuers of services the holder switched off).

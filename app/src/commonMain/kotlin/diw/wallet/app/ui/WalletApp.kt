@@ -249,6 +249,8 @@ private fun WalletAppContent(
                 NfcScanSheet(model)
                 PendingShareDialog(model)
                 notice?.let { n -> IntegrationNoticeDialog(model, n) }
+                // On entering the app, or back on the home screen: never on top of a request being answered.
+                if (ready && pin == null && notice == null && !addSheet && (screen == Screen.Home || screen == Screen.CustomTrust)) FederationKeyDialog(model)
             }
         }
     }

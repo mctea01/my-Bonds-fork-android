@@ -39,8 +39,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import diw.wallet.app.FederationKeyMonitor
+import diw.wallet.app.FederationKeyPrompt
 import diw.wallet.app.Screen
 import diw.wallet.app.WalletModel
+import diw.wallet.core.jose.jwkThumbprint
 import diw.wallet.core.env.TrustEnvironment
 import diw.wallet.core.trust.StoredAnchor
 import diw.wallet.core.trust.TrustRole
@@ -686,6 +689,9 @@ private fun FederationSection(model: WalletModel) {
                         style = MaterialTheme.typography.bodySmall)
                     if (a.trustEnvironment == TrustEnvironment.TEST && !settings.testEnvironment) {
                         Text(stringResource(Res.string.federation_test_off), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    } else if (a.announcedKeys.isNotEmpty() || a.withdrawn.isNotEmpty()) {
+                        Text(stringResource(Res.string.federation_key_undecided), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                        TextButton(onClick = { model.federationKeys.review(a) }) { Text(stringResource(Res.string.federation_key_review)) }
                     }
                 }
                 TextButton(onClick = { removing = a }) { Text(stringResource(Res.string.action_remove)) }
@@ -735,4 +741,46 @@ private fun FederationSection(model: WalletModel) {
             dismissButton = { TextButton(onClick = { removing = null }) { Text(stringResource(Res.string.action_cancel)) } },
         )
     }
+}
+
+/**
+ * Asks about a key change of an OpenID Federation Trust Anchor: a new key it announced, a confirmed key it no longer
+ * publishes, or keys no confirmed key vouches for. Closing the dialog puts the question off.
+ */
+@Composable
+fun FederationKeyDialog(model: WalletModel) {
+    val prompt by model.federationKeys.prompt.collectAsState()
+    val p = prompt ?: return
+    val keys = when (p) {
+        is FederationKeyPrompt.Added -> p.keys
+        is FederationKeyPrompt.Withdrawn -> p.keys
+        is FederationKeyPrompt.Unvouched -> emptyList()
+    }
+    val texts = when (p) {
+        is FederationKeyPrompt.Added -> listOf(Res.string.federation_key_new_title, Res.string.federation_key_new_text, Res.string.federation_key_adopt, Res.string.federation_key_refuse)
+        is FederationKeyPrompt.Withdrawn -> listOf(Res.string.federation_key_old_title, Res.string.federation_key_old_text, Res.string.federation_key_drop, Res.string.federation_key_keep)
+        is FederationKeyPrompt.Unvouched -> listOf(Res.string.federation_key_unvouched_title, Res.string.federation_key_unvouched_text, Res.string.federation_key_compare)
+    }
+    AlertDialog(
+        onDismissRequest = { model.federationKeys.postpone(p) },
+        title = { Text(stringResource(texts[0])) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(p.anchor.name, style = MaterialTheme.typography.titleSmall)
+                Text(p.anchor.entityId, style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(texts[1]), style = MaterialTheme.typography.bodySmall)
+                if (p is FederationKeyPrompt.Withdrawn && keys.any { jwkThumbprint(it) in p.anchor.compromised }) {
+                    Text(stringResource(Res.string.federation_key_compromised), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                }
+                keys.forEach { Text(FederationKeyMonitor.describe(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline) }
+            }
+        },
+        confirmButton = { TextButton(onClick = { model.federationKeys.accept(p) }) { Text(stringResource(texts[2])) } },
+        dismissButton = {
+            Row {
+                TextButton(onClick = { model.federationKeys.postpone(p) }) { Text(stringResource(Res.string.federation_key_later)) }
+                texts.getOrNull(3)?.let { TextButton(onClick = { model.federationKeys.decline(p) }) { Text(stringResource(it)) } }
+            }
+        },
+    )
 }

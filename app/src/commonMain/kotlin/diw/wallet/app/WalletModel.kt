@@ -19,7 +19,6 @@ import diw.wallet.core.federation.FederationAnchor
 import diw.wallet.core.federation.FederationAnchors
 import diw.wallet.core.federation.FederationResolver
 import diw.wallet.core.jose.PlatformCrypto
-import diw.wallet.core.jose.jwkThumbprint
 import diw.wallet.core.jose.publicJwk
 import diw.wallet.core.credential.CardImages
 import diw.wallet.core.util.QrDecoder
@@ -491,6 +490,8 @@ class WalletModel(val platform: PlatformServices) {
     /** OpenID Federation Trust Anchors the user added, and one fetched but not yet confirmed. */
     val federationAnchorList = MutableStateFlow<List<FederationAnchor>>(emptyList())
     val pendingFederationAnchor = MutableStateFlow<PendingFederationAnchor?>(null)
+    /** Key changes of those Trust Anchors, for the user to decide on. */
+    val federationKeys by lazy { FederationKeyMonitor(this) }
 
     lateinit var storage: Storage
         private set
@@ -684,6 +685,7 @@ class WalletModel(val platform: PlatformServices) {
             status.refreshDue()
             trustLists.refreshDue()
             zkTemplates.refreshDue()
+            federationKeys.refreshDue()
             refreshMdocTrustLists(quiet = true)
             legal.checkServerOffers()
         }
@@ -1344,7 +1346,7 @@ class WalletModel(val platform: PlatformServices) {
         holderIdentities = holderIdentities,
         didTrust = didTrust,
         federationAnchors = { activeFederationAnchors() },
-        onFederationAnchorKeys = { keepFederationAnchorKeys(it) },
+        onFederationAnchorKeys = { federationKeys.observe(it) },
         checkIssuer = { requireTwdiwAllowed(it) },
     )
 
@@ -1562,7 +1564,10 @@ class WalletModel(val platform: PlatformServices) {
      * after a short grace period for a redirect that is on its way, the wait ends instead of spinning forever.
      */
     fun onAppResumed() {
-        if (ready.value && legal.complete) status.refreshDue()
+        if (ready.value && legal.complete) {
+            status.refreshDue()
+            federationKeys.refreshDue()
+        }
         if (!leftForBrowser) return
         leftForBrowser = false
         val waiting = issuance.value as? IssuanceUi.WaitingForBrowser ?: return
@@ -1697,7 +1702,7 @@ class WalletModel(val platform: PlatformServices) {
         derivedSources = { files.holderDerivedSources() },
         derivedHolders = { files.holderHints() },
         federationAnchors = { activeFederationAnchors() },
-        onFederationAnchorKeys = { keepFederationAnchorKeys(it) },
+        onFederationAnchorKeys = { federationKeys.observe(it) },
         lanHttp = platform.bondsLan?.let { lan ->
             diw.wallet.core.document.sign.SignedDataHttp { url, body, type, accept -> lan.exchange(url, body, type, accept, LAN_TIMEOUT) }
         },
@@ -1730,14 +1735,8 @@ class WalletModel(val platform: PlatformServices) {
     }
 
     /** Test anchors take part only while the test environment is on, like test X.509 anchors. */
-    private suspend fun activeFederationAnchors(): List<FederationAnchor> =
+    suspend fun activeFederationAnchors(): List<FederationAnchor> =
         federationAnchors.all().filter { it.trustEnvironment != TrustEnvironment.TEST || settings.testEnvironment }
-
-    /** Keeps the keys a Trust Anchor rolled over to, which one of its keys the user confirmed has signed. */
-    suspend fun keepFederationAnchorKeys(anchor: FederationAnchor) {
-        federationAnchors.updateKeys(anchor)
-        loadAnchors()
-    }
 
     /** Bonds self-issued cards (vc+moica) for an online request: the national ID cards only. */
     private fun heldMoicaCards(): List<HeldMoicaCard> =
@@ -2407,10 +2406,11 @@ class WalletModel(val platform: PlatformServices) {
                 name = name.trim().ifEmpty { organization ?: runCatching { io.ktor.http.Url(id).host }.getOrDefault(id) },
                 environment = environment.id,
                 addedAt = kotlin.time.Clock.System.now().epochSeconds,
+                keysIssuedAt = ec.iat,
             )
             pendingFederationAnchor.value = PendingFederationAnchor(
                 anchor, organization, ec.authorityHints,
-                ec.jwks.map { k -> (k.str("kid")?.let { tr(Res.string.label_colon, it) } ?: "") + runCatching { jwkThumbprint(k) }.getOrDefault(tr(Res.string.msg_cannot_compute)) },
+                ec.jwks.map { FederationKeyMonitor.describe(it) },
             )
         } catch (e: Exception) {
             message.value = tr(Res.string.msg_ta_fetch_failed) + describe(e)
@@ -2422,6 +2422,7 @@ class WalletModel(val platform: PlatformServices) {
         pendingFederationAnchor.value = null
         try {
             federationAnchors.put(p.anchor)
+            federationKeys.forget(p.anchor.entityId)
             message.value = tr(Res.string.msg_ta_trusted, p.anchor.name)
             loadAnchors()
         } catch (e: Exception) {
@@ -2431,6 +2432,7 @@ class WalletModel(val platform: PlatformServices) {
 
     fun removeFederationAnchor(anchor: FederationAnchor) = scope.launch {
         federationAnchors.remove(anchor.entityId)
+        federationKeys.forget(anchor.entityId)
         loadAnchors()
     }
 

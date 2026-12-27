@@ -285,7 +285,7 @@ class ServerModel(private val model: WalletModel) {
         if (anchors.isEmpty()) return null
         val resolved = runCatching {
             FederationResolver(
-                model.http, { anchors }, model.environmentPolicy.insecureLoopbackAllowed, onAnchorKeys = { model.keepFederationAnchorKeys(it) },
+                model.http, { anchors }, model.environmentPolicy.insecureLoopbackAllowed, onAnchorKeys = { model.federationKeys.observe(it) },
             ).resolve(entityId, SERVER_TYPE)
         }.getOrNull() ?: return null
         val root = resolved.metadata.str("signing_root_sha256")?.lowercase()

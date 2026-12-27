@@ -1,5 +1,7 @@
 package diw.testservers
 
+import diw.wallet.core.federation.EntityStatement
+import diw.wallet.core.jose.jwkThumbprint
 import diw.wallet.core.did.DidKeys
 import diw.wallet.core.did.DidResolver
 import diw.wallet.core.env.EnvironmentPolicy
@@ -394,57 +396,179 @@ class FederationTest {
         assertFailsWith<ProtocolException> { FederationResolver(f.http(), { listOf(f.anchor(keys = other)) }).resolve(ta, "diw_wallet_server") }
     }
 
+    private suspend fun anchorConfiguration(signer: Party, keys: List<Party>, issued: Long = now, endpoints: Map<String, String> = emptyMap(), claims: Map<String, JsonObject> = emptyMap()) =
+        statement(signer, buildJsonObject {
+            put("iss", ta); put("sub", ta); put("iat", issued); put("exp", now + 3600)
+            putJsonObject("jwks") { putJsonArray("keys") { keys.forEach { k -> k.jwks["keys"]!!.jsonArray.forEach { add(it) } } } }
+            putJsonObject("metadata") { putJsonObject("federation_entity") { put("federation_fetch_endpoint", "$ta/fetch"); endpoints.forEach { (k, v) -> put(k, v) } } }
+            claims.forEach { (k, v) -> put(k, v) }
+        })
+
+    private fun kids(keys: List<JsonObject>) = keys.map { it["kid"]!!.jsonPrimitive.content }
+    private fun thumbprints(keys: List<JsonObject>) = keys.map { jwkThumbprint(it) }
+
     @Test
-    fun anAnchorsNextKeyIsKeptOnceItsConfirmedKeySignsForIt() = runBlocking<Unit> {
+    fun anAnchorsKeyChangeWaitsForTheUser() = runBlocking<Unit> {
         val f = Federation().build()
         val anchors = FederationAnchors(EphemeralStorage())
         anchors.put(f.anchor())
-        fun resolver() = FederationResolver(f.http(), { anchors.all() }, onAnchorKeys = { anchors.updateKeys(it) })
-        suspend fun configuration(signer: Party, keys: List<Party>) = statement(signer, buildJsonObject {
-            put("iss", ta); put("sub", ta); put("iat", now); put("exp", now + 3600)
-            putJsonObject("jwks") { putJsonArray("keys") { keys.forEach { k -> k.jwks["keys"]!!.jsonArray.forEach { add(it) } } } }
-            putJsonObject("metadata") { putJsonObject("federation_entity") { put("federation_fetch_endpoint", "$ta/fetch") } }
-        })
+        suspend fun anchor() = anchors.all().single()
+        fun resolver() = FederationResolver(f.http(), { anchors.all() }, onAnchorKeys = { anchors.observe(it) })
+        suspend fun resolve() = resolver().resolve(rp, FederationResolver.VERIFIER).trust.tier
         suspend fun aboutIa(signer: Party) = statement(signer, buildJsonObject {
             put("iss", ta); put("sub", ia); put("iat", now); put("exp", now + 3600); put("jwks", f.iaKey.jwks)
         })
         val next = party("ta-2")
         val url = "$ta/.well-known/openid-federation"
+        val fetch = "$ta/fetch?sub=https%3A%2F%2Fia.example"
 
-        // A configuration signed by a key nobody confirmed changes nothing, even though the statement still holds.
-        f.served[url] = configuration(next, listOf(next))
-        resolver().resolve(rp, FederationResolver.VERIFIER)
-        assertEquals(listOf("ta-1"), anchors.all().single().keys.map { it["kid"]!!.jsonPrimitive.content })
+        // A configuration signed by a key nobody confirmed says nothing, and a check reports it.
+        f.served[url] = anchorConfiguration(next, listOf(next))
+        resolve()
+        assertEquals(false, resolver().check(anchor()))
+        assertTrue(anchor().keysToAdopt.isEmpty() && anchor().keysToRemove.isEmpty())
 
-        // The anchor may announce the next key with the old one and already sign its statements with the next.
-        f.served[url] = configuration(f.taKey, listOf(f.taKey, next))
-        f.served["$ta/fetch?sub=https%3A%2F%2Fia.example"] = aboutIa(next)
-        assertEquals(TrustTier.T2, FederationResolver(f.http(), { listOf(f.anchor()) }).resolve(rp, FederationResolver.VERIFIER).trust.tier)
-        f.served["$ta/fetch?sub=https%3A%2F%2Fia.example"] = aboutIa(f.taKey)
+        // An announced key is noted, not trusted: what it signs does not hold before the user agrees.
+        f.served[url] = anchorConfiguration(f.taKey, listOf(f.taKey, next))
+        assertEquals(true, resolver().check(anchor()))
+        assertEquals(listOf("ta-1"), kids(anchor().keys))
+        assertEquals(listOf("ta-2"), kids(anchor().keysToAdopt))
+        f.served[fetch] = aboutIa(next)
+        assertTrue(assertFailsWith<ProtocolException> { resolve() }.message!!.contains("waiting for your confirmation"))
 
-        // The old key announces the next one, then the next one signs and the old one is withdrawn.
-        f.served[url] = configuration(f.taKey, listOf(f.taKey, next))
-        resolver().resolve(rp, FederationResolver.VERIFIER)
-        assertEquals(listOf("ta-1", "ta-2"), anchors.all().single().keys.map { it["kid"]!!.jsonPrimitive.content })
-        assertEquals("Test Anchor", anchors.all().single().name)
-        f.served[url] = configuration(next, listOf(next))
-        f.served["$ta/fetch?sub=https%3A%2F%2Fia.example"] = aboutIa(next)
-        assertEquals(TrustTier.T2, resolver().resolve(rp, FederationResolver.VERIFIER).trust.tier)
-        assertEquals(listOf("ta-2"), anchors.all().single().keys.map { it["kid"]!!.jsonPrimitive.content })
-        // The configuration at the end of a chain a party hands over adds keys the same way, but an older one drops none.
-        val offline = FederationAnchors(EphemeralStorage()).apply { put(f.anchor()) }
-        fun offlineResolver() = FederationResolver(f.http(online = false), { offline.all() }, onAnchorKeys = { offline.updateKeys(it) })
-        suspend fun offlineKids() = offline.all().single().keys.map { it["kid"]!!.jsonPrimitive.content }
-        val chain = listOf(f.chain[0], f.chain[1])
-        offlineResolver().resolveChain(chain + aboutIa(f.taKey) + configuration(next, listOf(next)), FederationResolver.VERIFIER)
-        assertEquals(listOf("ta-1"), offlineKids())
-        offlineResolver().resolveChain(chain + aboutIa(next) + configuration(f.taKey, listOf(f.taKey, next)), FederationResolver.VERIFIER)
-        assertEquals(listOf("ta-1", "ta-2"), offlineKids())
-        offlineResolver().resolveChain(chain + aboutIa(f.taKey) + configuration(f.taKey, listOf(f.taKey)), FederationResolver.VERIFIER)
-        assertEquals(listOf("ta-1", "ta-2"), offlineKids())
+        // Refusing it stops the question but not the possibility.
+        anchors.decline(ta, thumbprints(anchor().keysToAdopt))
+        resolver().check(anchor())
+        assertTrue(anchor().keysToAdopt.isEmpty())
+        anchors.reconsider(ta)
+        anchors.adopt(ta, thumbprints(anchor().keysToAdopt))
+        assertEquals(listOf("ta-1", "ta-2"), kids(anchor().keys))
+        assertEquals("Test Anchor", anchor().name)
+        assertEquals(TrustTier.T2, resolve())
 
-        // A wallet that slept through the overlap has to confirm the anchor again.
-        assertFailsWith<ProtocolException> { FederationResolver(f.http(), { listOf(f.anchor()) }).resolve(rp, FederationResolver.VERIFIER) }
+        // The old key is withdrawn: still trusted until the user agrees to remove it.
+        f.served[url] = anchorConfiguration(next, listOf(next))
+        assertEquals(TrustTier.T2, resolve())
+        assertEquals(listOf("ta-1", "ta-2"), kids(anchor().keys))
+        assertEquals(listOf("ta-1"), kids(anchor().keysToRemove))
+        // Keeping it is asked again once the anchor reports the key as compromised.
+        anchors.decline(ta, thumbprints(anchor().keysToRemove))
+        assertTrue(anchor().keysToRemove.isEmpty())
+        val old = f.taKey.jwks["keys"]!!.jsonArray.single() as JsonObject
+        f.served["$ta/historical"] = signJws(
+            buildJsonObject { put("alg", "ES256"); put("typ", "jwk-set+jwt"); put("kid", next.kid) },
+            buildJsonObject {
+                put("iss", ta); put("iat", now)
+                putJsonArray("keys") { add(JsonObject(old + mapOf("exp" to JsonPrimitive(now), "revoked" to buildJsonObject { put("revoked_at", now); put("reason", "compromised") }))) }
+            }, next.key,
+        )
+        f.served[url] = anchorConfiguration(next, listOf(next), endpoints = mapOf("federation_historical_keys_endpoint" to "$ta/historical"))
+        resolver().check(anchor())
+        assertEquals(listOf("ta-1"), kids(anchor().keysToRemove))
+        assertEquals(thumbprints(listOf(old)), anchor().compromised)
+        anchors.drop(ta, thumbprints(anchor().keysToRemove))
+        assertEquals(listOf("ta-2"), kids(anchor().keys))
+        assertTrue(anchor().withdrawn.isEmpty() && anchor().compromised.isEmpty())
+
+        // An older configuration someone hands over does not bring the removed key back.
+        val stale = anchorConfiguration(next, listOf(f.taKey, next), issued = now - 600)
+        resolver().resolveChain(listOf(f.chain[0], f.chain[1], aboutIa(next), stale), FederationResolver.VERIFIER)
+        assertTrue(anchor().announcedKeys.isEmpty())
+        // The anchor's last key cannot be dropped.
+        anchors.drop(ta, thumbprints(anchor().keys))
+        assertEquals(listOf("ta-2"), kids(anchor().keys))
+    }
+
+    @Test
+    fun trustMarksNeedAnAuthorisedIssuerDelegationAndAnActiveStatus() = runBlocking<Unit> {
+        val f = Federation().build()
+        val owner = party("owner-1")
+        val type = "https://ta.example/marks/member"
+        val url = "$ta/.well-known/openid-federation"
+        val fetchIa = "$ta/fetch?sub=https%3A%2F%2Fia.example"
+        suspend fun jwt(typ: String, signer: Party, claims: JsonObject) =
+            signJws(buildJsonObject { put("alg", "ES256"); put("typ", typ); put("kid", signer.kid) }, claims, signer.key)
+        suspend fun mark(delegation: String? = null, expires: Long? = now + 600, subject: String = rp) = jwt("trust-mark+jwt", f.iaKey, buildJsonObject {
+            put("iss", ia); put("sub", subject); put("trust_mark_type", type); put("iat", now)
+            expires?.let { put("exp", it) }; delegation?.let { put("delegation", it) }
+        })
+        suspend fun delegation(to: String = ia) = jwt("trust-mark-delegation+jwt", owner, buildJsonObject {
+            put("iss", "https://owner.example"); put("sub", to); put("trust_mark_type", type); put("iat", now)
+        })
+        suspend fun anchor(issuers: List<String>?, owned: Boolean = false) {
+            f.served[url] = anchorConfiguration(f.taKey, listOf(f.taKey), claims = buildMap {
+                issuers?.let { put("trust_mark_issuers", buildJsonObject { putJsonArray(type) { it.forEach { i -> add(i) } } }) }
+                if (owned) put("trust_mark_owners", buildJsonObject { putJsonObject(type) { put("sub", "https://owner.example"); put("jwks", owner.jwks) } })
+            })
+        }
+        var status: String? = null
+        val http = HttpClient(MockEngine { request ->
+            if (request.url.toString() == "$ia/status") {
+                val given = io.ktor.http.parseQueryString((request.body as io.ktor.http.content.OutgoingContent.ByteArrayContent).bytes().decodeToString())["trust_mark"]!!
+                val s = status ?: return@MockEngine respond("", HttpStatusCode.ServiceUnavailable)
+                respond(jwt("trust-mark-status-response+jwt", f.iaKey, buildJsonObject { put("iss", ia); put("iat", now); put("trust_mark", given); put("status", s) }))
+            } else f.served[request.url.toString()]?.let { respond(it) } ?: respond("", HttpStatusCode.NotFound)
+        })
+        suspend fun verified(jwt: String, withStatus: Boolean = false): List<String> {
+            val plain = EntityStatement.parse(f.chain[0]).claims
+            f.served["$rp/.well-known/openid-federation"] = statement(f.rpKey, JsonObject(plain + ("trust_marks" to buildJsonArray { addJsonObject { put("trust_mark_type", type); put("trust_mark", jwt) } })))
+            f.served["$ia/.well-known/openid-federation"] = statement(f.iaKey, buildJsonObject {
+                put("iss", ia); put("sub", ia); put("iat", now); put("exp", now + 3600); put("jwks", f.iaKey.jwks)
+                putJsonArray("authority_hints") { add(ta) }
+                putJsonObject("metadata") { putJsonObject("federation_entity") {
+                    put("federation_fetch_endpoint", "$ia/fetch"); if (withStatus) put("federation_trust_mark_status_endpoint", "$ia/status")
+                } }
+            })
+            val resolver = FederationResolver(http, { listOf(f.anchor()) })
+            return resolver.verifiedTrustMarkTypes(resolver.resolve(rp, FederationResolver.VERIFIER))
+        }
+        assertTrue(f.served.containsKey(fetchIa))
+        anchor(listOf(ia)); assertEquals(listOf(type), verified(mark()))
+        anchor(emptyList()); assertEquals(listOf(type), verified(mark()))
+        anchor(listOf("https://other.example")); assertEquals(emptyList(), verified(mark()))
+        anchor(listOf(ia))
+        assertEquals(emptyList(), verified(mark(expires = now - 600)))
+        assertEquals(emptyList(), verified(mark(subject = ia)))
+
+        anchor(listOf(ia), owned = true)
+        assertEquals(emptyList(), verified(mark()))
+        assertEquals(emptyList(), verified(mark(delegation(to = "https://other.example"))))
+        assertEquals(listOf(type), verified(mark(delegation())))
+
+        anchor(listOf(ia))
+        status = "active"; assertEquals(listOf(type), verified(mark(), withStatus = true))
+        status = "revoked"; assertEquals(emptyList(), verified(mark(), withStatus = true))
+        // Without an answer a mark holds until it expires; one that never expires does not.
+        status = null
+        assertEquals(listOf(type), verified(mark(), withStatus = true))
+        assertEquals(emptyList(), verified(mark(expires = null), withStatus = true))
+    }
+
+    @Test
+    fun aChainThatCannotBeAssembledIsAskedOfTheAnchorsResolver() = runBlocking<Unit> {
+        val f = Federation().build()
+        val anchor = f.anchor()
+        suspend fun response(signer: Party, chain: List<String>) = signJws(
+            buildJsonObject { put("alg", "ES256"); put("typ", "resolve-response+jwt"); put("kid", signer.kid) },
+            buildJsonObject { put("iss", ta); put("sub", rp); put("iat", now); put("exp", now + 600); putJsonArray("trust_chain") { chain.forEach { add(it) } } },
+            signer.key,
+        )
+        val config = anchorConfiguration(f.taKey, listOf(f.taKey), endpoints = mapOf("federation_resolve_endpoint" to "$ta/resolve"))
+        f.served["$ta/.well-known/openid-federation"] = config
+        f.served.remove("$ia/.well-known/openid-federation")
+        val url = "$ta/resolve?sub=https%3A%2F%2Frp.example&trust_anchor=https%3A%2F%2Fta.example&entity_type=openid_credential_verifier"
+        suspend fun resolve(ask: Boolean = true) = FederationResolver(f.http(), { listOf(anchor) }, askAnchors = ask).resolve(rp, FederationResolver.VERIFIER)
+        assertFailsWith<ProtocolException> { resolve() }
+        f.served[url] = response(f.taKey, f.chain.dropLast(1) + config)
+        val r = resolve()
+        assertEquals(listOf(rp, ia, ta), r.path)
+        assertEquals(4, r.fullChain.size)
+        assertFailsWith<ProtocolException> { resolve(ask = false) }
+        // The chain is validated here: the resolver's signature alone is no proof.
+        f.served[url] = response(f.taKey, listOf(f.chain[0], f.chain[2], config))
+        assertFailsWith<ProtocolException> { resolve() }
+        f.served[url] = response(f.iaKey, f.chain.dropLast(1) + config)
+        assertFailsWith<ProtocolException> { resolve() }
     }
 
     @Test

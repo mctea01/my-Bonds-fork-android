@@ -109,8 +109,8 @@ class Oid4vpHolder(
     private val requestObjectDecryptionKeys: suspend () -> List<org.multipaz.crypto.AsymmetricKey> = { emptyList() },
     /** OpenID Federation Trust Anchors for openid_federation verifiers, and X.509 and DID ones no other source knows. */
     federationAnchors: suspend () -> List<diw.wallet.core.federation.FederationAnchor> = { emptyList() },
-    /** Keeps the keys a Trust Anchor rolled over to ([diw.wallet.core.federation.FederationAnchors.updateKeys]). */
-    onFederationAnchorKeys: suspend (diw.wallet.core.federation.FederationAnchor) -> Unit = {},
+    /** Notes the keys a Trust Anchor publishes for the user to decide on ([diw.wallet.core.federation.FederationAnchors.observe]). */
+    onFederationAnchorKeys: suspend (diw.wallet.core.federation.PublishedAnchorKeys) -> Unit = {},
     /** Clear text to a wallet verifying on the local network (request_uri and response_uri under [LanEndpoints]). */
     private val lanHttp: diw.wallet.core.document.sign.SignedDataHttp? = null,
 ) {
