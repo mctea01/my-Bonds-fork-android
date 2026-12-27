@@ -1,5 +1,7 @@
 package diw.wallet.core.compat
 
+import diw.wallet.core.holder.KeyAlgorithm
+import diw.wallet.core.jose.EcdhEs
 import diw.wallet.core.oid4vci.AuthServerMetadata
 import diw.wallet.core.oid4vci.CredentialConfiguration
 import diw.wallet.core.oid4vci.GRANT_AUTHORIZATION_CODE
@@ -183,7 +185,7 @@ class Draft11Dialect : IssuanceDialect {
         out.remove("credential_response_encryption")
         enc.obj("jwk")?.let { jwk ->
             out["credential_encryption_jwk"] = jwk
-            out["credential_response_encryption_alg"] = JsonPrimitive(jwk.str("alg") ?: "ECDH-ES")
+            out["credential_response_encryption_alg"] = JsonPrimitive(jwk.str("alg") ?: EcdhEs.alg)
         }
         enc.str("enc")?.let { out["credential_response_encryption_enc"] = JsonPrimitive(it) }
         return JsonObject(out)
@@ -200,7 +202,7 @@ class Draft11Dialect : IssuanceDialect {
         /** Marks offers, metadata and configurations rewritten from the draft 11/12 shape. */
         const val MARKER = "x-diw-draft"
 
-        private val JOSE_ALGS = setOf("ES256", "ES384", "ES512", "ES256K", "EdDSA", "RS256", "RS384", "RS512", "PS256", "PS384", "PS512")
+        private val JOSE_ALGS = KeyAlgorithm.entries.map { it.jose }.toSet() + setOf("ES256K", "RS256", "RS384", "RS512", "PS256", "PS384", "PS512")
 
         /** Identifier for a draft 11 configuration given by value: format and types, as in the offer. */
         fun syntheticId(e: JsonObject): String {

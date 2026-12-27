@@ -90,6 +90,7 @@ class TestServers(
 
     suspend fun init(): TestServers {
         trust.addAnchor(TrustRole.ISSUER, TrustEnvironment.TEST, pki.iacaCert, "DIW TEST IACA", official = false, source = "diw-test-servers")
+        trust.addAnchor(TrustRole.ISSUER, TrustEnvironment.TEST, pki.postQuantumIacaCert, "DIW TEST ML-DSA IACA", official = false, source = "diw-test-servers")
         trust.addAnchor(TrustRole.WALLET_PROVIDER, TrustEnvironment.TEST, pki.walletProviderRootCert, "DIW TEST Wallet Provider", official = false, source = "diw-test-servers")
         return this
     }
@@ -102,6 +103,7 @@ class TestServers(
                 get("/pki/{name}") {
                     val pem = when (call.parameters["name"]) {
                         "iaca.pem" -> pki.iacaCert.toPem()
+                        "iaca-ml-dsa.pem" -> pki.postQuantumIacaCert.toPem()
                         "verifier-root.pem" -> pki.readerRootCert.toPem()
                         "wallet-provider-root.pem" -> pki.walletProviderRootCert.toPem()
                         "zktls-ca.pem" -> X509Cert(ByteString(recordPage.caDer)).toPem()

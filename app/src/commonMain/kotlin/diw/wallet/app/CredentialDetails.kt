@@ -2,6 +2,8 @@ package diw.wallet.app
 
 import diw.wallet.app.res.*
 import diw.wallet.app.res.Res
+import diw.wallet.core.holder.KeyAlgorithm
+import diw.wallet.core.holder.keyAlgorithm
 import diw.wallet.core.jose.PlatformCrypto
 import diw.wallet.core.oid4vci.IssuanceRecord
 import diw.wallet.core.oid4vp.ValidatedAuthorizationRequest
@@ -121,6 +123,20 @@ object CredentialDetails {
     fun tokenTypeName(type: String): String =
         if (type.equals("DPoP", true)) tr(Res.string.token_dpop) else tr(Res.string.token_unbound, type)
 
+    /** An algorithm as metadata writes it: a JOSE name or cryptosuite as it is, a COSE number with its name. */
+    fun algorithmName(identifier: String): String {
+        val number = identifier.toIntOrNull() ?: return identifier
+        val name = KeyAlgorithm.entries.firstOrNull { it.matches(identifier) }?.jose
+            ?: runCatching { Algorithm.fromCoseAlgorithmIdentifier(number) }.getOrNull()?.let { it.joseAlgorithmIdentifier ?: it.name }
+            ?: return identifier
+        return tr(Res.string.cd_alg_cose, name, number)
+    }
+
+    /** Device key algorithms of the copies in [credentials] and how many copies use each, e.g. "ES256 (2), EdDSA (1)"; null when none has a key. */
+    suspend fun keyAlgorithms(credentials: List<Credential>): String? = credentials.mapNotNull { it.keyAlgorithm() }
+        .groupingBy { it }.eachCount().entries.sortedBy { it.key.ordinal }.takeIf { it.isNotEmpty() }
+        ?.joinToString(tr(Res.string.sep_list)) { (algorithm, count) -> tr(Res.string.credential_key_algorithm_count, algorithm.jose, count) }
+
     fun keyStorageName(wire: String): String = KeyProtection.entries.firstOrNull { it.wire == wire }?.displayName ?: wire
 
     suspend fun credential(r: IssuanceRecord?, c: Credential?): List<DetailSection> {
@@ -189,7 +205,11 @@ object CredentialDetails {
                         else -> add(DetailRow(tr(Res.string.cd_private_key), tr(Res.string.cd_private_key_value)))
                     }
                 }
-                r?.keyStorage?.let { add(DetailRow(tr(Res.string.credential_key_protection), keyStorageName(it))) }
+                val algorithms = r?.keyAlgorithms.orEmpty()
+                // Copies of other algorithms may be kept elsewhere: StrongBox, for example, has P-256 keys only.
+                if (algorithms.values.distinct().size > 1) algorithms.forEach { (algorithm, storage) ->
+                    add(DetailRow(tr(Res.string.cd_key_protection_of, algorithm), keyStorageName(storage)))
+                } else r?.keyStorage?.let { add(DetailRow(tr(Res.string.credential_key_protection), keyStorageName(it))) }
             }),
             DetailSection(tr(Res.string.cd_other), parsed.other),
         ).filter { it.rows.isNotEmpty() }
@@ -224,7 +244,7 @@ object CredentialDetails {
         val statusList = (payload?.get("status") as? JsonObject)?.get("status_list") as? JsonObject
         val status = statusList?.let { statusReference(it.text("uri"), (it["idx"] as? JsonPrimitive)?.longOrNull) }.orEmpty()
         val jwk = (payload?.get("cnf") as? JsonObject)?.get("jwk") as? JsonObject
-        val holderKey = jwk?.let { keyRows(runCatching { EcPublicKey.fromJwk(it) }.getOrNull(), it.text("kty")) }.orEmpty()
+        val holderKey = jwk?.let { keyRows(runCatching { PublicKey.fromJwk(it) }.getOrNull(), it.text("kty")) }.orEmpty()
         val other = buildList {
             payload?.text("sub")?.let { add(DetailRow(tr(Res.string.cd_sub), it)) }
             payload?.text("_sd_alg")?.let { add(DetailRow(tr(Res.string.cd_sd_alg), it)) }
@@ -318,7 +338,7 @@ object CredentialDetails {
         val type = when (key) {
             is EcPublicKey -> "${kty ?: "EC"} ${key.curve.name}"
             is RsaPublicKey -> "RSA ${key.modulus.size * 8}"
-            is MlDsaPublicKey -> key.algorithm.name
+            is MlDsaPublicKey -> key.algorithm.joseAlgorithmIdentifier ?: key.algorithm.name
             is HybridPublicKey -> key.algorithm.name
             else -> kty ?: "?"
         }
@@ -611,7 +631,13 @@ object CredentialDetails {
                     else runCatching { c.signatureAlgorithm.name }.getOrNull() ?: c.signatureAlgorithmOid),
             )),
             DetailSection(tr(Res.string.cert_public_key), listOfNotNull(
-                (runCatching { c.ecPublicKey.curve.name }.getOrNull()?.let { "EC $it" }
+                (runCatching { c.publicKey }.getOrNull()?.let { k ->
+                    when (k) {
+                        is EcPublicKey -> "EC ${k.curve.name}"
+                        is MlDsaPublicKey -> k.algorithm.joseAlgorithmIdentifier
+                        else -> null
+                    }
+                }
                     ?: if (c.signatureAlgorithmOid == SM3_WITH_SM2) tr(Res.string.cert_sm2) else null)?.let { DetailRow(tr(Res.string.cert_alg_curve), it) },
                 runCatching { c.subjectKeyIdentifier }.getOrNull()?.let { DetailRow(tr(Res.string.cert_ski), hex(it)) },
             )),

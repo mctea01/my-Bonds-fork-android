@@ -524,8 +524,8 @@ class ProximityModel(private val model: WalletModel) {
             consent(channel, requester, presentmentData, preselected, onDocumentsInFocus, onShared, onRefused, transcript())
         },
         preferSignatureToKeyAgreement = true,
-        domainsMdocSignature = listOf(CredentialDomains.MDOC),
-        domainsKeyBoundSdJwt = listOf(CredentialDomains.SD_JWT),
+        domainsMdocSignature = CredentialDomains.mdocSignature,
+        domainsKeyBoundSdJwt = CredentialDomains.keyBoundSdJwt,
         domainsKeylessSdJwt = listOf(CredentialDomains.SD_JWT_KEYLESS),
     )
 

@@ -1,10 +1,11 @@
 package diw.testservers
 
+import diw.wallet.core.holder.KeyAlgorithm
 import org.multipaz.asn1.ASN1Integer
 import org.multipaz.crypto.AsymmetricKey
 import org.multipaz.crypto.Crypto
 import org.multipaz.crypto.EcCurve
-import org.multipaz.crypto.EcPrivateKey
+import org.multipaz.crypto.PrivateKey
 import org.multipaz.crypto.X500Name
 import org.multipaz.crypto.X509Cert
 import org.multipaz.crypto.X509CertChain
@@ -28,7 +29,11 @@ class TestPki private constructor(
     val readerRoot: AsymmetricKey.X509CertifiedExplicit,
     val walletProviderRoot: AsymmetricKey.X509CertifiedExplicit,
     val walletProviderSigner: AsymmetricKey.X509CertifiedExplicit,
+    /** A second issuer whose root and document signer both use ML-DSA-65 (RFC 9881 certificates). */
+    val postQuantumIaca: AsymmetricKey.X509CertifiedExplicit,
+    val postQuantumSigner: AsymmetricKey.X509CertifiedExplicit,
 ) {
+    val postQuantumIacaCert: X509Cert get() = postQuantumIaca.certChain.certificates.first()
     val iacaCert: X509Cert get() = iaca.certChain.certificates.first()
     val readerRootCert: X509Cert get() = readerRoot.certChain.certificates.first()
     val walletProviderRootCert: X509Cert get() = walletProviderRoot.certChain.certificates.first()
@@ -103,24 +108,53 @@ class TestPki private constructor(
             )
             val wps = AsymmetricKey.X509CertifiedExplicit(X509CertChain(listOf(wpsCert)), wpsPriv)
 
-            val pki = TestPki(iaca, ds, reader, wpRoot, wps)
+            val (pqIaca, pqDs) = postQuantumIssuer(from, until)
+            val pki = TestPki(iaca, ds, reader, wpRoot, wps, pqIaca, pqDs)
             if (dir != null) pki.save(dir)
             return pki
         }
 
-        private fun load(dir: File): TestPki {
+        private suspend fun postQuantumIssuer(from: Instant, until: Instant): Pair<AsymmetricKey.X509CertifiedExplicit, AsymmetricKey.X509CertifiedExplicit> {
+            val rootKey = KeyAlgorithm.ML_DSA_65.createPrivateKey()
+            val rootCert = MdocUtil.generateIacaCertificate(
+                iacaKey = AsymmetricKey.anonymous(rootKey),
+                subject = X500Name.fromName("C=TW,O=DIW MY WALLET TEST,CN=DIW TEST ML-DSA IACA"),
+                serial = ASN1Integer.fromRandom(128), validFrom = from, validUntil = until,
+                issuerAltNameUrl = "https://issuer.test.diw.invalid",
+                crlUrl = "https://issuer.test.diw.invalid/crl",
+            )
+            val root = AsymmetricKey.X509CertifiedExplicit(X509CertChain(listOf(rootCert)), rootKey)
+            val signerKey = KeyAlgorithm.ML_DSA_65.createPrivateKey()
+            val signerCert = MdocUtil.generateDsCertificate(
+                iacaKey = root, dsKey = signerKey.publicKey,
+                subject = X500Name.fromName("C=TW,O=DIW MY WALLET TEST,CN=DIW TEST ML-DSA Document Signer"),
+                serial = ASN1Integer.fromRandom(128), validFrom = from, validUntil = until,
+            )
+            return root to AsymmetricKey.X509CertifiedExplicit(X509CertChain(listOf(signerCert)), signerKey)
+        }
+
+        private suspend fun load(dir: File): TestPki {
             fun key(name: String, chainNames: List<String>): AsymmetricKey.X509CertifiedExplicit {
                 val certs = chainNames.map { X509Cert.fromPem(File(dir, "$it.pem").readText()) }
-                val priv = EcPrivateKey.fromPem(File(dir, "$name.key.pem").readText(), certs.first().ecPublicKey)
+                val priv = PrivateKey.fromPem(File(dir, "$name.key.pem").readText(), certs.first().publicKey)
                 return AsymmetricKey.X509CertifiedExplicit(X509CertChain(certs), priv)
             }
-            return TestPki(
-                iaca = key("iaca", listOf("iaca")),
+            val iaca = key("iaca", listOf("iaca"))
+            // A directory written before this issuer existed gets one now.
+            val stored = File(dir, "iaca-ml-dsa.pem").exists()
+            val (pqIaca, pqDs) = if (stored) key("iaca-ml-dsa", listOf("iaca-ml-dsa")) to key("ds-ml-dsa", listOf("ds-ml-dsa"))
+            else iaca.certChain.certificates.first().let { postQuantumIssuer(it.validityNotBefore, it.validityNotAfter) }
+            val pki = TestPki(
+                iaca = iaca,
                 documentSigner = key("ds", listOf("ds")),
                 readerRoot = key("reader-root", listOf("reader-root")),
                 walletProviderRoot = key("wallet-provider-root", listOf("wallet-provider-root")),
                 walletProviderSigner = key("wallet-provider", listOf("wallet-provider")),
+                postQuantumIaca = pqIaca,
+                postQuantumSigner = pqDs,
             )
+            if (!stored) pki.save(dir)
+            return pki
         }
     }
 
@@ -135,6 +169,8 @@ class TestPki private constructor(
         put("reader-root", readerRoot)
         put("wallet-provider-root", walletProviderRoot)
         put("wallet-provider", walletProviderSigner)
+        put("iaca-ml-dsa", postQuantumIaca)
+        put("ds-ml-dsa", postQuantumSigner)
     }
 
     val validFrom: Instant get() = documentSigner.certChain.certificates.first().validityNotBefore

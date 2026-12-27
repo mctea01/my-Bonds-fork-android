@@ -1,5 +1,10 @@
 package diw.wallet.core.oid4vp
 
+import diw.wallet.core.jose.ContentEncryption
+import diw.wallet.core.jose.Jwe
+import diw.wallet.core.jose.JweKeyManagement
+import diw.wallet.core.jose.publicJwk
+import org.multipaz.crypto.PublicKey
 import diw.wallet.core.jose.PlatformCrypto
 import diw.wallet.core.util.DiwJson
 import diw.wallet.core.util.str
@@ -9,12 +14,8 @@ import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
-import org.multipaz.crypto.Algorithm
 import org.multipaz.crypto.AsymmetricKey
 import org.multipaz.crypto.Crypto
-import org.multipaz.crypto.EcCurve
-import org.multipaz.crypto.EcPublicKey
-import org.multipaz.crypto.SecretKey
 import org.multipaz.util.fromBase64Url
 import org.multipaz.util.toBase64Url
 
@@ -23,22 +24,19 @@ import org.multipaz.util.toBase64Url
  * is registered with the Verifier through wallet_metadata.jwks under request_uri_method=post (OpenID4VP 1.0 section
  * 5.10). The private half never leaves the wallet.
  */
-class RequestDecryptionKey(val kid: String?, val key: AsymmetricKey) {
+class RequestDecryptionKey(val kid: String?, val key: AsymmetricKey, private val method: JweKeyManagement = Jwe.default) {
     /** The public JWK as it goes into wallet_metadata.jwks. */
     suspend fun publicJwk(): JsonObject = key.publicKey.toJwk(buildJsonObject {
         kid?.let { put("kid", it) }
         put("use", "enc")
-        put("alg", RequestObjectEncryption.ALG)
+        put("alg", method.alg)
     })
 
     companion object {
-        /** A fresh P-256 key for one request_uri retrieval; it is not reused, so it cannot link requests. */
+        /** A fresh key for one request_uri retrieval; it is not reused, so it cannot link requests. */
         suspend fun ephemeral(): RequestDecryptionKey {
-            val private = Crypto.createEcPrivateKey(EcCurve.P256)
-            return RequestDecryptionKey(
-                PlatformCrypto.randomBytes(12).toBase64Url(),
-                AsymmetricKey.anonymous(private, private.curve.defaultKeyAgreementAlgorithm),
-            )
+            val method = Jwe.default
+            return RequestDecryptionKey(PlatformCrypto.randomBytes(12).toBase64Url(), method.decryptionKey(method.createKey())!!, method)
         }
     }
 }
@@ -50,20 +48,18 @@ sealed class DecryptedRequestObject {
 }
 
 /**
- * Compact JWE with direct key agreement (alg ECDH-ES, RFC 7518 section 4.6) and AES-GCM content encryption, for
- * Request Objects. Unlike Multipaz JsonWebEncryption the payload may be a Nested JWT (sign then encrypt, RFC 7519
+ * Compact JWE with AES-GCM content encryption for Request Objects; [Jwe] supplies the key management. Unlike Multipaz JsonWebEncryption the payload may be a Nested JWT (sign then encrypt, RFC 7519
  * section 11.2), which JAR requires when a Request Object is both signed and encrypted.
  */
 object RequestObjectEncryption {
-    const val ALG = "ECDH-ES"
-    val ENC_VALUES = listOf("A128GCM", "A192GCM", "A256GCM")
+    val ENC_VALUES = ContentEncryption.names
 
     /** Request object encryption parameters of wallet_metadata (named as in OpenID Connect Discovery 1.0). */
     suspend fun metadata(keys: List<RequestDecryptionKey>): JsonObject {
         val jwks = keys.map { it.publicJwk() }
         return buildJsonObject {
         put("jwks", buildJsonObject { put("keys", JsonArray(jwks)) })
-        putJsonArray("request_object_encryption_alg_values_supported") { add(ALG) }
+        putJsonArray("request_object_encryption_alg_values_supported") { Jwe.algorithms.forEach { add(it) } }
         putJsonArray("request_object_encryption_enc_values_supported") { ENC_VALUES.forEach { add(it) } }
         }
     }
@@ -77,54 +73,44 @@ object RequestObjectEncryption {
      */
     suspend fun encrypt(
         plaintext: ByteArray,
-        recipient: EcPublicKey,
+        recipient: PublicKey,
         enc: String = "A256GCM",
         kid: String? = null,
         contentType: String? = null,
     ): String {
-        val encAlg = encAlgorithm(enc)
-        val ephemeral = Crypto.createEcPrivateKey(recipient.curve)
-        val apu = PlatformCrypto.randomBytes(16)
+        val content = contentEncryption(enc)
+        val method = Jwe.methods.firstOrNull { it.accepts(recipient.toJwk()) } ?: throw IllegalArgumentException("Not an encryption key")
+        val wrapped = method.wrap(recipient, content)
         val header = buildJsonObject {
-            put("alg", ALG)
+            put("alg", method.alg)
             put("enc", enc)
             kid?.let { put("kid", it) }
             contentType?.let { put("cty", it) }
-            put("epk", ephemeral.publicKey.toJwk())
-            put("apu", apu.toBase64Url())
+            wrapped.headerMembers.forEach { (k, v) -> put(k, v) }
         }
         val headerB64 = header.toString().encodeToByteArray().toBase64Url()
-        val shared = Crypto.keyAgreement(ephemeral, recipient)
-        val cek = try {
-            concatKdf(shared.toByteArray(), enc, apu, ByteArray(0))
-        } finally {
-            shared.close()
-        }
         val iv = PlatformCrypto.randomBytes(12)
         val sealed = try {
-            Crypto.encrypt(algorithm = encAlg, key = cek, nonce = iv, messagePlaintext = plaintext, aad = headerB64.encodeToByteArray())
+            Crypto.encrypt(algorithm = content.algorithm, key = wrapped.contentKey, nonce = iv, messagePlaintext = plaintext, aad = headerB64.encodeToByteArray())
         } finally {
-            cek.close()
+            wrapped.contentKey.close()
         }
         val ciphertext = sealed.copyOfRange(0, sealed.size - TAG_BYTES)
         val tag = sealed.copyOfRange(sealed.size - TAG_BYTES, sealed.size)
-        return headerB64 + ".." + iv.toBase64Url() + "." + ciphertext.toBase64Url() + "." + tag.toBase64Url()
+        return headerB64 + "." + wrapped.encryptedKey.toBase64Url() + "." + iv.toBase64Url() + "." + ciphertext.toBase64Url() + "." + tag.toBase64Url()
     }
 
     /** Encrypts a signed Request Object (compact JWS) as a Nested JWT. */
     suspend fun encryptSigned(compactJws: String, recipientJwk: JsonObject, enc: String = "A256GCM"): String =
-        encrypt(compactJws.encodeToByteArray(), EcPublicKey.fromJwk(recipientJwk), enc, recipientJwk.str("kid"), "JWT")
+        encrypt(compactJws.encodeToByteArray(), PublicKey.fromJwk(recipientJwk), enc, recipientJwk.str("kid"), "JWT")
 
     /**
-     * The first usable encryption key in a wallet_metadata [walletMetadata]: an EC JWK for ECDH-ES ("use" and "alg"
-     * may be absent, but must not say otherwise), or null when the wallet registered none.
+     * The first usable encryption key in a wallet_metadata [walletMetadata] ("use" and "alg" may be absent, but must not
+     * say otherwise), or null when the wallet registered none.
      */
     fun recipientKey(walletMetadata: JsonObject?): JsonObject? {
         val keys = ((walletMetadata?.get("jwks") as? JsonObject)?.get("keys") as? JsonArray) ?: return null
-        return keys.filterIsInstance<JsonObject>().firstOrNull { jwk ->
-            jwk.str("kty") == "EC" && jwk.str("crv") in setOf("P-256", "P-384", "P-521") &&
-                (jwk.str("use") ?: "enc") == "enc" && (jwk.str("alg") ?: ALG) == ALG && "d" !in jwk
-        }
+        return Jwe.recipient(keys.filterIsInstance<JsonObject>().filter { it == publicJwk(it) })?.jwk
     }
 
     /**
@@ -137,30 +123,19 @@ object RequestObjectEncryption {
         val (headerB64, encryptedKey, ivB64, ciphertextB64, tagB64) = parts
         val header = DiwJson.parseToJsonElement(headerB64.fromBase64Url().decodeToString()) as? JsonObject
             ?: throw IllegalArgumentException("JWE header is not a JSON object")
-        require(header.str("alg") == ALG) { "Unsupported JWE alg ${header.str("alg")}" }
+        val method = Jwe.byAlg(header.str("alg")) ?: throw IllegalArgumentException("Unsupported JWE alg ${header.str("alg")}")
         val enc = header.str("enc") ?: throw IllegalArgumentException("JWE enc is missing")
-        val encAlg = encAlgorithm(enc)
-        require(encryptedKey.isEmpty()) { "ECDH-ES must not carry an encrypted key" }
+        val content = contentEncryption(enc)
         require("zip" !in header) { "Compressed request objects are not accepted" }
         require("crit" !in header) { "Critical JWE header parameters are not supported" }
         val headerKid = header.str("kid")
         if (kid != null && headerKid != null) require(headerKid == kid) { "JWE kid names another key" }
-        val epkJwk = header["epk"] as? JsonObject ?: throw IllegalArgumentException("JWE epk is missing")
-        require("d" !in epkJwk) { "JWE epk must be a public key" }
-        val epk = EcPublicKey.fromJwk(epkJwk)
-        val apu = header.str("apu")?.fromBase64Url() ?: ByteArray(0)
-        val apv = header.str("apv")?.fromBase64Url() ?: ByteArray(0)
         val iv = ivB64.fromBase64Url()
         val tag = tagB64.fromBase64Url()
         require(iv.size == 12 && tag.size == TAG_BYTES) { "Unexpected AES-GCM IV or tag length" }
-        val shared = key.keyAgreement(epk)
-        val cek = try {
-            concatKdf(shared.toByteArray(), enc, apu, apv)
-        } finally {
-            shared.close()
-        }
+        val cek = method.unwrap(header, encryptedKey.fromBase64Url(), key, content)
         val plaintext = try {
-            Crypto.decrypt(algorithm = encAlg, key = cek, nonce = iv, messageCiphertext = ciphertextB64.fromBase64Url() + tag, aad = headerB64.encodeToByteArray())
+            Crypto.decrypt(algorithm = content.algorithm, key = cek, nonce = iv, messageCiphertext = ciphertextB64.fromBase64Url() + tag, aad = headerB64.encodeToByteArray())
         } finally {
             cek.close()
         }
@@ -177,40 +152,6 @@ object RequestObjectEncryption {
 
     private const val TAG_BYTES = 16
 
-    private fun encAlgorithm(enc: String): Algorithm = when (enc) {
-        "A128GCM" -> Algorithm.A128GCM
-        "A192GCM" -> Algorithm.A192GCM
-        "A256GCM" -> Algorithm.A256GCM
-        else -> throw IllegalArgumentException("Unsupported JWE enc $enc")
-    }
-
-    private fun keyBits(enc: String): Int = when (enc) {
-        "A128GCM" -> 128
-        "A192GCM" -> 192
-        "A256GCM" -> 256
-        else -> throw IllegalArgumentException("Unsupported JWE enc $enc")
-    }
-
-    /** Concat KDF of RFC 7518 section 4.6.2 with SHA-256; AlgorithmID is the enc value for direct key agreement. */
-    private suspend fun concatKdf(z: ByteArray, enc: String, apu: ByteArray, apv: ByteArray): SecretKey {
-        val bits = keyBits(enc)
-        val algId = enc.encodeToByteArray()
-        val otherInfo = lengthPrefixed(algId) + lengthPrefixed(apu) + lengthPrefixed(apv) + int32(bits)
-        val out = ArrayList<Byte>()
-        var round = 1
-        try {
-            while (out.size < bits / 8) {
-                out.addAll(Crypto.digest(Algorithm.SHA256, int32(round) + z + otherInfo).toList())
-                round++
-            }
-            val keyBytes = out.take(bits / 8).toByteArray()
-            return SecretKey(keyBytes).also { keyBytes.fill(0) }
-        } finally {
-            z.fill(0)
-        }
-    }
-
-    private fun int32(v: Int) = byteArrayOf((v ushr 24).toByte(), (v ushr 16).toByte(), (v ushr 8).toByte(), v.toByte())
-
-    private fun lengthPrefixed(data: ByteArray) = int32(data.size) + data
+    private fun contentEncryption(enc: String): ContentEncryption =
+        ContentEncryption.of(enc) ?: throw IllegalArgumentException("Unsupported JWE enc $enc")
 }

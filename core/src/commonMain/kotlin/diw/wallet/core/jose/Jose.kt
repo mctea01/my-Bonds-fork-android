@@ -12,53 +12,109 @@ import org.multipaz.crypto.Algorithm
 import org.multipaz.crypto.Crypto
 import org.multipaz.crypto.EcPublicKey
 import org.multipaz.crypto.EcSignature
+import org.multipaz.crypto.MlDsaPublicKey
+import org.multipaz.crypto.MlDsaSignature
+import org.multipaz.crypto.PublicKey
+import org.multipaz.crypto.RsaPublicKey
 import org.multipaz.crypto.X509Cert
 import org.multipaz.crypto.X509CertChain
 import org.multipaz.util.fromBase64Url
 import org.multipaz.util.toBase64Url
 
-/** A public key usable for JWS verification: EC/OKP via Multipaz, RSA via the platform. */
+/**
+ * A public key usable for signature verification. Each key type knows how its signatures are checked and what it is in
+ * Multipaz terms, so callers handle every type alike; a new type is a subclass plus its entry in [fromJwk], [of] and
+ * [JWK_MEMBERS].
+ */
 sealed class VerificationKey {
-    data class Ec(val key: EcPublicKey) : VerificationKey()
+    /** The key as Multipaz has it; null for the types it does not implement. */
+    open val publicKey: PublicKey? get() = null
+
+    /** Whether [signature] over [data] is valid under the JOSE algorithm [alg]; false when [alg] is not one of this key type. */
+    abstract suspend fun verify(alg: String, data: ByteArray, signature: ByteArray): Boolean
+
+    data class Ec(val key: EcPublicKey) : VerificationKey() {
+        override val publicKey: PublicKey get() = key
+        override suspend fun verify(alg: String, data: ByteArray, signature: ByteArray): Boolean = try {
+            Crypto.checkSignature(key, data, ecAlgorithmFor(alg), EcSignature.fromCoseEncoded(signature))
+            true
+        } catch (e: ProtocolException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /** ML-DSA (FIPS 204), JWK key type AKP (RFC 9964). The key names its parameter set, so [alg] must be exactly that. */
+    data class MlDsa(val key: MlDsaPublicKey) : VerificationKey() {
+        override val publicKey: PublicKey get() = key
+        override suspend fun verify(alg: String, data: ByteArray, signature: ByteArray): Boolean {
+            if (alg != key.algorithm.joseAlgorithmIdentifier) return false
+            if (key.algorithm !in Crypto.supportedMlDsaAlgorithms) throw ProtocolException("unsupported_alg", "$alg is not supported on this device")
+            return try {
+                Crypto.checkSignature(key, data, key.algorithm, MlDsaSignature(signature))
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
+    }
+
     data class Rsa(val modulus: ByteArray, val exponent: ByteArray) : VerificationKey() {
+        override val publicKey: PublicKey get() = RsaPublicKey(modulus, exponent)
+        override suspend fun verify(alg: String, data: ByteArray, signature: ByteArray): Boolean =
+            (alg.startsWith("RS") || alg.startsWith("PS")) && PlatformCrypto.verifyRsa(alg, this, data, signature)
         override fun equals(other: Any?) = other is Rsa && modulus.contentEquals(other.modulus) && exponent.contentEquals(other.exponent)
         override fun hashCode() = modulus.contentHashCode() * 31 + exponent.contentHashCode()
     }
+
     /** secp256k1 (ES256K), which Multipaz does not implement; only used to verify older credentials. */
     data class Secp256k1(val x: ByteArray, val y: ByteArray) : VerificationKey() {
+        override suspend fun verify(alg: String, data: ByteArray, signature: ByteArray): Boolean =
+            alg == "ES256K" && PlatformCrypto.verifyEcdsaRaw("secp256k1", x, y, data, signature)
         override fun equals(other: Any?) = other is Secp256k1 && x.contentEquals(other.x) && y.contentEquals(other.y)
         override fun hashCode() = x.contentHashCode() * 31 + y.contentHashCode()
     }
+
     /** A BLS12-381 G2 public key (compressed, 96 bytes), used only by the bbs-2023 cryptosuite. */
-    data class Bls12381G2(val publicKey: ByteArray) : VerificationKey() {
-        init { if (publicKey.size != 96) throw ProtocolException("invalid_key", "BLS12-381 G2 public key must be 96 bytes") }
-        override fun equals(other: Any?) = other is Bls12381G2 && publicKey.contentEquals(other.publicKey)
-        override fun hashCode() = publicKey.contentHashCode()
+    data class Bls12381G2(val encoded: ByteArray) : VerificationKey() {
+        init { if (encoded.size != 96) throw ProtocolException("invalid_key", "BLS12-381 G2 public key must be 96 bytes") }
+        /** BBS signatures are not JWS signatures; only the bbs-2023 cryptosuite verifies them. */
+        override suspend fun verify(alg: String, data: ByteArray, signature: ByteArray): Boolean = false
+        override fun equals(other: Any?) = other is Bls12381G2 && encoded.contentEquals(other.encoded)
+        override fun hashCode() = encoded.contentHashCode()
     }
 
     companion object {
-        fun fromJwk(jwk: JsonObject): VerificationKey = when (
-            when (jwk.str("crv")) { "secp256k1" -> "secp256k1"; "BLS12381G2", "Bls12381G2" -> "bls"; else -> jwk.str("kty") }
-        ) {
-            "bls" -> Bls12381G2((jwk.str("x") ?: throw ProtocolException("invalid_key", "BLS JWK without x")).fromBase64Url())
-            "secp256k1" -> Secp256k1(
-                (jwk.str("x") ?: throw ProtocolException("invalid_key", "EC JWK without x")).fromBase64Url(),
-                (jwk.str("y") ?: throw ProtocolException("invalid_key", "EC JWK without y")).fromBase64Url(),
-            )
-            "EC", "OKP" -> Ec(EcPublicKey.fromJwk(jwk))
-            "RSA" -> Rsa(
-                modulus = (jwk.str("n") ?: throw ProtocolException("invalid_key", "RSA JWK without n")).fromBase64Url(),
-                exponent = (jwk.str("e") ?: throw ProtocolException("invalid_key", "RSA JWK without e")).fromBase64Url(),
-            )
-            else -> throw ProtocolException("invalid_key", "Unsupported JWK kty '${jwk.str("kty")}'")
+        private fun member(jwk: JsonObject, name: String): ByteArray =
+            (jwk.str(name) ?: throw ProtocolException("invalid_key", "${jwk.str("kty")} JWK without $name")).fromBase64Url()
+
+        fun fromJwk(jwk: JsonObject): VerificationKey = when (jwk.str("crv")) {
+            "BLS12381G2", "Bls12381G2" -> Bls12381G2(member(jwk, "x"))
+            "secp256k1" -> Secp256k1(member(jwk, "x"), member(jwk, "y"))
+            else -> when (val kty = jwk.str("kty")) {
+                "EC", "OKP" -> Ec(EcPublicKey.fromJwk(jwk))
+                "RSA" -> Rsa(modulus = member(jwk, "n"), exponent = member(jwk, "e"))
+                "AKP" -> try {
+                    MlDsa(MlDsaPublicKey.fromJwk(jwk))
+                } catch (e: Exception) {
+                    throw ProtocolException("invalid_key", "Unsupported AKP key '${jwk.str("alg")}'", e)
+                }
+                else -> throw ProtocolException("invalid_key", "Unsupported JWK kty '$kty'")
+            }
         }
 
-        fun fromCertificate(cert: X509Cert): VerificationKey = try {
-            Ec(cert.ecPublicKey)
-        } catch (_: Exception) {
-            PlatformCrypto.rsaPublicKeyFromCertificate(cert.encoded.toByteArray())
-                ?: throw ProtocolException("invalid_key", "Unsupported certificate public key type")
+        fun of(key: PublicKey): VerificationKey = when (key) {
+            is EcPublicKey -> Ec(key)
+            is MlDsaPublicKey -> MlDsa(key)
+            is RsaPublicKey -> Rsa(key.modulus, key.publicExponent)
+            else -> throw ProtocolException("invalid_key", "Unsupported public key type")
         }
+
+        fun fromCertificate(cert: X509Cert): VerificationKey =
+            runCatching { cert.publicKey }.getOrNull()?.takeIf { it is EcPublicKey || it is MlDsaPublicKey }?.let { of(it) }
+                ?: PlatformCrypto.rsaPublicKeyFromCertificate(cert.encoded.toByteArray())
+                ?: throw ProtocolException("invalid_key", "Unsupported certificate public key type")
     }
 }
 
@@ -160,40 +216,31 @@ fun ecAlgorithmFor(alg: String): Algorithm = when (alg) {
     }
 }
 
-suspend fun verifySignature(alg: String, key: VerificationKey, data: ByteArray, signature: ByteArray): Boolean = when (key) {
-    // BBS signatures are not JWS signatures; only the bbs-2023 cryptosuite verifies them.
-    is VerificationKey.Bls12381G2 -> false
-    is VerificationKey.Secp256k1 -> alg == "ES256K" && PlatformCrypto.verifyEcdsaRaw("secp256k1", key.x, key.y, data, signature)
-    is VerificationKey.Rsa -> {
-        if (!alg.startsWith("RS") && !alg.startsWith("PS")) false
-        else PlatformCrypto.verifyRsa(alg, key, data, signature)
-    }
-    is VerificationKey.Ec -> try {
-        val algorithm = ecAlgorithmFor(alg)
-        Crypto.checkSignature(key.key, data, algorithm, EcSignature.fromCoseEncoded(signature))
-        true
-    } catch (e: ProtocolException) {
-        throw e
-    } catch (_: Exception) {
-        false
-    }
+suspend fun verifySignature(alg: String, key: VerificationKey, data: ByteArray, signature: ByteArray): Boolean =
+    key.verify(alg, data, signature)
+
+/** The members that identify a public JWK of each key type, in lexicographic order (RFC 7638 and RFC 9964, Section 6). */
+private val JWK_MEMBERS = mapOf(
+    "EC" to listOf("crv", "kty", "x", "y"),
+    "OKP" to listOf("crv", "kty", "x"),
+    "RSA" to listOf("e", "kty", "n"),
+    "AKP" to listOf("alg", "kty", "pub"),
+)
+
+/** [jwk] with only the members that identify the key, ordered as RFC 7638 and RFC 8785 need them. */
+fun identifyingJwk(jwk: JsonObject): JsonObject {
+    val members = JWK_MEMBERS[jwk.str("kty")] ?: throw ProtocolException("invalid_key", "Unsupported kty '${jwk.str("kty")}'")
+    return buildJsonObject { members.forEach { put(it, jwk.str(it)) } }
 }
 
-/** RFC 7638 JWK thumbprint (SHA-256, base64url) for EC, OKP and RSA keys. */
-fun jwkThumbprint(jwk: JsonObject): String {
-    val canonical = when (jwk.str("kty")) {
-        "EC" -> buildJsonObject {
-            put("crv", jwk.str("crv")); put("kty", "EC"); put("x", jwk.str("x")); put("y", jwk.str("y"))
-        }
-        "OKP" -> buildJsonObject { put("crv", jwk.str("crv")); put("kty", "OKP"); put("x", jwk.str("x")) }
-        "RSA" -> buildJsonObject { put("e", jwk.str("e")); put("kty", "RSA"); put("n", jwk.str("n")) }
-        else -> throw ProtocolException("invalid_key", "Unsupported kty for thumbprint")
-    }
-    return PlatformCrypto.sha256(canonical.toString().encodeToByteArray()).toBase64Url()
-}
+/** RFC 7638 JWK thumbprint (SHA-256, base64url). */
+fun jwkThumbprint(jwk: JsonObject): String =
+    PlatformCrypto.sha256(identifyingJwk(jwk).toString().encodeToByteArray()).toBase64Url()
 
 /** Strips private members from a JWK. */
-fun publicJwk(jwk: JsonObject): JsonObject = JsonObject(jwk.filterKeys { it !in setOf("d", "p", "q", "dp", "dq", "qi", "k") })
+fun publicJwk(jwk: JsonObject): JsonObject = JsonObject(jwk.filterKeys { it !in PRIVATE_JWK_MEMBERS })
+
+private val PRIVATE_JWK_MEMBERS = setOf("d", "p", "q", "dp", "dq", "qi", "oth", "k", "priv")
 
 fun JsonPrimitive.contentOrNull(): String? = if (isString) content else null
 

@@ -1,6 +1,6 @@
 package diw.wallet.core.did
 
-import diw.wallet.core.jose.PlatformCrypto
+import diw.wallet.core.holder.KeyAlgorithm
 import diw.wallet.core.jose.VerificationKey
 import diw.wallet.core.util.DiwJson
 import diw.wallet.core.util.ProtocolException
@@ -13,9 +13,6 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.encodeURLPathPart
 import io.ktor.http.isSuccess
 import kotlinx.serialization.json.JsonObject
-import org.multipaz.crypto.EcCurve
-import org.multipaz.crypto.EcPublicKeyDoubleCoordinate
-import org.multipaz.crypto.EcPublicKeyOkp
 import org.multipaz.util.fromBase64Url
 
 /** A resolved DID verification method. */
@@ -91,20 +88,16 @@ class DidResolver(
         val (codec, offset) = readVarint(raw)
         val keyBytes = raw.copyOfRange(offset, raw.size)
         val (key, jwk) = when (codec) {
-            0x1200L -> VerificationKey.Ec(
-                EcPublicKeyDoubleCoordinate.fromUncompressedPointEncoding(EcCurve.P256, PlatformCrypto.decompressEcPoint("secp256r1", keyBytes))
-            ) to null
-            0x1201L -> VerificationKey.Ec(
-                EcPublicKeyDoubleCoordinate.fromUncompressedPointEncoding(EcCurve.P384, PlatformCrypto.decompressEcPoint("secp384r1", keyBytes))
-            ) to null
-            0xedL -> VerificationKey.Ec(EcPublicKeyOkp(EcCurve.ED25519, keyBytes)) to null
             // bls12_381-g2-pub (0xeb, varint bytes eb 01).
             0xebL -> VerificationKey.Bls12381G2(keyBytes) to null
             0xeb51L -> {
                 val jwk = DiwJson.parseToJsonElement(keyBytes.decodeToString()) as JsonObject
                 VerificationKey.fromJwk(jwk) to jwk
             }
-            else -> throw ProtocolException("unsupported_did", "did:key multicodec 0x${codec.toString(16)} not supported")
+            else -> VerificationKey.of(
+                KeyAlgorithm.ofMulticodec(codec)?.decodePublicKey(keyBytes)
+                    ?: throw ProtocolException("unsupported_did", "did:key multicodec 0x${codec.toString(16)} not supported")
+            ) to null
         }
         val vm = DidVerificationMethod("$did#$mb", key, jwk)
         return DidDocument(did, listOf(vm), setOf(vm.id), setOf(vm.id))
