@@ -110,18 +110,23 @@ class Oid4vpHolder(
     private val derivedHolders: suspend () -> List<HolderHint> = { emptyList() },
     /** Decryption keys registered for encrypted request objects (not keys received from the verifier). */
     private val requestObjectDecryptionKeys: suspend () -> List<org.multipaz.crypto.AsymmetricKey> = { emptyList() },
-    /** OpenID Federation Trust Anchors for openid_federation verifiers. */
+    /** OpenID Federation Trust Anchors for openid_federation verifiers, and X.509 and DID ones no other source knows. */
     federationAnchors: suspend () -> List<diw.wallet.core.federation.FederationAnchor> = { emptyList() },
+    /** Notes the keys a Trust Anchor publishes for the user to decide on ([diw.wallet.core.federation.FederationAnchors.observe]). */
+    onFederationAnchorKeys: suspend (diw.wallet.core.federation.PublishedAnchorKeys) -> Unit = {},
     /** Clear text to a wallet verifying on the local network (request_uri and response_uri under [LanEndpoints]). */
     private val lanHttp: diw.wallet.core.document.sign.SignedDataHttp? = null,
 ) {
     private val resolver = RequestResolver(httpClient, policy, environment.insecureLoopbackAllowed, lanHttp, requestObjectDecryptionKeys)
     private val didResolver = DidResolver(httpClient, environment.insecureLoopbackAllowed)
+    private val federation = diw.wallet.core.federation.FederationResolver(
+        httpClient, federationAnchors, environment.insecureLoopbackAllowed, onAnchorKeys = onFederationAnchorKeys,
+    )
     private val validator = RequestValidator(
         trustRegistry, didResolver, policy, environment.insecureLoopbackAllowed, didTrust,
-        diw.wallet.core.federation.FederationResolver(httpClient, federationAnchors, environment.insecureLoopbackAllowed),
+        federation,
     )
-    private val legacy = LegacyRequestValidator(httpClient, trustRegistry, didResolver, didTrust, policy, environment.insecureLoopbackAllowed, dialects)
+    private val legacy = LegacyRequestValidator(httpClient, trustRegistry, didResolver, didTrust, policy, environment.insecureLoopbackAllowed, dialects, federation)
     private val builder = ResponseBuilder(source)
     private val extended = ExtendedPresenter(httpClient, source.documentStore, holderIdentities, dialects, environment.insecureLoopbackAllowed)
 

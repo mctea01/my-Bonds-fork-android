@@ -12,6 +12,7 @@ import kotlinx.serialization.json.put
 import org.multipaz.crypto.AsymmetricKey
 import org.multipaz.crypto.Crypto
 import org.multipaz.crypto.EcCurve
+import org.multipaz.crypto.EcPrivateKey
 import org.multipaz.util.toBase64Url
 import org.multipaz.verification.VerificationUtil
 import org.multipaz.verification.VerifierIdentity
@@ -55,10 +56,12 @@ object DcApiRequests {
         origin: String,
         signer: JwsSigner? = null,
         readerKey: AsymmetricKey.X509Certified? = null,
+        /** The key responses are encrypted to; an openid_federation client's metadata names it. A new one when null. */
+        encryptionKey: EcPrivateKey? = null,
     ): DcApiRequest {
         val nonceBytes = PlatformCrypto.randomBytes(32)
         val nonce = nonceBytes.toBase64Url()
-        val key = Crypto.createEcPrivateKey(EcCurve.P256)
+        val key = encryptionKey ?: Crypto.createEcPrivateKey(EcCurve.P256)
         val spec = VerifierRequestSpec(
             clientId = signer?.clientId ?: "origin:$origin",
             responseMode = "dc_api.jwt",

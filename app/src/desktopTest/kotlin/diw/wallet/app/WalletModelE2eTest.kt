@@ -474,6 +474,107 @@ class WalletModelE2eTest {
         assertTrue(path.rootReached && path.decision?.labels?.contains(diw.wallet.core.trust.TrustLabel.UNKNOWN_ANCHOR) == true)
     }
 
+    /**
+     * A Trust Anchor changes its key: opening the app finds the new key and asks before using it, asks again before
+     * the old key goes, and warns when no confirmed key vouches for the anchor. DIW_SCREENSHOTS keeps the dialogs.
+     */
+    @Test
+    fun anchorKeyChangesAreAskedAboutWhenTheAppOpens() = runBlocking<Unit> {
+        val anchor = "https://anchor.example"
+        class Key(val key: org.multipaz.crypto.AsymmetricKey, val jwk: JsonObject)
+        suspend fun key(kid: String): Key {
+            val k = org.multipaz.crypto.AsymmetricKey.AnonymousExplicit(
+                org.multipaz.crypto.Crypto.createEcPrivateKey(org.multipaz.crypto.EcCurve.P256), org.multipaz.crypto.Algorithm.ES256)
+            return Key(k, JsonObject(k.publicKey.toJwk() + ("kid" to kotlinx.serialization.json.JsonPrimitive(kid))))
+        }
+        var served = ""
+        suspend fun publish(signer: Key, vararg keys: Key) {
+            val now = kotlin.time.Clock.System.now().epochSeconds
+            served = diw.wallet.core.jose.signJws(
+                buildJsonObject { put("alg", "ES256"); put("typ", "entity-statement+jwt"); put("kid", signer.jwk["kid"]!!) },
+                buildJsonObject {
+                    put("iss", anchor); put("sub", anchor); put("iat", now); put("exp", now + 3600)
+                    put("jwks", buildJsonObject { putJsonArray("keys") { keys.forEach { add(it.jwk) } } })
+                },
+                signer.key,
+            )
+        }
+        val engine = io.ktor.client.engine.mock.MockEngine { request ->
+            if (request.url.toString() == "$anchor/.well-known/openid-federation" && served.isNotEmpty()) respond(served)
+            else respond("", io.ktor.http.HttpStatusCode.NotFound)
+        }
+        val p = TestPlatform(EphemeralStorage(), client = { HttpClient(engine) { followRedirects = false } })
+        val m = WalletModel(p)
+        p.model = m
+        m.init()
+        m.legal.acceptAll()
+        val out = System.getenv("DIW_SCREENSHOTS")?.let { java.io.File(it).apply { mkdirs() } }
+        fun shot(name: String) {
+            val scene = androidx.compose.ui.ImageComposeScene(412 * 2, 900 * 2, androidx.compose.ui.unit.Density(2f)) { diw.wallet.app.ui.WalletApp(m) }
+            try {
+                var image = scene.render(0)
+                for (i in 1..15) {
+                    Thread.sleep(100)
+                    image = scene.render(i * 100_000_000L)
+                }
+                out?.let { java.io.File(it, "$name.png").writeBytes(image.encodeToData(org.jetbrains.skia.EncodedImageFormat.PNG)!!.bytes) }
+            } finally {
+                scene.close()
+            }
+        }
+        suspend fun <T : FederationKeyPrompt> prompt(type: kotlin.reflect.KClass<T>): T =
+            type.java.cast(withTimeout(10.seconds) { m.federationKeys.prompt.first { type.isInstance(it) } })
+        suspend fun settled() = withTimeout(10.seconds) { m.federationKeys.prompt.first { it == null } }
+        suspend fun keys() = m.federationAnchors.all().single().keys.map { it["kid"]!!.jsonPrimitive.content }
+
+        val old = key("anchor-2026")
+        val next = key("anchor-2027")
+        publish(old, old)
+        m.fetchFederationAnchor(anchor, "範例聯盟", TrustEnvironment.USER).join()
+        m.confirmFederationAnchor().join()
+        m.federationKeys.refreshDue(force = true).join()
+        settled()
+
+        publish(old, old, next)
+        m.federationKeys.refreshDue(force = true).join()
+        val added = prompt(FederationKeyPrompt.Added::class)
+        assertEquals(listOf("anchor-2026"), keys())
+        shot("federation-01-new-key")
+        // Put off, the question goes until later; the custom trust page brings it back.
+        m.federationKeys.postpone(added)
+        settled()
+        m.federationKeys.review(added.anchor).join()
+        m.federationKeys.accept(prompt(FederationKeyPrompt.Added::class)).join()
+        settled()
+        assertEquals(listOf("anchor-2026", "anchor-2027"), keys())
+
+        publish(next, next)
+        m.federationKeys.refreshDue(force = true).join()
+        val withdrawn = prompt(FederationKeyPrompt.Withdrawn::class)
+        assertEquals(listOf("anchor-2026", "anchor-2027"), keys())
+        shot("federation-02-old-key")
+        m.federationKeys.decline(withdrawn).join()
+        settled()
+        m.federationKeys.review(withdrawn.anchor).join()
+        m.federationKeys.accept(prompt(FederationKeyPrompt.Withdrawn::class)).join()
+        settled()
+        assertEquals(listOf("anchor-2027"), keys())
+
+        val stranger = key("anchor-2028")
+        publish(stranger, stranger)
+        m.federationKeys.refreshDue(force = true).join()
+        val unvouched = prompt(FederationKeyPrompt.Unvouched::class)
+        shot("federation-03-unvouched")
+        m.federationKeys.accept(unvouched).join()
+        val pending = withTimeout(10.seconds) { m.pendingFederationAnchor.first { it != null } }!!
+        assertEquals(anchor, pending.anchor.entityId)
+        assertEquals(Screen.CustomTrust, m.screen.value)
+        assertEquals(listOf("anchor-2027"), keys())
+        m.confirmFederationAnchor().join()
+        assertEquals(listOf("anchor-2028"), keys())
+        settled()
+    }
+
     /** The About page and the third-party list, an entry and a license. DIW_SCREENSHOTS names the output folder. */
     @Test
     fun thirdPartyScreenshots() = runBlocking<Unit> {
@@ -1730,6 +1831,122 @@ class WalletModelE2eTest {
         m.updateSettings { it.copy(playIntegrityToken = "token-for-the-shared-host") }.join()
         assertNotNull(m.server.integrity { "jwe" })
         assertTrue(seen.all { it.second == "Bearer token-for-the-shared-host" }, seen.toString())
+    }
+
+    /**
+     * Adding a server offers to trust the Trust Anchor of its federation with it, however far up it is; the user may
+     * leave it out, and an anchor that registered other values for the server is not offered. DIW_SCREENSHOTS keeps the
+     * dialog.
+     */
+    @Test
+    fun addingAServerOffersToTrustItsFederation() = runBlocking<Unit> {
+        val host = "diw.example.org"
+        val server = "https://$host"
+        val anchor = "https://anchor.example"
+        val middle = "https://middle.example"
+        class Key(val key: org.multipaz.crypto.AsymmetricKey, val jwk: JsonObject)
+        suspend fun key(kid: String): Key {
+            val k = org.multipaz.crypto.AsymmetricKey.AnonymousExplicit(
+                org.multipaz.crypto.Crypto.createEcPrivateKey(org.multipaz.crypto.EcCurve.P256), org.multipaz.crypto.Algorithm.ES256)
+            return Key(k, JsonObject(k.publicKey.toJwk() + ("kid" to kotlinx.serialization.json.JsonPrimitive(kid))))
+        }
+        val keys = listOf(server, middle, anchor).associateWith { key("key of $it") }
+        val verifierDid = diw.wallet.core.did.DidKeys.didKeyJwkJcs(org.multipaz.crypto.Crypto.createEcPrivateKey(org.multipaz.crypto.EcCurve.P256).publicKey)
+        var registered = verifierDid
+        suspend fun statement(iss: String, sub: String, claims: kotlinx.serialization.json.JsonObjectBuilder.() -> Unit): String {
+            val now = kotlin.time.Clock.System.now().epochSeconds
+            return diw.wallet.core.jose.signJws(
+                buildJsonObject { put("alg", "ES256"); put("typ", "entity-statement+jwt"); put("kid", keys.getValue(iss).jwk["kid"]!!) },
+                buildJsonObject {
+                    put("iss", iss); put("sub", sub); put("iat", now); put("exp", now + 3600)
+                    put("jwks", buildJsonObject { putJsonArray("keys") { add(keys.getValue(sub).jwk) } })
+                    claims()
+                },
+                keys.getValue(iss).key,
+            )
+        }
+        val superior = mapOf(server to middle, middle to anchor)
+        val engine = io.ktor.client.engine.mock.MockEngine { request ->
+            val entity = "https://${request.url.host}"
+            when (request.url.encodedPath) {
+                "/info" -> respond(buildJsonObject {
+                    put("name", "diw-wallet-server")
+                    putJsonArray("features") { add("verifier") }
+                    put("publicUrl", server)
+                    put("verifierDid", verifierDid)
+                    put("federation", buildJsonObject { put("entityId", server) })
+                }.toString(), io.ktor.http.HttpStatusCode.OK, io.ktor.http.headersOf(HttpHeaders.ContentType, "application/json"))
+                "/.well-known/openid-federation" -> respond(statement(entity, entity) {
+                    superior[entity]?.let { up -> putJsonArray("authority_hints") { add(up) } }
+                    put("metadata", buildJsonObject {
+                        put("federation_entity", buildJsonObject {
+                            put("federation_fetch_endpoint", "$entity/fetch")
+                            if (entity == anchor) put("organization_name", "\u7bc4\u4f8b\u4fe1\u4efb\u806f\u76df")
+                        })
+                        if (entity == server) put("diw_wallet_server", buildJsonObject { put("verifier_did", registered) })
+                    })
+                })
+                "/fetch" -> respond(statement(entity, request.url.parameters["sub"]!!) {})
+                else -> respond("", io.ktor.http.HttpStatusCode.NotFound)
+            }
+        }
+        val p = TestPlatform(EphemeralStorage(), client = { HttpClient(engine) { followRedirects = false } })
+        val m = WalletModel(p)
+        p.model = m
+        m.init()
+        m.legal.acceptAll()
+        m.updateSettings { it.copy(zkVerifierUrl = server) }.join()
+        suspend fun read(): ServerModel.Info {
+            m.server.check(confirm = true)
+            return withTimeout(30.seconds) { m.server.state.first { !it.checking && (it.pending != null || it.error != null) } }.let { it.pending ?: error(it.error!!) }
+        }
+        suspend fun confirmed() = withTimeout(30.seconds) { m.server.state.first { it.pending == null && it.last != null } }.last!!
+
+        // Other values than the server's own: reported, not offered, and the server itself can still be trusted.
+        registered = "did:key:other"
+        val mismatch = read()
+        assertNull(mismatch.offeredFederation)
+        assertTrue(mismatch.federationProblem!!.isNotEmpty())
+        m.server.dismiss()
+        registered = verifierDid
+
+        // The user leaves the federation out: the server is trusted, the offer stays with the last read.
+        val info = read()
+        val offered = info.offeredFederation!!
+        assertEquals(anchor, offered.entityId)
+        assertEquals("\u7bc4\u4f8b\u4fe1\u4efb\u806f\u76df", offered.name)
+        assertEquals(TrustEnvironment.USER, offered.trustEnvironment)
+        assertNull(info.federation)
+        assertTrue(m.federationAnchors.all().isEmpty())
+        System.getenv("DIW_SCREENSHOTS")?.let { dir ->
+            m.screen.value = Screen.ZkSettings(diw.wallet.app.ui.ZkPart.HOSTS)
+            val scene = androidx.compose.ui.ImageComposeScene(412 * 2, 900 * 2, androidx.compose.ui.unit.Density(2f)) { diw.wallet.app.ui.WalletApp(m) }
+            try {
+                var image = scene.render(0)
+                for (i in 1..15) {
+                    Thread.sleep(100)
+                    image = scene.render(i * 100_000_000L)
+                }
+                java.io.File(dir).mkdirs()
+                java.io.File(dir, "federation-04-server.png").writeBytes(image.encodeToData(org.jetbrains.skia.EncodedImageFormat.PNG)!!.bytes)
+            } finally {
+                scene.close()
+            }
+        }
+        val pending = withTimeout(30.seconds) { m.server.state.first { !it.checking } }.pending ?: read()
+        m.server.confirm(pending, trustFederation = false)
+        assertEquals(anchor, confirmed().offeredFederation?.entityId)
+        assertTrue(m.federationAnchors.all().isEmpty())
+
+        // Trusted with the server, the anchor vouches for it from then on and is not offered again.
+        m.server.confirm(read())
+        withTimeout(30.seconds) { while (m.federationAnchors.all().isEmpty()) delay(50) }
+        assertEquals(anchor, m.federationAnchors.all().single().entityId)
+        withTimeout(30.seconds) { m.server.state.first { it.last?.federation == offered.name } }
+        val again = read()
+        assertEquals(offered.name, again.federation)
+        assertNull(again.offeredFederation)
+        assertNull(again.federationProblem)
     }
 
     @Test

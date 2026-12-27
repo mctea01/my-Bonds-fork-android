@@ -1,10 +1,12 @@
 package diw.wallet.core.oid4vp.ext
 
 import diw.wallet.core.did.DidResolver
+import diw.wallet.core.federation.FederationResolver
 import diw.wallet.core.jose.Jws
 import diw.wallet.core.jose.VerificationKey
 import diw.wallet.core.oid4vp.ClientId
 import diw.wallet.core.oid4vp.ClientIdPrefix
+import diw.wallet.core.oid4vp.FederatedVerifiers
 import diw.wallet.core.oid4vp.PresentationPolicy
 import diw.wallet.core.oid4vp.RawAuthorizationRequest
 import diw.wallet.core.oid4vp.RequestChannel
@@ -53,7 +55,11 @@ class LegacyRequestValidator(
     private val policy: PresentationPolicy,
     private val allowInsecureLoopback: Boolean,
     private val dialects: List<PresentationDialect>,
+    /** Trust Chains for X.509 and DID clients no other source knows. */
+    federation: FederationResolver? = null,
 ) {
+    private val federated = FederatedVerifiers(federation, allowInsecureLoopback)
+
     suspend fun validate(raw: RawAuthorizationRequest): ValidatedAuthorizationRequest {
         val p = raw.params
         val warnings = mutableListOf<String>()
@@ -118,7 +124,10 @@ class LegacyRequestValidator(
                 }
             }
         }
-        val verifier = authenticate(raw, jws, target, warnings)
+        val verifier = federated.confirm(authenticate(raw, jws, target, warnings), raw, target)
+        if (verifier.certificateChain != null && verifier.trust.environment == null && !policy.allowUnanchoredX509) {
+            throw RequestValidationException("access_denied", "Verifier certificate does not chain to a trusted anchor")
+        }
 
         var request = ValidatedAuthorizationRequest(
             raw = raw,
@@ -209,9 +218,6 @@ class LegacyRequestValidator(
                 if (!ok) throw RequestValidationException("invalid_client",
                     if (scheme == "x509_hash") "client_id $value is not the hash of the signing certificate" else "client_id $value is not a SAN of the signing certificate")
                 val trust = trustRegistry.decide(TrustRole.VERIFIER, chain.certificates)
-                if (trust.environment == null && !policy.allowUnanchoredX509) {
-                    throw RequestValidationException("access_denied", "Verifier certificate does not chain to a trusted anchor")
-                }
                 if (scheme == "x509_san_dns" && trust.environment == null && target != null && runCatching { hostOf(target) }.getOrNull()?.let { h -> h == value || h.endsWith(".$value") } != true) {
                     warnings += "Response endpoint host is not the certificate's name $value"
                 }

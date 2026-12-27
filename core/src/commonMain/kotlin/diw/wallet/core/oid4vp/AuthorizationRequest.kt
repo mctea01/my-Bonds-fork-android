@@ -67,6 +67,8 @@ data class VerifierIdentityInfo(
     val dnsNames: List<String>,
     val did: String?,
     val trust: TrustDecision,
+    /** Verifier metadata from a Trust Chain (openid_federation), which replaces client_metadata; null otherwise. */
+    val federationMetadata: JsonObject? = null,
 )
 
 /** One verifier_info entry (OpenID4VP 1.0 section 5.11), kept verbatim for the verifier transparency layer. */

@@ -41,9 +41,14 @@ class RequestValidator(
      * trust list, DIDs the user trusts, Linked Domains). A DID none of them knows stays T3.
      */
     private val didTrust: DidTrust = DidTrust.NONE,
-    /** Trust Chains for openid_federation client identifiers; null when no Trust Anchor can be configured. */
+    /**
+     * Trust Chains for openid_federation client identifiers, and for X.509 and DID clients no other source knows
+     * ([FederatedVerifiers]); null when no Trust Anchor can be configured.
+     */
     private val federation: FederationResolver? = null,
 ) {
+    private val federated = FederatedVerifiers(federation, allowInsecureLoopback)
+
     suspend fun validate(raw: RawAuthorizationRequest): ValidatedAuthorizationRequest {
         val p = raw.params
         val warnings = mutableListOf<String>()
@@ -87,13 +92,10 @@ class RequestValidator(
                 warnings += "The response goes over the local network to ${raw.lanHost} (encrypted)"
             }
         }
-        val clientMetadata = p.obj("client_metadata")
-        if (responseMode.encrypted) {
-            val keys = clientMetadata?.obj("jwks")?.get("keys") as? kotlinx.serialization.json.JsonArray
-            if (keys.isNullOrEmpty()) {
-                throw RequestValidationException("invalid_request", "Encrypted response requested but client_metadata.jwks has no keys")
-            }
-        }
+        // An openid_federation client's metadata comes from its Trust Chain; client_metadata is ignored (section 5.9.3).
+        val federationClient = p.str("client_id")?.startsWith(ClientIdPrefix.OPENID_FEDERATION.wire + ":") == true &&
+            !(raw.channel == RequestChannel.DC_API && raw.requestObject == null)
+        if (responseMode.encrypted && !federationClient) requireEncryptionKeys(p.obj("client_metadata"), "client_metadata.jwks")
 
         // Request object generic checks.
         val jws = raw.requestObject
@@ -118,6 +120,8 @@ class RequestValidator(
 
         // Client authentication.
         val verifier = authenticateClient(raw, responseMode, responseUri, warnings)
+        val clientMetadata = if (federationClient) verifier.federationMetadata else p.obj("client_metadata")
+        if (responseMode.encrypted && federationClient) requireEncryptionKeys(clientMetadata, "the federation metadata's jwks")
 
         // DC API origin binding.
         val expectedOrigins = p.strList("expected_origins")
@@ -150,6 +154,13 @@ class RequestValidator(
             expectedOrigins = expectedOrigins,
             warnings = warnings,
         )
+    }
+
+    private fun requireEncryptionKeys(metadata: JsonObject?, where: String) {
+        val keys = (metadata?.obj("jwks")?.get("keys") as? kotlinx.serialization.json.JsonArray).orEmpty()
+        if (keys.none { (it as? JsonObject)?.str("use") != "sig" }) {
+            throw RequestValidationException("invalid_request", "Encrypted response requested but $where has no keys")
+        }
     }
 
     private suspend fun authenticateClient(
@@ -215,7 +226,7 @@ class RequestValidator(
                 }
                 req.verify(vm.key)
                 val trust = didTrust.decideOrDefault(did, TrustRole.VERIFIER, "Request signed by a key of $did; the DID is not in a trust list")
-                VerifierIdentityInfo(clientId, rawClientId, trust.anchorName ?: did, null, emptyList(), did, trust)
+                federated.confirm(VerifierIdentityInfo(clientId, rawClientId, trust.anchorName ?: did, null, emptyList(), did, trust), raw, responseUri)
                     .also { checkSignedResponseTarget(it, responseMode, raw) }
             }
 
@@ -278,9 +289,20 @@ class RequestValidator(
         }
 
         val decision = trustRegistry.decide(TrustRole.VERIFIER, chain.certificates)
-        if (decision.environment == null && !policy.allowUnanchoredX509) {
+        val display = leaf.organization() ?: leaf.displaySubject()
+        val verifier = federated.confirm(VerifierIdentityInfo(
+            clientId = clientId,
+            effectiveClientId = clientId.raw,
+            displayName = display,
+            certificateChain = chain,
+            dnsNames = san.dnsNames,
+            did = null,
+            trust = decision,
+        ), raw, responseUri)
+        if (verifier.trust.environment == null && !policy.allowUnanchoredX509) {
             throw RequestValidationException("access_denied", "Verifier certificate does not chain to a trusted anchor")
         }
+        // The checks below follow the certificate's own trust, not the federation's: it says whose names these are.
         // For x509_san_dns, an unanchored client may not pick an arbitrary response_uri.
         if (clientId.prefix == ClientIdPrefix.X509_SAN_DNS && decision.environment == null && responseUri != null) {
             if (!dnsMatches(clientId.value, hostOf(responseUri))) {
@@ -295,16 +317,7 @@ class RequestValidator(
                 warnings += "response_uri host $host is not among the names in the unanchored signing certificate"
             }
         }
-        val display = leaf.organization() ?: leaf.displaySubject()
-        return VerifierIdentityInfo(
-            clientId = clientId,
-            effectiveClientId = clientId.raw,
-            displayName = display,
-            certificateChain = chain,
-            dnsNames = san.dnsNames,
-            did = null,
-            trust = decision,
-        ).also { checkSignedResponseTarget(it, responseMode, raw) }
+        return verifier.also { checkSignedResponseTarget(it, responseMode, raw) }
     }
 
     private suspend fun authenticateVerifierAttestation(
@@ -344,8 +357,8 @@ class RequestValidator(
 
     /**
      * OpenID4VP 1.0 section 5.9.3: the client identifier is an Entity Identifier, the Verifier metadata comes from a
-     * Trust Chain to a configured Trust Anchor (the trust_chain JWS header when it validates, else fetched), and the
-     * request object is signed with a key in that metadata's jwks.
+     * Trust Chain to a configured Trust Anchor (the trust_chain JWS header or request parameter when it validates, else
+     * fetched), and the request object is signed with a key in that metadata's jwks.
      */
     private suspend fun authenticateFederation(
         raw: RawAuthorizationRequest,
@@ -360,10 +373,11 @@ class RequestValidator(
         if (!isAcceptableEndpoint(entityId, allowInsecureLoopback)) {
             throw RequestValidationException("invalid_client", "openid_federation client identifier must be an https Entity Identifier")
         }
-        val fromHeader: ResolvedEntity? = FederationResolver.trustChainHeader(req)?.let { chain ->
+        val given = FederationResolver.trustChainHeader(req) ?: req.payload.strList("trust_chain").ifEmpty { null }
+        val fromRequest: ResolvedEntity? = given?.let { chain ->
             runCatching { resolver.resolveChain(chain, FederationResolver.VERIFIER) }.getOrNull()?.takeIf { it.entityId == entityId }
         }
-        val resolved = fromHeader ?: try {
+        val resolved = fromRequest ?: try {
             resolver.resolve(entityId, FederationResolver.VERIFIER)
         } catch (e: Exception) {
             throw RequestValidationException("invalid_client", "No trust chain for $entityId: ${e.message}", cause = e)
@@ -375,14 +389,16 @@ class RequestValidator(
             throw RequestValidationException("invalid_client", "Cannot read the Verifier keys of $entityId: ${e.message}", cause = e)
         }
         if (keys.isEmpty()) throw RequestValidationException("invalid_client", "The Verifier metadata of $entityId has no jwks")
-        val candidates = req.kid?.let { kid -> keys.filter { it.str("kid") == kid } } ?: keys
+        val signing = keys.filter { it.str("use") != "enc" }
+        val candidates = req.kid?.let { kid -> signing.filter { it.str("kid") == kid } } ?: signing
         val verified = candidates.any { k -> runCatching { req.verify(VerificationKey.fromJwk(k)) }.isSuccess }
         if (!verified) throw RequestValidationException("invalid_request_object", "Request object is not signed by a key of $entityId")
         // Trust marks the leaf presents that verify against the Trust Anchor, added to the trust reasons when present.
         val verifiedMarks = runCatching { resolver.verifiedTrustMarkTypes(resolved) }.getOrDefault(emptyList())
         val trust = if (verifiedMarks.isEmpty()) resolved.trust
             else resolved.trust.copy(reasons = resolved.trust.reasons + ("Verified trust marks: " + verifiedMarks.joinToString()))
-        return VerifierIdentityInfo(clientId, rawClientId, resolved.displayName, null, emptyList(), null, trust)
+        val metadata = JsonObject(resolved.metadata + ("jwks" to JsonObject(mapOf("keys" to kotlinx.serialization.json.JsonArray(keys)))))
+        return VerifierIdentityInfo(clientId, rawClientId, resolved.displayName, null, emptyList(), null, trust, metadata)
             .also { checkSignedResponseTarget(it, responseMode, raw) }
     }
 

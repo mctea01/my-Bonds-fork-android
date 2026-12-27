@@ -64,6 +64,11 @@ object ServerStrings {
     fun shareFingerprintMismatch(host: String) = tr(Res.string.server_fingerprint_mismatch, host)
     fun shareFingerprintMatches() = tr(Res.string.server_fingerprint_match)
     fun federationVerified(anchor: String) = tr(Res.string.server_federation_verified, anchor)
+    fun trustFederation(anchor: String) = tr(Res.string.server_federation_trust, anchor)
+    val TRUST_FEDERATION_TEXT: String get() = tr(Res.string.server_federation_trust_text)
+    fun federationUnknown(entityId: String, reason: String) = tr(Res.string.server_federation_unknown, entityId, reason)
+    fun federationUntrusted(anchor: String) = tr(Res.string.server_federation_untrusted, anchor, tr(Res.string.zk_server_retrust))
+    fun federationNotVouched(anchor: String) = tr(Res.string.server_federation_not_vouched, anchor)
     fun federationMismatch(anchor: String) = tr(Res.string.server_federation_mismatch, anchor)
     fun ownOnlyNoRoute(host: String?) = if (host == null) {
         tr(Res.string.server_own_only_none)

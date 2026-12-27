@@ -5,7 +5,9 @@ import diw.wallet.app.res.Res
 import diw.wallet.core.did.DidResolver
 import diw.wallet.core.document.sign.MobileMoicaEnvironment
 import diw.wallet.core.env.TrustEnvironment
+import diw.wallet.core.federation.FederationAnchor
 import diw.wallet.core.federation.FederationResolver
+import diw.wallet.core.federation.ResolvedEntity
 import diw.wallet.core.jose.PlatformCrypto
 import diw.wallet.core.server.ServerShare
 import diw.wallet.core.trust.TrustRegistry
@@ -31,6 +33,7 @@ import io.ktor.http.isSuccess
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlin.io.encoding.Base64
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -50,7 +53,8 @@ import kotlin.time.Clock
  *
  * Two more ways vouch for the fingerprint: a share link ([ServerShare]) from someone the user trusts carries it, and
  * a server in an OpenID Federation whose Trust Anchor the user added states it in its `diw_wallet_server` metadata.
- * Either way the root must match exactly, and the user still confirms.
+ * Either way the root must match exactly, and the user still confirms. When the wallet has no Trust Anchor of the
+ * server's federation yet, the same confirmation offers to add it.
  *
  * Between two wallets only one needs a server: the other party's server, shared for one check ([peer]), is used as a
  * relay without being trusted, and [ServerPolicy] decides which of two servers a check runs through.
@@ -76,6 +80,10 @@ class ServerModel(private val model: WalletModel) {
         val settingsSha256: String? = null,
         /** The server's OpenID Federation Entity Identifier. */
         val entityId: String? = null,
+        /** The Trust Anchor of the server's federation, which the wallet lacks and the user may trust along with the server. */
+        val offeredFederation: FederationAnchor? = null,
+        /** Why the federation of [entityId] could be neither confirmed nor offered. */
+        val federationProblem: String? = null,
     ) {
         /**
          * A warning when the server sends wallets to another host than the one entered here: sessions, relay links and
@@ -268,36 +276,78 @@ class ServerModel(private val model: WalletModel) {
         val federationObject = o["federation"] as? JsonObject
         val entityId = federationObject?.str("entityId")
         val federation = entityId?.let { federationAnchor(it, signed?.second, verifierDid) }
+        val offer = if (entityId == null || federation != null) null else try {
+            Result.success(offeredFederation(entityId, signed?.second, verifierDid))
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            Result.failure(e)
+        }
         return Info(
             url, signed?.first?.displaySubject(), signed?.second, signed?.first, features, verifierDid, o.str("publicUrl")?.trim(),
             federation = federation, sharedFingerprint = shared?.rootSha256 != null || shared?.verifierDid != null,
             settingsSha256 = o.str("settingsSha256"), entityId = entityId,
+            offeredFederation = offer?.getOrNull(), federationProblem = offer?.exceptionOrNull()?.let { model.describe(it) },
         )
     }
 
     /**
      * The Trust Anchor (its name) that vouches for this server: a trust chain from [entityId] to an anchor the user
-     * added, whose `diw_wallet_server` metadata names exactly [sha256] and [did]. Null when no anchor is configured or
+     * added (or the anchor itself, by the keys the user confirmed), whose `diw_wallet_server` metadata names exactly [sha256] and [did]. Null when no anchor is configured or
      * no chain resolves; a chain that names other values is an error, since the federation then contradicts the server.
      */
     private suspend fun federationAnchor(entityId: String, sha256: String?, did: String?): String? {
         val anchors = model.federationAnchors.all().filter { it.trustEnvironment != TrustEnvironment.TEST || model.settings.testEnvironment }
         if (anchors.isEmpty()) return null
         val resolved = runCatching {
-            FederationResolver(model.http, { anchors }, model.environmentPolicy.insecureLoopbackAllowed).resolve(entityId, SERVER_TYPE)
+            FederationResolver(
+                model.http, { anchors }, model.environmentPolicy.insecureLoopbackAllowed, onAnchorKeys = { model.federationKeys.observe(it) },
+            ).resolve(entityId, SERVER_TYPE)
         }.getOrNull() ?: return null
+        requireSame(resolved, sha256, did)
+        return resolved.anchor.name
+    }
+
+    /** Refuses a server whose federation registered another signing root or web verifier for it. */
+    private fun requireSame(resolved: ResolvedEntity, sha256: String?, did: String?) {
         val root = resolved.metadata.str("signing_root_sha256")?.lowercase()
         val verifier = resolved.metadata.str("verifier_did")
         if (root != sha256 || verifier != did) throw ProtocolException("server_error", ServerStrings.federationMismatch(resolved.anchor.name))
-        return resolved.anchor.name
+    }
+
+    /**
+     * The Trust Anchor at the top of [entityId]'s federation, for the user to trust along with the server: a trust
+     * chain leads from the server to it and names exactly [sha256] and [did]. Its keys come from the network, so only
+     * the user, comparing them, makes it trusted. An anchor the wallet already has is not offered again: its keys
+     * change through [FederationKeyMonitor] alone.
+     */
+    private suspend fun offeredFederation(entityId: String, sha256: String?, did: String?): FederationAnchor {
+        val loopback = model.environmentPolicy.insecureLoopbackAllowed
+        val known = model.federationAnchors.all().map { it.entityId }
+        var failure: Exception? = null
+        for (top in FederationResolver(model.http, { emptyList() }, loopback).topSuperiors(entityId)) {
+            try {
+                val anchor = model.federationAnchor(top, "", TrustEnvironment.USER)
+                val resolved = FederationResolver(model.http, { listOf(anchor) }, loopback).resolve(entityId, SERVER_TYPE)
+                requireSame(resolved, sha256, did)
+                if (anchor.entityId !in known) return anchor
+                failure = failure ?: ProtocolException("invalid_trust_chain", ServerStrings.federationNotVouched(anchor.name))
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                failure = failure ?: e
+            }
+        }
+        throw failure ?: ProtocolException("invalid_trust_chain", entityId)
     }
 
     fun dismiss() {
         state.value = state.value.copy(pending = null)
     }
 
-    /** Trusts [info]'s root for verifiers and issuers (receipts), replacing an earlier root of the same server. */
-    fun confirm(info: Info) {
+    /**
+     * Trusts [info]'s root for verifiers and issuers (receipts), replacing an earlier root of the same server, and
+     * with [trustFederation] the Trust Anchor of its federation that was offered with it.
+     */
+    fun confirm(info: Info, trustFederation: Boolean = info.offeredFederation != null) {
         state.value = state.value.copy(pending = null)
         model.scope.launch {
             try {
@@ -319,8 +369,15 @@ class ServerModel(private val model: WalletModel) {
                     model.userDids.put(did, tr(Res.string.srv_anchor_web, host), setOf(TrustRole.VERIFIER), Clock.System.now().toEpochMilliseconds())
                 }
                 model.updateSettings { it.copy(serverRootSha256 = info.sha256.orEmpty(), serverVerifierDid = info.verifierDid.orEmpty()) }
-                state.value = State(addressWarning = info.addressWarning, last = info)
-                model.message.value = if (added == 0) tr(Res.string.srv_already_trusted) else tr(Res.string.srv_trusted, host)
+                val federation = info.offeredFederation?.takeIf { trustFederation }
+                federation?.let { model.trustFederationAnchor(it) }
+                val last = if (federation == null) info else info.copy(federation = federation.name, offeredFederation = null)
+                state.value = State(addressWarning = info.addressWarning, last = last)
+                model.message.value = when {
+                    federation != null -> tr(Res.string.srv_trusted_federation, host, federation.name)
+                    added == 0 -> tr(Res.string.srv_already_trusted)
+                    else -> tr(Res.string.srv_trusted, host)
+                }
                 model.loadAnchors()
                 if (info.root != null) {
                     model.status.reevaluateIssuers(tr(Res.string.srv_trusting), affected = { it.anchorName == null }, accept = { it.environment != null })
