@@ -74,7 +74,7 @@ Linux hosts and older distributions or processors:
 - `host` on Linux also builds `<triple>-compat`
   (`dist/resources/zk/native/linux-x86_64-compat`; `DIW_ZK_COMPAT=0` leaves it
   out): the same exports without Barretenberg (no zkPDF, zkPassport or bb5;
-  `tlsn`, `oprf` and `openac` stay), the baseline instruction set, and linked
+  `tlsn`, `oprf`, `openac` and `zkcheck` stay), the baseline instruction set, and linked
   by Zig (`cargo-zigbuild` 0.20.1, Zig fetched and pinned by
   `zkpdf-prover/tools/zig.py`; `ZIG_ROOT` names an existing copy) against
   glibc 2.28 with no C++ runtime. The script fails if the result needs
@@ -129,7 +129,9 @@ app supplies platform information.
 
 `native_info()` advertises only the backends compiled in. The Cargo features
 `openac` (age proof), `tlsn` (zkTLS), `zkpdf` (zkPDF, zkPassport verification
-and proving; it implies `oprf`), `oprf` (the project OPRF alone) and `bb5`
+and proving; it implies `oprf` and `zkcheck`), `zkcheck` (what zkPDF and
+zkPassport proofs state, without verifying the proofs), `oprf` (the project
+OPRF alone) and `bb5`
 (the separate Barretenberg 5 library for zkPassport circuits before 0.22.0,
 needs `zkpdf`) select them; `DIW_ZK_FEATURES` passes
 the list to `build.sh`, and release builds use `openac,tlsn,zkpdf` plus `bb5`

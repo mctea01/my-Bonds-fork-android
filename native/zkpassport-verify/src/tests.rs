@@ -337,6 +337,31 @@ fn every_check_rejects_its_tampering() {
 }
 
 #[test]
+fn a_plan_lists_the_proofs_to_check_elsewhere_and_only_when_all_else_passed() {
+    let req = request(&case(0));
+    let mut handed = Vec::new();
+    let direct = verify(&req, |vk, proof, public| {
+        handed.push((vk.to_vec(), proof.to_vec(), public.to_vec()));
+        Ok(())
+    });
+    let out = plan(&req);
+    assert_eq!(out["whenProven"], direct);
+    let b64 = |b: &[u8]| base64::engine::general_purpose::STANDARD.encode(b);
+    let listed = out["proofs"].as_array().unwrap();
+    assert_eq!(listed.len(), handed.len());
+    for ((p, (vk, proof, public)), name) in listed.iter().zip(&handed).zip(direct["names"].as_array().unwrap()) {
+        assert_eq!(p, &json!({ "name": name, "vk": b64(vk), "proof": b64(proof), "publicInputs": b64(public) }));
+    }
+
+    // A statement that fails leaves nothing to check and never reads as proven.
+    let mut req = request(&case(0));
+    req.domain = "other.example".into();
+    let out = plan(&req);
+    assert_eq!(out["proofs"], json!([]));
+    assert_eq!(out["whenProven"]["verified"], json!(false));
+}
+
+#[test]
 fn barretenberg_failure_stops_verification() {
     let req = request(&case(0));
     let mut calls = 0;

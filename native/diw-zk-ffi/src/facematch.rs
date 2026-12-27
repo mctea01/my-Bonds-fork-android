@@ -570,11 +570,11 @@ fn disabled() -> ZkError {
 /// The verification key hashes of this project's FaceMatch circuits: `{"version", "circuits": {name: hash}}`.
 #[uniffi::export]
 pub fn zkpassport_facematch_circuits() -> Result<String, ZkError> {
-    #[cfg(feature = "zkpdf")]
+    #[cfg(feature = "zkcheck")]
     {
         Ok(zkpassport_verify::diw_circuits_json().to_string())
     }
-    #[cfg(not(feature = "zkpdf"))]
+    #[cfg(not(feature = "zkcheck"))]
     {
         Err(disabled())
     }

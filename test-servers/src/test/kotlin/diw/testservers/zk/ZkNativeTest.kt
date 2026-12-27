@@ -26,7 +26,8 @@ class ZkNativeTest {
             requested.forEach { assertTrue(it in info.features, "$it requested but not built") }
             assertTrue(selfTest())
             ZkCancelToken().use { it.cancel() }
-            assertEquals(listOf("runtime", "bbs") + listOf("openac", "tlsn", "zkpdf", "oprf").filter { it in info.features }, info.features)
+            assertEquals(listOf("runtime", "bbs") + listOf("openac", "tlsn", "zkpdf", "zkcheck", "oprf").filter { it in info.features }, info.features)
+            if ("zkpdf" in info.features) assertTrue("zkcheck" in info.features, "what verifies the proofs also checks their statements")
             if ("zkpdf" in info.features) assertTrue("oprf" in info.features, "zkPassport proving needs the OPRF")
             if ("openac" in info.features) {
                 assertEquals("df6b190aaa23d204017aba84a433fc1f8986802b", info.zkid)

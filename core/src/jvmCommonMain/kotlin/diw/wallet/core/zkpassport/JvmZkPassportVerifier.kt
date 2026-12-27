@@ -1,10 +1,14 @@
 package diw.wallet.core.zkpassport
 
+import diw.wallet.core.zk.ZkBrowserProof
+import diw.wallet.core.zk.ZkProofCheck
+import diw.wallet.core.zk.ZkProofChecker
 import diw.wallet.core.zk.native.bindings.ZkException
 import diw.wallet.core.zk.native.bindings.zkpassportCertificates
 import diw.wallet.core.zk.native.bindings.zkpassportCircuitRoot
 import diw.wallet.core.zk.native.bindings.zkpassportFacematchCircuits
 import diw.wallet.core.zk.native.bindings.zkpassportInspect
+import diw.wallet.core.zk.native.bindings.zkpassportPlan
 import diw.wallet.core.zk.native.bindings.zkpassportVerify
 import diw.wallet.core.zk.native.bindings.zkpassportVerifyLegacy
 import io.ktor.client.HttpClient
@@ -73,6 +77,11 @@ class JvmZkPassportVerifier(
     private val legacyReady: suspend () -> Boolean = { false },
     /** How long a holder that answered over the DIW relay may stay away before the session fails. */
     private val relayGraceMs: Long = RELAY_GRACE_MS,
+    /**
+     * Whether the library can check everything but the proofs (feature `zkcheck`), so a request with a
+     * [ZkPassportConfig.proofChecker] needs no Barretenberg here.
+     */
+    private val statementReady: suspend () -> Boolean = { false },
 ) : ZkPassportVerifier {
     private val client = http.config { followRedirects = true; install(WebSockets) }
     private val registry = ZkPassportRegistry(client, cache)
@@ -386,7 +395,9 @@ class JvmZkPassportVerifier(
     suspend fun verify(request: ZkPassportRequest, config: ZkPassportConfig, proofs: List<JsonObject>, queryResult: JsonElement): ZkPassportResult =
         withContext(Dispatchers.IO) {
             val dev = request.devMode
-            if (!nativeReady()) return@withContext ZkPassport.failure("native_unavailable", dev)
+            // Without Barretenberg here, everything but the proofs is still checked here and they go to the checker.
+            val elsewhere = if (nativeReady()) null else config.proofChecker?.takeIf { statementReady() }
+                ?: return@withContext ZkPassport.failure("native_unavailable", dev)
             val chain = ZkPassport.chain(dev)
             val bundle = JsonArray(proofs).toString()
             try {
@@ -454,10 +465,12 @@ class JvmZkPassportVerifier(
                     request.faceMatch?.let { put("facematch", ZkPassport.faceMatchPolicy(it)) }
                 }.toString()
                 // Circuits before 0.22.0 were keyed by Barretenberg 5, which an optional component brings.
-                val legacy = ZkPassport.legacyBackend(version) && legacyReady()
-                val result = ZkPassport.result(
-                    if (legacy) zkpassportVerifyLegacy(requestJson) else zkpassportVerify(requestJson, crsDirectory()?.absolutePath),
-                )
+                val legacy = ZkPassport.legacyBackend(version) && (elsewhere != null || legacyReady())
+                val result = when {
+                    elsewhere != null -> checkedElsewhere(requestJson, version, elsewhere)
+                    legacy -> ZkPassport.result(zkpassportVerifyLegacy(requestJson))
+                    else -> ZkPassport.result(zkpassportVerify(requestJson, crsDirectory()?.absolutePath))
+                }
                 if (result.errors.none { it.startsWith("vkey:") || it.startsWith("circuit_root") || it == "manifest_root" }) {
                     registry.remember(chain, version, manifest, vkeys - own.keys, hashes - own.keys)
                 }
@@ -488,6 +501,29 @@ class JvmZkPassportVerifier(
                 ZkPassport.failure("bundle", dev)
             }
         }
+
+    /**
+     * The result of [requestJson] with the proofs verified by [checker]: the native library checks everything else
+     * first and lists the proofs only when all of it holds, so nothing is sent for an answer that fails anyway.
+     */
+    private suspend fun checkedElsewhere(requestJson: String, version: String, checker: ZkProofChecker): ZkPassportResult {
+        val plan = Json.parseToJsonElement(zkpassportPlan(requestJson)).jsonObject
+        val proven = ZkPassport.result(plan.getValue("whenProven").toString())
+        val backend = if (ZkPassport.legacyBackend(version)) ZkBrowserProof.BB5 else ZkBrowserProof.BB6
+        val proofs = plan.getValue("proofs").jsonArray.map { e ->
+            val p = e.jsonObject
+            fun bytes(key: String) = java.util.Base64.getDecoder().decode(p.getValue(key).jsonPrimitive.content)
+            ZkBrowserProof(backend, p.getValue("name").jsonPrimitive.content, null, bytes("vk"), bytes("proof"), bytes("publicInputs"))
+        }
+        if (!proven.verified || proofs.isEmpty()) return proven.copy(verified = false, uniqueIdentifier = null)
+        return when (val answer = checker.check(proofs)) {
+            is ZkProofCheck.Verified -> proven.copy(checkedBy = answer.by)
+            is ZkProofCheck.Rejected -> proven.copy(
+                verified = false, uniqueIdentifier = null, errors = listOf("proof:${answer.label ?: "unknown"}:rejected"), checkedBy = answer.by,
+            )
+            is ZkProofCheck.Unchecked -> proven.copy(verified = false, uniqueIdentifier = null, errors = listOf("proof_unchecked:${answer.code}"))
+        }
+    }
 
     /**
      * The registry's CSCA keys of the issuing country against [anchors]: the disclosed issuing country, else the

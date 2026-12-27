@@ -9,6 +9,7 @@ mod prepare;
 mod public;
 mod verify;
 pub use prepare::check;
+pub use verify::policy;
 mod types;
 pub use types::*;
 pub const NOIR_REVISION: &str = "1.0.0-rc.3+5a7ee9bf5ed8973076df7bb0d2b723024db09ae7";

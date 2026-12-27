@@ -1,6 +1,6 @@
 # 專案現況
 
-最後更新：2026-12-27（修正平台完整性人臉比對的證明：每張中繼憑證都附未撤銷證明，Google 簽章先換成低 s 值；手機與自架證明器都要更新）。變更細節看 git 紀錄與各列備註。
+最後更新：2026-12-27（zkPassport 經服務端轉送時可斷線重連；相容版原生程式庫可檢查 zkPDF 與 zkPassport 的敘述，證明驗算可交給另一台，供網頁查驗端使用）。變更細節看 git 紀錄與各列備註。
 
 這一頁是專案狀態的唯一來源：各階段、各功能目前做到哪裡、還缺什麼、哪些等實機驗證。其他文件不再各自寫「目前狀態」，需要時連到這裡。
 
@@ -116,7 +116,7 @@ P4 之後合併的工作：
 | Android arm64-v8a、x86_64 | APK、AAB、分割 APK 組 | 全部；Barretenberg 5（舊 zkPassport 電路）在 Play 版是隨選模組 |
 | Android armeabi-v7a、x86 | 同一個 APK | 沒有證明後端，只有相片解碼 |
 | Windows x86_64 | .msi、jar | 年齡證明、zkTLS、zkPDF、zkPassport；沒有 Longfellow |
-| Linux x86_64 | AppImage、jar | 全部（glibc 2.38、libstdc++ 13、x86-64-v2 以上）；較舊的系統或 CPU 自動改用相容版：年齡證明、zkTLS、OPRF、BBS，沒有 zkPDF 與 zkPassport |
+| Linux x86_64 | AppImage、jar | 全部（glibc 2.38、libstdc++ 13、x86-64-v2 以上）；較舊的系統或 CPU 自動改用相容版：年齡證明、zkTLS、OPRF、BBS，沒有 zkPDF 與 zkPassport 的證明與驗算（只能檢查敘述，供服務端轉交驗算） |
 | macOS arm64（14 以上） | 只有 jar | 全部 |
 | Linux ARM64 | 沒有安裝檔與 CI | 原生函式庫可交叉建置；Linux 的 Barretenberg 改用 clang 編譯（GCC 版對 P-256 簽章電路算出不同的驗證金鑰）後，ARM64 交叉建置尚未重新驗證 |
 | iOS | 未開始（P6） | |

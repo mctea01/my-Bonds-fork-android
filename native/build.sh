@@ -87,10 +87,14 @@ build_bb5() {
         python3 -I zkpdf-prover/tools/build_bb.py --version v5 --source "$DIW_BB5_SOURCE" --build "$DIW_BB5_BUILD" --target "$bb_target"
     fi
 }
-# The compatibility library's backends: the requested ones minus Barretenberg (zkpdf, bb5); zkpdf brings oprf.
+# The compatibility library's backends: the requested ones minus Barretenberg (zkpdf, bb5); zkpdf brings oprf and zkcheck.
 compat_features=$(printf '%s' ",$features," | sed 's/,zkpdf,/,/g; s/,bb5,/,/g; s/^,//; s/,$//')
 if [[ ",$features," == *,zkpdf,* && ",$compat_features," != *,oprf,* ]]; then
     compat_features=${compat_features:+$compat_features,}oprf
+fi
+# The checks around the UltraHonk proofs, so such a host can have only the proofs verified by another server.
+if [[ ",$features," == *,zkpdf,* && ",$compat_features," != *,zkcheck,* ]]; then
+    compat_features=${compat_features:+$compat_features,}zkcheck
 fi
 # Builds <triple>-compat with cargo-zigbuild against glibc 2.28, in its own target directory so the full build's
 # artifacts are not rebuilt each time. Rust's code for the baseline target (x86-64, armv8-a) only uses newer
