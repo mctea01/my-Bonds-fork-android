@@ -358,7 +358,7 @@ internal fun ZkPassportAnswerConsentView(model: WalletModel, s: OfflineUi.ZkPass
     val incoming = s.incoming
     var chosen by remember(s) { mutableStateOf(s.passports.firstOrNull()?.id) }
     var risk by remember(s) { mutableStateOf(false) }
-    val paired by model.taiwan.zkPassport.paired.collectAsState()
+    val paired by model.prover.paired.collectAsState()
     val targets = remember(s, paired) { model.taiwan.zkPassport.targets() }
     val deviceCan = model.taiwan.zkPassport.deviceCanProve()
     // A paired prover was set up for this; otherwise this device, unless it cannot prove.
@@ -699,9 +699,6 @@ private fun ZkPassportOfflineSection(model: WalletModel) {
 @Composable
 private fun ZkPassportRemoteSection(model: WalletModel) {
     val settings by model.settingsFlow.collectAsState()
-    val paired by model.taiwan.zkPassport.paired.collectAsState()
-    val readQr = LocalQrReader.current
-    val scope = rememberCoroutineScope()
     SectionTitle(stringResource(Res.string.zkp_remote_title))
     Text(stringResource(Res.string.zkp_remote_text), style = MaterialTheme.typography.bodySmall)
     Text(
@@ -709,19 +706,28 @@ private fun ZkPassportRemoteSection(model: WalletModel) {
         else stringResource(Res.string.zkp_remote_host_none),
         style = MaterialTheme.typography.bodyMedium,
     )
+    PairedProverControls(model)
+}
+
+/** The paired temporary prover with what it offers, and scanning its code or ending the session. */
+@Composable
+internal fun PairedProverControls(model: WalletModel) {
+    val paired by model.prover.paired.collectAsState()
+    val readQr = LocalQrReader.current
+    val scope = rememberCoroutineScope()
     Text(
-        paired?.let { stringResource(Res.string.zkp_remote_paired, it.url) } ?: stringResource(Res.string.zkp_remote_paired_none),
+        paired?.let { stringResource(Res.string.prover_paired_state, it.url, model.prover.offers(it)) } ?: stringResource(Res.string.zkp_remote_paired_none),
         style = MaterialTheme.typography.bodyMedium,
     )
     WrapRow() {
         OutlinedButton(onClick = {
             scope.launch {
                 readQr()?.let { text ->
-                    if (ZkPassportPairingLink.looksLike(text)) model.taiwan.zkPassport.pair(text.trim()) else model.handleUri(text)
+                    if (ZkPassportPairingLink.looksLike(text)) model.prover.pair(text.trim()) else model.handleUri(text)
                 }
             }
         }) { Text(stringResource(Res.string.zkp_remote_scan)) }
-        if (paired != null) OutlinedButton(onClick = { model.taiwan.zkPassport.endPairing() }) { Text(stringResource(Res.string.zkp_remote_end)) }
+        if (paired != null) OutlinedButton(onClick = { model.prover.end() }) { Text(stringResource(Res.string.zkp_remote_end)) }
     }
 }
 

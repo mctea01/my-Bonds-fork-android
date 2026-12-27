@@ -1,5 +1,6 @@
 package diw.testservers.zkpassport
 
+import diw.wallet.core.zk.ZkProverTransport
 import diw.wallet.core.zkpassport.ZkPassportPairedClient
 import diw.wallet.core.zkpassport.ZkPassportProver
 import diw.wallet.core.zkpassport.ZkPassportRemote
@@ -45,7 +46,7 @@ class ZkPassportRemoteTest {
             buildJsonObject { put("state", "proving"); put("index", 1); put("total", 4); put("name", "sig_check_dsc") },
             buildJsonObject { put("state", "done"); put("result", result) },
         ))
-        val transport = ZkPassportRemote.Transport { method, path, b ->
+        val transport = ZkProverTransport { method, path, b ->
             sent += method to path
             if (method == "POST") {
                 body = b
@@ -69,16 +70,16 @@ class ZkPassportRemoteTest {
 
     @Test
     fun failuresKeepTheirCodes() = runBlocking {
-        val failed = ZkPassportRemote.Transport { method, _, _ ->
+        val failed = ZkProverTransport { method, _, _ ->
             if (method == "POST") 202 to buildJsonObject { put("id", id) }
             else 200 to buildJsonObject { put("state", "failed"); put("code", "proof:x:acir_input") }
         }
         assertEquals("proof:x:acir_input", assertFailsWith<ZkPassportProver.Failure> { ZkPassportRemote.prove(failed, chip, job) {} }.code)
-        val refused = ZkPassportRemote.Transport { _, _, _ -> 401 to null }
+        val refused = ZkProverTransport { _, _, _ -> 401 to null }
         assertEquals("remote_unauthorized", assertFailsWith<ZkPassportProver.Failure> { ZkPassportRemote.prove(refused, chip, job) {} }.code)
-        val busy = ZkPassportRemote.Transport { _, _, _ -> 429 to null }
+        val busy = ZkProverTransport { _, _, _ -> 429 to null }
         assertEquals("remote_busy", assertFailsWith<ZkPassportProver.Failure> { ZkPassportRemote.prove(busy, chip, job) {} }.code)
-        val lost = ZkPassportRemote.Transport { method, _, _ -> if (method == "POST") 202 to buildJsonObject { put("id", id) } else 404 to null }
+        val lost = ZkProverTransport { method, _, _ -> if (method == "POST") 202 to buildJsonObject { put("id", id) } else 404 to null }
         assertEquals("remote_lost", assertFailsWith<ZkPassportProver.Failure> { ZkPassportRemote.prove(lost, chip, job) {} }.code)
     }
 
@@ -86,7 +87,7 @@ class ZkPassportRemoteTest {
     fun cancellingDeletesTheJob() = runBlocking {
         val deleted = CompletableDeferred<String>()
         val polled = CompletableDeferred<Unit>()
-        val transport = ZkPassportRemote.Transport { method, path, _ ->
+        val transport = ZkProverTransport { method, path, _ ->
             when (method) {
                 "POST" -> 202 to buildJsonObject { put("id", id) }
                 "DELETE" -> { deleted.complete(path); 200 to buildJsonObject { put("state", "cancelled") } }

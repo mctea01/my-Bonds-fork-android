@@ -4854,7 +4854,6 @@
     <string name="scan_camera_needed_mrz">需要相机权限才能读取机读区。</string>
     <string name="mrtd_scan_zone">用相机扫描机读区</string>
     <string name="mrtd_scan_zone_text">机读区在本机辨识，只用来填入下方字段，不保存图像。</string>
-    <string name="zkp_pair_done">已与 %1$s 的临时证明器配对。回应 zkPassport 请求时可以选择在那里产生证明。</string>
     <string name="zkp_pair_failed">配对失败：%1$s</string>
     <string name="zkp_pair_err_link">配对码格式不正确，或证明器不在内网地址。</string>
     <string name="zkp_pair_err_used">这个配对码已用过或已过期，请在证明器按 Enter 产生新的。</string>
@@ -4875,7 +4874,6 @@
     <string name="zkp_remote_text">这台设备较慢或内存不足时，可以交给你自己的电脑产生证明：在电脑上运行 diw-server prover 并扫描它显示的配对码（只在同一个内网有效，关闭程序即结束），或在高级设置的自架主机填入网址与权杖。每个请求都可以选择在哪里产生证明。</string>
     <string name="zkp_remote_host">自架主机：%1$s</string>
     <string name="zkp_remote_host_none">自架主机：未设置</string>
-    <string name="zkp_remote_paired">临时证明器：%1$s</string>
     <string name="zkp_remote_paired_none">临时证明器：未配对</string>
     <string name="zkp_remote_scan">扫描配对码</string>
     <string name="zkp_remote_end">结束配对</string>
@@ -6035,4 +6033,20 @@
     <string name="core_bundle_scheme_tw_nhi">全民健康保险卡号（台湾，换卡即变更）</string>
     <string name="core_bundle_social_insurance_number">社会保险／医疗保障号码</string>
     <string name="core_bundle_scheme_cn_social_card">社会保障卡卡号（中国大陆，换卡即变更）</string>
+    <string name="core_zkh_pairing_ended">与临时证明器的配对已结束，请重新扫描配对码</string>
+    <string name="msg_prover_not_paired">与临时证明器的配对已结束，请重新扫描配对码</string>
+    <string name="zk_paired_trust">请只使用你自己管理、信任的电脑。数据在传输途中加密，只存在该程序的内存；结果最多保留十分钟，关闭程序即消失。</string>
+    <string name="zk_paired_title">把文档送到已配对的临时证明器？</string>
+    <string name="zk_job_paired">%1$s，临时证明器</string>
+    <string name="prover_temporary_text">这台设备较慢或内存不足时，可以在你自己的电脑上运行 diw-server prover 并扫描它显示的配对码。它可以产生 zkPassport 与 zkPDF 证明，也可以在 zkTLS 查询中担任查验主机。只在同一个内网有效，关闭程序或这个 App 即结束。</string>
+    <string name="prover_temporary">临时证明器</string>
+    <string name="zkc_paired">送到已配对的临时证明器产生</string>
+    <string name="zkc_paired_text">%1$s 的电脑会收到各页的内容与证明需要的私密数据，不是整份文档；回传的证明会先在这台设备验证再使用</string>
+    <string name="zktls_creating_on_paired">向临时证明器创建网站查验</string>
+    <string name="zktls_paired_query_failed">无法透过临时证明器查询：</string>
+    <string name="zktls_make_via_paired">透过临时证明器产生 zkTLS 证明</string>
+    <string name="zktls_via_paired_text">%1$s 的电脑与这台设备协同查询并验证连接，以它自己的密钥签发回执，存为网站查验证明。他人可以验证，但要自行决定是否信任你电脑的密钥。这台电脑看不到你填的数据。</string>
+    <string name="zktls_via_paired">透过已配对的临时证明器（zkTLS）</string>
+    <string name="prover_paired">已与 %1$s 的临时证明器配对，可用于：%2$s。使用这些功能时可以选择交给它处理。</string>
+    <string name="prover_paired_state">临时证明器：%1$s（%2$s）</string>
 </resources>

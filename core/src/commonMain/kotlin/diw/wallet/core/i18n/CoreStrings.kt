@@ -1673,6 +1673,7 @@ object CoreStrings {
         "core_zkh_https_only" to "這個版本只能以 https 連線自架主機，請在主機前加上 TLS 反向代理後使用 https 網址",
         "core_zkh_https_only_short" to "只支援 https 網址",
         "core_zkh_not_verified" to "證明未通過這台裝置的驗證，未寫入憑證",
+        "core_zkh_pairing_ended" to "與臨時證明器的配對已結束，請重新掃描配對碼",
         "core_zkh_public_https" to "公開網路上的主機必須使用 https",
         "core_zkh_refused" to "自架主機無法接受這個證明（HTTP %1\$s）",
         "core_zkh_unreachable" to "無法連線到自架主機",

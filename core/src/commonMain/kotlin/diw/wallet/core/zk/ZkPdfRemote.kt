@@ -277,17 +277,57 @@ class ZkProverHost(val name: String, val url: String, val token: String) {
     }
 }
 
+/** One call to a prover on another computer: the status code and the JSON body (null when there is none); throws when it cannot be reached. */
+fun interface ZkProverTransport {
+    suspend fun call(method: String, path: String, body: JsonObject?): Pair<Int, JsonObject?>
+}
+
+/** The self-hosted [prover], reached with the app's HTTP client and its access token. */
+class ZkProverHttp(private val http: HttpClient, private val prover: ZkProverHost) : ZkProverTransport {
+    override suspend fun call(method: String, path: String, body: JsonObject?): Pair<Int, JsonObject?> {
+        val response = http.request(prover.url.trimEnd('/') + path) {
+            this.method = HttpMethod.parse(method)
+            bearerAuth(prover.token)
+            if (body != null) {
+                contentType(ContentType.Application.Json)
+                setBody(body.toString())
+            }
+        }
+        return response.status.value to runCatching { Json.parseToJsonElement(response.bodyAsText()) as JsonObject }.getOrNull()
+    }
+}
+
+/** A session with a temporary prover (diw-server prover), paired by its one-time QR code and kept in memory only. */
+interface ZkPairedProver : ZkProverTransport {
+    /** The prover's address, for the consent screens. */
+    val url: String
+
+    /** What it offers of [ZKPASSPORT], [ZKPDF] and [ZKTLS]. */
+    val features: Set<String>
+
+    /** Ends the session on the prover; failures are ignored. */
+    suspend fun end()
+
+    companion object {
+        const val ZKPASSPORT = "zkpassport"
+        const val ZKPDF = "zkpdf"
+        const val ZKTLS = "zktls"
+    }
+}
+
 /**
- * Proves on a self-hosted prover (tools/zk-prover-server) and checks the result here: [local] verifies every segment
- * against the statement this device built, and the attested outputs must equal the returned ones. Checks and
- * verification stay local, so only the local verification keys are needed.
+ * Proves on another computer of the holder (tools/zk-prover-server, diw-wallet-server's zkpdf or a paired
+ * diw-server prover) and checks the result here: [local] verifies every segment against the statement this device
+ * built, and the attested outputs must equal the returned ones. Checks and verification stay local, so only the
+ * local verification keys are needed.
  */
 class RemoteZkPdfEngine(
-    private val prover: ZkProverHost,
+    private val prover: ZkProverTransport,
     private val local: ZkPdfEngine,
-    private val http: HttpClient,
     private val pollMillis: Long = 2000,
 ) : ZkPdfEngine {
+    constructor(prover: ZkProverHost, local: ZkPdfEngine, http: HttpClient, pollMillis: Long = 2000) : this(ZkProverHttp(http, prover), local, pollMillis)
+
     override fun ready(composition: String, prover: Boolean): Boolean = local.ready(composition, false)
 
     override suspend fun check(statement: ZkPdfStatement, witness: ZkPdfWitness): ZkResult<ZkPdfCost> = local.check(statement, witness)
@@ -301,26 +341,17 @@ class RemoteZkPdfEngine(
         progress: (String, Int, Int) -> Unit,
     ): ZkResult<ZkPdfProofOutput> {
         val request = ZkPdfRemote.Request(ZkPdfRemote.newId(), statement, witness)
-        val base = prover.url.trimEnd('/') + "/v1/zkpdf/jobs"
-        val job = try {
-            val response = http.post(base) {
-                bearerAuth(prover.token)
-                contentType(ContentType.Application.Json)
-                setBody(ZkPdfRemote.encodeRequest(request).toString())
-            }
-            if (response.status == HttpStatusCode.Unauthorized) return ZkResult.Failed(ct("core_zkh_denied"), false)
-            if (response.status == HttpStatusCode.TooManyRequests) return ZkResult.Failed(ct("core_zkh_busy"), true)
-            if (!response.status.isSuccess()) return ZkResult.Failed(ct("core_zkh_refused", response.status.value), true)
-            json(response)?.let { (it["id"] as? JsonPrimitive)?.content } ?: return INVALID
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            return UNREACHABLE
+        val (status, created) = call("POST", JOBS, ZkPdfRemote.encodeRequest(request)) ?: return UNREACHABLE
+        when {
+            status == 401 -> return denied()
+            status == 429 -> return ZkResult.Failed(ct("core_zkh_busy"), true)
+            status !in 200..299 -> return ZkResult.Failed(ct("core_zkh_refused", status), true)
         }
+        val job = (created?.get("id") as? JsonPrimitive)?.content ?: return INVALID
         val output = try {
-            poll("$base/$job", progress)
+            poll("$JOBS/$job", progress)
         } catch (e: CancellationException) {
-            withContext(NonCancellable) { runCatching { http.delete("$base/$job") { bearerAuth(prover.token) } } }
+            withContext(NonCancellable) { call("DELETE", "$JOBS/$job") }
             throw e
         }
         val body = when (output) {
@@ -335,33 +366,33 @@ class RemoteZkPdfEngine(
 
     /** The compositions the prover has complete assets for (GET /v1/health), or why it cannot be reached. */
     suspend fun compositions(): ZkResult<List<String>> {
-        val o = try {
-            val response = http.get(prover.url.trimEnd('/') + "/v1/health") { bearerAuth(prover.token) }
-            if (response.status == HttpStatusCode.Unauthorized) return ZkResult.Failed(ct("core_zkh_denied"), false)
-            if (!response.status.isSuccess()) return ZkResult.Failed(ct("core_zkh_http", response.status.value), true)
-            json(response) ?: return INVALID
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            return UNREACHABLE
-        }
-        val list = (o["compositions"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content }
+        val (status, o) = call("GET", "/v1/health") ?: return UNREACHABLE
+        if (status == 401) return denied()
+        if (status !in 200..299) return ZkResult.Failed(ct("core_zkh_http", status), true)
+        val list = (o?.get("compositions") as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content }
             ?: return INVALID
         return ZkResult.Ok(list.filter { it in ZkPdfStatement.COMPOSITIONS })
     }
 
-    private suspend fun poll(url: String, progress: (String, Int, Int) -> Unit): ZkResult<JsonObject> {
+    /** A refused token, or for a paired prover a session that ended there. */
+    private fun denied() = ZkResult.Failed(ct(if (prover is ZkPairedProver) "core_zkh_pairing_ended" else "core_zkh_denied"), false)
+
+    /** Null when the prover could not be reached. */
+    private suspend fun call(method: String, path: String, body: JsonObject? = null): Pair<Int, JsonObject?>? = try {
+        prover.call(method, path, body)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
+    }
+
+    private suspend fun poll(path: String, progress: (String, Int, Int) -> Unit): ZkResult<JsonObject> {
         var failures = 0
         while (true) {
-            val o = try {
-                val response = http.get(url) { bearerAuth(prover.token) }
-                if (response.status == HttpStatusCode.NotFound) return ZkResult.Failed(ct("core_zkh_gone"), true)
-                if (!response.status.isSuccess()) null else json(response)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                null
-            }
+            val reply = call("GET", path)
+            if (reply?.first == 404) return ZkResult.Failed(ct("core_zkh_gone"), true)
+            if (reply?.first == 401) return denied()
+            val o = reply?.takeIf { it.first in 200..299 }?.second
             if (o == null) {
                 // Brief network drops are tolerated; the job keeps running on the host.
                 if (++failures > 15) return UNREACHABLE
@@ -386,11 +417,8 @@ class RemoteZkPdfEngine(
         }
     }
 
-    private suspend fun json(response: HttpResponse): JsonObject? = runCatching {
-        Json.parseToJsonElement(response.bodyAsText()) as JsonObject
-    }.getOrNull()
-
     companion object {
+        private const val JOBS = "/v1/zkpdf/jobs"
         private val UNREACHABLE get() = ZkResult.Failed(ct("core_zkh_unreachable"), true)
         private val INVALID get() = ZkResult.Failed(ct("core_zkh_bad_answer"), false)
         private val REJECTED get() = ZkResult.Failed(ct("core_zkh_not_verified"), false)

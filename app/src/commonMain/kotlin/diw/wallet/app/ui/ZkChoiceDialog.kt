@@ -72,10 +72,11 @@ fun ZkChoicePanel(readiness: ZkReadiness, options: List<ZkChoiceOption>, onPick:
 private sealed interface GateState {
     data object Checking : GateState
     data class Choose(val readiness: ZkReadiness) : GateState
-    /** [choice] is what runs once the download completes: this device, or the self-hosted prover (verification keys only). */
+    /** [choice] is what runs once the download completes: this device, or a prover elsewhere (verification keys only). */
     data class ConfirmDownload(val readiness: ZkReadiness, val extended: Boolean, val choice: ZkChoiceKind = ZkChoiceKind.ON_DEVICE) : GateState
     data class Downloading(val readiness: ZkReadiness, val extended: Boolean, val choice: ZkChoiceKind) : GateState
-    data class SelfHostRisk(val readiness: ZkReadiness) : GateState
+    /** The document goes to another computer of the holder: [choice] is the self-hosted or the paired temporary prover. */
+    data class RemoteRisk(val readiness: ZkReadiness, val choice: ZkChoiceKind) : GateState
     data class DesktopRisk(val readiness: ZkReadiness) : GateState
 }
 
@@ -101,8 +102,8 @@ fun ZkProofGate(
     LaunchedEffect(kind) {
         val readiness = zk.readiness(kind, assets)
         state = when {
-            // With a self-hosted prover the holder always picks where the proof is made.
-            !readiness.recommended || context.selfHostConfigured && kind == ZkProofKind.PDF -> GateState.Choose(readiness)
+            // With a self-hosted or paired prover the holder always picks where the proof is made.
+            !readiness.recommended || (context.selfHostConfigured || context.pairedProver != null) && kind == ZkProofKind.PDF -> GateState.Choose(readiness)
             readiness.missing.isNotEmpty() -> GateState.ConfirmDownload(readiness, extended = false)
             else -> { onDecision(ZkChoiceKind.ON_DEVICE, false); return@LaunchedEffect }
         }
@@ -119,7 +120,7 @@ fun ZkProofGate(
                             ZkChoiceKind.ON_DEVICE ->
                                 if (s.readiness.missing.isEmpty()) onDecision(ZkChoiceKind.ON_DEVICE, true)
                                 else state = GateState.ConfirmDownload(s.readiness, extended = true)
-                            ZkChoiceKind.SELF_HOSTED -> state = GateState.SelfHostRisk(s.readiness)
+                            ZkChoiceKind.SELF_HOSTED, ZkChoiceKind.PAIRED -> state = GateState.RemoteRisk(s.readiness, option.kind)
                             ZkChoiceKind.DESKTOP -> if (s.readiness.kind.answersVerifier) onDecision(ZkChoiceKind.DESKTOP, false)
                                 else state = GateState.DesktopRisk(s.readiness)
                             else -> onDecision(option.kind, false)
@@ -181,16 +182,16 @@ fun ZkProofGate(
                 },
             )
         }
-        is GateState.SelfHostRisk -> RiskConfirmDialog(
-            title = stringResource(Res.string.zk_host_title),
+        is GateState.RemoteRisk -> RiskConfirmDialog(
+            title = stringResource(if (s.choice == ZkChoiceKind.PAIRED) Res.string.zk_paired_title else Res.string.zk_host_title),
             lines = listOf(
                 stringResource(Res.string.zk_host_text),
-                stringResource(Res.string.zk_host_trust),
+                stringResource(if (s.choice == ZkChoiceKind.PAIRED) Res.string.zk_paired_trust else Res.string.zk_host_trust),
                 stringResource(Res.string.zk_host_verify),
             ),
             confirm = stringResource(Res.string.action_send),
             onConfirm = {
-                scope.launch { state = verifyFirst(zk, kind, verifyAssets, ZkChoiceKind.SELF_HOSTED, onDecision) }
+                scope.launch { state = verifyFirst(zk, kind, verifyAssets, s.choice, onDecision) }
             },
             onDismiss = { state = GateState.Choose(s.readiness) },
         )

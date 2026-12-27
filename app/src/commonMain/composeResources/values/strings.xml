@@ -1743,6 +1743,7 @@
     <string name="core_zkh_https_only">This version connects to self-hosted servers only over https; put a TLS reverse proxy in front of the server and use an https URL</string>
     <string name="core_zkh_https_only_short">Only https URLs are supported</string>
     <string name="core_zkh_not_verified">The proof did not pass verification on this device, so it was not written to the credential</string>
+    <string name="core_zkh_pairing_ended">The pairing with the temporary prover has ended; scan its pairing code again</string>
     <string name="core_zkh_public_https">Hosts on the public internet must use https</string>
     <string name="core_zkh_refused">The self-hosted server cannot accept this proof (HTTP %1$s)</string>
     <string name="core_zkh_unreachable">Cannot connect to the self-hosted server</string>
@@ -2753,6 +2754,7 @@
     <string name="msg_no_revocable">This document has no signature whose revocation data can be obtained</string>
     <string name="msg_no_revocation">Cannot get revocation data</string>
     <string name="msg_no_self_host">No self-hosted host is added on the Zero-knowledge proofs page of Settings yet</string>
+    <string name="msg_prover_not_paired">The pairing with the temporary prover has ended; scan its pairing code again</string>
     <string name="msg_no_signing_cert">%1$s gives no signing_certificate</string>
     <string name="msg_no_zkpdf">This version or device has no zkPDF engine</string>
     <string name="msg_no_zkpdf_verify">This version or device has no zkPDF engine, so proofs returned by the desktop cannot be verified</string>
@@ -4182,6 +4184,8 @@
     <string name="zk_host_text">The host receives the content of the PDF pages (including fields you do not mean to disclose) and the private data the proof needs, but not the whole document.</string>
     <string name="zk_host_title">Send the document to your own host?</string>
     <string name="zk_host_trust">Use only a host you manage and trust. The host is responsible for transfer and storage, and keeps results for at most one hour.</string>
+    <string name="zk_paired_trust">Use only a computer you manage and trust. The data is encrypted on the way and stays in that program's memory only; a result is kept for at most ten minutes and is gone when the program closes.</string>
+    <string name="zk_paired_title">Send the document to the paired temporary prover?</string>
     <string name="zk_host_verify">The returned proof is verified on this device first and is not used if it fails. Verifying needs the circuit's verification key.</string>
     <string name="zk_import_file">Import from a file</string>
     <string name="zk_import_test_text">The test environment can also import unsigned check page descriptions and zkPDF document layouts (.json), used only in the test environment. Check pages are attached to requests; document layouts must be imported on both sides, and the other side must also turn on the test environment.</string>
@@ -4199,6 +4203,7 @@
     <string name="zk_job_desktop_import">%1$s, desktop proof imported</string>
     <string name="zk_job_for_phone">%1$s, made for a phone</string>
     <string name="zk_job_self_host">%1$s, self-hosted host</string>
+    <string name="zk_job_paired">%1$s, temporary prover</string>
     <string name="zk_kind_mdoc_age">mdoc zero-knowledge age proof</string>
     <string name="zk_kind_pdf">PDF signature zero-knowledge proof</string>
     <string name="zk_kind_tls">Website check proof</string>
@@ -4244,6 +4249,8 @@
     <string name="zk_segment_proof">Proof</string>
     <string name="zk_segment_text">Text parsing</string>
     <string name="zk_self_host">Self-hosted host</string>
+    <string name="prover_temporary_text">When this device is slow or short of memory, run diw-server prover on a computer of your own and scan the pairing code it shows. It can make zkPassport and zkPDF proofs and take the verification host's part in zkTLS queries. It is valid on the same private network only and ends when the program or this app closes.</string>
+    <string name="prover_temporary">Temporary prover</string>
     <string name="zk_server">Production server</string>
     <string name="zk_server_add_trust">Add to trust</string>
     <string name="zk_server_changed">This server's signing root certificate or web verifier DID differs from the one you trusted before. The operator may have changed keys, or it may not be the original server. Check with the operator before pressing Confirm trust again.</string>
@@ -4309,8 +4316,10 @@
     <string name="zkc_on_device_anyway">Create on this device anyway</string>
     <string name="zkc_peak">Estimated memory peak %1$s MB</string>
     <string name="zkc_self_hosted">Create on a self-hosted server</string>
+    <string name="zkc_paired">Create on the paired temporary prover</string>
     <string name="zkc_self_hosted_missing">Add a self-hosted server on the Zero-knowledge proofs page of Settings first</string>
     <string name="zkc_self_hosted_text">The server receives the content of the pages and the private data the proof needs, not the whole document; the returned proof is verified on this device before use</string>
+    <string name="zkc_paired_text">The computer at %1$s receives the content of the pages and the private data the proof needs, not the whole document; the returned proof is verified on this device before use</string>
     <string name="zkc_without">Without zero-knowledge evidence</string>
     <string name="zkc_without_text">%1$s; less privacy</string>
     <string name="zkk_device_desc">Device attestation, not a zero-knowledge proof: a local reading of the record at %1$s</string>
@@ -4386,6 +4395,7 @@
     <string name="zktls_consent_text">This phone connects to the website directly. The other party helps verify the connection during the query and sees only the parts listed above; what you fill in stays on this phone.</string>
     <string name="zktls_create_failed">Cannot create the website check: </string>
     <string name="zktls_creating_on_host">Creating a website check on the verification host</string>
+    <string name="zktls_creating_on_paired">Creating a website check on the temporary prover</string>
     <string name="zktls_creating_request">Creating the website check request</string>
     <string name="zktls_disclosed_bytes">Disclosed response bytes: </string>
     <string name="zktls_discloses">Discloses: query status, </string>
@@ -4410,6 +4420,7 @@
     <string name="zktls_host_line">Verification host: %1$s</string>
     <string name="zktls_host_passed">%1$s reports: check passed</string>
     <string name="zktls_host_query_failed">Cannot query through the verification host: </string>
+    <string name="zktls_paired_query_failed">Cannot query through the temporary prover: </string>
     <string name="zktls_host_relay_down">and the relay of the verification host %1$s (/zktls/relay) is unreachable</string>
     <string name="zktls_host_reported">The verification host reported: %1$s</string>
     <string name="zktls_host_unset">No verification host is set (Zero-knowledge proofs page of Settings)</string>
@@ -4419,6 +4430,7 @@
     <string name="zktls_local_fallback">This device cannot verify (%1$s), so the verification host verifies instead.</string>
     <string name="zktls_make_qr">Make the check QR Code</string>
     <string name="zktls_make_via_host">Make a zkTLS proof through the verification host</string>
+    <string name="zktls_make_via_paired">Make a zkTLS proof through the temporary prover</string>
     <string name="zktls_missing">Not disclosed: </string>
     <string name="zktls_no_data">No data found</string>
     <string name="zktls_no_field">not on the page</string>
@@ -4508,6 +4520,8 @@
     <string name="zktls_version">TLS version: %1$s</string>
     <string name="zktls_via_host">Through a verification host (zkTLS)</string>
     <string name="zktls_via_host_text">The verification host %1$s queries together with this phone and verifies the connection, then issues a receipt saved as a website check proof that others can verify. The host cannot see what you fill in.</string>
+    <string name="zktls_via_paired_text">The computer at %1$s queries together with this device and verifies the connection, then issues a receipt signed with its own key, saved as a website check proof. Others can verify it, but must decide for themselves whether to trust your computer's key. The computer cannot see what you fill in.</string>
+    <string name="zktls_via_paired">Through the paired temporary prover (zkTLS)</string>
     <string name="bbs_feature_baseline">Selective disclosure (bbs-2023)</string>
     <string name="bbs_feature_anonymous_holder_binding">Anonymous holder binding (bbs-2023)</string>
     <string name="bbs_feature_pseudonym">Pseudonym (bbs-2023)</string>
@@ -4870,8 +4884,8 @@
     <string name="scan_camera_needed_mrz">The camera is needed to read the machine readable zone.</string>
     <string name="mrtd_scan_zone">Scan the machine readable zone with the camera</string>
     <string name="mrtd_scan_zone_text">The zone is read on this device and only fills the fields below; no image is kept.</string>
-    <string name="zkp_pair_done">Paired with the temporary prover at %1$s. When you answer a zkPassport request you can choose to make the proofs there.</string>
     <string name="zkp_pair_failed">Pairing failed: %1$s</string>
+    <string name="prover_paired">Paired with the temporary prover at %1$s, which can do: %2$s. When you use one of these you can choose to have it done there.</string>
     <string name="zkp_pair_err_link">The pairing code is malformed, or the prover is not at a private network address.</string>
     <string name="zkp_pair_err_used">This pairing code was already used or has expired. Press Enter on the prover for a new one.</string>
     <string name="zkp_pair_err_refused">The pairing code is not the prover's current one.</string>
@@ -4891,8 +4905,8 @@
     <string name="zkp_remote_text">When this device is slow or short of memory, a computer of your own can make the proofs: run diw-server prover there and scan the pairing code it shows (valid on the same private network only, and ended when the program closes), or enter a self-hosted prover's address and token under the advanced settings. Each request lets you choose where its proofs are made.</string>
     <string name="zkp_remote_host">Self-hosted prover: %1$s</string>
     <string name="zkp_remote_host_none">Self-hosted prover: not set</string>
-    <string name="zkp_remote_paired">Temporary prover: %1$s</string>
     <string name="zkp_remote_paired_none">Temporary prover: not paired</string>
+    <string name="prover_paired_state">Temporary prover: %1$s (%2$s)</string>
     <string name="zkp_remote_scan">Scan pairing code</string>
     <string name="zkp_remote_end">End pairing</string>
     <string name="core_jbig2_bad">JBIG2 image cannot be read (%1$s)</string>

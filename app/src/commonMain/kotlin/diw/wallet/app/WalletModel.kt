@@ -577,6 +577,9 @@ class WalletModel(val platform: PlatformServices) {
     val openPgp = OpenPgpModel(this)
     val trustLists = TrustListsModel(this)
     val zk = ZkModel(scope, platform.zk)
+
+    /** The temporary prover (diw-server prover) this wallet is paired with. */
+    val prover = ProverPairing(this)
     val zkTemplates = ZkTemplatesModel(this)
 
     /** How this wallet checks a zkPDF bundle: the installed templates (test ones in the test environment) and the engine. */
@@ -1221,7 +1224,7 @@ class WalletModel(val platform: PlatformServices) {
             return
         }
         if (diw.wallet.core.zkpassport.ZkPassportPairingLink.looksLike(u)) {
-            taiwan.zkPassport.pair(u)
+            prover.pair(u)
             return
         }
         if (BondsAgeRequest.looksLike(u)) {

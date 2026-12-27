@@ -327,6 +327,10 @@ private fun ZkHostsPage(model: WalletModel) {
     SectionTitle(stringResource(Res.string.zk_self_host))
     ProverSection(model)
     HorizontalDivider()
+    SectionTitle(stringResource(Res.string.prover_temporary))
+    Text(stringResource(Res.string.prover_temporary_text), style = MaterialTheme.typography.bodySmall)
+    PairedProverControls(model)
+    HorizontalDivider()
     SectionTitle(stringResource(Res.string.zk_integrity))
     IntegritySection(model)
     if (info?.isDesktop == true) {
