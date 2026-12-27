@@ -6131,4 +6131,5 @@
     <string name="official_message_mistake_title">錯發</string>
     <string name="official_message_test_title">測試</string>
     <string name="official_message_unchanged_title">本文附件未修正重發</string>
+    <string name="files_pick_foreign">這個檔案在壓縮檔內和另一份公文放在一起</string>
 </resources>

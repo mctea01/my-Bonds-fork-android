@@ -2418,6 +2418,63 @@ class WalletModelE2eTest {
         assertEquals(10, holder.files.files.value.size, "nothing new in the same archive")
     }
 
+    /** The files of one exchanged document in its own folder; every document made here has the same attachments and forms. */
+    private fun exchangedFolder(base: String, number: String): Array<Pair<String, ByteArray>> = arrayOf(
+        "$base/$base.di" to exchangedLetter(base, number, message = "$base.dm"), "$base/$base.sw" to exchangedForm(), "$base/$base.dm" to messageForm(4),
+        "$base/附件1.pdf" to "同一份".encodeToByteArray(), "$base/附件2.txt" to "二".encodeToByteArray(),
+    )
+
+    private fun assertComplete(holder: WalletModel, base: String) {
+        val main = holder.files.files.value.single { it.name == "$base.di" }
+        assertEquals(listOf("$base.dm", "$base.sw", "附件1.pdf", "附件2.txt"), holder.files.members(main).map { it.name }.sorted(), base)
+    }
+
+    /**
+     * An archive with a document stored before and a new one that has the same attachments: the new one gets its own,
+     * whether the archive keeps folders or the files are picked together, and the same archive again adds nothing.
+     */
+    @Test
+    fun archiveWithAStoredOfficialDocumentAndANewOne() = runBlocking<Unit> {
+        val (holder, platform) = newWallet()
+        holder.files.import(PickedFile("first.zip", zipOf(*exchangedFolder("L1", "0000001"))), FileOrigin.IMPORTED, null).join()
+        confirmSuggested(holder)
+        assertComplete(holder, "L1")
+
+        val both = zipOf(*exchangedFolder("L1", "0000001"), *exchangedFolder("L2", "0000002"))
+        holder.files.import(PickedFile("both.zip", both), FileOrigin.IMPORTED, null).join()
+        assertEquals(10, holder.files.files.value.size)
+        // Again before the new one is confirmed, and after.
+        holder.files.import(PickedFile("again.zip", both), FileOrigin.IMPORTED, null).join()
+        assertEquals(10, holder.files.files.value.size)
+        confirmSuggested(holder)
+        listOf("L1", "L2").forEach { assertComplete(holder, it) }
+        holder.files.import(PickedFile("both.zip", both), FileOrigin.IMPORTED, null).join()
+        confirmSuggested(holder)
+        assertEquals(10, holder.files.files.value.size)
+        listOf("L1", "L2").forEach { assertComplete(holder, it) }
+
+        platform.picks = (exchangedFolder("L1", "0000001") + exchangedFolder("L4", "0000004").filter { "附件" !in it.first })
+            .map { (path, bytes) -> PickedFile(path.substringAfter('/'), bytes) }
+        holder.files.pickAndImport().join()
+        confirmSuggested(holder)
+        listOf("L1", "L2", "L4").forEach { assertComplete(holder, it) }
+        assertEquals(15, holder.files.files.value.size)
+    }
+
+    /** A file saved on its own before serves one of the documents that have it; the other still gets its own. */
+    @Test
+    fun officialDocumentsShareAFileSavedBefore() = runBlocking<Unit> {
+        val (holder, _) = newWallet()
+        holder.files.import(PickedFile("附件1.pdf", "同一份".encodeToByteArray()), FileOrigin.IMPORTED, null).join()
+        val both = zipOf(*exchangedFolder("L1", "0000001"), *exchangedFolder("L2", "0000002"))
+        holder.files.import(PickedFile("both.zip", both), FileOrigin.IMPORTED, null).join()
+        confirmSuggested(holder)
+        listOf("L1", "L2").forEach { assertComplete(holder, it) }
+        assertEquals(10, holder.files.files.value.size, "the saved file is used, not copied")
+        holder.files.import(PickedFile("both.zip", both), FileOrigin.IMPORTED, null).join()
+        assertEquals(10, holder.files.files.value.size)
+    }
+
     /**
      * A document sent again with unchanged attachments gets its own copy of them, picked with it or later; one whose
      * message form is not here says so, since that form may call the document a mistake.

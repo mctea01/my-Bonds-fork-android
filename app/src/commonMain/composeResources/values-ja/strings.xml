@@ -6129,4 +6129,5 @@
     <string name="official_message_mistake_title">誤送</string>
     <string name="official_message_test_title">テスト</string>
     <string name="official_message_unchanged_title">変更なしで再送</string>
+    <string name="files_pick_foreign">このファイルはアーカイブ内で別の公文書と同じ場所にあります</string>
 </resources>

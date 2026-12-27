@@ -823,12 +823,12 @@ class FilesModel(private val model: WalletModel) {
     /** Names of the empty files the running import left out: they hold nothing to keep, and must not stop the others. */
     private val skipped = ArrayList<String>()
 
-    /** Ids of the files the running import stored, to tell a file it brought twice from one saved before. */
-    private val arrived = HashSet<String>()
+    /** The records the running import stored or took, by id, with the archive folder each serves: one record serves one folder. */
+    private val taken = HashMap<String, String?>()
 
     private fun startImport() {
         skipped.clear()
-        arrived.clear()
+        taken.clear()
     }
 
     /**
@@ -846,17 +846,21 @@ class FilesModel(private val model: WalletModel) {
         val named = same.filter { it.name.equals(name, ignoreCase = true) }
         val owners = homes.ifEmpty { if (same.isEmpty()) emptyList() else waitingFor(name) }
         val ext = name.substringAfterLast('.', "").lowercase()
-        val related = ext == "sw" || ext == "dm" || owners.any { h -> declaredBy(h).any { it.names(name) } }
+        val declaring = owners.filter { h -> declaredBy(h).any { it.names(name) } }
+        val related = ext == "sw" || ext == "dm" || declaring.isNotEmpty()
+        // A document that still lacks the file needs a record of its own, also when another one here has it already.
+        val lacking = declaring.any { h -> members(h).none { it.name.equals(name, ignoreCase = true) } }
         val reused = when {
             same.isEmpty() -> null
             // Picked for one document ([forced]), a file another document holds is copied for it all the same.
             !related || same.any { isOfficialMain(it) } -> same.firstOrNull { it.bundleOf == null } ?: same.firstOrNull { s -> owners.any { h -> members(h).any { it.id == s.id } } }
                 ?: same.first().takeIf { !forced || isOfficialMain(it) }
-            else -> named.firstOrNull { n -> owners.any { h -> members(h).any { it.id == n.id } } }
-                ?: named.firstOrNull { it.bundleOf == null && (it.id !in arrived || it.archive == archive) }
+            else -> (if (lacking) null else named.firstOrNull { n -> declaring.ifEmpty { owners }.any { h -> members(h).any { it.id == n.id } } })
+                ?: named.firstOrNull { it.bundleOf == null && (it.id !in taken || taken[it.id] == archive) }
                 ?: named.firstOrNull().takeIf { owners.isEmpty() }
         }
-        return reused ?: store(givenName, bytes, origin, source, parentId = parentId, archive = archive, separate = same.isNotEmpty()).also { arrived.add(it.id) }
+        return (reused ?: store(givenName, bytes, origin, source, parentId = parentId, archive = archive, separate = same.isNotEmpty()))
+            .also { if (it.bundleOf == null) taken[it.id] = archive }
     }
 
     private fun skippedText(): String =
@@ -1860,10 +1864,13 @@ class FilesModel(private val model: WalletModel) {
     suspend fun bundleCandidates(main: StoredFile, only: List<String>?): List<BundleCandidate> = withContext(Dispatchers.Default) {
         val mainBytes = data(main.id)
         val pool = (only?.mapNotNull { file(it) } ?: files.value).filter { it.id != main.id && it.bundleOf == null && it.nationalId == null }
+            // Content the document already has under the same name was stored for another document.
+            .filter { f -> members(main).none { it.sha256 == f.sha256 && it.name.equals(f.name, ignoreCase = true) } }
         // Approvals that came with the files or are already in the container.
         val approvals = approvalsAmong(pool + members(main))
         val declared = declaredBy(main)
         val here = pool + members(main)
+        val neighbours = files.value.filter { it.id != main.id && it.archive != null && isOfficialMain(it) }
         pool.filter { !isOfficialMain(it) || only != null }.map { f ->
             val bytes = runCatching { data(f.id) }.getOrDefault(ByteArray(0))
             val match = OfficialBundles.match(main.name, mainBytes, f.name, bytes, approvals)
@@ -1873,7 +1880,10 @@ class FilesModel(private val model: WalletModel) {
             val ext = f.name.substringAfterLast('.', "").lowercase()
             val other = if (ext != "sw" && ext != "dm" || declared.any { it.names(f.name) }) null
             else declared.firstOrNull { d -> d.name.endsWith(".$ext", ignoreCase = true) && here.any { d.names(it.name) } }?.name
+            // A file next to another document that names it, in the archive both came in, is that document's.
+            val foreign = approvals.isEmpty() && f.archive != null && f.archive != main.archive && neighbours.any { n -> n.archive == f.archive && declaredBy(n).any { it.names(f.name) } }
             val against = listOfNotNull(
+                if (foreign) BundleEvidence(tr(Res.string.files_pick_foreign), false) else null,
                 if (twin) BundleEvidence(tr(Res.string.files_pick_twin), false) else null,
                 other?.let { BundleEvidence(tr(Res.string.files_pick_other, it), false) },
             )
@@ -1954,7 +1964,8 @@ class FilesModel(private val model: WalletModel) {
         val byName = f.source?.endsWith(MyDataFiles.BY_NAME) == true
         val stored = ArrayList<StoredFile>()
         val used = HashMap<String, Int>()
-        val homes = ArrayList<StoredFile>()
+        // The official documents by their folder in the archive.
+        val homes = ArrayList<Pair<String, StoredFile>>()
         var added = 0
         // Official documents first, so the files that belong to them are stored for them.
         val ordered = if (unpackOfficial) entries.entries.sortedBy { (path, bytes) -> !OfficialBundles.isMain(OfficialBundles.decodeZipName(path), bytes) } else entries.entries.toList()
@@ -1973,14 +1984,24 @@ class FilesModel(private val model: WalletModel) {
             // The folder stays on record: an archive of several documents may use one file name in each folder.
             val folder = path.substringBeforeLast('/', "").takeIf { unpackOfficial && it.isNotEmpty() }?.let { "/" + OfficialBundles.decodeZipName(it) } ?: ""
             val parent = if (replaces) null else f.id
-            val s = if (unpackOfficial) storeRelated(name, bytes, FileOrigin.EXTRACTED, label, homes, parent, f.name + folder)
+            val s = if (unpackOfficial) storeRelated(name, bytes, FileOrigin.EXTRACTED, label, nearest(homes, folder), parent, f.name + folder)
             else store(name, bytes, FileOrigin.EXTRACTED, label, parentId = parent, archive = f.name)
-            if (unpackOfficial && isOfficialMain(s)) homes.add(s)
+            if (unpackOfficial && isOfficialMain(s)) homes.add(folder to s)
             stored.add(if (myData) annotatePeriod(s) else s)
             if (files.value.size > before) added++
         }
         if (replaces && stored.size == entries.size && stored.isNotEmpty()) remove(f)
         return stored to added
+    }
+
+    /** The documents of [homes] a file in [folder] can belong to: those in its folder, else in the closest one above, else all. */
+    private fun nearest(homes: List<Pair<String, StoredFile>>, folder: String): List<StoredFile> {
+        var at = folder
+        while (true) {
+            homes.filter { it.first == at }.ifEmpty { null }?.let { found -> return found.map { it.second } }
+            if (at.isEmpty()) return homes.map { it.second }
+            at = at.substringBeforeLast('/', "")
+        }
     }
 
     private suspend fun remove(f: StoredFile) {
