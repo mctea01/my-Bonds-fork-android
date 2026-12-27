@@ -174,7 +174,7 @@ class OfficialDocumentTest {
 
         val dm = """<?xml version="1.0" encoding="utf-8"?><!DOCTYPE 文書訊息表單 SYSTEM "104_DM_utf8.dtd"[]><文書訊息表單><文書訊息代碼 代碼="1"/><訊息備註>修正重發</訊息備註></文書訊息表單>"""
         val m = fields(assertNotNull(OfficialDocuments.parse(dm.encodeToByteArray())))
-        assertEquals("代碼 1", m["訊息代碼"])
+        assertEquals("文書本文修正重發（代碼 1）", m["訊息代碼"])
         assertEquals("修正重發", m["訊息備註"])
 
         val joint = """
