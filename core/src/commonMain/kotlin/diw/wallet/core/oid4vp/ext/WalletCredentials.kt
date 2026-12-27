@@ -1,5 +1,7 @@
 package diw.wallet.core.oid4vp.ext
 
+import diw.wallet.core.holder.KeyAlgorithm
+import diw.wallet.core.holder.keyAlgorithm
 import diw.wallet.core.oid4vci.issuanceRecord
 import diw.wallet.core.util.DiwJson
 import diw.wallet.core.w3c.SdJwtDisclosures
@@ -15,6 +17,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import org.multipaz.cbor.Bstr
 import org.multipaz.cbor.Cbor
@@ -78,6 +81,21 @@ class WalletCredential(
         CredentialFamily.W3C_LDP -> setOf("ldp_vc", "ldp_vp", "ldp", "di_vc", "di_vp")
     }
 
+    /** The formats of the presentation the holder signs, where it is not the credential's own (a VP around a VC). */
+    private val presentationFormats: Set<String> get() = when (family) {
+        CredentialFamily.MDOC, CredentialFamily.SD_JWT_VC -> formats
+        CredentialFamily.W3C_JWT, CredentialFamily.W3C_SD_JWT -> setOf("jwt_vp", "jwt_vp_json", "jwt_vp_json-ld")
+        CredentialFamily.W3C_LDP -> setOf("ldp_vp", "ldp", "di_vp")
+    }
+
+    /**
+     * The identifiers the verifier ([metadata], its client_metadata) lists for the holder's signature over this
+     * credential; null when it lists none. A separate entry for the presentation decides: the credential's entry then
+     * limits the issuer's signature. OpenID4VP 1.0 has one entry for both.
+     */
+    fun holderAlgorithms(metadata: JsonObject?): List<String>? =
+        listedAlgorithms(metadata, presentationFormats) ?: listedAlgorithms(metadata, formats)
+
     val keyBound: Boolean get() = credential is SecureAreaBoundCredential || (credential as? W3cVcCredential)?.let { it.keyBound || it.bbsHolderBound } == true
 
     val raw: String get() = credential.issuerProvidedData.decodeToString()
@@ -93,19 +111,43 @@ class WalletCredential(
 
         /**
          * All certified credentials in [store] the extended engine can present (one per document per kind). Credentials
-         * outside their validity period (expired, or not yet valid beyond [CLOCK_SKEW]) are left out.
+         * outside their validity period (expired, or not yet valid beyond [CLOCK_SKEW]) are left out. Of copies bound to
+         * keys of different algorithms, one the verifier accepts ([verifierMetadata], its client_metadata) comes first.
          */
-        suspend fun load(store: DocumentStore, now: Instant = Clock.System.now()): List<WalletCredential> {
+        suspend fun load(store: DocumentStore, now: Instant = Clock.System.now(), verifierMetadata: JsonObject? = null): List<WalletCredential> {
             val out = mutableListOf<WalletCredential>()
             for (id in store.listDocumentIds()) {
                 val doc = store.lookupDocument(id) ?: continue
                 val creds = doc.getCertifiedCredentials().filter { it.validFrom <= now + CLOCK_SKEW && now < it.validUntil }
                 // Prefer the least used credential of each kind so batch issued credentials rotate.
-                creds.groupBy { it::class }.values.mapNotNull { list -> list.minByOrNull { it.usageCount } }.forEach { c ->
-                    runCatching { from(doc, c) }.getOrNull()?.let { out += it }
-                }
+                creds.groupBy { it::class }.values.mapNotNull { list ->
+                    if (list.size == 1) return@mapNotNull runCatching { from(doc, list.single()) }.getOrNull()
+                    val algorithms = list.associateWith { runCatching { it.keyAlgorithm() }.getOrNull() }
+                    // One readable copy per algorithm: P-256 first, as most verifiers take it.
+                    val perAlgorithm = list.groupBy { algorithms[it] }.entries.sortedBy { it.key?.ordinal ?: -1 }
+                        .mapNotNull { (algorithm, copies) ->
+                            runCatching { from(doc, copies.minBy { it.usageCount }) }.getOrNull()?.let { algorithm to it }
+                        }
+                    (perAlgorithm.firstOrNull { (algorithm, c) -> algorithm == null || c.holderAlgorithms(verifierMetadata).accepts(algorithm) }
+                        ?: perAlgorithm.firstOrNull())?.second
+                }.forEach { out += it }
             }
             return out
+        }
+
+        /** Members of vp_formats_supported (1.0) and vp_formats (drafts) that limit the holder's signature. */
+        private val HOLDER_ALG_MEMBERS = listOf("kb-jwt_alg_values", "deviceauth_alg_values", "alg_values", "alg", "cryptosuite_values")
+
+        /** Whether a verifier with this list takes [algorithm]; one that lists nothing takes any. */
+        private fun List<String>?.accepts(algorithm: KeyAlgorithm): Boolean =
+            this == null || any { algorithm.matches(it) || it == algorithm.cryptosuite }
+
+        private fun listedAlgorithms(metadata: JsonObject?, formats: Set<String>): List<String>? {
+            val supported = metadata?.let { it["vp_formats_supported"] ?: it["vp_formats"] } as? JsonObject ?: return null
+            return supported.filterKeys { it in formats }.values.filterIsInstance<JsonObject>()
+                .flatMap { entry -> HOLDER_ALG_MEMBERS.mapNotNull { entry[it] as? JsonArray } }
+                .ifEmpty { return null }
+                .flatMap { list -> list.mapNotNull { (it as? JsonPrimitive)?.contentOrNull } }
         }
 
         suspend fun from(doc: Document, c: Credential): WalletCredential? = when (c) {

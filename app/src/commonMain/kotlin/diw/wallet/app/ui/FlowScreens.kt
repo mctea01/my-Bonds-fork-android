@@ -41,7 +41,9 @@ import diw.wallet.app.PresentationUi
 import diw.wallet.app.Screen
 import diw.wallet.app.StatusTexts
 import diw.wallet.app.WalletModel
+import diw.wallet.core.holder.KeyAlgorithm
 import diw.wallet.core.oid4vci.IssuanceResult
+import diw.wallet.core.oid4vci.KeyAlgorithmChoice
 import diw.wallet.core.oid4vci.pick
 import diw.wallet.core.oid4vp.PresentationOutcome
 import diw.wallet.core.status.RiskLevel
@@ -109,8 +111,16 @@ fun IssuanceScreen(model: WalletModel) {
         is IssuanceUi.Failed -> Failure(s.message) { model.screen.value = Screen.Home }
         is IssuanceUi.Review -> {
             var txCode by remember { mutableStateOf("") }
+            val algorithms = remember(s) { s.configurations.associate { it.id to s.session.keyAlgorithms(it) } }
+            // A credential whose issuer takes no algorithm this device has keys for cannot be requested.
+            val possible = remember(s) {
+                algorithms.filterValues { it.choice == KeyAlgorithmChoice.NO_KEY || model.selectableAlgorithms(it).isNotEmpty() }.keys
+            }
             // Offers start with everything selected; a wallet-initiated list starts empty.
-            var selected by remember(s) { mutableStateOf(if (s.walletInitiated) emptySet() else s.configurations.map { it.id }.toSet()) }
+            var selected by remember(s) { mutableStateOf(if (s.walletInitiated) emptySet() else s.configurations.map { it.id }.filter { it in possible }.toSet()) }
+            // Only what the holder changed; everything else uses the default.
+            var chosenAlgorithms by remember(s) { mutableStateOf<Map<String, Set<KeyAlgorithm>>>(emptyMap()) }
+            val settings by model.settingsFlow.collectAsState()
             val tx = s.session.txCode
             ScreenColumn(spacing = 12.dp) {
                 TrustCard(stringResource(Res.string.role_issuer), s.issuerName, s.trust, listOf(s.session.issuer.credentialIssuer))
@@ -120,16 +130,29 @@ fun IssuanceScreen(model: WalletModel) {
                     Text(stringResource(Res.string.flow_waltid_hint), style = MaterialTheme.typography.bodySmall)
                 }
                 s.configurations.forEach { c ->
+                    val options = algorithms.getValue(c.id)
+                    val chosen = chosenAlgorithms[c.id] ?: model.selectableAlgorithms(options).take(1).toSet()
+                    var details by remember(s, c.id, settings.showDetails) { mutableStateOf(settings.showDetails) }
                     Card(Modifier.fillMaxWidth()) {
                         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(checked = c.id in selected, onCheckedChange = { on -> selected = if (on) selected + c.id else selected - c.id })
+                            Checkbox(
+                                checked = c.id in selected, enabled = c.id in possible,
+                                onCheckedChange = { on -> selected = if (on) selected + c.id else selected - c.id },
+                            )
                             Column(Modifier.weight(1f)) {
                                 Text(c.display.pick(model.locales)?.name ?: c.id, style = MaterialTheme.typography.titleMedium)
                                 Text("${c.raw["format"]?.toString()?.trim('"') ?: c.format.wire}  ${c.docType ?: c.vct ?: ""}", style = MaterialTheme.typography.bodySmall)
                                 if (c.proofTypes.values.any { it.keyAttestationsRequired != null }) {
                                     Text(stringResource(Res.string.flow_key_attestation), style = MaterialTheme.typography.bodySmall)
                                 }
+                                KeyAlgorithmHint(model, options, chosen)
                             }
+                        }
+                        Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp)) {
+                            TextButton(onClick = { details = !details }) {
+                                Text(if (details) stringResource(Res.string.flow_hide_info) else stringResource(Res.string.flow_show_info))
+                            }
+                            if (details) OfferedCredentialDetails(model, c, options, chosen) { chosenAlgorithms = chosenAlgorithms + (c.id to it) }
                         }
                     }
                 }
@@ -152,7 +175,7 @@ fun IssuanceScreen(model: WalletModel) {
                 val ok = riskAcknowledgement(s.trust)
                 val txOk = tx == null || (tx.length == null && txCode.isNotEmpty()) || txCode.length == tx.length
                 WrapRow() {
-                    Button(onClick = { model.acceptOffer(s, txCode.ifEmpty { null }, selected.toList()) }, enabled = ok && txOk && selected.isNotEmpty()) {
+                    Button(onClick = { model.acceptOffer(s, txCode.ifEmpty { null }, selected.toList(), chosenAlgorithms) }, enabled = ok && txOk && selected.isNotEmpty()) {
                         Text(if (s.preAuthorized) stringResource(Res.string.action_add) else stringResource(Res.string.flow_go_login))
                     }
                     OutlinedButton(onClick = { model.screen.value = Screen.Home }) { Text(stringResource(Res.string.action_cancel)) }

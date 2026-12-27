@@ -12,14 +12,14 @@ import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.isSuccess
 import kotlinx.serialization.json.JsonObject
-import org.multipaz.crypto.EcPublicKey
+import org.multipaz.crypto.PublicKey
 
 /**
  * The signing key of an SD-JWT VC issuer named by an https iss without x5c: SD-JWT VC JWT VC Issuer Metadata
  * (/.well-known/jwt-vc-issuer), whose keys are inline (jwks) or behind an https jwks_uri.
  */
 class JwtVcIssuerKeys(private val httpClient: HttpClient, private val allowInsecureLoopback: Boolean) {
-    suspend fun resolve(issuer: String, kid: String?): EcPublicKey {
+    suspend fun resolve(issuer: String, kid: String?): PublicKey {
         if (!isAcceptableEndpoint(issuer, allowInsecureLoopback)) {
             throw ProtocolException("invalid_credential", "SD-JWT VC without x5c and with non-https iss")
         }
@@ -34,6 +34,6 @@ class JwtVcIssuerKeys(private val httpClient: HttpClient, private val allowInsec
         val keys = jwks.arr("keys").orEmpty().filterIsInstance<JsonObject>()
         val jwk = (if (kid != null) keys.firstOrNull { it.str("kid") == kid } else keys.singleOrNull())
             ?: throw ProtocolException("invalid_credential", "No issuer key matches kid '$kid'")
-        return EcPublicKey.fromJwk(jwk)
+        return PublicKey.fromJwk(jwk)
     }
 }

@@ -7,6 +7,8 @@ import androidx.compose.ui.graphics.ImageBitmap
 import diw.wallet.app.legal.Integration
 import diw.wallet.core.holder.HolderIdentities
 import diw.wallet.core.holder.HolderKey
+import diw.wallet.core.holder.KeyAlgorithm
+import diw.wallet.core.holder.keyAlgorithm
 import diw.wallet.core.oid4vci.JwtVcIssuerKeys
 import diw.wallet.core.oid4vci.issuanceRecord
 import diw.wallet.core.profile.bonds.AnimatedQrCollector
@@ -65,6 +67,7 @@ import kotlinx.io.bytestring.decodeToString
 import org.multipaz.credential.Credential
 import org.multipaz.crypto.Algorithm
 import org.multipaz.crypto.AsymmetricKey
+import org.multipaz.crypto.EcPublicKey
 import org.multipaz.document.Document
 import org.multipaz.sdjwt.credential.KeyBoundSdJwtVcCredential
 import org.multipaz.revocation.RevocationCheckState
@@ -647,7 +650,8 @@ class TaiwanModel(private val model: WalletModel) {
 
     /** The card [doc] offers for a request from [source], or null when it has none that fits. */
     private suspend fun bondsCard(doc: Document, source: BondsCredentialSource): BondsCard? {
-        val creds = doc.getCertifiedCredentials()
+        // Bonds signs presentations with ES256 only, so copies bound to keys of other algorithms are left out.
+        val creds = doc.getCertifiedCredentials().filter { it.keyAlgorithm() == KeyAlgorithm.ES256 }
         val name = doc.displayName ?: tr(Res.string.tw_card_fallback)
         creds.filterIsInstance<W3cVcCredential>().firstOrNull { it.encoding == W3cEncoding.SD_JWT && it.keyBound }?.let {
             return BondsCard(doc, it, BondsCardKind.W3C_SD_JWT, name, BondsOfflinePresentation.disclosableClaims(it))
@@ -721,7 +725,7 @@ class TaiwanModel(private val model: WalletModel) {
         BondsCardKind.JWT_VC -> {
             val cred = card.credential as W3cVcCredential
             val key = cred.holderKey() ?: throw ProtocolException("credential_unavailable", tr(Res.string.tw_no_holder_key))
-            BondsOfflinePresentation.presentJwtVc(request, cred.raw, key.signingKey("ES256"), key.publicKey, cred.holderDid, model.didResolver())
+            BondsOfflinePresentation.presentJwtVc(request, cred.raw, key.signingKey("ES256"), key.ecPublicKey, cred.holderDid, model.didResolver())
         }
     }
 
@@ -968,7 +972,7 @@ class TaiwanModel(private val model: WalletModel) {
                 val result = BondsOfflineVerifier(
                     model.didResolver(),
                     { iss, kid ->
-                        withTimeoutOrNull(STATUS_TIMEOUT) { metadata.resolve(iss, kid) }
+                        withTimeoutOrNull(STATUS_TIMEOUT) { metadata.resolve(iss, kid) } as? EcPublicKey
                             ?: throw ProtocolException("invalid_credential", tr(Res.string.tw_issuer_key_offline))
                     },
                     documentTrust = model.files.trustSource,

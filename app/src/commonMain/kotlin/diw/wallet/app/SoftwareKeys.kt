@@ -2,6 +2,7 @@ package diw.wallet.app
 
 import diw.wallet.app.res.*
 import diw.wallet.app.res.Res
+import diw.wallet.core.holder.KeyAlgorithm
 import org.multipaz.crypto.Algorithm
 import org.multipaz.prompt.Reason
 import org.multipaz.securearea.KeyLockedException
@@ -19,18 +20,14 @@ import org.multipaz.storage.Storage
  * Linux phones, PC). Keys that need user authentication are sealed with the App PIN.
  */
 suspend fun softwareBackend(storage: Storage, pinPrompt: suspend (String) -> String?): KeyBackend {
-    suspend fun settings(userAuth: Boolean, algorithm: Algorithm?): SoftwareCreateKeySettings {
-        val b = SoftwareCreateKeySettings.Builder()
-        algorithm?.let { b.setAlgorithm(it) }
+    return KeyBackend(SoftwareSecureArea.create(storage), KeyProtection.SOFTWARE, KeyAlgorithm.entries.filter { it.supported }.toSet()) { _, userAuth, algorithm ->
+        val b = SoftwareCreateKeySettings.Builder().setAlgorithm(algorithm.keyAlgorithm)
         if (userAuth) {
             val pin = pinPrompt(tr(Res.string.sk_set_pin))
                 ?: throw KeyLockedException(tr(Res.string.sk_pin_cancelled))
             b.setPassphraseRequired(true, pin, PassphraseConstraints.PIN_SIX_DIGITS_OR_LONGER)
         }
-        return b.build()
-    }
-    return KeyBackend(SoftwareSecureArea.create(storage), KeyProtection.SOFTWARE, ed25519 = { userAuth -> settings(userAuth, Algorithm.ED25519) }) { _, userAuth ->
-        settings(userAuth, null)
+        b.build()
     }
 }
 

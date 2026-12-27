@@ -8,11 +8,11 @@ import diw.wallet.core.trust.TrustDecision
 import io.ktor.http.HttpStatusCode
 import kotlinx.serialization.json.JsonObject
 import org.multipaz.crypto.AsymmetricKey
-import org.multipaz.crypto.EcPublicKey
+import org.multipaz.crypto.PublicKey
 
 /** An issuer key found by a dialect, with the reason shown to the user and the specification it follows. */
 /** [spec] is recorded for the session; null records the dialect's own spec, an empty string records nothing. */
-data class DialectIssuerKey(val key: EcPublicKey, val reason: String, val spec: String? = null)
+data class DialectIssuerKey(val key: PublicKey, val reason: String, val spec: String? = null)
 
 /** What a dialect sees when the standard SD-JWT VC key lookup (x5c, JWT VC issuer metadata) does not apply. */
 data class SdJwtKeyContext(
@@ -45,7 +45,7 @@ class OutboundCredentialContext(
     val issuer: IssuerMetadata,
     val requestBytes: ByteArray,
     val keyId: String,
-    val publicKey: EcPublicKey,
+    val publicKey: PublicKey,
     val signingKey: AsymmetricKey,
 )
 

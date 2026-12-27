@@ -6034,4 +6034,23 @@
     <string name="core_bundle_scheme_tw_nhi">台湾の全民健康保険カード番号（カード更新で変わる）</string>
     <string name="core_bundle_social_insurance_number">社会保険・医療保険の番号</string>
     <string name="core_bundle_scheme_cn_social_card">中国大陸の社会保障カード番号（カード更新で変わる）</string>
+    <string name="cd_alg_cose">%1$s（COSE %2$d）</string>
+    <string name="cd_key_protection_of">鍵の保護（%1$s）</string>
+    <string name="credential_key_algorithm_count">%1$s（%2$d 部）</string>
+    <string name="credential_key_algorithms">デバイス鍵のアルゴリズム</string>
+    <string name="flow_alg_attestation">発行者は鍵の証明で鍵を確認し、鍵のアルゴリズムを示していないため、%1$s を使います。</string>
+    <string name="flow_alg_chosen">デバイス鍵: %1$s</string>
+    <string name="flow_alg_default">%1$s（既定）</string>
+    <string name="flow_alg_device">デバイス鍵のアルゴリズム</string>
+    <string name="flow_alg_hint">デバイス鍵は %1$s（既定）です。発行者は %2$s も受け入れます。詳細で変更できます。</string>
+    <string name="flow_alg_issuer">発行者の署名アルゴリズム</string>
+    <string name="flow_alg_issuer_note">発行者が決めるもので、ウォレットからは指定できません。</string>
+    <string name="flow_alg_issuer_unlisted">発行者は明示していません</string>
+    <string name="flow_alg_no_key">このクレデンシャルはデバイス鍵に結び付けられません。</string>
+    <string name="flow_alg_none">発行者は %1$s のみを受け入れますが、このウォレットにはその種類の鍵がないため、このクレデンシャルは追加できません。</string>
+    <string name="flow_alg_not_listed">発行者は受け入れるアルゴリズムを示していないため、%1$s を使います。</string>
+    <string name="flow_alg_several_note">クレデンシャルの各コピーは、1 つのアルゴリズムの鍵 1 つに結び付けられます。複数選ぶと、同じカードにそれぞれのコピーが入り、提示時には検証者が受け入れるものを使います。発行者が一度に発行するのは最大 %1$d 部です。</string>
+    <string name="flow_alg_shared">この発行者のクレデンシャルはウォレットの鍵 1 つを共有し、常に %1$s を使います。</string>
+    <string name="flow_alg_single_note">クレデンシャルは 1 つのアルゴリズムの鍵 1 つに結び付けられます。このクレデンシャルは一度に 1 部しか発行されないため、選べるのは 1 つだけです。</string>
+    <string name="flow_alg_unusable">このウォレットにはこの種類の鍵がありません</string>
 </resources>

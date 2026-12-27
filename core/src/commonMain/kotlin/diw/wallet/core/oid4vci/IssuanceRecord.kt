@@ -15,9 +15,19 @@ import org.multipaz.document.Document
 object CredentialDomains {
     const val MDOC = "mdoc"
     const val SD_JWT = "sdjwt"
+    /**
+     * Copies whose device key is not P-256. Presentment tries [MDOC] and [SD_JWT] first, so these are used when the
+     * verifier does not accept ES256, or when the document has no other copy.
+     */
+    const val MDOC_OTHER_ALG = "mdoc-other-alg"
+    const val SD_JWT_OTHER_ALG = "sdjwt-other-alg"
     const val SD_JWT_KEYLESS = "sdjwt-keyless"
     /** W3C Verifiable Credentials (JWT, SD-JWT wrapped, JSON-LD), key bound or bearer. */
     const val W3C = "w3c"
+
+    /** Domains of key-bound mdoc and SD-JWT VC credentials, in the order presentment tries them. */
+    val mdocSignature = listOf(MDOC, MDOC_OTHER_ALG)
+    val keyBoundSdJwt = listOf(SD_JWT, SD_JWT_OTHER_ALG)
 }
 
 /**
@@ -39,6 +49,8 @@ data class IssuanceRecord(
     val notificationId: String? = null,
     val issuedAt: Long,
     val keyStorage: String? = null,
+    /** Device key algorithms requested (JOSE names) with where each kind of key is stored; empty in older records. */
+    val keyAlgorithms: Map<String, String> = emptyMap(),
     val pendingTransactionId: String? = null,
     /** Specifications used besides OpenID4VCI 1.0 and the credential format, e.g. OpenID4VCI draft 13 or TWDIW. */
     val specs: List<String> = emptyList(),
