@@ -6098,7 +6098,7 @@
     <string name="core_official_rendering">이 공문의 읽기용 사본 이름입니다</string>
     <string name="core_official_unsigned">교환으로 받은 공문 파일 자체에는 전자서명이 없으므로 적힌 기관이 보냈는지, 내용이 바뀌지 않았는지 이 파일만으로는 증명할 수 없습니다. 필요하면 문서 번호로 발신 기관에 확인하세요.</string>
     <string name="files_declared_absent">%1$s: 이 컨테이너에 없습니다</string>
-    <string name="files_declared_complete">공문에 적힌 첨부 %1$s개가 모두 있습니다</string>
+    <string name="files_declared_complete">공문에 적힌 첨부 %1$s개가 모두 있습니다(파일 이름으로만 대조)</string>
     <string name="files_declared_extra">공문에 적히지 않은 파일: %1$s</string>
     <string name="files_declared_missing">공문에 적힌 첨부 %2$s개 중 %1$s개가 여기에 없습니다</string>
     <string name="files_declared_unusual">%1$s: 단순한 파일 이름이 아니므로 지갑이 대조하거나 열지 않습니다</string>
@@ -6119,4 +6119,7 @@
     <string name="files_import_official_text">회사나 기관이 상공 전자공문(商工電子公文) 등 교환 시스템에서 이미 내려받은 파일용입니다. .di와 해당 .sw, 첨부, PDF를 함께 선택하거나 ZIP을 선택하세요. 전자서명이 없으므로 지갑은 누가 보냈는지 증명할 수 없습니다.</string>
     <string name="files_pick_twin">이름이 같은 다른 파일이 공문과 같은 압축 파일에 있습니다</string>
     <string name="msg_empty_skipped">; 비어 있어 가져오지 않은 파일: %1$s(내려받은 곳에서 다시 받으세요)</string>
+    <string name="files_official_message_missing">문서 메시지 양식이 없습니다</string>
+    <string name="files_official_message_missing_text">공문에 문서 메시지 양식 %1$s이(가) 딸려 있지만 이 컨테이너에 없습니다. 수정 재발송, 오발송 또는 시험이라고 적혀 있을 수 있으니 이 파일을 가져오거나 발신 기관에 확인하세요.</string>
+    <string name="files_pick_other">공문이 표시한 것은 다른 파일입니다: %1$s</string>
 </resources>

@@ -452,6 +452,7 @@ private fun OfficialContainerSection(model: WalletModel, f: StoredFile, files: L
 private fun OfficialFilesView(o: FilesModel.OfficialFiles, open: (StoredFile) -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         o.message?.let { OfficialMessageView(it) }
+        o.missingMessage?.let { MissingMessageView(it) }
         if (o.sameNumber.isNotEmpty()) {
             Text(stringResource(Res.string.files_official_same_number), style = MaterialTheme.typography.bodySmall)
             o.sameNumber.forEach { m -> FileRow(m) { open(m) } }
@@ -490,6 +491,12 @@ private fun OfficialFilesView(o: FilesModel.OfficialFiles, open: (StoredFile) ->
 
 /** Recipients of an exchange form shown with the document; the form itself lists all of them. */
 private const val MAX_RECIPIENTS = 50
+
+/** The document names a message form that is not here, so what it says about the document is not known. */
+@Composable
+private fun MissingMessageView(name: String) {
+    VerdictCard(Verdict.CAUTION, stringResource(Res.string.files_official_message_missing), listOf(stringResource(Res.string.files_official_message_missing_text, name)))
+}
 
 /** What a message form means for the holder: a corrected or mistaken document no longer stands. */
 @Composable
@@ -2583,6 +2590,10 @@ fun FileDeriveScreen(model: WalletModel, screen: Screen.FileDerive) {
             if (f.timestamps.any { it.trusted }) VerdictPill(Verdict.PASS, stringResource(Res.string.derive_has_timestamp))
             f.source?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         }
+        // A document sent by mistake or replaced can still be made into a credential, but not without saying so.
+        val official by produceState<FilesModel.OfficialFiles?>(null, f) { value = if (model.files.isOfficialMain(f)) model.files.officialFiles(f) else null }
+        official?.message?.takeIf { it != OfficialMessage.RESENT_UNCHANGED }?.let { OfficialMessageView(it) }
+        official?.missingMessage?.let { MissingMessageView(it) }
         SectionTitle(stringResource(Res.string.derive_step_fields))
         if (fields == null) Text(stringResource(Res.string.derive_reading), style = MaterialTheme.typography.bodySmall)
         if (fields?.locked == true) {

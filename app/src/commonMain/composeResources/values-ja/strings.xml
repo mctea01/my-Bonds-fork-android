@@ -6099,7 +6099,7 @@
     <string name="core_official_rendering">この公文書の閲覧用の写しの名前です</string>
     <string name="core_official_unsigned">交換で受け取った公文書のファイル自体には電子署名がないため、記載された機関が送ったことや内容が変わっていないことを、このファイルだけでは証明できません。必要なときは文書番号で発信機関に確認してください。</string>
     <string name="files_declared_absent">%1$s：このコンテナにありません</string>
-    <string name="files_declared_complete">公文書に記載された添付 %1$s 件がすべてあります</string>
+    <string name="files_declared_complete">公文書に記載された添付 %1$s 件がすべてあります（ファイル名のみで照合）</string>
     <string name="files_declared_extra">公文書に記載のないファイル：%1$s</string>
     <string name="files_declared_missing">公文書に記載された添付 %2$s 件のうち %1$s 件がここにありません</string>
     <string name="files_declared_unusual">%1$s：単純なファイル名ではないため、ウォレットは照合も開くこともしません</string>
@@ -6120,4 +6120,7 @@
     <string name="files_import_official_text">会社や機関が商工電子公文などの交換システムからダウンロード済みのファイル用です。.di とその .sw、添付、PDF をまとめて選ぶか、ZIP を選んでください。電子署名がないため、送信者をウォレットで証明することはできません。</string>
     <string name="files_pick_twin">同じ名前の別のファイルが、公文書と同じアーカイブにあります</string>
     <string name="msg_empty_skipped">；空のためインポートしなかったファイル：%1$s（ダウンロード元から取得し直してください）</string>
+    <string name="files_official_message_missing">メッセージ票がありません</string>
+    <string name="files_official_message_missing_text">公文書にはメッセージ票 %1$s が付いていますが、このコンテナにありません。訂正による再送、誤送、テストと書かれている可能性があります。このファイルを取り込むか、発信機関に確認してください。</string>
+    <string name="files_pick_other">公文書が示しているのは別のファイルです：%1$s</string>
 </resources>

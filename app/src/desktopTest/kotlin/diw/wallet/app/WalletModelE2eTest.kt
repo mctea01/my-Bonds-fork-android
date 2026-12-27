@@ -2270,9 +2270,9 @@ class WalletModelE2eTest {
     }
 
     /** A letter declaring two attachments and its exchange form, as a document exchange sends it (synthetic). */
-    private fun exchangedLetter(base: String, number: String, subject: String = "測試主旨") = ("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n" +
+    private fun exchangedLetter(base: String, number: String, subject: String = "測試主旨", message: String? = null) = ("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n" +
         "<!DOCTYPE 函 SYSTEM \"104_2_utf8.dtd\"[\n<!ENTITY 表單 SYSTEM \"$base.sw\" NDATA DI>\n<!ENTITY a1 SYSTEM \"附件1.pdf\" NDATA _X>\n" +
-        "<!ENTITY a2 SYSTEM \"附件2.txt\" NDATA _X>\n<!NOTATION DI SYSTEM \"\">\n<!NOTATION _X SYSTEM \"\">\n]>\n" +
+        "<!ENTITY a2 SYSTEM \"附件2.txt\" NDATA _X>\n" + (message?.let { "<!ENTITY 訊息 SYSTEM \"$it\" NDATA DM>\n<!NOTATION DM SYSTEM \"\">\n" } ?: "") + "<!NOTATION DI SYSTEM \"\">\n<!NOTATION _X SYSTEM \"\">\n]>\n" +
         "<函><發文機關><全銜>測試機關</全銜><機關代碼>A00000000A</機關代碼></發文機關><受文者><交換表 交換表單=\"表單\"/></受文者>" +
         "<發文字號><字>測試</字><文號><年度>115</年度><流水號>$number</流水號><支號/></文號></發文字號>" +
         "<附件><文字>如文</文字><附件檔名 附件名=\"a1 a2\"/></附件><主旨><文字>$subject</文字></主旨><正本><全銜>甲公司</全銜></正本></函>").encodeToByteArray()
@@ -2372,6 +2372,92 @@ class WalletModelE2eTest {
         assertEquals(listOf("D3.sw"), holder.files.bundleCandidates(corrected, offered.only).filter { it.match.suggested }.map { it.file.name })
         assertEquals(listOf(first.id), assertNotNull(holder.files.officialFiles(corrected)).sameNumber.map { it.id })
         assertTrue(platform.saved.isEmpty())
+    }
+
+    private fun messageForm(code: Int) =
+        "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<文書訊息表單><文書訊息代碼 代碼=\"$code\"/></文書訊息表單>".encodeToByteArray()
+
+    /** Confirms what the wallet suggests for each document of an import, one after another. */
+    private suspend fun confirmSuggested(holder: WalletModel) {
+        while (true) {
+            val screen = holder.screen.value as? Screen.OfficialBundle ?: return
+            val main = assertNotNull(holder.files.file(screen.mainId))
+            val ids = holder.files.bundleCandidates(main, screen.only).filter { it.match.suggested }.map { it.file.id }
+            holder.files.confirmBundle(main, ids, screen.only, screen.next).join()
+        }
+    }
+
+    /**
+     * Two documents whose exchange form, message form and attachments have the same content: each container gets its
+     * own, under the name its document declares, so the warning of the message form shows on both. The same archive
+     * again adds nothing.
+     */
+    @Test
+    fun officialDocumentsWithFilesOfTheSameContent() = runBlocking<Unit> {
+        val (holder, _) = newWallet()
+        val zip = zipOf(
+            "L1/L1.di" to exchangedLetter("L1", "0000001", message = "L1.dm"), "L1/L1.sw" to exchangedForm(), "L1/L1.dm" to messageForm(4),
+            "L1/附件1.pdf" to "同一份".encodeToByteArray(), "L1/附件2.txt" to "二".encodeToByteArray(),
+            // The files of the second come before their document, and one has the name the first uses.
+            "L2/L2.dm" to messageForm(4), "L2/L2.sw" to exchangedForm(), "L2/附件1.pdf" to "同一份".encodeToByteArray(),
+            "L2/附件2.txt" to "二".encodeToByteArray(), "L2/L2.di" to exchangedLetter("L2", "0000002", message = "L2.dm"),
+        )
+        holder.files.import(PickedFile("download.zip", zip), FileOrigin.IMPORTED, null).join()
+        confirmSuggested(holder)
+        for (base in listOf("L1", "L2")) {
+            val main = holder.files.files.value.single { it.name == "$base.di" }
+            assertEquals(setOf("$base.sw", "$base.dm", "附件1.pdf", "附件2.txt"), holder.files.members(main).map { it.name }.toSet())
+            val official = assertNotNull(holder.files.officialFiles(main))
+            assertEquals(diw.wallet.core.document.official.OfficialMessage.SENT_BY_MISTAKE, official.message, base)
+            assertEquals(listOf("甲公司（A1），含附件"), official.recipients.map { it.value })
+            assertTrue(official.missing.isEmpty() && official.missingForm == null && official.missingMessage == null, base)
+        }
+        assertEquals(10, holder.files.files.value.size)
+
+        holder.files.import(PickedFile("again.zip", zip), FileOrigin.IMPORTED, null).join()
+        assertEquals(10, holder.files.files.value.size, "nothing new in the same archive")
+    }
+
+    /**
+     * A document sent again with unchanged attachments gets its own copy of them, picked with it or later; one whose
+     * message form is not here says so, since that form may call the document a mistake.
+     */
+    @Test
+    fun officialDocumentSentAgainWithTheSameAttachments() = runBlocking<Unit> {
+        val (holder, platform) = newWallet()
+        val attachments = listOf(PickedFile("附件1.pdf", "一".encodeToByteArray()), PickedFile("附件2.txt", "二".encodeToByteArray()))
+        platform.picks = attachments + PickedFile("L1.di", exchangedLetter("L1", "0000001"))
+        holder.files.pickAndImport().join()
+        confirmSuggested(holder)
+
+        platform.picks = attachments.take(1) + PickedFile("L3.di", exchangedLetter("L3", "0000001", subject = "修正主旨", message = "L3.dm"))
+        holder.files.pickAndImport().join()
+        confirmSuggested(holder)
+        val main = holder.files.files.value.single { it.name == "L3.di" }
+        val before = assertNotNull(holder.files.officialFiles(main))
+        assertEquals(listOf("附件2.txt"), before.missing.map { it.declared.name })
+        assertEquals("L3.dm", before.missingMessage)
+
+        holder.files.import(attachments[1], FileOrigin.IMPORTED, null).join()
+        confirmSuggested(holder)
+        holder.files.import(PickedFile("L3.dm", messageForm(1)), FileOrigin.IMPORTED, null).join()
+        confirmSuggested(holder)
+        val after = assertNotNull(holder.files.officialFiles(main))
+        assertTrue(after.missing.isEmpty())
+        assertNull(after.missingMessage)
+        assertEquals(diw.wallet.core.document.official.OfficialMessage.BODY_CORRECTED, after.message)
+        val first = holder.files.files.value.single { it.name == "L1.di" }
+        assertEquals(listOf("附件1.pdf", "附件2.txt"), holder.files.members(first).map { it.name }, "the first document keeps its own")
+
+        // Picked for one document, a file it does not declare is added even when another document holds the same content.
+        val note = PickedFile("說明.txt", "說明".encodeToByteArray())
+        for (document in listOf(first, main)) {
+            platform.picks = listOf(note)
+            holder.files.importIntoBundle(document).join()
+            val screen = assertIs<Screen.OfficialBundle>(holder.screen.value)
+            holder.files.confirmBundle(document, screen.only!!, screen.only, screen.next).join()
+            assertTrue(holder.files.members(document).any { it.name == "說明.txt" })
+        }
     }
 
     /**

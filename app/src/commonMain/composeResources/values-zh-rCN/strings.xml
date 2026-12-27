@@ -6101,7 +6101,7 @@
     <string name="core_official_rendering">文件名是这份公文的本文呈现档</string>
     <string name="core_official_unsigned">交换取得的公文档本身没有电子签章，只凭这个文件无法证明确实由所载机关发出，也无法证明内容没有更动；需要时请以发文字号向发文机关确认。</string>
     <string name="files_declared_absent">%1$s：不在这份公文容器内</string>
-    <string name="files_declared_complete">公文列出的 %1$s 个附件都在</string>
+    <string name="files_declared_complete">公文列出的 %1$s 个附件都在（只依文件名比对）</string>
     <string name="files_declared_extra">公文没有列出的文件：%1$s</string>
     <string name="files_declared_missing">公文列出 %2$s 个附件，其中 %1$s 个不在这里</string>
     <string name="files_declared_unusual">%1$s：不是单纯的文件名，钱包不会比对或打开</string>
@@ -6122,4 +6122,7 @@
     <string name="files_import_official_text">适用公司或机关已从商工电子公文等交换系统下载的文件：一次选取 .di 与它的 .sw、附件和 PDF，或整包 ZIP。这些文件没有电子签章，钱包无法证明是谁发出的。</string>
     <string name="files_pick_twin">另一个同名文件和公文来自同一个压缩档</string>
     <string name="msg_empty_skipped">；空文件没有导入：%1$s，请向原来的下载处重新取得</string>
+    <string name="files_official_message_missing">缺少文书消息档</string>
+    <string name="files_official_message_missing_text">公文附有文书消息档 %1$s，但不在这份公文容器内。它可能写明这份公文是修正重发、错发或测试，请导入这个文件，或向发文机关确认。</string>
+    <string name="files_pick_other">公文写明的是另一个文件：%1$s</string>
 </resources>

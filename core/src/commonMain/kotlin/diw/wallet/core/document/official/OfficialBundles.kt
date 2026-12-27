@@ -117,7 +117,10 @@ object OfficialBundles {
     }
 
     private fun isFileName(name: String): Boolean =
-        name.isNotBlank() && name != "." && name != ".." && name.none { it == '/' || it == '\\' || it == ':' || it.code < 0x20 }
+        name.isNotBlank() && name != "." && name != ".." && name.none { it == '/' || it == '\\' || it == ':' || it.code < 0x20 || it in DIRECTION }
+
+    /** Characters that change the direction of text, which can show a file's extension as another one. */
+    private const val DIRECTION = "\u061C\u200E\u200F\u202A\u202B\u202C\u202D\u202E\u2066\u2067\u2068\u2069"
 
     /** The PDFs [bytes] (a document or its exchange form) says hold the document together with its attachments. */
     fun mergedFiles(bytes: ByteArray): List<String> =

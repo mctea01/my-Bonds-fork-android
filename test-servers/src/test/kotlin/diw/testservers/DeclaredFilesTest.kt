@@ -97,7 +97,7 @@ class DeclaredFilesTest {
 
     @Test
     fun namesThatAreNotFileNamesNeverMatch() {
-        for (name in listOf("../a.pdf", "/tmp/a.pdf", "C:\\a.pdf", "https://example.test/a.pdf", "..")) {
+        for (name in listOf("../a.pdf", "/tmp/a.pdf", "C:\\a.pdf", "https://example.test/a.pdf", "..", "a\u202Efdp.exe")) {
             val doc = letter("<!ENTITY att1 SYSTEM \"$name\" NDATA _X>", attachments = "<附件檔名 附件名=\"att1\"/>")
             val d = OfficialBundles.declared(doc).single()
             assertFalse(d.usable, name)

@@ -6101,7 +6101,7 @@
     <string name="core_official_rendering">Named as the readable copy of this document</string>
     <string name="core_official_unsigned">The file of an exchanged official document carries no electronic signature, so the file alone cannot prove that the named agency sent it or that it is unchanged. When it matters, confirm with the agency by the document number.</string>
     <string name="files_declared_absent">%1$s: not in this container</string>
-    <string name="files_declared_complete">All %1$s attachments the document lists are here</string>
+    <string name="files_declared_complete">All %1$s attachments the document lists are here (compared by file name only)</string>
     <string name="files_declared_extra">Files the document does not list: %1$s</string>
     <string name="files_declared_missing">%1$s of the %2$s attachments the document lists are missing here</string>
     <string name="files_declared_unusual">%1$s: not a plain file name, so the wallet does not match or open it</string>
@@ -6122,4 +6122,7 @@
     <string name="files_import_official_text">For files your company or agency already downloaded from a document exchange such as the one the MOEA runs for companies: pick the .di with its .sw, attachments and PDF together, or a ZIP of them. They carry no electronic signature, so the wallet cannot prove who sent them.</string>
     <string name="files_pick_twin">Another file with this name came from the same archive as the document</string>
     <string name="msg_empty_skipped">; not imported because empty: %1$s (get it again from where you downloaded it)</string>
+    <string name="files_official_message_missing">Message form missing</string>
+    <string name="files_official_message_missing_text">The document comes with the message form %1$s, which is not in this container. It may say that the document was corrected, sent by mistake or only a test; import it or confirm with the sender.</string>
+    <string name="files_pick_other">The document names another file for this: %1$s</string>
 </resources>
