@@ -5942,6 +5942,7 @@
     <string name="core_catalog_group_opencerts">OpenCerts 증서</string>
     <string name="core_catalog_group_student">학신망(CHSI) 학적 보고서</string>
     <string name="core_catalog_identity">통합 신원 자격 증명</string>
+    <string name="core_catalog_national_id">국민신분증 카드(자연인 인증서 서명)</string>
     <string name="core_catalog_travel">여권 파생 자격 증명</string>
     <string name="core_field_amount_gross">세금 포함 합계</string>
     <string name="core_field_amount_net">세전 합계</string>

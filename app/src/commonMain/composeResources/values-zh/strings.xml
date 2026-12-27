@@ -833,6 +833,7 @@
     <string name="core_catalog_group_opencerts">OpenCerts 證書</string>
     <string name="core_catalog_group_student">學信網學籍報告</string>
     <string name="core_catalog_identity">彙整身分憑證</string>
+    <string name="core_catalog_national_id">國民身分證卡（自然人憑證簽章）</string>
     <string name="core_catalog_travel">護照衍生憑證</string>
     <string name="core_c14n_unsupported">不支援的標準化方法 %1$s</string>
     <string name="core_c2pa_allowed">允許</string>

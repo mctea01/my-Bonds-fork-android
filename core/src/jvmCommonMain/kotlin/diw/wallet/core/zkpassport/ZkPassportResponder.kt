@@ -16,7 +16,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -146,7 +150,8 @@ class ZkPassportHolderBridge(
 /**
  * Answers one zkPassport request over the bridge (Z3): [connect] opens the channel and learns the requester's
  * origin, [accept] or [reject] tell the requester the holder's choice, [send] delivers the prover's messages. The
- * connection is opened again when it drops while the proofs are made; the bridge keeps what was sent meanwhile.
+ * connection is opened again when it drops while the proofs are made; the bridge keeps what was sent meanwhile, and
+ * over the DIW relay, which keeps nothing, everything is sent again.
  */
 class ZkPassportResponder(
     http: HttpClient,
@@ -164,6 +169,8 @@ class ZkPassportResponder(
      * is then collected and delivered in one exchange once it is complete.
      */
     private val nearby: ZkPassportNearbyLink? = null,
+    /** How long a relay room that was lost is joined again before sending fails. */
+    private val relayGraceMs: Long = RELAY_GRACE_MS,
 ) {
     class Failure(val code: String) : Exception(code)
 
@@ -178,7 +185,16 @@ class ZkPassportResponder(
 
     /** The relay room the answer goes through, once its requester said hello there; null over the bridge. */
     @Volatile private var relay: ZkPassportDiwRelay? = null
-    @Volatile private var relaySocket: WebSocketSession? = null
+    /** The live connection to that room; null while it is lost and joined again in the background. */
+    private val relaySocket = MutableStateFlow<WebSocketSession?>(null)
+    /** Every frame sent over the relay: a room keeps nothing, so a room joined again gets them all once more. */
+    private val relayFrames = ArrayList<String>()
+    /** How many of [relayFrames] went to [relayFlushed]. */
+    private var relaySent = 0
+    private var relayFlushed: WebSocketSession? = null
+    private val relayLock = Mutex()
+    private var rejoining: Job? = null
+    @Volatile private var closed = false
 
     /** The way a nearby answer goes (`lan` or `ble`) once chosen; null over a relay or the bridge. */
     @Volatile private var nearbyWay: String? = null
@@ -267,17 +283,15 @@ class ZkPassportResponder(
             ZkPassportNearbyPayload.replyError(reply)?.let { throw Failure("nearby_reply:$it") }
             return@withLock
         }
-        if (relay != null) {
-            // A relay room ends when either side leaves, so it cannot be opened again.
-            val socket = relaySocket ?: throw Failure("connection")
-            try {
-                frames.forEach { socket.send(Frame.Binary(true, it.encodeToByteArray())) }
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                throw Failure("connection")
+        relay?.let { r ->
+            relayLock.withLock { relayFrames.addAll(frames) }
+            val until = nowMs() + relayGraceMs
+            while (true) {
+                if (relaySocket.value == null) rejoin(r)
+                val left = until - nowMs()
+                val socket = (if (left > 0) withTimeoutOrNull(left) { relaySocket.first { it != null } } else null) ?: throw Failure("connection")
+                if (flush(socket)) return@withLock
             }
-            return@withLock
         }
         var attempt = 0
         var index = 0
@@ -319,59 +333,128 @@ class ZkPassportResponder(
     }
 
     fun close() {
+        closed = true
         reader?.cancel()
+        synchronized(this) { rejoining?.cancel() }
         val socket = ws
         ws = null
-        val inRoom = relaySocket
-        relaySocket = null
+        val inRoom = relaySocket.value
+        relaySocket.value = null
         scope.launch { runCatching { socket?.close() }; runCatching { inRoom?.close() } }.invokeOnCompletion { scope.cancel() }
     }
 
-    /**
-     * Joins the requester's room on the DIW relay and sends the handshake there; true once the requester answered
-     * it with its encrypted hello, false (and the room left) when the relay cannot be reached or nobody answers.
-     */
+    /** Uses the requester's room on the DIW relay; false when the relay cannot be reached or nobody answers there. */
     private suspend fun openRelay(r: ZkPassportDiwRelay): Boolean {
+        relaySocket.value = joinRoom(r) ?: return false
+        relay = r
+        return true
+    }
+
+    /**
+     * Joins the room and sends the handshake there; the connection once the requester answered it with its encrypted
+     * hello, null (and the room left) otherwise. A requester that knows this side's key answers a repeated handshake
+     * the same way, so this also finds it again after either side lost its connection.
+     */
+    private suspend fun joinRoom(r: ZkPassportDiwRelay): WebSocketSession? {
         val socket = try {
             withTimeout(CONNECT_MS) { client.webSocketSession(r.address) }
         } catch (e: kotlinx.coroutines.CancellationException) {
-            if (e is kotlinx.coroutines.TimeoutCancellationException) return false else throw e
+            if (e is kotlinx.coroutines.TimeoutCancellationException) return null else throw e
         } catch (_: Exception) {
-            return false
+            return null
         }
-        val hello = CompletableDeferred<Unit>()
-        val roomReader = scope.launch {
+        val hello = CompletableDeferred<Boolean>()
+        scope.launch {
+            var heard = nowMs()
+            // The requester answers a ping itself, so silence also tells of a connection lost on its side.
+            val pinger = launch {
+                while (isActive) {
+                    delay(PING_MS)
+                    // Sending waits when the connection takes nothing any more, so it must not hold up this check.
+                    withTimeoutOrNull(PING_MS) { runCatching { socket.send(Frame.Binary(true, PING.encodeToByteArray())) } }
+                    if (nowMs() - heard > RELAY_SILENCE_MS) {
+                        runCatching { socket.close() }
+                        socket.cancel()
+                    }
+                }
+            }
             try {
                 for (frame in socket.incoming) {
                     if (frame !is Frame.Binary) continue
+                    heard = nowMs()
                     val (_, events) = bridge.receive(frame.data.decodeToString())
-                    if (events.any { it is ZkPassportHolderBridge.Event.Message && it.method == "hello" }) hello.complete(Unit)
+                    if (events.any { it is ZkPassportHolderBridge.Event.Message && it.method == "hello" }) hello.complete(true)
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
+                if (!isActive) throw e
             } catch (_: Exception) {
-                // The next send reports the lost room.
+                // Joined again below.
             } finally {
-                if (relaySocket === socket) relaySocket = null
+                pinger.cancel()
+                hello.complete(false)
+                if (relaySocket.compareAndSet(socket, null)) rejoin(r)
             }
         }
         val answered = try {
             socket.send(Frame.Binary(true, bridge.handshake().encodeToByteArray()))
-            withTimeoutOrNull(RELAY_HELLO_MS) { hello.await() } != null
+            withTimeoutOrNull(RELAY_HELLO_MS) { hello.await() } == true
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (_: Exception) {
             false
         }
-        if (!answered) {
-            roomReader.cancel()
-            runCatching { socket.close() }
-            return false
-        }
-        relaySocket = socket
-        relay = r
-        return true
+        if (answered) return socket
+        runCatching { socket.close() }
+        socket.cancel()
+        return null
     }
+
+    /**
+     * Joins the room again in the background after its connection was lost (a phone changing networks, the room's
+     * time limit, the requester reconnecting) and repeats what was sent; the requester ignores frames it already has.
+     */
+    private fun rejoin(r: ZkPassportDiwRelay) {
+        synchronized(this) {
+            if (closed || rejoining?.isActive == true) return
+            rejoining = scope.launch {
+                val until = nowMs() + relayGraceMs
+                var attempt = 0
+                while (nowMs() < until) {
+                    delay(minOf(500L shl minOf(attempt++, 4), 8_000L))
+                    val socket = joinRoom(r) ?: continue
+                    if (!flush(socket)) continue
+                    relaySocket.value = socket
+                    // Lost between the two lines above: its reader had nothing to clear yet.
+                    if (socket.isActive) return@launch
+                    relaySocket.compareAndSet(socket, null)
+                }
+            }
+        }
+    }
+
+    /** Sends the frames [socket] has not carried yet; false when it is lost. */
+    private suspend fun flush(socket: WebSocketSession): Boolean = relayLock.withLock {
+        if (relayFlushed !== socket) {
+            relayFlushed = socket
+            relaySent = 0
+        }
+        try {
+            while (relaySent < relayFrames.size) {
+                socket.send(Frame.Binary(true, relayFrames[relaySent].encodeToByteArray()))
+                relaySent++
+            }
+            true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            currentCoroutineContext().ensureActive()
+            relaySocket.compareAndSet(socket, null)
+            false
+        } catch (_: Exception) {
+            relaySocket.compareAndSet(socket, null)
+            false
+        }
+    }
+
+    private fun nowMs() = System.nanoTime() / 1_000_000
 
     private suspend fun open(url: String) {
         val socket = try {
@@ -442,6 +525,10 @@ class ZkPassportResponder(
         private const val MAX_RECONNECTS = 3
         /** How long the requester has to answer the handshake in its relay room before the bridge is tried. */
         private const val RELAY_HELLO_MS = 15_000L
+        /** Two pings without any frame from the requester: the connection is lost. */
+        private const val RELAY_SILENCE_MS = 60_000L
+        /** Longer than the relay needs to notice a connection that vanished (its ping timeout). */
+        private const val RELAY_GRACE_MS = 150_000L
         private const val PING = """{"method":"ping","params":{},"nocache":true}"""
     }
 }

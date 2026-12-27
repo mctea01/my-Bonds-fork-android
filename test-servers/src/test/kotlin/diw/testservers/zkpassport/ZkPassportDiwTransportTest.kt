@@ -28,6 +28,7 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
 import io.ktor.server.websocket.WebSockets
 import io.ktor.server.websocket.webSocket
+import io.ktor.websocket.close
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -132,6 +133,73 @@ class ZkPassportDiwTransportTest {
         } finally {
             server.stop(100, 1000)
         }
+    }
+
+    /** A relay whose connections a test can cut, as a phone changing networks or a proxy restarting would. */
+    private class CuttableRelay {
+        private val relay = ZkTlsRelay()
+        private val open = java.util.concurrent.CopyOnWriteArrayList<io.ktor.server.websocket.DefaultWebSocketServerSession>()
+        val joined = java.util.concurrent.atomic.AtomicInteger()
+        val server = embeddedServer(Netty, port = 0, host = "127.0.0.1") {
+            install(WebSockets)
+            routing {
+                webSocket("/zktls/relay/{room}") {
+                    open += this
+                    joined.incrementAndGet()
+                    try { relay.join(call.parameters["room"]!!, this) } finally { open -= this }
+                }
+            }
+        }.start(wait = false)
+
+        suspend fun address() = "ws://127.0.0.1:${server.engine.resolvedConnectors().first().port}/zktls/relay"
+        suspend fun cut() = open.toList().forEach { runCatching { it.close(io.ktor.websocket.CloseReason(io.ktor.websocket.CloseReason.Codes.GOING_AWAY, "cut")) } }
+    }
+
+    @Test
+    fun aLostRelayConnectionIsJoinedAgainAndTheAnswerArrivesOnce() = runBlocking<Unit> {
+        val relay = CuttableRelay()
+        try {
+            val http = HttpClient(io.ktor.client.engine.java.Java)
+            val verifier = JvmZkPassportVerifier(http, Files.createTempDirectory("zkpassport").toFile(), { null }, { false }, noBridge)
+            val session = verifier.open(request, ZkPassportConfig(diwRelay = relay.address()), this)
+            val link = withTimeout(30_000) { session.state.first { it is ZkPassportState.Waiting } as ZkPassportState.Waiting }.url
+            val responder = ZkPassportResponder(http, assertNotNull(ZkPassport.parseLink(link)), noBridge)
+            responder.connect()
+            responder.accept()
+            withTimeout(30_000) { session.state.first { it == ZkPassportState.Generating } }
+            // While the proofs are made, and again between two messages of the answer.
+            relay.cut()
+            withTimeout(30_000) { while (relay.joined.get() < 4) kotlinx.coroutines.delay(50) }
+            assertEquals(ZkPassportState.Generating, session.state.value)
+            responder.send(listOf("proof" to proof(0)))
+            withTimeout(30_000) { session.state.first { it == ZkPassportState.Receiving(1, 2) } }
+            relay.cut()
+            responder.send(listOf("proof" to proof(1), "done" to done))
+            val end = withTimeout(60_000) { session.state.first { it is ZkPassportState.Done || it is ZkPassportState.Failed } }
+            responder.close()
+            session.close()
+            assertEquals(listOf("native_unavailable"), (end as ZkPassportState.Done).result.errors)
+        } finally {
+            relay.server.stop(100, 1000)
+        }
+    }
+
+    @Test
+    fun aRelayConnectionThatStaysLostFailsBothSidesInTime() = runBlocking<Unit> {
+        val relay = CuttableRelay()
+        val http = HttpClient(io.ktor.client.engine.java.Java)
+        val verifier = JvmZkPassportVerifier(http, Files.createTempDirectory("zkpassport").toFile(), { null }, { false }, noBridge, relayGraceMs = 2_000)
+        val session = verifier.open(request, ZkPassportConfig(diwRelay = relay.address()), this)
+        val link = withTimeout(30_000) { session.state.first { it is ZkPassportState.Waiting } as ZkPassportState.Waiting }.url
+        val responder = ZkPassportResponder(http, assertNotNull(ZkPassport.parseLink(link)), noBridge, relayGraceMs = 2_000)
+        responder.connect()
+        responder.accept()
+        withTimeout(30_000) { session.state.first { it == ZkPassportState.Generating } }
+        relay.server.stop(100, 1000)
+        assertEquals("connection", assertFailsWith<ZkPassportResponder.Failure> { withTimeout(30_000) { responder.send(listOf("done" to done)) } }.code)
+        assertEquals(ZkPassportState.Failed("connection"), withTimeout(30_000) { session.state.first { it is ZkPassportState.Failed } })
+        responder.close()
+        session.close()
     }
 
     /** A nearby link that hands the payload to [session] as the app's LAN listener or BLE central would. */

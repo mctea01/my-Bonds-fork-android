@@ -1,8 +1,8 @@
-//! zkPassport verifier exports (Z2). Bundles hold only public data, and verification uses the zkPDF
-//! Barretenberg build, so all three exist only with the `zkpdf` feature.
+//! zkPassport verifier exports (Z2). Bundles hold only public data. The statement checks need the
+//! `zkcheck` feature; verifying the proofs uses the zkPDF Barretenberg build, so it needs `zkpdf`.
 use crate::{run_worker, ZkCancelToken, ZkError};
 
-#[cfg(feature = "zkpdf")]
+#[cfg(feature = "zkcheck")]
 fn invalid(reason: String) -> ZkError {
     ZkError::InvalidInput { reason }
 }
@@ -17,11 +17,11 @@ fn disabled() -> ZkError {
 /// Version, circuit names, certificate registry root and proof date of a JSON array of proofs.
 #[uniffi::export]
 pub fn zkpassport_inspect(proofs_json: String) -> Result<String, ZkError> {
-    #[cfg(feature = "zkpdf")]
+    #[cfg(feature = "zkcheck")]
     {
         zkpassport_verify::inspect_json(&proofs_json).map_err(invalid)
     }
-    #[cfg(not(feature = "zkpdf"))]
+    #[cfg(not(feature = "zkcheck"))]
     {
         let _ = proofs_json;
         Err(disabled())
@@ -31,11 +31,11 @@ pub fn zkpassport_inspect(proofs_json: String) -> Result<String, ZkError> {
 /// The circuit registry root a manifest hashes to; fails when it differs from the declared root.
 #[uniffi::export]
 pub fn zkpassport_circuit_root(manifest_json: String) -> Result<String, ZkError> {
-    #[cfg(feature = "zkpdf")]
+    #[cfg(feature = "zkcheck")]
     {
         zkpassport_verify::circuit_root_json(&manifest_json).map_err(invalid)
     }
-    #[cfg(not(feature = "zkpdf"))]
+    #[cfg(not(feature = "zkcheck"))]
     {
         let _ = manifest_json;
         Err(disabled())
@@ -45,11 +45,11 @@ pub fn zkpassport_circuit_root(manifest_json: String) -> Result<String, ZkError>
 /// The certificate registry root a packaged certificates file hashes to, and its CSCA keys by country, as JSON.
 #[uniffi::export]
 pub fn zkpassport_certificates(package_json: String) -> Result<String, ZkError> {
-    #[cfg(feature = "zkpdf")]
+    #[cfg(feature = "zkcheck")]
     {
         zkpassport_verify::certificates::package_json(&package_json).map_err(invalid)
     }
-    #[cfg(not(feature = "zkpdf"))]
+    #[cfg(not(feature = "zkcheck"))]
     {
         let _ = package_json;
         Err(disabled())
@@ -74,6 +74,52 @@ pub fn zkpassport_verify(request_json: String, crs_dir: Option<String>) -> Resul
         #[cfg(not(feature = "zkpdf"))]
         {
             let _ = (request_json, crs_dir);
+            Err(disabled())
+        }
+    })
+}
+
+/// Every check of [zkpassport_verify] except the proofs themselves, for a host without Barretenberg:
+/// `{"whenProven": result, "proofs": [{"name", "vk", "proof", "publicInputs"}]}` (base64). `whenProven` is what
+/// [zkpassport_verify] answers once every listed proof verifies under its key; the list is empty when a check failed.
+#[uniffi::export]
+pub fn zkpassport_plan(request_json: String) -> Result<String, ZkError> {
+    run_worker(64 * 1024 * 1024, ZkCancelToken::new(), move |_| {
+        #[cfg(feature = "zkcheck")]
+        {
+            zkpassport_verify::plan_json(&request_json).map_err(invalid)
+        }
+        #[cfg(not(feature = "zkcheck"))]
+        {
+            let _ = request_json;
+            Err(disabled())
+        }
+    })
+}
+
+/// Verifies one zero-knowledge UltraHonk (Poseidon2) proof under `vk` and nothing else: whoever asks decides what the
+/// public inputs mean. `legacy` uses the Barretenberg 5 library [zkpassport_legacy_backend] opened. False when the
+/// proof does not verify or is malformed; an error when this build cannot tell.
+#[uniffi::export]
+pub fn ultrahonk_verify(legacy: bool, vk: Vec<u8>, proof: Vec<u8>, public_inputs: Vec<u8>, crs_dir: Option<String>) -> Result<bool, ZkError> {
+    run_worker(64 * 1024 * 1024, ZkCancelToken::new(), move |_| {
+        #[cfg(feature = "zkpdf")]
+        {
+            let checked = if legacy {
+                legacy::verify(&vk, &proof, &public_inputs)
+            } else {
+                let dir = crs_dir.map(std::path::PathBuf::from);
+                zkpdf_prover::verify_ultrahonk(dir.as_deref(), &vk, &proof, &public_inputs).map_err(|e| e.0.to_string())
+            };
+            match checked.as_ref().map_err(String::as_str) {
+                Ok(()) => Ok(true),
+                Err("proof_rejected" | "proof_invalid" | "proof_encoding" | "public_length" | "public_noncanonical") => Ok(false),
+                Err(reason) => Err(ZkError::Unsupported { reason: reason.into() }),
+            }
+        }
+        #[cfg(not(feature = "zkpdf"))]
+        {
+            let _ = (legacy, vk, proof, public_inputs, crs_dir);
             Err(disabled())
         }
     })
@@ -125,6 +171,19 @@ mod legacy {
     pub fn loaded() -> Option<&'static Backend> {
         BACKEND.lock().ok().and_then(|slot| *slot)
     }
+
+    /// Verifies one proof with the opened library.
+    pub fn verify(vk: &[u8], proof: &[u8], public: &[u8]) -> Result<(), String> {
+        let backend = loaded().ok_or("legacy_backend_missing")?;
+        // SAFETY: the slices are live for the call and the library copies them.
+        let status = unsafe { (backend.verify)(vk.as_ptr(), vk.len(), proof.as_ptr(), proof.len(), public.as_ptr(), public.len()) };
+        match status {
+            0 => Ok(()),
+            1 => Err("proof_rejected".into()),
+            2 => Err("proof_encoding".into()),
+            _ => Err("backend_failure".into()),
+        }
+    }
 }
 
 /// Opens the Barretenberg 5 library at [library] (a path, or a name the platform loader already loaded) for
@@ -149,19 +208,10 @@ pub fn zkpassport_verify_legacy(request_json: String) -> Result<String, ZkError>
     run_worker(64 * 1024 * 1024, ZkCancelToken::new(), move |_| {
         #[cfg(feature = "zkpdf")]
         {
-            let backend = legacy::loaded().ok_or_else(|| ZkError::Unsupported { reason: "legacy_backend_missing".into() })?;
-            zkpassport_verify::verify_json(&request_json, |vk, proof, public| {
-                // SAFETY: the slices are live for the call and the library copies them.
-                let status = unsafe {
-                    (backend.verify)(vk.as_ptr(), vk.len(), proof.as_ptr(), proof.len(), public.as_ptr(), public.len())
-                };
-                match status {
-                    0 => Ok(()),
-                    1 => Err("proof_rejected".into()),
-                    2 => Err("proof_encoding".into()),
-                    _ => Err("backend_failure".into()),
-                }
-            })
+            if legacy::loaded().is_none() {
+                return Err(ZkError::Unsupported { reason: "legacy_backend_missing".into() });
+            }
+            zkpassport_verify::verify_json(&request_json, legacy::verify)
             .map_err(invalid)
         }
         #[cfg(not(feature = "zkpdf"))]
