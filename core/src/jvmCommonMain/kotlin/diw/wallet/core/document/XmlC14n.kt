@@ -4,9 +4,13 @@ import org.w3c.dom.Attr
 import org.w3c.dom.Document
 import org.w3c.dom.Element
 import org.w3c.dom.Node
-import java.io.ByteArrayInputStream
+import org.xml.sax.InputSource
+import org.xml.sax.XMLReader
 import java.io.ByteArrayOutputStream
+import java.io.StringReader
+import javax.xml.XMLConstants
 import javax.xml.parsers.DocumentBuilderFactory
+import javax.xml.parsers.SAXParserFactory
 
 /** Namespace-aware XML parsing that never loads external DTDs or entities and bounds declared ones (also on Android). */
 internal object XmlParsing {
@@ -14,32 +18,44 @@ internal object XmlParsing {
      * Android's bundled DOM only accepts ASCII names, so a document whose root element or DOCTYPE is Chinese (every
      * official document "函" or exchange form) fails there; Android uses the Xerces factory shipped with the app instead.
      */
-    private fun factory(): DocumentBuilderFactory {
-        val android = runCatching { Class.forName("android.os.Build") }.isSuccess
-        if (android) runCatching {
-            return Class.forName("org.apache.xerces.jaxp.DocumentBuilderFactoryImpl").getDeclaredConstructor().newInstance() as DocumentBuilderFactory
-        }
-        return DocumentBuilderFactory.newInstance()
+    private fun factory(): DocumentBuilderFactory = xerces("DocumentBuilderFactoryImpl") as DocumentBuilderFactory? ?: DocumentBuilderFactory.newInstance()
+
+    /** The reader of the same parser [factory] gives. */
+    private fun reader(): XMLReader {
+        val f = xerces("SAXParserFactoryImpl") as SAXParserFactory? ?: SAXParserFactory.newInstance()
+        runCatching { f.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true) }
+        f.isNamespaceAware = true
+        val reader = f.newSAXParser().xmlReader
+        for ((feature, value) in features) runCatching { reader.setFeature(feature, value) }
+        return reader
     }
 
+    private fun xerces(name: String): Any? {
+        if (runCatching { Class.forName("android.os.Build") }.isFailure) return null
+        return runCatching { Class.forName("org.apache.xerces.jaxp.$name").getDeclaredConstructor().newInstance() }.getOrNull()
+    }
+
+    private val features = listOf(
+        "http://apache.org/xml/features/nonvalidating/load-external-dtd" to false,
+        "http://xml.org/sax/features/external-general-entities" to false,
+        "http://xml.org/sax/features/external-parameter-entities" to false,
+    )
+
     fun parse(bytes: ByteArray): Document {
-        XmlLimits.check(bytes)
+        val text = XmlLimits.decode(bytes)
+        XmlLimits.check(text, ::reader)
         val f = factory()
-        runCatching { f.setFeature(javax.xml.XMLConstants.FEATURE_SECURE_PROCESSING, true) }
+        runCatching { f.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true) }
         f.isNamespaceAware = true
         f.isExpandEntityReferences = true
         f.isCoalescing = false
-        for ((feature, value) in listOf(
-            "http://apache.org/xml/features/nonvalidating/load-external-dtd" to false,
-            "http://xml.org/sax/features/external-general-entities" to false,
-            "http://xml.org/sax/features/external-parameter-entities" to false,
-        )) runCatching { f.setFeature(feature, value) }
+        for ((feature, value) in features) runCatching { f.setFeature(feature, value) }
         runCatching { f.setAttribute("http://javax.xml.XMLConstants/property/accessExternalDTD", "") }
         runCatching { f.setAttribute("http://javax.xml.XMLConstants/property/accessExternalSchema", "") }
         val builder = f.newDocumentBuilder()
-        builder.setEntityResolver { _, _ -> org.xml.sax.InputSource(ByteArrayInputStream(ByteArray(0))) }
+        builder.setEntityResolver { _, _ -> InputSource(StringReader("")) }
         builder.setErrorHandler(null)
-        return builder.parse(ByteArrayInputStream(bytes))
+        return builder.parse(InputSource(StringReader(text)))
     }
 
     fun children(e: Node): List<Element> {

@@ -1,112 +1,143 @@
 package diw.wallet.core.document
 
+import org.xml.sax.Attributes
+import org.xml.sax.InputSource
+import org.xml.sax.SAXException
+import org.xml.sax.XMLReader
+import org.xml.sax.ext.DefaultHandler2
+import java.io.StringReader
+import java.nio.ByteBuffer
 import java.nio.charset.Charset
+import java.nio.charset.CodingErrorAction
 
 /**
- * Bounds what the entities a document declares itself may add to its text, the same with every platform's parser.
+ * The text of an XML document in its encoding, and a bound on what its own declarations may add to it, taken from the
+ * declarations the parser reports.
  */
 internal object XmlLimits {
-    /** Characters entity references may add in all; documents and signatures the wallet reads use none or a few. */
-    const val MAX_ENTITY_TEXT = 5_000_000L
+    /** Characters the declarations of a document may add in all; a longer document may have [GROWTH] times its length. */
+    const val MAX_ADDED = 5_000_000L
+    private const val GROWTH = 10
 
     /** Entities one entity may go through to reach its text. */
     private const val MAX_NESTING = 16
 
-    private const val DECLARATION = "<!ENTITY"
-    private val space = charArrayOf(' ', '\t', '\r', '\n')
+    /** Text entities a document with attribute declarations may declare: they are counted again with each one. */
+    private const val MAX_WITH_ATTRIBUTES = 500
+
     private val reference = Regex("&([^;&\\s]+);")
 
-    /** Fails when the entities declared in [bytes] could add more than [MAX_ENTITY_TEXT]. */
-    fun check(bytes: ByteArray) {
-        val s = markup(bytes)
-        val values = HashMap<String, MutableList<String>>()
-        var i = s.indexOf(DECLARATION)
-        if (i < 0) return
-        while (i >= 0) {
-            var p = i + DECLARATION.length
-            i = s.indexOf(DECLARATION, p)
-            while (p < s.length && s[p] in space) p++
-            val parameter = p < s.length && s[p] == '%'
-            if (parameter) { p++; while (p < s.length && s[p] in space) p++ }
-            val start = p
-            while (p < s.length && s[p] !in space && s[p] != '>') p++
-            val name = s.substring(start, p)
-            while (p < s.length && s[p] in space) p++
-            val quote = s.getOrNull(p)
-            val value = if (quote == '"' || quote == '\'') s.indexOf(quote, p + 1).let { end -> if (end < 0) null else s.substring(p + 1, end) } else null
-            // Documents declare text for general entities only.
-            require(!(parameter && value != null)) { "XML parameter entities with text are not read" }
-            // Files and unparsed entities (attachments) add nothing: external entities are never loaded.
-            if (!parameter) values.getOrPut(name) { ArrayList() }.add(value.orEmpty())
+    private class Done : SAXException()
+
+    private class Entity(val length: Long, val tags: Int, val uses: Map<String, Int>)
+
+    /** Reads the DOCTYPE of [text] with [reader] and fails when its declarations could add more than the bound. */
+    fun check(text: String, reader: () -> XMLReader) {
+        if ("<!DOCTYPE" !in text) return
+        val limit = maxOf(MAX_ADDED, text.length.toLong() * GROWTH)
+        val references = text.count { it == '&' }.toLong()
+        val tags = text.count { it == '<' }.toLong()
+        // Attribute defaults are read inside the DOCTYPE, so with them the bound must hold at every declaration.
+        val attributes = "<!ATTLIST" in text
+        val entities = HashMap<String, Entity>()
+        val defaults = HashMap<String, Long>()
+
+        fun added(): Long {
+            val perTag = defaults.values.maxOrNull() ?: 0
+            val sizes = HashMap<String, Long>()
+            fun size(name: String, depth: Int): Long {
+                sizes[name]?.let { return it }
+                val e = entities[name] ?: return 0
+                refuseUnless(depth < MAX_NESTING) { "XML entities are nested too deeply" }
+                val n = e.uses.entries.fold(e.length + e.tags * perTag) { sum, (inner, times) -> capped(sum + size(inner, depth + 1) * times) }
+                sizes[name] = n
+                return n
+            }
+            val largest = entities.keys.maxOfOrNull { size(it, 0) } ?: 0
+            return capped(tags * perTag) + capped(minOf(largest, CAP / (references + 1)) * references)
         }
-        if (values.isEmpty()) return
-        val sizes = HashMap<String, Long>()
-        fun size(name: String, open: Set<String>): Long {
-            sizes[name]?.let { return it }
-            require(name !in open && open.size < MAX_NESTING) { "XML entities are nested too deeply" }
-            val all = requireNotNull(values[name]) { "XML entity uses an undeclared one" }
-            val inside = open + name
-            val n = all.maxOf { v ->
-                val text = decodeReferences(v)
-                reference.findAll(text).fold(text.length.toLong() + 1) { sum, m ->
-                    val ref = m.groupValues[1]
-                    (sum + if (ref in PREDEFINED || ref.startsWith("#")) 1 else size(ref, inside)).coerceAtMost(Long.MAX_VALUE / 4)
+
+        val handler = object : DefaultHandler2() {
+            override fun internalEntityDecl(name: String, value: String) {
+                refuseUnless(!name.startsWith("%")) { "XML parameter entities with text are not read" }
+                val uses = reference.findAll(value).map { it.groupValues[1] }.groupingBy { it }.eachCount()
+                val entity = Entity(value.length + 1L, value.count { it == '<' }, uses)
+                if (name !in entities) entities[name] = entity
+                if (attributes) {
+                    refuseUnless(entities.size <= MAX_WITH_ATTRIBUTES) { "XML declares too many entities" }
+                    bound()
                 }
             }
-            sizes[name] = n
-            return n
+
+            override fun attributeDecl(element: String, name: String, type: String?, mode: String?, value: String?) {
+                if (value == null) return
+                defaults[element] = (defaults[element] ?: 0) + name.length + value.length + 4
+            }
+
+            override fun endDTD() {
+                bound()
+                throw Done()
+            }
+
+            override fun startElement(uri: String?, localName: String?, qName: String?, attributes: Attributes?): Unit = throw Done()
+
+            private fun bound() = refuseUnless(added() <= limit) { "XML declarations add too much text" }
         }
-        val largest = values.keys.maxOf { size(it, emptySet()) }
-        val uses = s.count { it == '&' }.toLong()
-        require(uses == 0L || largest <= MAX_ENTITY_TEXT / uses) { "XML entities add too much text" }
+        val xml = reader()
+        xml.contentHandler = handler
+        xml.errorHandler = handler
+        xml.setEntityResolver { _, _ -> InputSource(StringReader("")) }
+        xml.setProperty("http://xml.org/sax/properties/lexical-handler", handler)
+        xml.setProperty("http://xml.org/sax/properties/declaration-handler", handler)
+        try {
+            xml.parse(InputSource(StringReader(text)))
+        } catch (_: Done) {
+        }
     }
 
-    private val PREDEFINED = setOf("amp", "lt", "gt", "quot", "apos")
+    private const val CAP = Long.MAX_VALUE / 1_000_000_000
+    private fun capped(n: Long) = n.coerceIn(0, CAP)
 
-    /** An entity value with its character references read, as the parser keeps it. */
-    private fun decodeReferences(v: String): String = v.replace(Regex("&#(x[0-9A-Fa-f]+|[0-9]+);")) { m ->
-        val n = m.groupValues[1].let { if (it.startsWith("x")) it.drop(1).toIntOrNull(16) else it.toIntOrNull() }
-        if (n == '&'.code) "&" else " "
+    private inline fun refuseUnless(ok: Boolean, message: () -> String) {
+        if (!ok) throw SAXException(message())
     }
 
     /**
-     * [bytes] with their markup readable: decoded when UTF-16, else one character per byte, which is right for every
-     * encoding that writes ASCII as ASCII. A document in any other encoding is refused.
+     * The characters of [bytes]: UTF-8 or UTF-16 by the byte order mark or the first characters, else the encoding the
+     * document declares, UTF-8 when it names none. Fails for bytes that are not UTF-8 or UTF-16 as they say, and for
+     * encodings that are not supported.
      */
-    private fun markup(bytes: ByteArray): String {
+    fun decode(bytes: ByteArray): String {
         fun b(i: Int) = if (i < bytes.size) bytes[i].toInt() and 0xFF else -1
-        val s = when {
-            b(0) == 0xFE && b(1) == 0xFF || b(0) == 0 && b(1) == 0x3C -> String(bytes, Charsets.UTF_16BE)
-            b(0) == 0xFF && b(1) == 0xFE || b(0) == 0x3C && b(1) == 0 -> String(bytes, Charsets.UTF_16LE)
-            else -> String(bytes, Charsets.ISO_8859_1).removePrefix("\u00EF\u00BB\u00BF").also { requireAscii(it) }
-        }.removePrefix("\uFEFF")
-        require(s.trimStart(*space).startsWith("<")) { "not XML in a readable encoding" }
-        return s
-    }
-
-    /** The encoding the XML declaration at the start of [s] names, or null. */
-    private fun declaredEncoding(s: String): String? {
-        if (!s.startsWith("<?xml")) return null
-        val end = s.indexOf("?>").takeIf { it >= 0 } ?: return null
-        return Regex("\\sencoding\\s*=\\s*[\"']([^\"']+)[\"']").find(s.substring(0, end))?.groupValues?.get(1)
-    }
-
-    private fun requireAscii(s: String) {
-        val name = declaredEncoding(s) ?: return
-        val charset = requireNotNull(runCatching { Charset.forName(name) }.getOrNull()) { "unknown XML encoding $name" }
-        val ascii = "<!ENTITY &;%\"'>"
-        require(String(ascii.toByteArray(Charsets.ISO_8859_1), charset) == ascii) { "XML encoding $name does not match the document" }
-    }
-
-    /** The text of [bytes] in the encoding the document declares (UTF-8 when it names none), without a byte order mark. */
-    fun text(bytes: ByteArray): String {
-        val s = String(bytes, 0, minOf(bytes.size, 512), Charsets.ISO_8859_1)
-        val charset = when {
-            s.startsWith("\u00FE\u00FF") || s.startsWith("\u0000<") -> Charsets.UTF_16BE
-            s.startsWith("\u00FF\u00FE") || s.startsWith("<\u0000") -> Charsets.UTF_16LE
-            s.startsWith("\u00EF\u00BB\u00BF") -> Charsets.UTF_8
-            else -> declaredEncoding(s)?.let { runCatching { Charset.forName(it) }.getOrNull() } ?: Charsets.UTF_8
+        val wide = b(2) != 0 || b(3) != 0
+        return when {
+            b(0) == 0xEF && b(1) == 0xBB && b(2) == 0xBF -> strict(bytes, 3, Charsets.UTF_8)
+            b(0) == 0xFE && b(1) == 0xFF && wide -> strict(bytes, 2, Charsets.UTF_16BE)
+            b(0) == 0xFF && b(1) == 0xFE && wide -> strict(bytes, 2, Charsets.UTF_16LE)
+            b(0) == 0 && b(1) == 0x3C && wide -> strict(bytes, 0, Charsets.UTF_16BE)
+            b(0) == 0x3C && b(1) == 0 && wide -> strict(bytes, 0, Charsets.UTF_16LE)
+            else -> {
+                val charset = declaredCharset(bytes)
+                if (charset == Charsets.UTF_8) strict(bytes, 0, charset) else String(bytes, charset)
+            }
         }
-        return String(bytes, charset).removePrefix("\uFEFF")
+    }
+
+    /** The text of [bytes] for reading, also when it is not a document the parser takes. */
+    fun text(bytes: ByteArray): String = runCatching { decode(bytes) }.getOrElse { bytes.decodeToString().removePrefix("\uFEFF") }
+
+    private fun strict(bytes: ByteArray, from: Int, charset: Charset): String =
+        charset.newDecoder().onMalformedInput(CodingErrorAction.REPORT).onUnmappableCharacter(CodingErrorAction.REPORT)
+            .decode(ByteBuffer.wrap(bytes, from, bytes.size - from)).toString()
+
+    private fun declaredCharset(bytes: ByteArray): Charset {
+        val head = String(bytes, 0, minOf(bytes.size, 512), Charsets.ISO_8859_1)
+        if (!head.startsWith("<?xml")) return Charsets.UTF_8
+        val name = Regex("\\sencoding\\s*=\\s*[\"']([^\"']+)[\"']").find(head.substringBefore("?>"))?.groupValues?.get(1) ?: return Charsets.UTF_8
+        val charset = requireNotNull(runCatching { Charset.forName(name) }.getOrNull()) { "XML encoding $name is not supported" }
+        // The declaration is ASCII here, so an encoding that writes it otherwise is not the document's.
+        val ascii = "<?xml version=\"1.0\"?>"
+        require(String(ascii.toByteArray(Charsets.US_ASCII), charset) == ascii) { "XML encoding $name is not supported" }
+        return charset
     }
 }

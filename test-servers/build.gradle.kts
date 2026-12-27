@@ -12,7 +12,11 @@ kotlin {
     }
 }
 
+/** The XML parser the Android app ships, kept off the test classpath: XmlLimitsTest loads it beside the JDK's own. */
+val androidXml: Configuration by configurations.creating
+
 dependencies {
+    androidXml(libs.xerces.get().toString()) { exclude(group = "xml-apis") }
     implementation(project(":core"))
     implementation(libs.ktor.server.core)
     implementation(libs.ktor.server.netty)
@@ -65,6 +69,9 @@ tasks.test {
         .orElse(providers.environmentVariable("DIW_ZK_FEATURES")).getOrElse(""))
     systemProperty("diw.uniffiMetadata", uniffiMetadata.absolutePath)
     inputs.file(uniffiMetadata).optional()
+    inputs.files(androidXml)
+    val androidXmlFiles: FileCollection = androidXml
+    doFirst { systemProperty("diw.androidXml", androidXmlFiles.asPath) }
     testLogging {
         events("passed", "failed", "skipped")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
