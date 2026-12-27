@@ -131,6 +131,7 @@ import diw.wallet.core.document.sign.TsaClient
 import diw.wallet.core.document.sign.TsaServices
 import diw.wallet.core.env.TrustEnvironment
 import diw.wallet.core.holder.HolderIdentities
+import diw.wallet.core.holder.KeyAlgorithm
 import diw.wallet.core.holder.HolderKey
 import diw.wallet.core.jose.PlatformCrypto
 import diw.wallet.core.oid4vci.CredentialDomains
@@ -2704,8 +2705,9 @@ class FilesModel(private val model: WalletModel) {
             val key = identity(HolderIdentities.IDENTITY_AGGREGATOR)
             return IcaSigner.of(key.publicKey) { data -> key.signingKey("ES256").signEc(data).toCoseEncoded() }
         }
-        val backend = model.backends.firstOrNull { it.ed25519 != null } ?: throw SigningException(tr(Res.string.msg_ica_no_ed25519))
-        val key = model.holderIdentities.getOrCreate(HolderIdentities.IDENTITY_AGGREGATOR_EDDSA, "did:jwk", backend.secureArea, backend.ed25519!!(true))
+        val backend = model.backends.firstOrNull { !it.protection.hardware && KeyAlgorithm.EDDSA in it.algorithms } ?: throw SigningException(tr(Res.string.msg_ica_no_ed25519))
+        val key = model.holderIdentities.getOrCreate(HolderIdentities.IDENTITY_AGGREGATOR_EDDSA, "did:jwk", backend.secureArea,
+            backend.settings(ByteString(PlatformCrypto.randomBytes(16)), true, KeyAlgorithm.EDDSA))
         return IcaSigner.of(key.publicKey) { data -> key.signingKey().signEc(data).toCoseEncoded() }
     }
 

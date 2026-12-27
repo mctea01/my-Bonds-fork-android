@@ -1,6 +1,6 @@
 # 專案現況
 
-最後更新：2026-12-27（修正平台完整性人臉比對的證明：每張中繼憑證都附未撤銷證明，Google 簽章先換成低 s 值；手機與自架證明器都要更新）。變更細節看 git 紀錄與各列備註。
+最後更新：2026-12-27（加入證件時列出並可改選裝置金鑰演算法，一張證件可同時持有多種演算法的憑證份數）。變更細節看 git 紀錄與各列備註。
 
 這一頁是專案狀態的唯一來源：各階段、各功能目前做到哪裡、還缺什麼、哪些等實機驗證。其他文件不再各自寫「目前狀態」，需要時連到這裡。
 
@@ -62,7 +62,7 @@ P4 之後合併的工作：
 
 | 功能 | 狀態 | 備註 |
 |---|---|---|
-| OpenID4VCI 1.0 與草案 11 至 13 領卡 | 可用 | 用戶端驗證依授權伺服器選擇（錢包證明、private_key_jwt、公開用戶端） |
+| OpenID4VCI 1.0 與草案 11 至 13 領卡 | 可用 | 用戶端驗證依授權伺服器選擇（錢包證明、private_key_jwt、公開用戶端）；加入畫面的詳細資訊列出發行端簽章演算法與裝置金鑰演算法（ES256、ES384、ES512、EdDSA），預設 ES256，發行端允許批次發證時可選多種，同一張證件各收一份，出示時用查驗方接受的那一份；ML-DSA 等錢包沒有金鑰的演算法只列出、不能選；Android 硬體金鑰的 ES384、ES512、EdDSA 待實機驗證 |
 | 格式：mdoc、SD-JWT VC、W3C VC（JWT、JSON-LD、Data Integrity、bbs-2023） | 可用 | bbs-2023 可選功能的發證是 DIW 擴充 |
 | OpenID4VP 1.0（DCQL、transaction data）與舊版草案 | 可用 | 加密的 request object：`request_uri_method=post` 時以 `wallet_metadata.jwks` 登錄每次新產生的金鑰（不重用、不能追蹤），支援未簽章與先簽後加密（Nested JWT）；GET、以值傳遞與 DC API 沒有登錄金鑰的管道，加密的請求會被拒絕；只有測試驗證端的自動測試，未與外部查驗方互通 |
 | Digital Credentials API 出示與收卡 | 可用 | 只有 W3C 格式的卡片（如 TWDIW）不會出現在系統選擇器 |
@@ -158,7 +158,7 @@ P4 之後合併的工作：
 |---|---|
 | 近距離 | 兩支手機的 NFC 交握（協商式、靜態）、NFC 資料傳輸、HCE 與多錢包並存、感應查驗（N1 至 N7） |
 | DC API | 多重簽章請求、系統選擇器多張證件、收卡 |
-| 發證與出示 | 公開發證端（EUDI）以錢包證明或公開用戶端領卡、mdoc transaction_data、付款交易、VICAL 與 RICAL、外部查驗方加密的 request object（`request_uri_method=post`） |
+| 發證與出示 | 公開發證端（EUDI）以錢包證明或公開用戶端領卡、以 ES384、ES512、EdDSA 裝置金鑰領卡與出示（TEE；StrongBox 只有 ES256）、mdoc transaction_data、付款交易、VICAL 與 RICAL、外部查驗方加密的 request object（`request_uri_method=post`） |
 | TWDIW | 新版夥伴卡領卡、平台改版後的出示重測 |
 | 簽章 | 自然人憑證卡與 CSC 的 B-LTA、延長保存、PDF 可見簽章（以 Acrobat 檢查）、PIV、OpenPGP 卡（YubiKey NFC 與 USB） |
 | 文件 | 交換檔真實樣本、C2PA 相機與編修軟體樣本、錢包簽出的 C2PA 檔（含 GIF、TIFF、SVG、音訊、JPEG XL、BMFF、PDF、ZIP 等容器與 C2PA 2.5 新增的文字、只附加文字、MIDI、Ogg、Parquet、ONNX、SafeTensors、BlockFact、WARC、直播串流，與更新 manifest、壓縮 manifest、多部分資產雜湊、錢包發行的身分彙整）在 c2pa-rs、contentcredentials.org 與 Adobe Content Authenticity 的檢查結果、自然人憑證卡與 PIV 的 RSA-PSS 簽章（卡片原始 RSA）、分享到常用 App 的檔名 |

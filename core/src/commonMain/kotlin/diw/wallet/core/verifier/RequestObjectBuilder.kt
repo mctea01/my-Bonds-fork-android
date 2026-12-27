@@ -56,12 +56,12 @@ object RequestObjectBuilder {
         putJsonObject("client_metadata") {
             putJsonObject("vp_formats_supported") {
                 putJsonObject("mso_mdoc") {
-                    putJsonArray("issuerauth_alg_values") { add(-7); add(-9) }
-                    putJsonArray("deviceauth_alg_values") { add(-7); add(-9) }
+                    putJsonArray("issuerauth_alg_values") { MDOC_ALGS.forEach { add(it) } }
+                    putJsonArray("deviceauth_alg_values") { MDOC_ALGS.forEach { add(it) } }
                 }
                 putJsonObject("dc+sd-jwt") {
-                    putJsonArray("sd-jwt_alg_values") { add("ES256") }
-                    putJsonArray("kb-jwt_alg_values") { add("ES256") }
+                    putJsonArray("sd-jwt_alg_values") { SD_JWT_ALGS.forEach { add(it) } }
+                    putJsonArray("kb-jwt_alg_values") { SD_JWT_ALGS.forEach { add(it) } }
                 }
                 // W3C formats only when the query asks for them, so mdoc and SD-JWT VC requests stay as they were.
                 val formats = (spec.dcqlQuery["credentials"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.get("format")?.let { f -> (f as? kotlinx.serialization.json.JsonPrimitive)?.content } }.toSet()
@@ -99,4 +99,8 @@ object RequestObjectBuilder {
             for ((k, v) in claims) put(k, v)
         }
     }
+
+    /** ECDSA with the NIST curves and EdDSA, for the issuer's signature and the holder's, as COSE and JOSE name them. */
+    private val MDOC_ALGS = listOf(-7, -9, -35, -51, -36, -52, -8, -19)
+    private val SD_JWT_ALGS = listOf("ES256", "ES384", "ES512", "EdDSA", "Ed25519")
 }

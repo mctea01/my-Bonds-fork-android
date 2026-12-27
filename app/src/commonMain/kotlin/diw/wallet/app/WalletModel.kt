@@ -13,6 +13,7 @@ import diw.wallet.core.profile.twdiw.TwdiwDeviceKeys
 import diw.wallet.core.profile.twdiw.TwdiwApplicationKey
 import diw.wallet.core.did.DidResolver
 import diw.wallet.core.holder.HolderIdentities
+import diw.wallet.core.holder.KeyAlgorithm
 import diw.wallet.core.env.EnvironmentPolicy
 import diw.wallet.core.env.TrustEnvironment
 import diw.wallet.core.federation.FederationAnchor
@@ -664,8 +665,8 @@ class WalletModel(val platform: PlatformServices) {
             // The same Longfellow ZK system the proximity path uses, so an online OpenID4VP request that asks for a ZKP
             // is answered with one instead of failing because no ZK system was registered on this source.
             zkSystemRepository = proximity.longfellow.repository,
-            domainsMdocSignature = listOf(CredentialDomains.MDOC),
-            domainsKeyBoundSdJwt = listOf(CredentialDomains.SD_JWT),
+            domainsMdocSignature = CredentialDomains.mdocSignature,
+            domainsKeyBoundSdJwt = CredentialDomains.keyBoundSdJwt,
             domainsKeylessSdJwt = listOf(CredentialDomains.SD_JWT_KEYLESS),
         )
         historyLog = HistoryLog(storage)
@@ -1519,13 +1520,25 @@ class WalletModel(val platform: PlatformServices) {
         }
     }
 
-    /** User accepted the offer. [txCode] is the PIN from the issuer when the offer asks for one; [selected] are the chosen configuration ids. */
-    fun acceptOffer(review: IssuanceUi.Review, txCode: String?, selected: List<String> = review.configurations.map { it.id }) = scope.launch {
+    /** The secure area new keys of [algorithm] go to: the best protected one that can make them; null when none can. */
+    fun backendFor(algorithm: KeyAlgorithm): KeyBackend? = backends.firstOrNull { algorithm in it.algorithms }
+
+    /**
+     * User accepted the offer. [txCode] is the PIN from the issuer when the offer asks for one; [selected] are the chosen
+     * configuration ids, and [algorithms] the device key algorithms chosen for them (the default where absent).
+     */
+    fun acceptOffer(
+        review: IssuanceUi.Review,
+        txCode: String?,
+        selected: List<String> = review.configurations.map { it.id },
+        algorithms: Map<String, Set<KeyAlgorithm>> = emptyMap(),
+    ) = scope.launch {
         val run = issuanceRun
         val c = oid4vci()
         try {
             if (selected.isEmpty()) throw ProtocolException("invalid_request", tr(Res.string.msg_choose_credential))
             review.session.select(selected)
+            review.session.selectedConfigurations.forEach { config -> algorithms[config.id]?.let { review.session.chooseKeyAlgorithms(config, it) } }
             if (review.preAuthorized) {
                 showIssuance(run, IssuanceUi.Working(tr(Res.string.step_authorize)))
                 try {
@@ -1625,7 +1638,7 @@ class WalletModel(val platform: PlatformServices) {
                     val name = config.display.pick(locales)?.name ?: config.id
                     showIssuance(run, IssuanceUi.Working(tr(Res.string.step_receive, name)))
                     try {
-                        var r = c.issue(session, config.id, keyRequest())
+                        var r = c.issue(session, config.id, keyRequests(session.chosenKeyAlgorithms(config)))
                         var polls = 0
                         while (r is IssuanceResult.Deferred && polls < 10) {
                             kotlinx.coroutines.delay(r.intervalSeconds.coerceIn(1, 30) * 1000)
@@ -1670,15 +1683,26 @@ class WalletModel(val platform: PlatformServices) {
         record(HistoryKind.ISSUED, issuerName(session), session.issuer.trust, names, failure = reason)
     }
 
-    fun keyRequest(): KeyRequest {
-        val backend = backends.first()
+    /**
+     * Keys for one credential: [COPIES] copies shared between [algorithms], or one per algorithm when there are more.
+     * The issuer's batch size may lower the number.
+     */
+    private fun keyRequests(algorithms: List<KeyAlgorithm>): List<KeyRequest> {
+        if (algorithms.isEmpty()) return listOf(keyRequest())
+        val total = maxOf(COPIES, algorithms.size)
+        return algorithms.mapIndexed { i, a -> keyRequest(a, total / algorithms.size + if (i < total % algorithms.size) 1 else 0) }
+    }
+
+    fun keyRequest(algorithm: KeyAlgorithm = KeyAlgorithm.ES256, count: Int = COPIES): KeyRequest {
+        val backend = backendFor(algorithm) ?: throw ProtocolException("unsupported_proof_alg", "No ${algorithm.jose} keys on this device")
         val userAuth = settings.requireUserAuth || !backend.protection.hardware
         return KeyRequest(
             secureArea = backend.secureArea,
-            createKeySettings = { challenge -> backend.settings(challenge, userAuth) },
-            count = 3,
+            createKeySettings = { challenge -> backend.settings(challenge, userAuth, algorithm) },
+            count = count,
             userAuthentication = userAuth,
             keyStorage = backend.protection.wire,
+            algorithm = algorithm,
         )
     }
 
@@ -2460,6 +2484,9 @@ class WalletModel(val platform: PlatformServices) {
     }
 
     companion object {
+        /** Copies of a credential to ask for, so that presentations need not all use the same key. */
+        private const val COPIES = 3
+
         /** One clear-text exchange with a wallet verifying on the local network. */
         private val LAN_TIMEOUT = kotlin.time.Duration.parse("30s")
 

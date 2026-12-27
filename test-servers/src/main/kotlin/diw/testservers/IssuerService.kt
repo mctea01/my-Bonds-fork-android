@@ -153,9 +153,9 @@ class IssuerService(
 
     private val acceptedStorage = listOf("iso_18045_basic", "iso_18045_moderate", "iso_18045_high")
 
-    private fun jwtProof(attested: Boolean) = buildJsonObject {
+    private fun jwtProof(attested: Boolean, algorithms: List<String> = listOf("ES256")) = buildJsonObject {
         putJsonObject("jwt") {
-            putJsonArray("proof_signing_alg_values_supported") { add("ES256") }
+            putJsonArray("proof_signing_alg_values_supported") { algorithms.forEach { add(it) } }
             if (attested) putJsonObject("key_attestations_required") {
                 putJsonArray("key_storage") { acceptedStorage.forEach { add(it) } }
             }
@@ -203,6 +203,10 @@ class IssuerService(
             }
         }))
         put("pid_sd_jwt_deferred", sdJwtConfig("pid_deferred", "測試身分憑證（延遲）", jwtProof(false)))
+        // Several device key algorithms, one of which the wallet has no keys for; then none but P-384, and none it has.
+        put("pid_sd_jwt_multi_alg", sdJwtConfig("pid_multi_alg", "測試身分憑證（多種演算法）", jwtProof(false, MULTI_ALG)))
+        put("pid_sd_jwt_es384", sdJwtConfig("pid_es384", "測試身分憑證（ES384）", jwtProof(false, listOf("ES384"))))
+        put("pid_sd_jwt_ml_dsa", sdJwtConfig("pid_ml_dsa", "測試身分憑證（ML-DSA）", jwtProof(false, listOf("ML-DSA-65"))))
         put("pid_sd_jwt_keyless", sdJwtConfig("pid_keyless", "測試身分憑證（無金鑰）", null))
         // Draft-era / W3C-style configuration (as TWDIW publishes): legacy media type, no vct, type list instead.
         put("w3c_sd_jwt_legacy", buildJsonObject {
@@ -234,17 +238,20 @@ class IssuerService(
             listOf(BbsFeature.ANONYMOUS_HOLDER_BINDING, BbsFeature.HOLDER_BINDING_PSEUDONYM, BbsFeature.PSEUDONYM)))
         put("w3c_ldp_vc_pseudonym", bbsPrivateConfig("w3c_ldp_pseudonym", "測試卡（bbs-2023 綁定假名）", listOf(BbsFeature.HOLDER_BINDING_PSEUDONYM)))
         put("w3c_ldp_vc_nym", bbsPrivateConfig("w3c_ldp_nym", "測試卡（bbs-2023 假名）", listOf(BbsFeature.PSEUDONYM)))
-        put("mdl_mdoc", buildJsonObject {
-            put("format", "mso_mdoc")
-            put("doctype", DrivingLicense.MDL_DOCTYPE)
-            put("scope", "mdl")
-            putJsonArray("cryptographic_binding_methods_supported") { add("cose_key") }
-            putJsonArray("credential_signing_alg_values_supported") { add(-7) }
-            put("proof_types_supported", jwtProof(false))
-            putJsonObject("credential_metadata") {
-                putJsonArray("display") { addJsonObject { put("name", "測試行動駕照"); put("locale", "zh-TW") } }
-            }
-        })
+        put("mdl_mdoc", mdlConfig("mdl", "測試行動駕照", jwtProof(false)))
+        put("mdl_mdoc_multi_alg", mdlConfig("mdl_multi_alg", "測試行動駕照（多種演算法）", jwtProof(false, MULTI_ALG)))
+    }
+
+    private fun mdlConfig(scope: String, name: String, proofs: JsonObject) = buildJsonObject {
+        put("format", "mso_mdoc")
+        put("doctype", DrivingLicense.MDL_DOCTYPE)
+        put("scope", scope)
+        putJsonArray("cryptographic_binding_methods_supported") { add("cose_key") }
+        putJsonArray("credential_signing_alg_values_supported") { add(-7) }
+        put("proof_types_supported", proofs)
+        putJsonObject("credential_metadata") {
+            putJsonArray("display") { addJsonObject { put("name", name); put("locale", "zh-TW") } }
+        }
     }
 
     suspend fun issuerMetadata(): JsonObject {
@@ -643,6 +650,9 @@ class IssuerService(
             for (j in jwts) {
                 val jws = Jws.parse((j as JsonPrimitive).content)
                 if (jws.typ != "openid4vci-proof+jwt") throw IssuerError(HttpStatusCode.BadRequest, "invalid_proof", "typ")
+                if (jws.header.str("alg") !in info.strList("proof_signing_alg_values_supported")) {
+                    throw IssuerError(HttpStatusCode.BadRequest, "invalid_proof", "alg not accepted")
+                }
                 val p = jws.payload
                 if (p.str("aud") != issuerId) throw IssuerError(HttpStatusCode.BadRequest, "invalid_proof", "aud")
                 val nonce = p.str("nonce")
@@ -862,6 +872,7 @@ class IssuerService(
     }
 
     companion object {
+        private val MULTI_ALG = listOf("ES256", "ES384", "EdDSA", "ML-DSA-65")
         const val EXAMPLES_V2 = "https://www.w3.org/ns/credentials/examples/v2"
 
         fun parseForm(text: String): Parameters = parseQueryString(text)

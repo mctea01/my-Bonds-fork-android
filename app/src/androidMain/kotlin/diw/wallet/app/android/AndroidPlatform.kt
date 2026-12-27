@@ -110,6 +110,7 @@ import diw.wallet.core.profile.bonds.SocketBondsLanLink
 import diw.wallet.core.document.sign.KtorSignedDataHttp
 import diw.wallet.core.document.sign.SignedDataHttp
 import diw.wallet.core.document.sign.SignedDataRoutes
+import diw.wallet.core.holder.KeyAlgorithm
 import kotlin.time.Duration
 
 /** AES-256-GCM with a non-exportable Android Keystore key; output is iv(12) || ciphertext || tag. */
@@ -427,8 +428,16 @@ class AndroidPlatform(private val context: Context) : PlatformServices {
         val keystore = AndroidKeystoreSecureArea.create(storage)
         val software = softwareBackend(storage, pinPrompt)
         val secure = deviceSecure
-        fun hw(strongBox: Boolean) = KeyBackend(keystore, if (strongBox) KeyProtection.STRONGBOX else KeyProtection.TEE) { challenge, userAuth ->
+        // StrongBox is only required to support P-256; the TEE has the other NIST curves, and Ed25519 since KeyMint 2.
+        val ed25519 = AndroidKeystoreSecureArea.Capabilities().curve25519Supported
+        val teeAlgorithms = KeyAlgorithm.entries.filter { it != KeyAlgorithm.EDDSA || ed25519 }.toSet()
+        fun hw(strongBox: Boolean) = KeyBackend(
+            keystore,
+            if (strongBox) KeyProtection.STRONGBOX else KeyProtection.TEE,
+            if (strongBox) setOf(KeyAlgorithm.ES256) else teeAlgorithms,
+        ) { challenge, userAuth, algorithm ->
             AndroidKeystoreCreateKeySettings.Builder(attestationChallenge(challenge))
+                .setAlgorithm(algorithm.keyAlgorithm)
                 .setUseStrongBox(strongBox)
                 .apply {
                     // Without a screen lock Android cannot bind keys to the user; such keys are not created (software takes over).

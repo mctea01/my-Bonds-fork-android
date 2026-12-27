@@ -10,6 +10,7 @@ import diw.wallet.app.res.msg_operation_cancelled
 import diw.wallet.app.res.msg_user_cancelled
 import diw.wallet.core.document.sign.SignatureLevel
 import diw.wallet.core.profile.bonds.BondsCredentialSource
+import diw.wallet.core.holder.KeyAlgorithm
 import diw.wallet.core.oid4vci.IssuanceResult
 import diw.wallet.core.oid4vci.issuanceRecord
 import diw.wallet.core.util.str
@@ -348,6 +349,71 @@ class WalletModelE2eTest {
             m.screen.value = Screen.Home
             assertTrue(saved.await())
         }
+    }
+
+    /** The algorithms chosen on the add screen survive the login in the browser, and one card holds a copy for each. */
+    @Test
+    fun chosenKeyAlgorithmsAreIssuedAfterLogin() = runBlocking<Unit> {
+        start()
+        val (m, p) = newWallet()
+        withTimeout(60.seconds) {
+            m.handleUri(offer(listOf("pid_sd_jwt_multi_alg", "pid_sd_jwt_es384"), grant = "authorization_code"))
+            val review = m.issuance.first { it is IssuanceUi.Review || it is IssuanceUi.Failed }
+            assertIs<IssuanceUi.Review>(review, "review: $review")
+            m.acceptOffer(review, null, algorithms = mapOf("pid_sd_jwt_multi_alg" to setOf(KeyAlgorithm.EDDSA, KeyAlgorithm.ES256)))
+            val done = m.issuance.first { it is IssuanceUi.Done || it is IssuanceUi.Failed }
+            assertIs<IssuanceUi.Done>(done, "issuance: $done")
+            assertTrue(done.failures.isEmpty(), "failures: ${done.failures}")
+            val (multi, only384) = done.results.map { assertIs<IssuanceResult.Issued>(it) }
+            assertEquals("ES256（2 份）、EdDSA（1 份）", CredentialDetails.keyAlgorithms(multi.credentials))
+            // No choice was made here: the issuer takes ES384 only, which is then the default.
+            assertEquals("ES384（3 份）", CredentialDetails.keyAlgorithms(only384.credentials))
+            assertEquals(1, p.pinPrompts, "one PIN for keys of every algorithm")
+        }
+    }
+
+    /**
+     * The add screen for an offer with several key algorithms: the details with the default, the same after a choice, and
+     * an issuer without a usable one. DIW_SCREENSHOTS names the output folder.
+     */
+    @Test
+    fun keyAlgorithmScreenshots() = runBlocking<Unit> {
+        val dir = System.getenv("DIW_SCREENSHOTS")
+        org.junit.jupiter.api.Assumptions.assumeTrue(!dir.isNullOrBlank())
+        val out = java.io.File(dir!!).apply { mkdirs() }
+        start()
+        val (m, _) = newWallet()
+        val review = withTimeout(60.seconds) {
+            m.handleUri(offer(listOf("pid_sd_jwt_multi_alg", "mdl_mdoc_multi_alg", "pid_sd_jwt_ml_dsa")))
+            assertIs<IssuanceUi.Review>(m.issuance.first { it is IssuanceUi.Review || it is IssuanceUi.Failed })
+        }
+        suspend fun shot(name: String, height: Int, click: List<Pair<Float, Float>> = emptyList()) {
+            val scene = androidx.compose.ui.ImageComposeScene(412 * 2, height * 2, androidx.compose.ui.unit.Density(2f)) { diw.wallet.app.ui.WalletApp(m, scanQr = { null }, scanQrStream = {}) }
+            try {
+                var time = 0L
+                fun settle() = (1..12).map { Thread.sleep(100); time += 100_000_000L; scene.render(time) }.last()
+                var image = settle()
+                for ((x, y) in click) {
+                    val at = androidx.compose.ui.geometry.Offset(x * 2, y * 2)
+                    scene.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Press, at)
+                    scene.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Release, at)
+                    image = settle()
+                }
+                java.io.File(out, "$name.png").writeBytes(image.encodeToData(org.jetbrains.skia.EncodedImageFormat.PNG)!!.bytes)
+            } finally {
+                scene.close()
+            }
+        }
+        shot("algorithms-collapsed", 1000)
+        m.updateSettings { it.copy(showDetails = true) }.join()
+        shot("algorithms-details", 2300)
+        withTimeout(60.seconds) {
+            m.acceptOffer(review, null, listOf("pid_sd_jwt_multi_alg"), mapOf("pid_sd_jwt_multi_alg" to setOf(KeyAlgorithm.ES256, KeyAlgorithm.EDDSA)))
+            val done = assertIs<IssuanceUi.Done>(m.issuance.first { it is IssuanceUi.Done || it is IssuanceUi.Failed })
+            m.refreshDocuments().join()
+            m.screen.value = Screen.DocumentDetail(done.results.single().document.identifier, from = Screen.Home)
+        }
+        shot("algorithms-document", 2300)
     }
 
     /**

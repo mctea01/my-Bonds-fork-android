@@ -3,6 +3,7 @@ package diw.testservers
 import diw.wallet.core.env.EnvironmentPolicy
 import diw.wallet.core.env.TrustEnvironment
 import diw.wallet.core.holder.HolderIdentities
+import diw.wallet.core.oid4vci.CredentialDomains
 import diw.wallet.core.oid4vp.Oid4vpHolder
 import diw.wallet.core.oid4vp.WalletTransactionTypes
 import diw.wallet.core.oid4vp.PresentationPolicy
@@ -79,8 +80,8 @@ class WalletFixture(
             documentStore = documentStore,
             documentTypeRepository = documentTypes,
             zkSystemRepository = zkSystemRepository,
-            domainsMdocSignature = listOf("mdoc"),
-            domainsKeyBoundSdJwt = listOf("sdjwt"),
+            domainsMdocSignature = CredentialDomains.mdocSignature,
+            domainsKeyBoundSdJwt = CredentialDomains.keyBoundSdJwt,
         )
         if (trustVerifierRoot && pki != null) {
             trust.addAnchor(TrustRole.VERIFIER, TrustEnvironment.TEST, pki.readerRootCert, "DIW TEST Verifier Root", false, "test")

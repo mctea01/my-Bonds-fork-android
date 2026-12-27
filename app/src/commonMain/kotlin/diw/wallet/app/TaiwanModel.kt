@@ -7,6 +7,8 @@ import androidx.compose.ui.graphics.ImageBitmap
 import diw.wallet.app.legal.Integration
 import diw.wallet.core.holder.HolderIdentities
 import diw.wallet.core.holder.HolderKey
+import diw.wallet.core.holder.KeyAlgorithm
+import diw.wallet.core.holder.keyAlgorithm
 import diw.wallet.core.oid4vci.JwtVcIssuerKeys
 import diw.wallet.core.oid4vci.issuanceRecord
 import diw.wallet.core.profile.bonds.AnimatedQrCollector
@@ -647,7 +649,8 @@ class TaiwanModel(private val model: WalletModel) {
 
     /** The card [doc] offers for a request from [source], or null when it has none that fits. */
     private suspend fun bondsCard(doc: Document, source: BondsCredentialSource): BondsCard? {
-        val creds = doc.getCertifiedCredentials()
+        // Bonds signs presentations with ES256 only, so copies bound to keys of other algorithms are left out.
+        val creds = doc.getCertifiedCredentials().filter { it.keyAlgorithm() == KeyAlgorithm.ES256 }
         val name = doc.displayName ?: tr(Res.string.tw_card_fallback)
         creds.filterIsInstance<W3cVcCredential>().firstOrNull { it.encoding == W3cEncoding.SD_JWT && it.keyBound }?.let {
             return BondsCard(doc, it, BondsCardKind.W3C_SD_JWT, name, BondsOfflinePresentation.disclosableClaims(it))

@@ -157,7 +157,7 @@ class ExtendedPresenter(
     internal fun dialectOf(request: ValidatedAuthorizationRequest) = dialects.firstOrNull { it.id == request.profile }
 
     suspend fun prepare(request: ValidatedAuthorizationRequest): ExtendedPrepared {
-        val creds = WalletCredential.load(store)
+        val creds = WalletCredential.load(store, verifierMetadata = request.clientMetadata)
         return when {
             request.presentationDefinition != null -> {
                 val def = PresentationDefinition.parse(request.presentationDefinition)

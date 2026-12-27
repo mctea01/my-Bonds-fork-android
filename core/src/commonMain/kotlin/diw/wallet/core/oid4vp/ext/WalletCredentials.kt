@@ -1,5 +1,7 @@
 package diw.wallet.core.oid4vp.ext
 
+import diw.wallet.core.holder.KeyAlgorithm
+import diw.wallet.core.holder.keyAlgorithm
 import diw.wallet.core.oid4vci.issuanceRecord
 import diw.wallet.core.util.DiwJson
 import diw.wallet.core.w3c.SdJwtDisclosures
@@ -15,6 +17,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import org.multipaz.cbor.Bstr
 import org.multipaz.cbor.Cbor
@@ -93,19 +96,40 @@ class WalletCredential(
 
         /**
          * All certified credentials in [store] the extended engine can present (one per document per kind). Credentials
-         * outside their validity period (expired, or not yet valid beyond [CLOCK_SKEW]) are left out.
+         * outside their validity period (expired, or not yet valid beyond [CLOCK_SKEW]) are left out. Of copies bound to
+         * keys of different algorithms, one the verifier accepts ([verifierMetadata], its client_metadata) comes first.
          */
-        suspend fun load(store: DocumentStore, now: Instant = Clock.System.now()): List<WalletCredential> {
+        suspend fun load(store: DocumentStore, now: Instant = Clock.System.now(), verifierMetadata: JsonObject? = null): List<WalletCredential> {
             val out = mutableListOf<WalletCredential>()
             for (id in store.listDocumentIds()) {
                 val doc = store.lookupDocument(id) ?: continue
                 val creds = doc.getCertifiedCredentials().filter { it.validFrom <= now + CLOCK_SKEW && now < it.validUntil }
                 // Prefer the least used credential of each kind so batch issued credentials rotate.
-                creds.groupBy { it::class }.values.mapNotNull { list -> list.minByOrNull { it.usageCount } }.forEach { c ->
-                    runCatching { from(doc, c) }.getOrNull()?.let { out += it }
-                }
+                creds.groupBy { it::class }.values.mapNotNull { list ->
+                    if (list.size == 1) return@mapNotNull runCatching { from(doc, list.single()) }.getOrNull()
+                    val algorithms = list.associateWith { runCatching { it.keyAlgorithm() }.getOrNull() }
+                    // One readable copy per algorithm: P-256 first, as most verifiers take it.
+                    val perAlgorithm = list.groupBy { algorithms[it] }.entries.sortedBy { it.key?.ordinal ?: -1 }
+                        .mapNotNull { (algorithm, copies) ->
+                            runCatching { from(doc, copies.minBy { it.usageCount }) }.getOrNull()?.let { algorithm to it }
+                        }
+                    (perAlgorithm.firstOrNull { (algorithm, c) -> algorithm == null || verifierAccepts(verifierMetadata, c.formats, algorithm) }
+                        ?: perAlgorithm.firstOrNull())?.second
+                }.forEach { out += it }
             }
             return out
+        }
+
+        /** Members of vp_formats_supported (1.0) and vp_formats (drafts) that limit the holder's signature. */
+        private val HOLDER_ALG_MEMBERS = listOf("kb-jwt_alg_values", "deviceauth_alg_values", "alg_values", "alg", "cryptosuite_values")
+
+        /** Whether the verifier takes a holder signature with [algorithm] in one of [formats]; a verifier that lists nothing takes any. */
+        private fun verifierAccepts(metadata: JsonObject?, formats: Set<String>, algorithm: KeyAlgorithm): Boolean {
+            val supported = metadata?.let { it["vp_formats_supported"] ?: it["vp_formats"] } as? JsonObject ?: return true
+            val lists = supported.filterKeys { it in formats }.values.filterIsInstance<JsonObject>().flatMap { entry ->
+                HOLDER_ALG_MEMBERS.mapNotNull { entry[it] as? JsonArray }
+            }.map { list -> list.mapNotNull { (it as? JsonPrimitive)?.contentOrNull } }
+            return lists.isEmpty() || lists.any { list -> list.any { algorithm.matches(it) || it == algorithm.cryptosuite } }
         }
 
         suspend fun from(doc: Document, c: Credential): WalletCredential? = when (c) {

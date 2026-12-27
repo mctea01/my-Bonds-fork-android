@@ -1,5 +1,6 @@
 package diw.wallet.core.oid4vp
 
+import diw.wallet.core.holder.keyAlgorithm
 import diw.wallet.core.util.ProtocolException
 import diw.wallet.core.util.arr
 import diw.wallet.core.util.obj
@@ -228,6 +229,7 @@ class ResponseBuilder(private val source: PresentmentSource) {
             credential = base,
             requestedClaims = src.credentialQuery.claims as List<MdocRequestedClaim>,
             deviceNamespaces = deviceNamespaces,
+            deviceSignatureAlgorithm = base.keyAlgorithm()?.coseAlgorithm(HolderSignatureRules(request.clientMetadata).deviceAuth),
         )
         val zkSystem: Pair<ZkSystem, ZkSystemSpec>? = if (zk) findZkSystem(match) else null
         val deviceResponse = buildDeviceResponse(sessionTranscript = sessionTranscript, status = DeviceResponse.STATUS_OK) {
@@ -296,6 +298,7 @@ class ResponseBuilder(private val source: PresentmentSource) {
             nonce = request.nonce,
             audience = audience,
             creationTime = Clock.System.now(),
+            kbJwtAlgorithmHeader = base.keyAlgorithm()?.joseHeader(HolderSignatureRules(request.clientMetadata).keyBinding),
         ) {
             for ((k, v) in transactionResponse) put(k, v)
         }.compactSerialization

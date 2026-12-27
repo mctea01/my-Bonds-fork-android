@@ -194,7 +194,16 @@ class Oid4vpHolder(
     private suspend fun prepareStandard(request: ValidatedAuthorizationRequest): PreparedPresentation {
         val dcql = builder.dcqlQuery(request)
         val tx = builder.parseTransactionData(request)
-        val result = try {
+        // Copies whose key the verifier accepts come first. When that leaves a query unanswered the lists are ignored, as
+        // some verifiers list fewer algorithms than they take.
+        val constrained = HolderSignatureRules(request.clientMetadata).constraints?.let {
+            try {
+                dcql.execute(presentmentSource = source, transactionDataMap = tx, vpFormatsSupported = it)
+            } catch (_: DcqlCredentialQueryException) {
+                null
+            }
+        }
+        val result = constrained ?: try {
             dcql.execute(presentmentSource = source, transactionDataMap = tx)
         } catch (e: DcqlCredentialQueryException) {
             throw ProtocolException("access_denied", "No stored credential satisfies the request", e)

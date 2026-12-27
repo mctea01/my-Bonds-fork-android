@@ -37,6 +37,10 @@ class HolderKey(
         algorithm = alg?.let { Algorithm.fromJoseAlgorithmIdentifier(it) } ?: keyInfo.algorithm.let { if (it == Algorithm.UNSET) Algorithm.ES256 else it },
     )
 
+    /** Signing key with a given [algorithm], where the choice between equivalent identifiers matters (COSE ES256 or ESP256). */
+    fun signingKey(algorithm: Algorithm): AsymmetricKey.AnonymousSecureAreaBased =
+        AsymmetricKey.AnonymousSecureAreaBased(alias = alias, secureArea = secureArea, keyInfo = keyInfo, algorithm = algorithm)
+
     fun withDid(did: String?): HolderKey = HolderKey(secureArea, keyInfo, shared, did)
 
     companion object {
