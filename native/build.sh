@@ -130,14 +130,14 @@ setup_zig() {
     zig_bindgen_args="-isystem $zig_root/lib/include -isystem $libc/$arch-linux-gnu -isystem $libc/$family-linux-any"
     zig_bindgen_args="$zig_bindgen_args -isystem $libc/generic-glibc -isystem $libc/any-linux-any"
     # rustc passes linker flags that Zig's linker rejects and cargo-zigbuild 0.20.1 does not drop yet (aarch64:
-    # -Wl,--fix-cortex-a53-843419). This linker drops them and otherwise runs cargo-zigbuild's own zig cc; its name
+    # -Wl,--fix-cortex-a53-843419, from Rust 1.101 -mfix-cortex-a53-843419). This linker drops them and otherwise runs cargo-zigbuild's own zig cc; its name
     # ends in -gcc so that rustc passes it compiler driver arguments.
     local wrap="$PWD/target/zig-wrap/$triple"
     mkdir -p "$wrap"
     {
         printf '#!/bin/sh\n'
         printf 'for a in "$@"; do\n    shift\n'
-        printf '    case "$a" in -Wl,--fix-cortex-a53-843419|-Wl,--no-rosegment) continue ;; esac\n'
+        printf '    case "$a" in -Wl,--fix-cortex-a53-843419|-mfix-cortex-a53-843419|-Wl,--no-rosegment) continue ;; esac\n'
         printf '    set -- "$@" "$a"\ndone\n'
         printf 'exec "%s" zig cc -- -g -fno-sanitize=all -target %s-linux-gnu.%s "$@"\n' "$zigbuild" "$arch" "$glibc_floor"
     } > "$wrap/linker-gcc"
