@@ -81,7 +81,7 @@ object DerivedCredentials {
      * what its content says ([text], the text layer of a PDF; [xml], an official document; OpenCerts data in the
      * report). Nothing here is typed by the holder.
      */
-    fun suggestedClaims(report: DocumentReport, fileName: String?, source: String?, text: String? = null, xml: String? = null): List<DerivedClaim> =
+    fun suggestedClaims(report: DocumentReport, fileName: String?, source: String?, text: String? = null, xml: ByteArray? = null): List<DerivedClaim> =
         suggested(report, fileName, source, text, xml).claims
 
     /**
@@ -94,7 +94,7 @@ object DerivedCredentials {
         fileName: String?,
         source: String?,
         text: String? = null,
-        xml: String? = null,
+        xml: ByteArray? = null,
         holders: List<HolderHint> = emptyList(),
         structured: ParsedCertificate? = null,
     ): DocumentFields.ContentFields {
@@ -104,7 +104,7 @@ object DerivedCredentials {
             report.openCert?.let { addAll(DocumentFields.fromOpenCert(it)) }
             xml?.let {
                 addAll(DocumentFields.fromOfficialLetter(it))
-                OfficialDocuments.parse(it.encodeToByteArray())?.let { doc -> addAll(DocumentFields.fromOfficial(doc)) }
+                OfficialDocuments.parse(it)?.let { doc -> addAll(DocumentFields.fromOfficial(doc)) }
             }
             if (structured != null) addAll(structured.claims())
             else text?.let { t ->

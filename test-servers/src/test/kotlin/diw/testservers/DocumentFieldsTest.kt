@@ -76,12 +76,66 @@ class DocumentFieldsTest {
         val letter = OfficialLetter(
             sender = "測試市政府", recipient = "測試公司", subject = "函復貴公司申請案", wordPrefix = "測府字", serial = "1150000001",
         )
-        val xml = letter.toXml().decodeToString()
-        val fields = DocumentFields.fromOfficialLetter(xml).associate { it.name to it.value }
+        val fields = DocumentFields.fromOfficialLetter(letter.toXml()).associate { it.name to it.value }
         assertEquals("測試市政府", fields["letterSender"])
         assertEquals("測試公司", fields["letterRecipient"])
         assertEquals("函復貴公司申請案", fields["letterSubject"])
         assertTrue(fields["letterNumber"]!!.startsWith("測府字字第"), fields.toString())
+    }
+
+    private fun letter(sender: String, recipient: String, number: String = "<字>測</字><文號><年度>115</年度><流水號>0000001</流水號></文號>"): String = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <!DOCTYPE 函 SYSTEM "104_2_utf8.dtd">
+        <函><發文機關>$sender</發文機關><函類別 代碼="函"/><受文者>$recipient</受文者>
+        <發文日期><年月日>中華民國115年12月1日</年月日></發文日期><發文字號>$number</發文字號>
+        <主旨><文字>甲 &amp; 乙</文字></主旨>
+        <正本><全銜>合成甲公司</全銜><全銜>合成乙公司</全銜></正本><副本><全銜>合成丙機關</全銜></副本></函>
+    """.trimIndent()
+
+    private fun letterClaims(xml: ByteArray): Map<String, String> {
+        val report = DocumentReport(DocumentFormat.XML, "00", 1, checkedAt = 0)
+        return DerivedCredentials.suggestedClaims(report, "a.di", null, xml = xml).associate { it.name to it.value }
+    }
+
+    @Test
+    fun letterPartiesAreReadInsideTheirOwnElements() {
+        val agency = "<全銜>合成機關</全銜><機關代碼>A1</機關代碼>"
+        for (table in listOf("<交換表 交換表單=\"表單\">如正副本行文單位</交換表>", "<交換表 交換表單=\"表單\"/>")) {
+            val c = letterClaims(letter(agency, table).encodeToByteArray())
+            assertEquals("合成機關", c["letterSender"])
+            assertFalse("letterRecipient" in c, "the first 正本 is not the recipient: $c")
+            assertFalse(c.values.any { "合成甲公司" in it || "如正副本" in it }, c.toString())
+        }
+        val unit = letterClaims(letter("<單位名>合成處</單位名><機關代碼>A1</機關代碼><單位代碼>U1</單位代碼>", "<全銜>合成乙公司</全銜><機關代碼>B1</機關代碼>").encodeToByteArray())
+        assertEquals("合成處", unit["letterSender"], "a sender named as a unit is not replaced by a recipient")
+        assertEquals("合成乙公司", unit["letterRecipient"])
+        val person = letterClaims(letter(agency, "<姓名>合成人</姓名><職稱>君</職稱><機關代碼>P1</機關代碼>").encodeToByteArray())
+        assertEquals("合成人", person["letterRecipient"])
+        assertEquals("甲 & 乙", person["letterSubject"])
+        assertEquals("測字第1150000001號", person["letterNumber"])
+        assertEquals("合成字第1150000002號", letterClaims(letter(agency, "<全銜>乙</全銜>", "<文字>合成字第1150000002號</文字>").encodeToByteArray())["letterNumber"])
+    }
+
+    @Test
+    fun letterInBig5GivesTheSameFields() {
+        val xml = letter("<全銜>合成機關</全銜>", "<全銜>合成乙公司</全銜>").replace("encoding=\"UTF-8\"", "encoding=\"Big5\"").replace("104_2_utf8.dtd", "99_2_big5.dtd")
+        val c = letterClaims(xml.toByteArray(charset("Big5")))
+        assertEquals("合成機關", c["letterSender"])
+        assertEquals("合成乙公司", c["letterRecipient"])
+        assertEquals("函", c["officialKind"])
+    }
+
+    @Test
+    fun noticeKeepsOtherRecipientsOutOfTheCredential() {
+        val xml = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <!DOCTYPE 開會通知單 SYSTEM "104_4_utf8.dtd">
+            <開會通知單><發文機關><全銜>合成機關</全銜><機關代碼>A1</機關代碼></發文機關><受文者><交換表 交換表單="表單">如出列席單位</交換表></受文者>
+            <開會事由><文字>合成會議</文字></開會事由><出席者><全銜>合成甲公司</全銜><全銜>合成乙公司</全銜></出席者></開會通知單>
+        """.trimIndent().encodeToByteArray()
+        val c = letterClaims(xml)
+        assertEquals("合成會議", c["officialSubject"])
+        assertFalse(c.keys.any { it == "受文者" || it == "出席者" }, c.toString())
     }
 
     @Test

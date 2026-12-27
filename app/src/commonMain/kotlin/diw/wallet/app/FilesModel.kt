@@ -1219,7 +1219,7 @@ class FilesModel(private val model: WalletModel) {
         val bytes = data(f.id)
         var locked = false
         var text: String? = null
-        var xml: String? = null
+        var xml: ByteArray? = null
         var structured: ParsedCertificate? = null
         when (report.format) {
             DocumentFormat.PDF -> {
@@ -1227,7 +1227,7 @@ class FilesModel(private val model: WalletModel) {
                 if (pdf == null) locked = true
                 else text = runCatching { PdfTextExtractor.extract(pdf, FilePreview.PREVIEW_PAGES) }.getOrNull()?.takeIf { it.isNotBlank() }
             }
-            DocumentFormat.XML -> xml = bytes.decodeToString().removePrefix("\uFEFF").takeIf { OfficialDocuments.parse(bytes) != null }
+            DocumentFormat.XML -> xml = bytes.takeIf { OfficialDocuments.parse(it) != null }
             DocumentFormat.OFD -> ofdPackage(bytes)?.let { pkg ->
                 text = OfdText.extract(pkg, FilePreview.PREVIEW_PAGES).takeIf { it.isNotBlank() }
                 structured = ofdStructure(pkg, text)

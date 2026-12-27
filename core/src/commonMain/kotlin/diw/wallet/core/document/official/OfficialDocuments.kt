@@ -56,6 +56,8 @@ data class OfficialDocument(
     val sections: List<OfficialSection>,
     val flow: List<OfficialFlowNode> = emptyList(),
     val steps: List<OfficialStep> = emptyList(),
+    /** The 受文者 only refers to the exchange form (交換表) that lists the recipients; its text names nobody. */
+    val recipientsByForm: Boolean = false,
 )
 
 /** Reads official documents from XML into what a person reads, never showing the XML itself. */
@@ -94,7 +96,10 @@ object OfficialDocuments {
         // An XAdES or XMLDSig signature added to the document is checked and shown as a signature, not as content.
         readInto(root, main, sections, skip = { it.name.endsWith("類別") || it.name == "Signature" })
         sections.add(0, OfficialSection(null, main))
-        return OfficialDocument(root.name, category, title, subject, sections.filter { it.entries.isNotEmpty() })
+        return OfficialDocument(
+            root.name, category, title, subject, sections.filter { it.entries.isNotEmpty() },
+            recipientsByForm = root.child("受文者")?.child("交換表") != null,
+        )
     }
 
     // ---------------------------------------------------------------- general documents
@@ -208,14 +213,14 @@ object OfficialDocuments {
         return text.ifBlank { null }
     }
 
-    /** "檔管字第1100000001號"; a number of a 簽 without its word is "1100000001". */
-    private fun numberText(e: XmlElement): String? {
+    /** "檔管字第1100000001號"; a number of a 簽 without its word is "1100000001"; a number written as one text (文字) is that text. */
+    internal fun numberText(e: XmlElement): String? {
         val n = if (e.name == "文號") e else e.child("文號") ?: e.descendants("文號").firstOrNull()
         val year = n?.child("年度")?.text.orEmpty()
         val serial = n?.child("流水號")?.text.orEmpty()
         val branch = n?.child("支號")?.text.orEmpty()
         val word = e.child("字")?.text.orEmpty()
-        if (year.isBlank() && serial.isBlank()) return null
+        if (year.isBlank() && serial.isBlank()) return e.child("文字")?.deepText()?.ifBlank { null }
         val number = year + serial + if (branch.isNotBlank()) "-$branch" else ""
         return if (word.isBlank()) number else "${word}字第${number}號"
     }
