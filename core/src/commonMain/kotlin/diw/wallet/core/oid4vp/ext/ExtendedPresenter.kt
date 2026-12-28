@@ -160,7 +160,7 @@ class ExtendedPresenter(
 
     suspend fun prepare(request: ValidatedAuthorizationRequest): ExtendedPrepared {
         val creds = WalletCredential.load(store, verifierMetadata = request.clientMetadata)
-        return when {
+        val prepared = when {
             request.presentationDefinition != null -> {
                 val def = PresentationDefinition.parse(request.presentationDefinition)
                 // ISO 18013-7: an mdoc input descriptor's id is the docType.
@@ -176,6 +176,14 @@ class ExtendedPresenter(
             }
             else -> ExtendedPrepared(request, emptyList(), emptyList(), null, null)
         }
+        // A request that asks for credentials but matches none must not lead to an empty vp_token: a Verifier rejects an
+        // empty presentation (e.g. a DCQL credential_set the wallet cannot satisfy, even one marked required:false). This
+        // mirrors the Multipaz DCQL path, which already fails with access_denied when nothing matches. A request that
+        // asks for no credential at all (SIOP id_token, holder-only) keeps its empty preparation.
+        if ("vp_token" in request.responseTypes && prepared.chosen.isEmpty() && (prepared.dcql != null || prepared.definition != null)) {
+            throw ProtocolException("access_denied", "No stored credential matches this request")
+        }
+        return prepared
     }
 
     /**
