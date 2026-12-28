@@ -795,6 +795,8 @@
     <string name="core_approval_point_n">簽核點 %1$s</string>
     <string name="core_approval_previous_unsigned">這個簽核點沒有涵蓋前一個簽核點</string>
     <string name="core_approval_ref_changed">參照「%1$s」與簽核時的內容不同</string>
+    <string name="core_approval_reformatted">內容與簽核時相符，但檔案在簽核後重新排版過（換行與縮排不同），不是當時簽章的原樣</string>
+    <string name="core_approval_reformatted_part">檔案在簽核後重新排版過：有些部分要略過換行與縮排才與簽章相符</string>
     <string name="core_approval_returned">%1$s（退文）</string>
     <string name="core_approval_title">線上簽核檔（%1$s 個簽核點）</string>
     <string name="core_approval_utf8_only">只能在 UTF-8 編碼的線上簽核檔加簽（此檔案為 %1$s）</string>
@@ -820,6 +822,7 @@
     <string name="core_bits_suffix"> 位元</string>
     <string name="core_borrowed_by">（補簽者 %1$s）</string>
     <string name="core_borrowed_confirmed">以臨時憑證（借卡）簽核，已有補簽追認</string>
+    <string name="core_borrowed_confirmed_reformatted">以臨時憑證（借卡）簽核，已有補簽追認，但檔案在簽章後重新排版過，略過換行與縮排才相符</string>
     <string name="core_borrowed_invalid">以臨時憑證（借卡）簽核，補簽追認沒有簽章或簽章不成立，不算完成追認</string>
     <string name="core_borrowed_unconfirmed">以臨時憑證（借卡）簽核，尚未補簽追認；規範要求歸檔前以本人的正式憑證補簽</string>
     <string name="core_borrowed_unknown">以臨時憑證（借卡）簽核，補簽追認的簽章涵蓋不在錢包內的檔案，無法確認</string>
@@ -2689,6 +2692,8 @@
     <string name="msg_container_partial">已依簽核檔放入 %1$s 個檔案，請確認其餘 %2$s 個檔案</string>
     <string name="msg_container_revocation_bad">，其中 %1$s 個有無法確認的憑證</string>
     <string name="msg_container_revocation_done">已為 %1$s 個含簽章的檔案保存撤銷資訊</string>
+    <string name="msg_containers_made">已依簽核檔建立 %1$s 個公文容器，共放入 %2$s 個檔案</string>
+    <string name="msg_containers_partial">已依簽核檔建立 %1$s 個公文容器，共放入 %2$s 個檔案，請確認其餘 %3$s 個檔案</string>
     <string name="msg_credential_gone">選取的證件已不存在</string>
     <string name="msg_credential_no_match">選取的證件無法符合此請求</string>
     <string name="msg_csc_no_next">簽章服務沒有提供下一步的位址</string>

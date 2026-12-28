@@ -2,6 +2,7 @@ package diw.testservers
 
 import diw.wallet.core.document.DocumentInspector
 import diw.wallet.core.document.DocumentTrustSource
+import diw.wallet.core.document.derived.DocumentFields
 import diw.wallet.core.document.official.DeclaredRole
 import diw.wallet.core.document.official.OfficialBundles
 import diw.wallet.core.document.official.OfficialDocument
@@ -120,6 +121,42 @@ class DeclaredFilesTest {
         assertTrue(named.recipientsByForm)
         assertEquals("如行文單位", value(named, "受文者"))
         assertFalse(parse(letter(recipient = "<全銜>甲公司</全銜>")).recipientsByForm)
+    }
+
+    /** A 受文者 that only says to send the document to its addressees is shown, but is nobody's name in a credential. */
+    @Test
+    fun recipientThatIsAnInstruction() {
+        fun claims(b: ByteArray) = DocumentFields.fromOfficialLetter(b).associate { it.name to it.value }
+        val instructions = listOf(
+            "如正副本行文單位", "如正、副本行文單位", "如正本、副本行文單位", "如正本及副本", "如行文單位", "如正副本", "詳如正、副本受文者",
+            "同正副本", "如 正副本 行文機關", "（如正副本行文單位）", "如行文表",
+        )
+        for (text in instructions) {
+            for (recipient in listOf("<全銜>$text</全銜><機關代碼/>", "<全銜>$text</全銜><機關代碼/><含附件>含附件</含附件>", "<單位名>$text</單位名>")) {
+                val bytes = letter(recipient = recipient)
+                val d = parse(bytes)
+                assertTrue(d.recipientsByForm, recipient)
+                assertTrue(value(d, "受文者").orEmpty().replace(" ", "").contains(text.replace(" ", "")), "still shown: ${value(d, "受文者")}")
+                assertNull(claims(bytes)["letterRecipient"], recipient)
+                assertEquals("測試主旨", claims(bytes)["letterSubject"])
+                assertTrue(DocumentFields.fromOfficial(d).none { "受文者" in it.label.orEmpty() || text in it.value }, recipient)
+            }
+        }
+        // The same wording in a notice, whose other fields stay.
+        val notice = parse(
+            ("<?xml version=\"1.0\" encoding=\"utf-8\"?><!DOCTYPE 會勘通知單 SYSTEM \"104_7_utf8.dtd\"[]><會勘通知單><發文機關><全銜>測試機關</全銜></發文機關>" +
+                "<受文者><全銜>如正副本行文單位</全銜><機關代碼/></受文者><會勘事由><文字>測試會勘</文字></會勘事由><會勘地點>測試地點</會勘地點></會勘通知單>").encodeToByteArray(),
+        )
+        assertTrue(notice.recipientsByForm)
+        val fields = DocumentFields.fromOfficial(notice)
+        assertTrue(fields.none { "行文單位" in it.value }, fields.toString())
+        assertTrue(fields.any { it.value == "測試地點" }, fields.toString())
+        // Names stay names, also when they start with the same words or hold them.
+        for (name in listOf("甲公司", "如意股份有限公司", "同德行文具有限公司", "正本單位股份有限公司", "如行文具行", "依正有限公司", "行文單位", "見正本堂")) {
+            val bytes = letter(recipient = "<全銜>$name</全銜>")
+            assertFalse(parse(bytes).recipientsByForm, name)
+            assertEquals(name, claims(bytes)["letterRecipient"])
+        }
     }
 
     @Test

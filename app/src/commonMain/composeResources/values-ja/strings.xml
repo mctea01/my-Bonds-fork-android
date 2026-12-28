@@ -798,6 +798,8 @@
     <string name="core_approval_point_n">承認署名 %1$s</string>
     <string name="core_approval_previous_unsigned">この承認署名は直前の承認署名を対象にしていません</string>
     <string name="core_approval_ref_changed">参照「%1$s」が承認時の内容と異なります</string>
+    <string name="core_approval_reformatted">内容は承認時と一致しますが、ファイルは承認後に整形し直されており（改行と字下げが異なります）、署名時のままではありません</string>
+    <string name="core_approval_reformatted_part">ファイルは承認後に整形し直されています。一部は改行と字下げを無視した場合にのみ署名と一致します</string>
     <string name="core_approval_returned">%1$s（差し戻し）</string>
     <string name="core_approval_title">オンライン承認ファイル（承認署名 %1$s 件）</string>
     <string name="core_approval_utf8_only">承認署名を追加できるのは UTF-8 のオンライン承認ファイルのみです（このファイルは %1$s）</string>
@@ -823,6 +825,7 @@
     <string name="core_bits_suffix"> ビット</string>
     <string name="core_borrowed_by">（追認者 %1$s）</string>
     <string name="core_borrowed_confirmed">一時証明書（借用カード）で署名され、追認済みです</string>
+    <string name="core_borrowed_confirmed_reformatted">一時証明書（借用カード）で署名されています。追認はありますが、署名後にファイルが整形し直されているため、改行と字下げを無視した場合にのみ一致します</string>
     <string name="core_borrowed_invalid">一時証明書（借用カード）で署名されました。追認に有効な署名がないため、追認とはみなされません</string>
     <string name="core_borrowed_unconfirmed">一時証明書（借用カード）で署名され、まだ追認されていません。仕様では保存前に本人の正式な証明書による追認署名が必要です</string>
     <string name="core_borrowed_unknown">一時証明書（借用カード）で署名されました。追認署名がウォレットにないファイルを対象にしているため、確認できません</string>
@@ -2679,6 +2682,8 @@
     <string name="msg_container_partial">承認ファイルに基づいて %1$s 件のファイルを入れました。残りの %2$s 件のファイルを確認してください</string>
     <string name="msg_container_revocation_bad">、うち %1$s 件は証明書を確認できません</string>
     <string name="msg_container_revocation_done">署名付きファイル %1$s 件の失効情報を保存しました</string>
+    <string name="msg_containers_made">承認ファイルから公文書コンテナを %1$s 個作成し、合計 %2$s 件のファイルを入れました</string>
+    <string name="msg_containers_partial">承認ファイルから公文書コンテナを %1$s 個作成し、合計 %2$s 件のファイルを入れました。残りの %3$s 件のファイルを確認してください</string>
     <string name="msg_credential_gone">選択したクレデンシャルは存在しません</string>
     <string name="msg_credential_no_match">選択したクレデンシャルはこのリクエストを満たせません</string>
     <string name="msg_csc_no_next">署名サービスが次のステップのアドレスを提供しませんでした</string>

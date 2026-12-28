@@ -795,6 +795,8 @@
     <string name="core_approval_point_n">Approval point %1$s</string>
     <string name="core_approval_previous_unsigned">This approval point does not cover the previous approval point</string>
     <string name="core_approval_ref_changed">Reference \"%1$s\" differs from the content at approval</string>
+    <string name="core_approval_reformatted">The content matches what was signed, but the file was laid out again after signing (line breaks and indentation differ), so it is not the signed original as it was</string>
+    <string name="core_approval_reformatted_part">The file was laid out again after signing: some parts match the signature only when line breaks and indentation are ignored</string>
     <string name="core_approval_returned">%1$s (returned)</string>
     <string name="core_approval_title">Online approval file (%1$s approval points)</string>
     <string name="core_approval_utf8_only">Approval points can be added only to UTF-8 online approval files (this file is %1$s)</string>
@@ -820,6 +822,7 @@
     <string name="core_bits_suffix"> bits</string>
     <string name="core_borrowed_by"> (confirmed by %1$s)</string>
     <string name="core_borrowed_confirmed">Signed with a temporary certificate (borrowed card) and confirmed</string>
+    <string name="core_borrowed_confirmed_reformatted">Signed with a temporary certificate (borrowed card); the confirmation matches only when line breaks and indentation are ignored, because the file was laid out again after signing</string>
     <string name="core_borrowed_invalid">Signed with a temporary certificate (borrowed card); the confirmation has no valid signature, so it does not count</string>
     <string name="core_borrowed_unconfirmed">Signed with a temporary certificate (borrowed card) and not yet confirmed; the specification requires a confirmation signature with the person's own certificate before filing</string>
     <string name="core_borrowed_unknown">Signed with a temporary certificate (borrowed card); the confirmation signature covers files not in the wallet, so it cannot be confirmed</string>
@@ -2689,6 +2692,8 @@
     <string name="msg_container_partial">Placed %1$s files by the sign-off file; confirm the other %2$s files</string>
     <string name="msg_container_revocation_bad">, %1$s of them with certificates that cannot be confirmed</string>
     <string name="msg_container_revocation_done">Kept revocation data for %1$s signed files</string>
+    <string name="msg_containers_made">Made %1$s document containers from the sign-off files, with %2$s files in all</string>
+    <string name="msg_containers_partial">Made %1$s document containers from the sign-off files, with %2$s files in all; confirm the other %3$s files</string>
     <string name="msg_credential_gone">The chosen credential no longer exists</string>
     <string name="msg_credential_no_match">The chosen credential cannot meet this request</string>
     <string name="msg_csc_no_next">The signing service gave no address for the next step</string>
