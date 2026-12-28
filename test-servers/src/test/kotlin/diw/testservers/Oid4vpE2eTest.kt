@@ -7,6 +7,7 @@ import diw.wallet.core.oid4vp.PresentationOutcome
 import diw.wallet.core.oid4vp.RequestValidationException
 import diw.wallet.core.trust.TrustTier
 import diw.wallet.core.util.DiwJson
+import diw.wallet.core.util.ProtocolException
 import io.ktor.client.request.get
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
@@ -131,6 +132,25 @@ class Oid4vpE2eTest {
 
     @Test
     fun verifierAttestation() = runBlocking { presentAndCheck("verifier_attestation", "direct_post.jwt"); Unit }
+
+    @Test
+    fun dcqlWithNoMatchingCredentialDoesNotSendEmptyPresentation() = runBlocking {
+        // A DCQL request for a credential the wallet does not hold, in an optional credential_set. The wallet must fail
+        // with access_denied rather than post an empty vp_token, which a Verifier rejects (moda returns code 71001).
+        val w = wallet()
+        val dcql = DiwJson.parseToJsonElement(
+            """{"credentials":[{"id":"none","format":"jwt_vc_json","meta":{"type_values":[["com.example.NotHeld"]]},
+               "claims":[{"path":["credentialSubject","given_name"]}]}],
+               "credential_sets":[{"name":"Group_1","options":[["none"]],"required":false}]}"""
+        ).jsonObject
+        val (_, uri) = createSession(buildJsonObject {
+            put("client_id_prefix", "x509_san_dns"); put("response_mode", "direct_post.jwt"); put("request_uri_method", "get")
+            put("dcql_query", dcql)
+        })
+        val req = w.holder.resolveUri(uri)
+        val e = assertFailsWith<ProtocolException> { w.holder.prepare(req) }
+        assertEquals("access_denied", e.code)
+    }
 
     @Test
     fun mdocOverDirectPostJwt() = runBlocking {
