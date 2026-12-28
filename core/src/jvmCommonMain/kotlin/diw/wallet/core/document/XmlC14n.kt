@@ -8,6 +8,8 @@ import org.xml.sax.InputSource
 import org.xml.sax.XMLReader
 import java.io.ByteArrayOutputStream
 import java.io.StringReader
+import java.util.Collections
+import java.util.IdentityHashMap
 import javax.xml.XMLConstants
 import javax.xml.parsers.DocumentBuilderFactory
 import javax.xml.parsers.SAXParserFactory
@@ -90,6 +92,37 @@ internal object XmlParsing {
 
     fun text(e: Element?): String? = e?.textContent?.trim()
 
+    /**
+     * The text nodes of [doc] that are only layout: the text of an element that is nothing but whitespace with a line
+     * break in it, as written between tags by a program that indents a file it saves. An element with any other text
+     * of its own, a CDATA section or an entity reference is content and keeps every character, as does whitespace on
+     * one line and anything under xml:space="preserve".
+     */
+    fun layoutText(doc: Document): List<Node> {
+        val out = ArrayList<Node>()
+        fun walk(e: Element, preserved: Boolean) {
+            val preserve = when (e.getAttributeNS(XMLConstants.XML_NS_URI, "space")) {
+                "preserve" -> true
+                "default" -> false
+                else -> preserved
+            }
+            val own = ArrayList<Node>()
+            var content = false
+            var c = e.firstChild
+            while (c != null) {
+                when (c.nodeType) {
+                    Node.TEXT_NODE -> own.add(c)
+                    Node.CDATA_SECTION_NODE, Node.ENTITY_REFERENCE_NODE -> content = true
+                    Node.ELEMENT_NODE -> walk(c as Element, preserve)
+                }
+                c = c.nextSibling
+            }
+            if (!preserve && !content && own.all { t -> t.nodeValue.all { it in " \t\r\n" } } && own.any { '\n' in it.nodeValue }) out.addAll(own)
+        }
+        doc.documentElement?.let { walk(it, false) }
+        return out
+    }
+
     /** The element whose ID-like attribute (Id, ID, id, xml:id, wsu:Id) equals [id]. */
     fun byId(doc: Document, id: String): Element? {
         var found: Element? = null
@@ -113,7 +146,7 @@ internal object XmlParsing {
 /**
  * XML canonicalization over a DOM: Canonical XML 1.0 and 1.1 (with and without comments) and Exclusive XML
  * Canonicalization 1.0. The input is a whole document or an element (document subset of that element's subtree);
- * [exclude] removes elements (the enveloped signature, or every signature for an XPath Filter 2.0 subtract).
+ * [exclude] removes nodes (the enveloped signature, every signature for an XPath Filter 2.0 subtract, or layout text).
  */
 internal object XmlC14n {
     const val C14N = "http://www.w3.org/TR/2001/REC-xml-c14n-20010315"
@@ -133,7 +166,7 @@ internal object XmlC14n {
             comments = algorithm.endsWith("#WithComments") || algorithm == EXC_COMMENTS,
             exclusive = algorithm == EXC || algorithm == EXC_COMMENTS,
             c11 = algorithm == C14N11 || algorithm == C14N11_COMMENTS,
-            exclude = exclude,
+            exclude = Collections.newSetFromMap(IdentityHashMap<Node, Boolean>()).apply { addAll(exclude) },
             inclusivePrefixes = inclusivePrefixes,
         )
         when (node) {
@@ -148,7 +181,8 @@ internal object XmlC14n {
         val comments: Boolean,
         val exclusive: Boolean,
         val c11: Boolean,
-        val exclude: Collection<Node>,
+        /** By identity. */
+        val exclude: Set<Node>,
         val inclusivePrefixes: Set<String>,
     ) {
         val out = ByteArrayOutputStream()
@@ -160,7 +194,7 @@ internal object XmlC14n {
             var c = doc.firstChild
             while (c != null) {
                 when (c.nodeType) {
-                    Node.ELEMENT_NODE -> { if (exclude.none { it === c }) element(c as Element, emptyMap(), true); seenRoot = true }
+                    Node.ELEMENT_NODE -> { if (c !in exclude) element(c as Element, emptyMap(), true); seenRoot = true }
                     Node.PROCESSING_INSTRUCTION_NODE -> { if (seenRoot) write("\n"); pi(c); if (!seenRoot) write("\n") }
                     Node.COMMENT_NODE -> if (comments) { if (seenRoot) write("\n"); comment(c); if (!seenRoot) write("\n") }
                 }
@@ -256,7 +290,7 @@ internal object XmlC14n {
         }
 
         fun node(n: Node, rendered: Map<String, String>) {
-            if (exclude.any { it === n }) return
+            if (n in exclude) return
             when (n.nodeType) {
                 Node.ELEMENT_NODE -> element(n as Element, rendered, false)
                 Node.TEXT_NODE, Node.CDATA_SECTION_NODE -> write(textEscape(n.nodeValue))

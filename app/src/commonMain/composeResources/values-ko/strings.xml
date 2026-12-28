@@ -798,6 +798,8 @@
     <string name="core_approval_point_n">결재 지점 %1$s</string>
     <string name="core_approval_previous_unsigned">이 결재 지점은 이전 결재 지점을 포함하지 않습니다</string>
     <string name="core_approval_ref_changed">참조 \"%1$s\"이(가) 결재 시의 내용과 다릅니다</string>
+    <string name="core_approval_reformatted">내용은 결재 시와 일치하지만 결재 후 파일의 서식이 다시 정리되어(줄바꿈과 들여쓰기가 다름) 서명 당시의 원본 그대로가 아닙니다</string>
+    <string name="core_approval_reformatted_part">결재 후 파일의 서식이 다시 정리되었습니다. 일부는 줄바꿈과 들여쓰기를 무시해야 서명과 일치합니다</string>
     <string name="core_approval_returned">%1$s(반려)</string>
     <string name="core_approval_title">온라인 결재 파일(결재 지점 %1$s개)</string>
     <string name="core_approval_utf8_only">결재 지점은 UTF-8 온라인 결재 파일에만 추가할 수 있습니다(이 파일은 %1$s)</string>
@@ -823,6 +825,7 @@
     <string name="core_bits_suffix"> 비트</string>
     <string name="core_borrowed_by"> (추인: %1$s)</string>
     <string name="core_borrowed_confirmed">임시 인증서(빌린 카드)로 서명되었으며, 추인되었습니다</string>
+    <string name="core_borrowed_confirmed_reformatted">임시 인증서(빌린 카드)로 서명되었습니다. 추인이 있지만 서명 후 파일의 서식이 다시 정리되어 줄바꿈과 들여쓰기를 무시해야 일치합니다</string>
     <string name="core_borrowed_invalid">임시 인증서(빌린 카드)로 서명되었습니다. 추인에 유효한 서명이 없어 추인으로 인정되지 않습니다</string>
     <string name="core_borrowed_unconfirmed">임시 인증서(빌린 카드)로 서명되었으며, 아직 추인되지 않았습니다. 규격상 보존 전에 본인 인증서로 추인 서명해야 합니다</string>
     <string name="core_borrowed_unknown">임시 인증서(빌린 카드)로 서명되었습니다. 추인 서명이 지갑에 없는 파일을 포함하므로 확인할 수 없습니다</string>
@@ -2679,6 +2682,8 @@
     <string name="msg_container_partial">결재 파일에 따라 파일 %1$s개를 넣었습니다. 나머지 파일 %2$s개를 확인하세요</string>
     <string name="msg_container_revocation_bad">, 그중 %1$s개는 확인할 수 없는 인증서가 있음</string>
     <string name="msg_container_revocation_done">서명된 파일 %1$s개의 폐지 정보를 보관했습니다</string>
+    <string name="msg_containers_made">결재 파일로 문서 컨테이너 %1$s개를 만들고 파일을 모두 %2$s개 넣었습니다</string>
+    <string name="msg_containers_partial">결재 파일로 문서 컨테이너 %1$s개를 만들고 파일을 모두 %2$s개 넣었습니다. 나머지 파일 %3$s개를 확인하세요</string>
     <string name="msg_credential_gone">선택한 자격 증명이 더 이상 없습니다</string>
     <string name="msg_credential_no_match">선택한 자격 증명은 이 요청을 충족할 수 없습니다</string>
     <string name="msg_csc_no_next">서명 서비스가 다음 단계의 주소를 제공하지 않았습니다</string>

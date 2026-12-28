@@ -57,7 +57,10 @@ data class OfficialDocument(
     val sections: List<OfficialSection>,
     val flow: List<OfficialFlowNode> = emptyList(),
     val steps: List<OfficialStep> = emptyList(),
-    /** The 受文者 only refers to the exchange form (交換表) that lists the recipients; its text names nobody. */
+    /**
+     * The 受文者 names nobody: it refers to the exchange form (交換表) that lists the recipients, or only says to send
+     * the document to whoever it is addressed to (如正副本行文單位).
+     */
     val recipientsByForm: Boolean = false,
     /** The code of a message form (文書訊息代碼, 1 to 6): what became of the document it is about, see [OfficialMessage]. */
     val message: OfficialMessage? = null,
@@ -139,10 +142,25 @@ object OfficialDocuments {
         sections.add(0, OfficialSection(null, main))
         return OfficialDocument(
             root.name, category, title, subject, sections.filter { it.entries.isNotEmpty() },
-            recipientsByForm = root.child("受文者")?.child("交換表") != null,
+            recipientsByForm = root.child("受文者")?.let { namesNobody(it) } == true,
             message = root.takeIf { it.name == "文書訊息表單" }?.child("文書訊息代碼")?.let { OfficialMessage.of(it) },
             attachmentsElsewhere = root.child("附件")?.child("文字")?.deepText()?.let { t -> elsewhere.containsMatchIn(t) } == true,
         )
+    }
+
+    /**
+     * An instruction in place of a recipient: "as the original and copy addressees" in the wordings in use, such as
+     * 如正副本行文單位, 如正、副本, 如行文單位 or 詳如正本及副本受文者. The whole text has to be made of these words.
+     */
+    private val instruction = Regex("(詳如|詳見|如|詳|同|見|依)(?=.*(正本|副本|行文|受文))(正本副本|正副本|正本|副本)?(行文|受文)?(單位|機關|機構|對象|者|欄|表|名單|清單)*(所列|所示)?")
+    private val connectives = Regex("[\\s、，,.．。：:（）()及與和暨]+")
+
+    /** Whether [recipient] (受文者) refers to other lists instead of naming a party, see [OfficialDocument.recipientsByForm]. */
+    internal fun namesNobody(recipient: XmlElement): Boolean {
+        if (recipient.child("交換表") != null) return true
+        val names = recipient.children.filter { it.name in partyNames }.mapNotNull { it.text.ifBlank { null } }
+            .ifEmpty { listOfNotNull(recipient.deepText().ifBlank { null }) }
+        return names.isNotEmpty() && names.all { instruction.matches(it.replace(connectives, "")) }
     }
 
     // ---------------------------------------------------------------- general documents

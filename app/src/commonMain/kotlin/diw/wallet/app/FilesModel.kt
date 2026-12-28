@@ -1760,17 +1760,12 @@ class FilesModel(private val model: WalletModel) {
      */
     private suspend fun proposeBundles(stored: List<StoredFile>): Boolean {
         val incoming = stored.distinctBy { it.id }
-        // An online approval that came in decides the container first: the files it signed join it at once.
-        placeByApproval(incoming)?.let { (main, placed) ->
-            val left = incoming.filter { it.id != main.id && it.id !in placed && file(it.id)?.bundleOf == null && it.nationalId == null }
-            recheckApprovals(main)
-            if (left.isEmpty()) {
-                model.message.value = tr(Res.string.msg_container_made, placed.size)
-                show(Screen.FileDetail(main.id))
-            } else {
-                model.message.value = tr(Res.string.msg_container_partial, placed.size, left.size)
-                show(Screen.OfficialBundle(main.id, left.map { it.id }, emptyList()))
-            }
+        // The online approvals that came in decide their containers first: the files each signed join it at once.
+        val made = placeByApprovals(incoming)
+        if (made.isNotEmpty()) {
+            val mains = made.keys.mapNotNull { file(it) }
+            mains.forEach { recheckApprovals(it) }
+            confirmAfterApprovals(incoming, mains, made.values.sum())
             return true
         }
         // Files saved earlier that an online approval ties to these: an approval that came in brings the files it
@@ -1807,46 +1802,105 @@ class FilesModel(private val model: WalletModel) {
             a.names.mapNotNull { n -> docs.firstOrNull { it.name == n && a.lists(it.name, data(it.id)) == true } }
         }.distinctBy { it.id }
         val main = approved.firstOrNull { d -> files.value.any { it.bundleOf == d.id } } ?: approved.firstOrNull() ?: docs.first()
-        val grouped = approved.filter { it != main }
-        val rest = docs.filter { it != main && it !in grouped }
+        // A document that already holds the container of its own case stays out of this one.
+        val (settled, grouped) = approved.filter { it != main }.partition { members(it).isNotEmpty() }
+        // Next to approved cases, another document is asked about only when a file looks like its own.
+        val rest = docs.filter { it != main && it !in grouped && it !in settled && (approvals.isEmpty() || wants(it, others)) }
         show(Screen.OfficialBundle(main.id, (grouped + others).map { it.id }, rest.map { it.id }))
         return true
     }
 
     /**
-     * Builds a container from the online approval among [incoming] that lists the most files: the official document
-     * it lists first (with the content it signed) holds the container, and the approval and every other file it signed
-     * (by name and digest, among the files that came in and those saved outside a container) join it without asking,
-     * since the approval's signatures name them. Returns the document and the ids placed; null when no approval lists
-     * an official document that is here.
+     * After the approvals among [incoming] made or filled the containers of [mains] with [placed] files, opens the
+     * confirmation of what is left: first the containers it may belong to, then the other documents that came in
+     * with files of their own, each in turn. With nothing left to place, the first container opens.
      */
-    private suspend fun placeByApproval(incoming: List<StoredFile>): Pair<StoredFile, Set<String>>? {
+    private suspend fun confirmAfterApprovals(incoming: List<StoredFile>, mains: List<StoredFile>, placed: Int) {
+        val loose = incoming.mapNotNull { file(it.id) }.filter { f -> f.bundleOf == null && f.nationalId == null && mains.none { it.id == f.id } }
+        // Documents that came in again and have a container from before take files; they do not go into another one.
+        val (holders, left) = loose.partition { isOfficialMain(it) && members(it).isNotEmpty() }
+        val (documents, others) = left.partition { isOfficialMain(it) }
+        // A single container is asked about whatever is left; several containers and the other documents only when a
+        // file looks like theirs, and files that look like nobody's are offered to the first container.
+        val containers = (mains + holders).let { all -> if (all.size == 1) all else all.filter { wants(it, left) } }
+        val asked = if (left.isEmpty()) emptyList()
+        else (containers + documents.filter { wants(it, others) }).ifEmpty { if (others.isEmpty()) emptyList() else mains.take(1) }
+        model.message.value = when {
+            mains.size == 1 && asked.isEmpty() -> tr(Res.string.msg_container_made, placed)
+            mains.size == 1 -> tr(Res.string.msg_container_partial, placed, left.size)
+            asked.isEmpty() -> tr(Res.string.msg_containers_made, mains.size, placed)
+            else -> tr(Res.string.msg_containers_partial, mains.size, placed, left.size)
+        }
+        val first = asked.firstOrNull()
+        if (first == null) show(Screen.FileDetail(mains.first().id))
+        else show(Screen.OfficialBundle(first.id, (if (first in documents) others else left).map { it.id }, asked.drop(1).map { it.id }))
+    }
+
+    /** Whether any of [files] is suggested for the container of [main]. */
+    private suspend fun wants(main: StoredFile, files: List<StoredFile>): Boolean =
+        files.isNotEmpty() && bundleCandidates(main, files.map { it.id }).any { it.match.suggested }
+
+    /**
+     * Builds a container from each online approval among [incoming], the one that lists the most files first: the
+     * first official document it lists (with the content it signed) holds the container, and the approval and every
+     * other file it signed (by name and digest, among the files that came in and those saved outside a container)
+     * join it without asking, since the approval's signatures name them. Approvals of the same document share its
+     * container; a file that approvals of two cases signed gets a record in each. Returns how many files joined each
+     * container, by the id of its document; approvals that list no official document that is here are left alone.
+     */
+    private suspend fun placeByApprovals(incoming: List<StoredFile>): Map<String, Int> {
         val approvals = incoming.filter { isApproval(it) && it.bundleOf == null }.mapNotNull { f ->
             runCatching { ApprovalFile.of(f.name, data(f.id)) }.getOrNull()?.let { f to it }
+        }.sortedByDescending { it.second.references.size }
+        val made = LinkedHashMap<String, Int>()
+        for ((siFile, si) in approvals) {
+            val pool = (incoming.mapNotNull { file(it.id) } + files.value.filter { it.bundleOf == null && it.nationalId == null })
+                .distinctBy { it.id }.filter { it.id != siFile.id }
+            // Of files with the same content: the name it signed, then what came with it, from its own folder, still free.
+            fun beside(f: StoredFile): Boolean = f.archive == siFile.archive || siFile.archive?.let { a -> f.archive?.startsWith("$a/") } == true
+            val found = LinkedHashMap<String, StoredFile>()
+            for (name in si.names) {
+                val refs = si.references.filter { it.uri == name }
+                val own = ownName(name)
+                pool.filter { c -> refs.any { r -> if (r.algorithm == "SHA-256") DocCryptoUtil.hex(r.digest) == c.sha256 else r.matches(data(c.id)) } }
+                    .minWithOrNull(compareBy<StoredFile>({ it.name != own }, { c -> incoming.none { it.id == c.id } }, { !beside(it) }, { it.bundleOf != null }))
+                    ?.let { hit -> if (found.values.none { it.id == hit.id }) found[name] = hit }
+            }
+            val main = containerOf(found.values.filter { isOfficialMain(it) }, made.keys) ?: continue
+            var placed = 0
+            for ((name, f) in found.toList() + (siFile.name to siFile)) {
+                val latest = file(f.id) ?: continue
+                when {
+                    latest.id == main.id || latest.bundleOf == main.id -> continue
+                    // Taken by another case of this import, as its document or one of its files.
+                    latest.id in made || latest.bundleOf in made -> {
+                        val copy = store(ownName(name), data(latest.id), latest.origin, latest.source, archive = siFile.archive, separate = true)
+                        save(copy.copy(bundleOf = main.id))
+                    }
+                    latest.bundleOf != null -> continue
+                    else -> save(latest.copy(bundleOf = main.id))
+                }
+                placed++
+            }
+            made[main.id] = (made[main.id] ?: 0) + placed
         }
-        if (approvals.isEmpty()) return null
-        val (siFile, si) = approvals.maxBy { it.second.references.size }
-        val pool = (incoming + files.value.filter { it.bundleOf == null && it.nationalId == null }).distinctBy { it.id }.filter { it.id != siFile.id }
-        val found = LinkedHashMap<String, StoredFile>()
-        for (name in si.names) {
-            val refs = si.references.filter { it.uri == name }
-            val hit = pool.filter { c ->
-                refs.any { r -> if (r.algorithm == "SHA-256") DocCryptoUtil.hex(r.digest) == c.sha256 else r.matches(data(c.id)) }
-            }.let { m -> m.firstOrNull { it.name == name && it in incoming } ?: m.firstOrNull { it.name == name } ?: m.firstOrNull() }
-            if (hit != null && found.values.none { it.id == hit.id }) found[name] = hit
-        }
-        // A document already holding a container keeps it; otherwise the first official document the approval lists.
-        val docs = found.values.filter { isOfficialMain(it) }
-        val main = docs.firstOrNull { d -> files.value.any { it.bundleOf == d.id } } ?: docs.firstOrNull() ?: return null
-        val placed = LinkedHashSet<String>()
-        for (f in found.values + siFile) {
-            if (f.id == main.id) continue
-            val latest = file(f.id) ?: continue
-            if (latest.bundleOf != null) continue
-            save(latest.copy(bundleOf = main.id))
-            placed.add(f.id)
-        }
-        return main to placed
+        return made
+    }
+
+    /** The file name in a reference of an approval, which may give the folder of the file too. */
+    private fun ownName(reference: String): String = reference.substringAfterLast('\\').substringAfterLast('/')
+
+    /**
+     * Which of the [documents] an approval lists, in its order, holds its container: one that already holds a
+     * container from before; else the first, also when another approval of this import ([made]) gave it one; else the
+     * first that is free. When all are files of containers, the document of the first one's container.
+     */
+    private fun containerOf(documents: List<StoredFile>, made: Set<String>): StoredFile? {
+        fun holds(d: StoredFile) = files.value.any { it.bundleOf == d.id }
+        return documents.firstOrNull { it.id !in made && holds(it) }
+            ?: documents.firstOrNull()?.takeIf { it.id in made }
+            ?: documents.firstOrNull { it.bundleOf == null && it.id !in made }
+            ?: documents.firstOrNull()?.let { d -> d.bundleOf?.let { file(it) } ?: d }
     }
 
     /** The online approval files (.si) among [files], with the files their signatures cover. */
@@ -1899,10 +1953,13 @@ class FilesModel(private val model: WalletModel) {
         ids.mapNotNull { file(it) }.forEach { save(it.copy(bundleOf = main.id)) }
         if (ids.isNotEmpty()) model.message.value = tr(Res.string.msg_put_container, ids.size, main.name)
         recheckApprovals(main)
-        val following = next.firstNotNullOfOrNull { file(it) }
-        if (following != null) {
-            val left = only?.filter { it !in ids && it != following.id && file(it)?.bundleOf == null }
-            show(Screen.OfficialBundle(following.id, left, next.drop(next.indexOf(following.id) + 1)))
+        val waiting = next.mapNotNull { file(it) }.filter { it.bundleOf == null }
+        val following = waiting.firstOrNull()
+        // The documents that wait for their own turn are only offered to a container that is already there.
+        val offerWaiting = following != null && members(following).isNotEmpty()
+        val left = only?.filter { id -> id !in ids && id != following?.id && file(id)?.bundleOf == null && (offerWaiting || waiting.none { it.id == id }) }
+        if (following != null && left?.isEmpty() != true) {
+            show(Screen.OfficialBundle(following.id, left, waiting.drop(1).map { it.id }))
         } else {
             show(Screen.FileDetail(main.id))
         }

@@ -2602,6 +2602,110 @@ class WalletModelE2eTest {
         assertEquals(listOf("說明.txt"), holder.files.files.value.map { it.name })
     }
 
+    /** A case with its online approval in [folder]: the letter it lists first, [attachments] and the approval of them all. */
+    private suspend fun approvedCase(folder: String, base: String, vararg attachments: Pair<String, String>): Array<Pair<String, ByteArray>> {
+        val letter = diw.testservers.fixtures.OfficialLetter(sender = "測試機關", recipient = "測試受文機關", subject = "測試案件 $base").toXml()
+        val files = listOf("$base.di" to letter) + attachments.map { (name, text) -> name to text.encodeToByteArray() }
+        val si = diw.wallet.core.document.sign.DocumentSigning.signApproval(null, files, rsaSigner("測試承辦人"), diw.wallet.core.document.official.ApprovalPoint(action = "決行"))
+        return (files + ("$base.si" to si)).map { (name, bytes) -> folder + name to bytes }.toTypedArray()
+    }
+
+    /** The container of [base] holds exactly [members], its approval passes over them and nothing it signed is missing. */
+    private suspend fun assertCase(holder: WalletModel, base: String, vararg members: String) {
+        val main = holder.files.files.value.single { it.name == "$base.di" }
+        assertNull(main.bundleOf, base)
+        assertEquals((members.toList() + "$base.si").sorted(), holder.files.members(main).map { it.name }.sorted(), base)
+        val layout = assertNotNull(holder.files.containerLayout(main), base)
+        assertEquals("$base.si", layout.approval.name)
+        assertEquals(0, layout.missing + layout.changed, base)
+        assertTrue(layout.others.isEmpty(), base)
+        assertTrue(layout.points.all { it.signature!!.integrity == diw.wallet.core.document.Check.PASS }, base)
+    }
+
+    /**
+     * One archive with several approved cases, a document without an approval and a loose file: each approval makes
+     * its own container without asking, an attachment two cases share gets a record in each, and only the other
+     * document is left to confirm, with its own files. The same archive again changes nothing.
+     */
+    @Test
+    fun officialZipWithSeveralApprovedCases() = runBlocking<Unit> {
+        val (holder, _) = newWallet()
+        val zip = zipOf(
+            *approvedCase("甲/", "K1", "共同附件.txt" to "同一份"),
+            *approvedCase("乙/", "K2", "共同附件.txt" to "同一份", "附件二.txt" to "二"),
+            *approvedCase("丙/", "K3", "共同附件.txt" to "另一份"),
+            "丁/D1.di" to exchangedLetter("D1", "0000001"), "丁/D1.sw" to exchangedForm(),
+            "丁/附件1.pdf" to "丁一".encodeToByteArray(), "丁/附件2.txt" to "丁二".encodeToByteArray(),
+            "說明.txt" to "其他".encodeToByteArray(),
+        )
+        holder.files.import(PickedFile("cases.zip", zip), FileOrigin.IMPORTED, null).join()
+        assertNull(holder.files.error.value, "import: ${holder.files.error.value}")
+        assertTrue("3 個公文容器" in holder.message.value.orEmpty(), "message: ${holder.message.value}")
+        suspend fun assertAll() {
+            assertCase(holder, "K1", "共同附件.txt")
+            assertCase(holder, "K2", "共同附件.txt", "附件二.txt")
+            assertCase(holder, "K3", "共同附件.txt")
+        }
+        assertAll()
+
+        val screen = assertIs<Screen.OfficialBundle>(holder.screen.value)
+        assertEquals("D1.di", holder.files.file(screen.mainId)?.name)
+        confirmSuggested(holder)
+        val other = holder.files.files.value.single { it.name == "D1.di" }
+        assertEquals(listOf("D1.sw", "附件1.pdf", "附件2.txt"), holder.files.members(other).map { it.name }.sorted())
+        assertEquals(listOf("說明.txt"), holder.files.files.value.filter { it.bundleOf == null && !it.name.endsWith(".di") }.map { it.name })
+        assertEquals(15, holder.files.files.value.size)
+        assertAll()
+
+        holder.files.import(PickedFile("cases.zip", zip), FileOrigin.IMPORTED, null).join()
+        confirmSuggested(holder)
+        assertEquals(15, holder.files.files.value.size, "nothing new in the same archive")
+        assertAll()
+        assertEquals(3, holder.files.members(other).size)
+    }
+
+    /** The files of several approved cases picked together without folders, and a case that comes in after them. */
+    @Test
+    fun approvedCasesPickedTogether() = runBlocking<Unit> {
+        val (holder, platform) = newWallet()
+        val first = approvedCase("", "K1", "附件一.txt" to "一")
+        val second = approvedCase("", "K2", "附件二.txt" to "二", "附件三.txt" to "三")
+        platform.picks = (first + second).map { (name, bytes) -> PickedFile(name, bytes) }
+        holder.files.pickAndImport().join()
+        assertNull(holder.files.error.value, "import: ${holder.files.error.value}")
+        assertCase(holder, "K1", "附件一.txt")
+        assertCase(holder, "K2", "附件二.txt", "附件三.txt")
+        assertIs<Screen.FileDetail>(holder.screen.value, "nothing is left to confirm")
+
+        // Together with a case stored before, a new one gets its own container.
+        platform.picks = (first + approvedCase("", "K3", "附件四.txt" to "四")).map { (name, bytes) -> PickedFile(name, bytes) }
+        holder.files.pickAndImport().join()
+        confirmSuggested(holder)
+        assertCase(holder, "K1", "附件一.txt")
+        assertCase(holder, "K3", "附件四.txt")
+        assertEquals(10, holder.files.files.value.size)
+    }
+
+    /** Two approvals of the same letter, an earlier one and a later one, share the container of that letter. */
+    @Test
+    fun approvalsOfOneCaseShareItsContainer() = runBlocking<Unit> {
+        val (holder, _) = newWallet()
+        val signer = rsaSigner("測試承辦人")
+        val letter = diw.testservers.fixtures.OfficialLetter(sender = "測試機關", recipient = "測試受文機關", subject = "測試兩份簽核").toXml()
+        val note = "附件".encodeToByteArray()
+        val first = diw.wallet.core.document.sign.DocumentSigning.signApproval(null, listOf("K1.di" to letter), signer, diw.wallet.core.document.official.ApprovalPoint(action = "呈核"))
+        val second = diw.wallet.core.document.sign.DocumentSigning.signApproval(
+            first, listOf("K1.di" to letter, "附件.txt" to note), signer, diw.wallet.core.document.official.ApprovalPoint(action = "決行"),
+        )
+        val zip = zipOf("K1.di" to letter, "附件.txt" to note, "K1-1.si" to first, "K1-2.si" to second)
+        holder.files.import(PickedFile("case.zip", zip), FileOrigin.IMPORTED, null).join()
+        val main = holder.files.files.value.single { it.name == "K1.di" }
+        assertEquals(setOf("附件.txt", "K1-1.si", "K1-2.si"), holder.files.members(main).map { it.name }.toSet())
+        assertEquals(4, holder.files.files.value.size)
+        assertEquals(Screen.FileDetail(main.id), holder.screen.value)
+        assertTrue("已依簽核檔建立公文容器，放入 3 個檔案" in holder.message.value.orEmpty(), "message: ${holder.message.value}")
+    }
+
     /** A MyData national ID document with made-up data (unencrypted; the encrypted forms are covered in test-servers). */
     private fun nationalIdPdf(): ByteArray = diw.testservers.fixtures.PdfComposer.compose(
         "國民身分證資料",

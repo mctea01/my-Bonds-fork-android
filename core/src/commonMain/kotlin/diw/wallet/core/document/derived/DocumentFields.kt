@@ -73,14 +73,14 @@ object DocumentFields {
     /**
      * An official letter (函, DTD 104_2) in XML: sender, recipient, date, number and subject. Each value is read inside
      * its own element and left out when the letter does not state it there: a letter whose 受文者 only refers to the
-     * exchange form (交換表) names no recipient, and the first 正本 is not one.
+     * exchange form (交換表) or to its addressees (如正副本行文單位) names no recipient, and the first 正本 is not one.
      */
     fun fromOfficialLetter(xml: ByteArray): List<DerivedClaim> {
         val root = XmlTree.parse(xml)?.root?.takeIf { it.name == "函" } ?: return emptyList()
         val out = ArrayList<DerivedClaim>()
         fun add(name: String, label: String, text: String?) { text?.let { value(it) }?.let { out.add(DerivedClaim(name, it, label)) } }
         add("letterSender", "發文機關", root.all("發文機關").mapNotNull { partyName(it) }.distinct().joinToString("、"))
-        add("letterRecipient", "受文者", root.child("受文者")?.let { partyName(it) })
+        add("letterRecipient", "受文者", root.child("受文者")?.takeUnless { OfficialDocuments.namesNobody(it) }?.let { partyName(it) })
         add("letterDate", "發文日期", root.child("發文日期")?.child("年月日")?.text)
         add("letterSubject", "主旨", root.child("主旨")?.child("文字")?.deepText())
         add("letterNumber", "發文字號", root.child("發文字號")?.let { OfficialDocuments.numberText(it) })
@@ -100,8 +100,8 @@ object DocumentFields {
     /**
      * The fields of any official document (簽, 令, 便簽, 會勘通知單, forms): the labelled values of its main part, its
      * subject, and for an online approval file who made the final decision (決行) and when. A letter's sender,
-     * recipient, date, number and subject come from [fromOfficialLetter] instead. A 受文者 that only refers to the
-     * exchange form is not a recipient, and the lists of all recipients are left out.
+     * recipient, date, number and subject come from [fromOfficialLetter] instead. A 受文者 that names
+     * nobody ([OfficialDocument.recipientsByForm]) is not a recipient, and the lists of all recipients are left out.
      */
     fun fromOfficial(doc: OfficialDocument): List<DerivedClaim> {
         val out = ArrayList<DerivedClaim>()

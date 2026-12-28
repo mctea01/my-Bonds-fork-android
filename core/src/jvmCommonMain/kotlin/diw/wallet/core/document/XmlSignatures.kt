@@ -201,13 +201,21 @@ internal object XmlDsig {
         val coversWhole: Boolean,
         val method: String?,
         val qualifyingProperties: Element?,
+        /** Something matched only without the layout whitespace: the file was laid out again after signing. */
+        val reformatted: Boolean = false,
     )
 
     /**
      * Checks [sig] of [doc] for integrity only: each reference digest (detached references through [resolve]) and the
      * signature value over the canonical SignedInfo with the first certificate in KeyInfo.
+     *
+     * With [layout] (the layout text of [doc], [XmlParsing.layoutText]) a part of the document itself, or SignedInfo,
+     * that does not match as it stands is compared once more without that text. A match then counts as [Check.WARN]:
+     * the content is what was signed, the bytes are not. Files outside the document always have to match as they are.
      */
-    fun integrity(doc: Document, sig: Element, resolve: (String) -> ByteArray? = { null }, ns: String? = DS): Integrity {
+    fun integrity(
+        doc: Document, sig: Element, resolve: (String) -> ByteArray? = { null }, ns: String? = DS, layout: Lazy<List<org.w3c.dom.Node>>? = null,
+    ): Integrity {
         val problems = ArrayList<String>()
         val notes = ArrayList<String>()
         val signedInfo = XmlParsing.child(sig, ns, "SignedInfo")!!
@@ -222,6 +230,7 @@ internal object XmlDsig {
 
         // References.
         var integrity = Check.PASS
+        var reformatted = false
         var coversWhole = false
         var signedPropsCovered = false
         val signedProps = qp?.let { XmlParsing.descendants(it, null, "SignedProperties").firstOrNull() }
@@ -242,8 +251,15 @@ internal object XmlDsig {
                 continue
             }
             if (!DocCrypto.digest(digestAlg, data).contentEquals(expected)) {
-                problems.add(ct("core_ref_modified", uri?.ifEmpty { ct("core_whole_document") } ?: ct("core_whole_document")))
-                integrity = Check.FAIL
+                val laidOut = layout != null && uri != null && (uri.isEmpty() || uri.startsWith("#")) &&
+                    referenceData(doc, sig, uri, transforms, resolve, layout.value)?.let { DocCrypto.digest(digestAlg, it).contentEquals(expected) } == true
+                if (laidOut) {
+                    reformatted = true
+                    integrity = worst(integrity, Check.WARN)
+                } else {
+                    problems.add(ct("core_ref_modified", uri?.ifEmpty { ct("core_whole_document") } ?: ct("core_whole_document")))
+                    integrity = Check.FAIL
+                }
             }
             if (uri == "" && transforms.any { it.getAttribute("Algorithm") in setOf(ENVELOPED, FILTER2) }) coversWhole = true
             if (uri != null && uri.startsWith("#") && signedProps != null && signedProps.getAttribute("Id") == uri.removePrefix("#")) signedPropsCovered = true
@@ -263,20 +279,26 @@ internal object XmlDsig {
             c14n !in XmlC14n.supported -> { problems.add(ct("core_c14n_unsupported", c14n)); integrity = worst(integrity, Check.NOT_CHECKED) }
             else -> {
                 val prefixes = inclusivePrefixes(c14nEl)
-                val canonical = XmlC14n.canonicalize(signedInfo, c14n, inclusivePrefixes = prefixes)
                 val sigBytes = if (alg.second) runCatching { rawToDer(value) }.getOrDefault(value) else value
-                val ok = runCatching {
+                fun holds(canonical: ByteArray): Boolean = runCatching {
                     val key = org.bouncycastle.cert.jcajce.JcaX509CertificateConverter().setProvider(Bc.provider).getCertificate(signer).publicKey
                     val s = java.security.Signature.getInstance(alg.first, Bc.provider)
                     s.initVerify(key)
                     s.update(canonical)
                     s.verify(sigBytes)
                 }.getOrDefault(false)
-                if (!ok) { problems.add(ct("core_sig_value_mismatch")); integrity = Check.FAIL }
+                when {
+                    holds(XmlC14n.canonicalize(signedInfo, c14n, inclusivePrefixes = prefixes)) -> Unit
+                    layout != null && holds(XmlC14n.canonicalize(signedInfo, c14n, layout.value, prefixes)) -> {
+                        reformatted = true
+                        integrity = worst(integrity, Check.WARN)
+                    }
+                    else -> { problems.add(ct("core_sig_value_mismatch")); integrity = Check.FAIL }
+                }
             }
         }
 
-        return Integrity(integrity, problems, notes, signer, certs, coversWhole, method, qp)
+        return Integrity(integrity, problems, notes, signer, certs, coversWhole, method, qp, reformatted)
     }
 
     /**
@@ -297,13 +319,17 @@ internal object XmlDsig {
         else -> alg
     }
 
-    private fun worst(a: Check, b: Check): Check = if (a == Check.FAIL || b == Check.FAIL) Check.FAIL else if (a == Check.PASS) b else a
+    /** The graver of two results: a failure, then something that could not be checked, then a caveat. */
+    private fun worst(a: Check, b: Check): Check = listOf(Check.FAIL, Check.NOT_CHECKED, Check.WARN).firstOrNull { it == a || it == b } ?: Check.PASS
 
     private fun inclusivePrefixes(method: Element?): Set<String> = method?.let {
         XmlParsing.descendants(it, null, "InclusiveNamespaces").firstOrNull()?.getAttribute("PrefixList")
     }?.split(' ', '\t', '\n')?.filter { it.isNotBlank() }?.toSet().orEmpty()
 
-    private fun referenceData(doc: Document, sig: Element, uri: String?, transforms: List<Element>, resolve: (String) -> ByteArray?): ByteArray? {
+    /** The octets a reference covers; [omit] are nodes of [doc] left out of what is canonicalized. */
+    private fun referenceData(
+        doc: Document, sig: Element, uri: String?, transforms: List<Element>, resolve: (String) -> ByteArray?, omit: List<org.w3c.dom.Node> = emptyList(),
+    ): ByteArray? {
         // Same-document references are node sets; detached ones are octets.
         var nodeSet: org.w3c.dom.Node? = null
         var octets: ByteArray? = null
@@ -316,7 +342,7 @@ internal object XmlDsig {
             // A file name as written first (official document names may hold "+" or "%"), then URI-decoded.
             else -> octets = resolve(uri) ?: runCatching { resolve(java.net.URLDecoder.decode(uri, "UTF-8")) }.getOrNull() ?: return null
         }
-        val exclude = ArrayList<org.w3c.dom.Node>()
+        val exclude = ArrayList<org.w3c.dom.Node>(omit)
         for (t in transforms) {
             val alg = t.getAttribute("Algorithm")
             when {
