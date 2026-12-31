@@ -3508,6 +3508,7 @@
     <string name="settings_key_source">鍵の出所</string>
     <string name="settings_key_source_build">ビルド時に提供</string>
     <string name="settings_key_source_generated">ビルド時に生成</string>
+    <string name="settings_key_source_none">なし</string>
     <string name="settings_keys">鍵</string>
     <string name="settings_language">言語</string>
     <string name="settings_language_prefix">言語：</string>

@@ -1192,7 +1192,10 @@ class Oid4vciClient(
         )
         return documentStore.createDocument(
             displayName = display?.name ?: config.docType ?: config.vct ?: W3cVc.displayType(config.types) ?: config.id,
-            typeDisplayName = issuerDisplay?.name ?: session.issuer.credentialIssuer,
+            // Issuer name: prefer the issuer-metadata display name, then the matched trust-anchor's name
+            // (e.g. the TWDIW trust-list / GPKI name), and only fall back to the credential_issuer URL when
+            // neither is known, so a card never shows the bare oid4vci/oid4vp URL as the issuer.
+            typeDisplayName = issuerDisplay?.name ?: session.issuer.trust.anchorName ?: session.issuer.credentialIssuer,
             appData = record.encode(),
         )
     }

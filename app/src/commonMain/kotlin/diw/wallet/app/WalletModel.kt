@@ -652,10 +652,18 @@ class WalletModel(val platform: PlatformServices) {
         documentStore = buildDocumentStore(storage, repo) { addDiwCredentialImplementations(repo) }
         holderIdentities = HolderIdentities(storage, repo)
         twdiwDeviceKeys = TwdiwDeviceKeys(storage, repo)
-        twdiwApplicationKey = TwdiwApplicationKey.fromPem(
-            "-----BEGIN PRIVATE KEY-----\n${BuiltInTwdiwApplicationKey.privateKeyPkcs8Base64}\n-----END PRIVATE KEY-----",
-            "-----BEGIN PUBLIC KEY-----\n${BuiltInTwdiwApplicationKey.publicKeySpkiBase64}\n-----END PUBLIC KEY-----",
-        )
+        // A TWDIW application signature is sent only when a build supplied a genuine registered partner
+        // key (BuiltInTwdiwApplicationKey.source == "provided"). With no key the default is empty and the
+        // wallet sends no Twdiw-Signature, so it never asserts the official app identity with an
+        // unregistered self key. See tools/twdiw/GenerateApplicationKey.java.
+        twdiwApplicationKey = BuiltInTwdiwApplicationKey.privateKeyPkcs8Base64
+            .takeIf { it.isNotEmpty() }
+            ?.let {
+                TwdiwApplicationKey.fromPem(
+                    "-----BEGIN PRIVATE KEY-----\n$it\n-----END PRIVATE KEY-----",
+                    "-----BEGIN PUBLIC KEY-----\n${BuiltInTwdiwApplicationKey.publicKeySpkiBase64}\n-----END PUBLIC KEY-----",
+                )
+            }
         trust = TrustRegistry(storage, environmentPolicy)
         // Chains that leave out an intermediate certificate are completed from their AIA caIssuers links.
         trust.issuerFetcher = { url -> files.trustSource.fetchIssuerCertificates(url).firstOrNull() }
@@ -1470,7 +1478,7 @@ class WalletModel(val platform: PlatformServices) {
                 if (run != issuanceRun) return@launch
                 issuanceSession = session
                 learnLabels(session.issuer.configurations.values)
-                val issuerName = session.issuer.display.pick(locales)?.name ?: session.issuer.credentialIssuer
+                val issuerName = session.issuer.display.pick(locales)?.name ?: session.issuer.trust.anchorName ?: session.issuer.credentialIssuer
                 showIssuance(run, IssuanceUi.Review(
                     session = session,
                     configurations = session.offeredConfigurations,
@@ -1518,7 +1526,7 @@ class WalletModel(val platform: PlatformServices) {
                 showIssuance(run, IssuanceUi.Review(
                     session = session,
                     configurations = issuer.configurations.values.sortedBy { it.display.pick(locales)?.name ?: it.id },
-                    issuerName = issuer.display.pick(locales)?.name ?: issuer.credentialIssuer,
+                    issuerName = issuer.display.pick(locales)?.name ?: issuer.trust.anchorName ?: issuer.credentialIssuer,
                     trust = issuer.trust,
                     preAuthorized = false,
                     unsupported = issuer.unsupported.toList(),
@@ -1690,7 +1698,7 @@ class WalletModel(val platform: PlatformServices) {
         if (!shown && results.isNotEmpty()) message.value = tr(Res.string.msg_issued_after_leaving, results.size)
     }
 
-    private fun issuerName(session: IssuanceSession) = session.issuer.display.pick(locales)?.name ?: session.issuer.credentialIssuer
+    private fun issuerName(session: IssuanceSession) = session.issuer.display.pick(locales)?.name ?: session.issuer.trust.anchorName ?: session.issuer.credentialIssuer
 
     /** Authorization failed after the user accepted: the documents they asked for are recorded as not received. */
     private fun recordIssuanceFailure(session: IssuanceSession, reason: String) {

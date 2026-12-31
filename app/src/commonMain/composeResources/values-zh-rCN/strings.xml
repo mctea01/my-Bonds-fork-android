@@ -3516,6 +3516,7 @@
     <string name="settings_key_source">密钥来源</string>
     <string name="settings_key_source_build">建置时提供</string>
     <string name="settings_key_source_generated">建置时产生</string>
+    <string name="settings_key_source_none">无</string>
     <string name="settings_keys">密钥</string>
     <string name="settings_language">语言</string>
     <string name="settings_language_prefix">语言：</string>

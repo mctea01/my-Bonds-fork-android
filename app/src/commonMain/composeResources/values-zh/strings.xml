@@ -3519,6 +3519,7 @@
     <string name="settings_key_source">金鑰來源</string>
     <string name="settings_key_source_build">建置時提供</string>
     <string name="settings_key_source_generated">建置時產生</string>
+    <string name="settings_key_source_none">無</string>
     <string name="settings_keys">金鑰</string>
     <string name="settings_language">語言</string>
     <string name="settings_language_prefix">語言：</string>

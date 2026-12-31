@@ -3519,6 +3519,7 @@
     <string name="settings_key_source">Key source</string>
     <string name="settings_key_source_build">Supplied at build time</string>
     <string name="settings_key_source_generated">Generated at build time</string>
+    <string name="settings_key_source_none">None</string>
     <string name="settings_keys">Keys</string>
     <string name="settings_language">Language</string>
     <string name="settings_language_prefix">Language: </string>
