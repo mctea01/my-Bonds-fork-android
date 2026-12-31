@@ -185,11 +185,11 @@ APK 與 AAB 一起建置：
 | `TWDIW_APP_PRIVATE_KEY` | `DIW_TWDIW_APP_PRIVATE_KEY` | 未加密 P-256 PKCS#8 PEM（`BEGIN PRIVATE KEY`），或其 DER 的標準 Base64 |
 | `TWDIW_APP_PUBLIC_KEY` | `DIW_TWDIW_APP_PUBLIC_KEY` | P-256 SPKI PEM（`BEGIN PUBLIC KEY`），或其 DER 的標準 Base64 |
 
-兩個值都空白或未設時，`:app:generateTwdiwApplicationKey` 以 JDK 產生新的 P-256 配對。它在 `app/build/twdiwApplicationKeyState/` 保留本機配對，讓同一工作目錄的 APK、AAB、桌面產物及後續增量建置使用相同應用 keyId；`clean` 或新 CI runner 會產生另一組。要跨 CI 發行保持 keyId，必須提供固定配對。
+兩個值都空白或未設時（預設），`:app:generateTwdiwApplicationKey` 輸出空的 `BuiltInTwdiwApplicationKey`（`source = "none"`、公私鑰皆為空字串），錢包不送出任何 TWDIW 應用簽章；工具不自行產生配對，也不保留本機 state。要送出應用簽章，必須提供一組數發部登錄的固定 P-256 配對（見下），才能跨 CI 發行保持同一應用 keyId。
 
-兩值須同時提供；只填一個、格式錯誤、曲線不是 P-256，或簽署／驗簽證明不匹配時，建置失敗，不會悄悄改用隨機金鑰。建置只記錄來源及公鑰文字指紋，不輸出私鑰。產生的 Kotlin source 位於 `app/build/generated/twdiwApplicationKey/kotlin/`；POSIX 系統下 state 與 source 權限為 0600，不作此任務的 build-cache artifact，也不提交或額外上傳 state/source。
+兩值須同時提供；只填一個、格式錯誤、曲線不是 P-256，或簽署／驗簽證明不匹配時，建置失敗，不會悄悄改用其他金鑰或自行產生。建置只記錄來源及公鑰文字指紋，不輸出私鑰。產生的 Kotlin source 位於 `app/build/generated/twdiwApplicationKey/kotlin/`；POSIX 系統下 source 權限為 0600，不作此任務的 build-cache artifact，也不提交或額外上傳 source。
 
-CI 的 `build` 與 `desktop` job 只在 push 建置注入這兩個 secrets；PR 建置使用自己的生成測試配對。Android debug／release 的 APK／AAB 及桌面包都支援相同環境輸入。沒有設定這兩個 GitHub secrets 時 push 建置也產生測試配對，不必手動填空字串。兩個 job 的 `env` 為：
+CI 的 `build` 與 `desktop` job 只在 push 建置注入這兩個 secrets；PR 建置與未設定 secrets 的 push 建置都以空值建置，輸出 `source = "none"`、不送出應用簽章，不必手動填空字串。Android debug／release 的 APK／AAB 及桌面包都支援相同環境輸入。兩個 job 的 `env` 為：
 
 ```yaml
 DIW_TWDIW_APP_PRIVATE_KEY: ${{ github.event_name == 'push' && secrets.TWDIW_APP_PRIVATE_KEY || '' }}
@@ -208,7 +208,7 @@ $env:DIW_TWDIW_APP_PUBLIC_KEY = [IO.File]::ReadAllText((Resolve-Path "my-applica
 
 Secrets 保護的是 repo 與建置輸入；這項設計會把應用簽章能力放進發行產物，不能把客戶端內嵌私鑰視為無法擷取的機密。不得提供不允許散布在客戶端的金鑰；未來平台若要求非匯出金鑰或後端簽署，需依正式契約另接 signer。
 
-應用身分的 appHash 固定為 `tw.gov.moda.diw`（`TwdiwAppIdentity.DEFAULT.appId`，2026-11-13 使用者確認以此為準，與本專案的套件名稱 `diw.wallet.app` 無關），appVersion 是本次建置的版本，appPlatform 依平台為 `Android` 或 `Desktop`；keyId 是該配對 Base64 SPKI 文字的 SHA-256。自動生成或合法匯入不代表官方平台已准入；正式受理仍須官方授權與端到端驗收。新版／舊版流程與驗證紀錄見 [TWDIW 新版領卡實作](acceptance/twdiw-application-signature.md)。
+應用身分的 appHash 固定為 `tw.gov.moda.diw`（`TwdiwAppIdentity.DEFAULT.appId`，2026-11-13 使用者確認以此為準，與本專案的套件名稱 `diw.wallet.app` 無關），appVersion 是本次建置的版本，appPlatform 依平台為 `Android` 或 `Desktop`；keyId 是該配對 Base64 SPKI 文字的 SHA-256。預設沒有內建金鑰時不送出應用簽章；合法匯入一組金鑰也不代表官方平台已准入，正式受理仍須官方授權與端到端驗收。新版／舊版流程與驗證紀錄見 [TWDIW 新版領卡實作](acceptance/twdiw-application-signature.md)。
 
 ## 行動自然人憑證 SP 帳號
 

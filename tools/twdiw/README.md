@@ -2,11 +2,11 @@
 
 `GenerateApplicationKey.java` 使用 JDK 21 的 EC／ECDSA 實作，供 Gradle 的 `:app:generateTwdiwApplicationKey` 呼叫，不依賴 Python 套件或官方 SDK。
 
-- `DIW_TWDIW_APP_PRIVATE_KEY`、`DIW_TWDIW_APP_PUBLIC_KEY` 同時提供：匯入合法自有 P-256 配對，支援 PKCS#8／SPKI PEM 或 Base64 DER。
-- 兩者皆空：產生配對，在 ignored build 目錄保留至 clean，避免同一工作目錄的 APK／AAB 使用不同 keyId。
-- 只給一個、曲線／格式錯或配對不符：停止建置，不產生替代配對。
+- 兩者皆空（預設）：輸出空的 `BuiltInTwdiwApplicationKey`（`source = "none"`、公私鑰皆為空字串），錢包不送出任何 TWDIW 應用簽章。工具不自行產生配對，也不在 build 目錄保留 state。
+- `DIW_TWDIW_APP_PRIVATE_KEY`、`DIW_TWDIW_APP_PUBLIC_KEY` 同時提供：匯入合法自有 P-256 配對（`source = "provided"`），支援 PKCS#8／SPKI PEM 或 Base64 DER；僅在取得數發部登錄的夥伴金鑰後才提供。
+- 只給一個、曲線／格式錯或配對不符：停止建置，不改用其他配對或自行產生。
 - Generated Kotlin source 使用經 JDK 重新編碼的 Base64 DER，不插入原始環境字串；配對以實際 ECDSA 簽署／驗簽核對。
-- log 只有來源與 public keyId，私鑰不放進命令列。POSIX 下 source／state 檔為 0600；state 有檔案鎖及原子寫入。
+- log 只有來源與 public keyId，私鑰不放進命令列。POSIX 下 generated source 檔為 0600。
 
 正常建置直接執行 Gradle，不需手動呼叫 Java 工具：
 
