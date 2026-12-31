@@ -1,6 +1,7 @@
 package diw.wallet.core.oid4vp.compat
 
 import diw.wallet.core.compat.TwdiwDialect
+import diw.wallet.core.did.DidKeys
 import diw.wallet.core.holder.HolderIdentities
 import diw.wallet.core.holder.HolderKey
 import diw.wallet.core.jose.signJws
@@ -31,7 +32,7 @@ data class TwdiwCustomField(val cname: String, val ename: String, val descriptio
  * TWDIW presentation as the official wallet and Bonds perform it:
  * - the client_id is the verifier's bare DID and the request object is signed by it (no aud check);
  * - Presentation Exchange 2.0 with vc+sd-jwt descriptors;
- * - one jwt_vp signed by the wallet holder key, header {typ, alg, jwk}, payload with sub/iss = holder DID, aud = client_id,
+ * - one jwt_vp signed by the wallet holder key, header {typ, alg, jwk, verificationMethod, publicKeyJwk}, payload with sub/iss = holder DID, aud = client_id,
  *   nbf, exp, nonce, jti and vp.context / type / verifiableCredential (each card an SD-JWT with the chosen disclosures);
  * - presentation_submission with format jwt_vp, path $, path_nested jwt_vc at $.vp.verifiableCredential[i];
  * - custom_data for static verifiers with custom fields, signed like the VP;
@@ -80,7 +81,7 @@ class TwdiwPresentationDialect(
             ?: holder.did ?: HolderKey.didFor(holder.publicKey, HolderKey.DID_KEY_JWK_JCS)
         val now = Clock.System.now().epochSeconds
         return signJws(
-            header(holder),
+            header(holder, did),
             buildJsonObject {
                 put("sub", did)
                 put("aud", input.request.verifier.effectiveClientId)
@@ -107,7 +108,8 @@ class TwdiwPresentationDialect(
     override suspend fun extraResponseParameters(request: ValidatedAuthorizationRequest, holder: HolderKey?): Map<String, String> {
         val fields = customData.remove(request.nonce)?.takeIf { it.isNotEmpty() } ?: return emptyMap()
         val key = holder ?: return emptyMap()
-        val jwt = signJws(header(key), buildJsonObject {
+        val did = key.did ?: HolderKey.didFor(key.publicKey, HolderKey.DID_KEY_JWK_JCS)
+        val jwt = signJws(header(key, did), buildJsonObject {
             putJsonArray("customData") {
                 for (f in fields) addJsonObject { put("cname", f.cname); put("ename", f.ename); put("value", f.value) }
             }
@@ -123,12 +125,16 @@ class TwdiwPresentationDialect(
         return status in 200..299 && code == "0"
     }
 
-    private suspend fun header(holder: HolderKey): JsonObject {
+    private suspend fun header(holder: HolderKey, did: String): JsonObject {
         val jwk = holder.publicKey.toJwk()
         return buildJsonObject {
             put("typ", "JWT")
             put("alg", "ES256")
             put("jwk", jwk)
+            // TWDIW 1.0.17 also carries the holder key reference and key in the JOSE header (verificationMethod and
+            // publicKeyJwk beside jwk); the current moda verifier reads these, and older verifiers ignore the extras.
+            put("verificationMethod", DidKeys.verificationMethod(did))
+            put("publicKeyJwk", jwk)
         }
     }
 
