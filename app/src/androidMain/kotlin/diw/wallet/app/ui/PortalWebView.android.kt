@@ -5,6 +5,7 @@ import diw.wallet.app.res.Res
 import diw.wallet.app.tr
 import diw.wallet.core.util.TextEncodings
 import android.annotation.SuppressLint
+import android.graphics.Bitmap
 import android.net.Uri
 import android.util.Base64
 import android.webkit.CookieManager
@@ -124,6 +125,13 @@ actual fun PortalWebView(url: String, modifier: Modifier, onFile: (PickedFile) -
                     }
                 }, "DiwVault")
                 webViewClient = object : WebViewClient() {
+                    /** The autofill message was shown for the page now loaded; onPageFinished can run more than once for it. */
+                    private var reported = false
+
+                    override fun onPageStarted(v: WebView, u: String?, favicon: Bitmap?) {
+                        reported = false
+                    }
+
                     override fun shouldOverrideUrlLoading(v: WebView, request: WebResourceRequest): Boolean {
                         val scheme = request.url.scheme?.lowercase()
                         if (scheme == "https" || scheme == "http" || scheme == "about" || scheme == "blob" || scheme == "data") return false
@@ -140,9 +148,9 @@ actual fun PortalWebView(url: String, modifier: Modifier, onFile: (PickedFile) -
                         // Saved MyData details go only to the exact host over https, never to a lookalike or a frame.
                         val page = u?.let { Uri.parse(it) }
                         if (autofill != null && page?.scheme == "https" && page.host.equals(autofill.host, ignoreCase = true)) {
-                            // Again after MyData swaps its decoy inputs for the real ones (one second after load); the
-                            // script fills each input once and watches for forms shown later. One message per page.
-                            var reported = false
+                            // The script keeps filling on its own; it is run again to ask how many inputs still hold
+                            // their value, which it answers once that is settled (MyData swaps its decoy inputs for
+                            // the real ones a second after load and can empty them). One message per page.
                             AUTOFILL_DELAYS_MS.forEach { delay ->
                                 v.postDelayed({
                                     val now = v.url?.let { Uri.parse(it) }
@@ -221,5 +229,5 @@ private fun download(link: String, userAgent: String): ByteArray {
     }
 }
 
-/** When the MyData autofill script runs after a page has loaded. */
-private val AUTOFILL_DELAYS_MS = longArrayOf(0L, 1500L, 4000L)
+/** When the MyData autofill script runs after a page has loaded, and is asked again for what it filled. */
+private val AUTOFILL_DELAYS_MS = longArrayOf(0L, 1500L, 3000L, 4500L, 6000L, 8000L)

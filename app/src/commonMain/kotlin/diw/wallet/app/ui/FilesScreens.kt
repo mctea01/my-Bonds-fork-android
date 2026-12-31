@@ -156,7 +156,7 @@ import org.multipaz.util.fromBase64
 import kotlin.time.Clock
 import kotlin.time.Instant
 
-/** A script the source site runs on its pages at [host] only (MyData sign-in values), and what to do when it fills inputs. */
+/** A script the source site runs on its pages at [host] only (MyData sign-in values), and what to do with the number of inputs that kept their value. */
 class PortalAutofill(val host: String, val script: String, val onFilled: (Int) -> Unit)
 
 /** A site page shown inside the app; downloads come back as [onFile], links for other apps go to [onExternal]. */
