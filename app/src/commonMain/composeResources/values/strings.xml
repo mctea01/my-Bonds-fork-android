@@ -2325,7 +2325,9 @@
     <string name="flow_issuer_pending_deferred">The issuer has not finished (deferred issuance)</string>
     <string name="flow_issuer_pending_text">They will appear in Credentials when done.</string>
     <string name="flow_key_attestation">The issuer asks for a key attestation (issued by the wallet provider). Without one, a plain proof is sent and the issuer decides whether to accept it.</string>
+    <string name="flow_no_reply_from">No reply came back from %1$s, but your data may have arrived. Check the result on the screen of the verifier; if they received nothing, ask for a new request.</string>
     <string name="flow_not_added_line">%1$s: not added (%2$s)</string>
+    <string name="flow_not_sent">Cannot send to %1$s, so your data was not delivered. Check the network, then open the request again. (%2$s)</string>
     <string name="flow_occasion">Occasion</string>
     <string name="flow_partly_added">Some credentials added</string>
     <string name="flow_partly_added_text">%1$s added. The rest did not finish; the reasons are listed below.</string>

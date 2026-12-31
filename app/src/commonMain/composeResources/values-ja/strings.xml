@@ -2315,7 +2315,9 @@
     <string name="flow_issuer_pending_deferred">発行者の処理がまだ完了していません（遅延発行）</string>
     <string name="flow_issuer_pending_text">完了すると「クレデンシャル」に表示されます。</string>
     <string name="flow_key_attestation">発行者が鍵の証明（ウォレット提供者が発行）を求めています。ない場合は通常の証明が送信され、受け入れるかどうかは発行者が判断します。</string>
+    <string name="flow_no_reply_from">%1$s から返信がありませんでしたが、データは届いている可能性があります。検証者の画面で結果を確認してください。届いていない場合は、リクエストを作り直してもらってください。</string>
     <string name="flow_not_added_line">%1$s：追加されませんでした（%2$s）</string>
+    <string name="flow_not_sent">%1$s に送信できず、データは届いていません。ネットワークを確認してから、リクエストを開き直してください。（%2$s）</string>
     <string name="flow_occasion">利用場面</string>
     <string name="flow_partly_added">一部のクレデンシャルを追加しました</string>
     <string name="flow_partly_added_text">%1$s 件を追加しました。残りは完了しませんでした。理由は以下のとおりです。</string>

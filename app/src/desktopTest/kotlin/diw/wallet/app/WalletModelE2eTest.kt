@@ -158,8 +158,8 @@ class WalletModelE2eTest {
         }
     }
 
-    private suspend fun newWallet(storage: Storage = EphemeralStorage(), platformName: String = "test", noLan: Boolean = false, bluetooth: Boolean = false): Pair<WalletModel, TestPlatform> {
-        val p = TestPlatform(storage, platformName = platformName, noLan = noLan, bluetooth = bluetooth)
+    private suspend fun newWallet(storage: Storage = EphemeralStorage(), platformName: String = "test", noLan: Boolean = false, bluetooth: Boolean = false, client: (() -> HttpClient)? = null): Pair<WalletModel, TestPlatform> {
+        val p = TestPlatform(storage, client = client, platformName = platformName, noLan = noLan, bluetooth = bluetooth)
         val m = WalletModel(p)
         p.model = m
         // Answers every App PIN request like a user would.
@@ -3036,7 +3036,7 @@ class WalletModelE2eTest {
     }
 
     /** A verifier's web host on this machine: [answer] gets each post's number and body; null drops the connection unanswered. */
-    private suspend fun ageHost(answer: (Int, String) -> Pair<Int, String>?, use: suspend (url: String, posts: List<String>) -> Unit) {
+    private suspend fun verifierHost(answer: (Int, String) -> Pair<Int, String>?, use: suspend (url: String, posts: List<String>) -> Unit) {
         val posts = java.util.concurrent.CopyOnWriteArrayList<String>()
         val pool = java.util.concurrent.Executors.newCachedThreadPool()
         val host = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
@@ -3073,14 +3073,14 @@ class WalletModelE2eTest {
         return sent to assertIs<OfflineUi.AgeResult>(holder.taiwan.offline.value)
     }
 
+    private fun okHttp(readTimeout: kotlin.time.Duration = 10.seconds) = HttpClient(io.ktor.client.engine.okhttp.OkHttp) {
+        followRedirects = false
+        engine { config { readTimeout(java.time.Duration.ofMillis(readTimeout.inWholeMilliseconds)) } }
+    }
+
     /** A wallet on the Android app's HTTP engine, with [readTimeout] in place of OkHttp's default 10 seconds. */
     private suspend fun okHttpWallet(readTimeout: kotlin.time.Duration = 10.seconds): WalletModel {
-        val p = TestPlatform(EphemeralStorage(), client = {
-            HttpClient(io.ktor.client.engine.okhttp.OkHttp) {
-                followRedirects = false
-                engine { config { readTimeout(java.time.Duration.ofMillis(readTimeout.inWholeMilliseconds)) } }
-            }
-        })
+        val p = TestPlatform(EphemeralStorage(), client = { okHttp(readTimeout) })
         val m = WalletModel(p)
         p.model = m
         m.init()
@@ -3094,7 +3094,7 @@ class WalletModelE2eTest {
     @Test
     fun ageVerdictAfterASlowCheck() = runBlocking<Unit> {
         val holder = okHttpWallet(readTimeout = 1.seconds)
-        ageHost({ _, _ -> Thread.sleep(3_000); 200 to acceptedVerdict }) { url, posts ->
+        verifierHost({ _, _ -> Thread.sleep(3_000); 200 to acceptedVerdict }) { url, posts ->
             val (sent, shown) = sendAge(holder, url)
             assertEquals(BondsAgeFlow.Sent(null), sent)
             assertTrue(shown.accepted, shown.toString())
@@ -3106,7 +3106,7 @@ class WalletModelE2eTest {
     @Test
     fun ageProofIsSentAgainWhenTheReplyIsLost() = runBlocking<Unit> {
         val holder = okHttpWallet()
-        ageHost({ n, _ -> if (n == 1) null else 200 to acceptedVerdict }) { url, posts ->
+        verifierHost({ n, _ -> if (n == 1) null else 200 to acceptedVerdict }) { url, posts ->
             val (sent, shown) = sendAge(holder, url)
             assertEquals(BondsAgeFlow.Sent(null), sent)
             assertTrue(shown.accepted, shown.toString())
@@ -3120,7 +3120,7 @@ class WalletModelE2eTest {
     fun ageProofWithoutAVerdictIsNotCalledUnsent() = runBlocking<Unit> {
         val holder = okHttpWallet()
         val refused = diw.wallet.core.profile.bonds.BondsAgeVerdict("failed", false, "already answered", null, null).encode()
-        ageHost({ n, _ -> if (n == 1) null else 409 to refused }) { url, posts ->
+        verifierHost({ n, _ -> if (n == 1) null else 409 to refused }) { url, posts ->
             val (sent, shown) = sendAge(holder, url)
             assertTrue(sent.unconfirmed, sent.toString())
             assertTrue("可能已經送達" in sent.failure!!, sent.failure)
@@ -3129,7 +3129,7 @@ class WalletModelE2eTest {
             assertEquals(2, posts.size)
         }
         // A first answer that is refused is a refusal.
-        ageHost({ _, _ -> 409 to refused }) { url, posts ->
+        verifierHost({ _, _ -> 409 to refused }) { url, posts ->
             val (sent, shown) = sendAge(holder, url)
             assertEquals(BondsAgeFlow.Sent("already answered"), sent)
             assertFalse(shown.unconfirmed)
@@ -3147,6 +3147,82 @@ class WalletModelE2eTest {
         assertTrue("無法把證明送到" in sent.failure!!, sent.failure)
         assertEquals("沒有送出", shown.title)
         assertTrue(shown.retry)
+    }
+
+    /** Presents the wallet's PID to a verifier at [uri]: OpenID4VP 1.0 with DCQL, or a draft with Presentation Exchange ([legacy]). */
+    private suspend fun presentTo(m: WalletModel, uri: String, legacy: Boolean): PresentationUi = withTimeout(60.seconds) {
+        val query = if (legacy) {
+            "presentation_definition" to """{"id":"pid","input_descriptors":[{"id":"pid","format":{"vc+sd-jwt":{}},"constraints":{"fields":[{"path":["$.family_name"]}]}}]}"""
+        } else {
+            "dcql_query" to """{"credentials":[{"id":"pid","format":"dc+sd-jwt","meta":{"vct_values":["urn:eudi:pid:1"]},"claims":[{"path":["family_name"]}]}]}"""
+        }
+        val request = io.ktor.http.URLBuilder("openid4vp://").apply {
+            mapOf(
+                "client_id" to "redirect_uri:$uri", "response_type" to "vp_token", "response_mode" to "direct_post",
+                "response_uri" to uri, "nonce" to "n-0S6_WzA2Mj", "state" to "s1", query,
+                "client_metadata" to """{"vp_formats_supported":{"dc+sd-jwt":{}}}""",
+            ).forEach { (k, v) -> parameters.append(k, v) }
+        }.buildString()
+        m.handleUri(request)
+        val consent = m.presentation.first { it is PresentationUi.Consent || it is PresentationUi.Failed }
+        m.approve(assertIs<PresentationUi.Consent>(consent, "consent: $consent")).join()
+        m.presentation.value
+    }
+
+    /** The verifier answers after its checks, longer than the HTTP engine's own read timeout: the presentation succeeded. */
+    @Test
+    fun presentationWaitsForASlowVerifier() = runBlocking<Unit> {
+        start()
+        val (m, _) = newWallet(client = { okHttp(readTimeout = 1.seconds) })
+        issue(m, offer(listOf("pid_sd_jwt")), null)
+        for (legacy in listOf(false, true)) {
+            verifierHost({ _, _ -> Thread.sleep(3_000); 200 to "{}" }) { url, posts ->
+                val shown = presentTo(m, url, legacy)
+                assertIs<PresentationOutcome.Posted>(assertIs<PresentationUi.Done>(shown, "legacy $legacy: $shown").outcome)
+                assertNull(m.history.value.first().failure)
+                assertEquals(1, posts.size)
+            }
+        }
+    }
+
+    /**
+     * The response went out and no answer came back, or a proxy gave up waiting for it: the verifier may have accepted
+     * it, so it is neither called failed nor posted a second time.
+     */
+    @Test
+    fun presentationWithoutAnAnswerIsNotCalledFailed() = runBlocking<Unit> {
+        start()
+        val (m, _) = newWallet(client = { okHttp() })
+        issue(m, offer(listOf("pid_sd_jwt")), null)
+        for (legacy in listOf(false, true)) for (answer in listOf(null, 504 to "")) {
+            verifierHost({ _, _ -> answer }) { url, posts ->
+                val shown = presentTo(m, url, legacy)
+                assertTrue("可能已經送達" in assertIs<PresentationUi.Unconfirmed>(shown, "legacy $legacy, $answer: $shown").message, shown.message)
+                val entry = m.history.value.first()
+                assertTrue(entry.unconfirmed && entry.failure == shown.message, entry.toString())
+                assertEquals(1, posts.size)
+            }
+        }
+    }
+
+    /** A refusal is still a refusal, and a response that never left says so. */
+    @Test
+    fun presentationRefusedOrNotSentIsAFailure() = runBlocking<Unit> {
+        start()
+        val closed = ServerSocket(0).use { it.localPort }
+        for (client in listOf<(() -> HttpClient)?>({ okHttp() }, null)) {
+            val (m, _) = newWallet(client = client)
+            issue(m, offer(listOf("pid_sd_jwt")), null)
+            for (legacy in listOf(false, true)) {
+                verifierHost({ _, _ -> 400 to """{"error":"invalid_request"}""" }) { url, _ ->
+                    val shown = presentTo(m, url, legacy)
+                    assertTrue("HTTP 400" in assertIs<PresentationUi.Failed>(shown, "legacy $legacy: $shown").message, shown.message)
+                }
+                val shown = presentTo(m, "http://localhost:$closed/response", legacy)
+                assertTrue("資料沒有送達" in assertIs<PresentationUi.Failed>(shown, "legacy $legacy: $shown").message, shown.message)
+                assertFalse(m.history.value.first().unconfirmed)
+            }
+        }
     }
 
     private fun ageRequest(source: String, created: Long = kotlin.time.Clock.System.now().epochSeconds) =

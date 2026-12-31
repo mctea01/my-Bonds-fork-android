@@ -2325,7 +2325,9 @@
     <string name="flow_issuer_pending_deferred">發行端尚未完成（延遲發證）</string>
     <string name="flow_issuer_pending_text">完成後會出現在「證件」。</string>
     <string name="flow_key_attestation">發行端要求金鑰證明（由錢包提供者出具）；沒有時改送一般證明，由發行端決定是否接受</string>
+    <string name="flow_no_reply_from">沒有收到 %1$s 的回覆，但資料可能已經送達。請看查驗方的畫面確認結果；對方沒有收到時，請對方重新產生請求。</string>
     <string name="flow_not_added_line">%1$s：未加入（%2$s）</string>
+    <string name="flow_not_sent">無法送到 %1$s，資料沒有送達。請檢查網路後重新開啟請求。（%2$s）</string>
     <string name="flow_occasion">使用情境</string>
     <string name="flow_partly_added">部分證件已加入</string>
     <string name="flow_partly_added_text">已加入 %1$s 張，其餘未完成，原因列在下方。</string>
