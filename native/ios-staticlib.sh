@@ -6,6 +6,8 @@
 # build on CI. zkpdf builds Barretenberg 6 with Xcode's clang (zkpdf-prover/tools/build_bb.py) once per platform.
 # -> native/target/<rust target>/release/libdiw_zk.a, which the Xcode project links (iosApp/project.yml) next to the
 # static Kotlin framework; zk-native-ios holds the Kotlin/Native bindings. Needs macOS with Xcode and rustup.
+# Also writes the crates linked into it to dist/ios/<platform>/arm64/libdiw_zk.a.third-party.json, which the app
+# build turns into the About page's third-party list (generateThirdPartyIos in app/third-party.gradle.kts).
 set -euo pipefail
 cd "$(dirname "$0")"
 platform=${1:?usage: native/ios-staticlib.sh iphoneos|iphonesimulator}
@@ -69,5 +71,11 @@ if [[ ",$features," == *,zkpdf,* ]]; then
 fi
 feature_args=()
 [[ -z "$features" ]] || feature_args=(--features "$features")
+list="dist/ios/$platform/arm64/libdiw_zk.a.third-party.json"
+rm -f "$list"
 cargo rustc --release --locked -p diw-zk-ffi --lib --target "$target" ${feature_args[@]+"${feature_args[@]}"} --crate-type staticlib
+runtimes=rust-std
+[[ ",$features," != *,zkpdf,* ]] || runtimes=rust-std,barretenberg-6
+python3 -I third_party.py --library libdiw_zk.a --out "$list" --package diw-zk-ffi --features "$features" --target "$target" \
+    --runtime "$runtimes"
 echo "$PWD/target/$target/release/libdiw_zk.a"

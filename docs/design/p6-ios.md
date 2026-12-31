@@ -33,6 +33,8 @@ Kotlin 程式編成靜態 framework `DiwShared`，由 Xcode 的建置步驟呼�
 | 圖片 | Skia，其他格式（HEIC、JPEG 2000 晶片照片）先由 UIKit 轉 PNG；TIFF 多頁與 JBIG2 由共用的純 Kotlin 解碼器（`TiffDecoder`、`Jbig2`、`ImageConversion`，與 Android 相同）處理 |
 | 語言 | App 的 `AppleLanguages`，Compose 資源同樣讀它 |
 | 主題 | iOS 不提供系統配色，「跟隨系統」用靛色；視窗的淺色或深色跟著 App |
+| 取件入口 | `WKWebView` 在 App 內開啟（`PortalWebView.ios.kt`，2026-12-31 加入，未經 iDroid 或實機驗證）：https 頁面在 App 內，其他 scheme（如 `mobilemoica:`）交給系統；附件、PDF、ZIP 與無法顯示的內容由 `WKDownload` 存到暫存檔後交給文件保存，blob 下載由頁面讀出後經 script message handler 傳回（與 Android 相同的 64 MB 上限）；alert、confirm、prompt 以系統對話框顯示，新視窗在同一頁開，從邊緣滑動回上一頁；MyData 自動填入只在 `MyDataProfile.HOST` 的 https 頁面執行，時機與 Android 相同；登入狀態存在預設的網站資料庫 |
+| 第三方元件清單 | 建置時產生（`generateThirdPartyIos`）：Kotlin 函式庫取自 `iosArm64CompileKlibraries`，Rust crate 取自 `native/ios-staticlib.sh` 寫出的清單（依 Xcode 的 `PLATFORM_NAME` 選實機或模擬器），加上 `third-party/components.json` 標了 `ios` 的項目（Skia、Longfellow、libxml2、Kotlin/Native 執行環境等）；關於頁可看 NOTICE 與 LICENSE 全文 |
 
 ## 4. 尚未支援（第一階段）
 

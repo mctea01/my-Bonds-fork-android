@@ -154,6 +154,8 @@ abstract class GenerateThirdParty : DefaultTask() {
     @get:Input abstract val platform: Property<String>
     @get:Input abstract val maven: Property<String>
     @get:Input abstract val requireNativeLists: Property<Boolean>
+    /** Lists stand alone (iOS): the static library is linked into the app, not packaged next to its list. */
+    @get:Input abstract val standaloneLists: Property<Boolean>
     @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE) abstract val dataDir: DirectoryProperty
     @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE) abstract val nativeDirs: ConfigurableFileCollection
     @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE) abstract val attachedFiles: ConfigurableFileCollection
@@ -213,7 +215,7 @@ abstract class GenerateThirdParty : DefaultTask() {
         }
         for (file in lists) {
             val library = file.resolveSibling(file.name.removeSuffix(".third-party.json"))
-            if (!library.isFile) continue // a list left behind without its library is not packaged
+            if (!standaloneLists.get() && !library.isFile) continue // a list left behind without its library is not packaged
             val list = slurper.parse(file, "UTF-8") as Map<String, Any?>
             runtimes += list["runtime"] as List<String>
             features += list["features"] as List<String>
@@ -297,15 +299,16 @@ abstract class GenerateThirdParty : DefaultTask() {
 val attachedPaths: List<String> = (readJson(thirdPartyDir.resolve("components.json"))["components"] as List<Map<String, Any?>>)
     .flatMap { (it["files"] as List<String>?).orEmpty() }
 
-fun registerThirdParty(name: String, platformName: String, configurationName: String, natives: List<String>, nativeBuild: String) =
+fun registerThirdParty(name: String, platformName: String, configurationName: String, natives: List<String>, nativeBuild: String?) =
     tasks.register<GenerateThirdParty>(name) {
         // The native build writes the crate lists read here; with diw.zkNative=skip or prebuilt it does nothing.
-        dependsOn(nativeBuild)
+        if (nativeBuild != null) dependsOn(nativeBuild)
         group = "build"
         description = "Writes the About page's third-party list for $platformName"
         platform.set(platformName)
         maven.set(providers.provider { collectMaven(configurationName) })
         requireNativeLists.set(providers.environmentVariable("GITHUB_ACTIONS").map { it == "true" }.orElse(false))
+        standaloneLists.set(nativeBuild == null)
         dataDir.set(thirdPartyDir)
         nativeDirs.from(natives.map { rootProject.file(it) })
         attachedFiles.from(attachedPaths.map { rootProject.file(it) })
@@ -317,3 +320,9 @@ fun registerThirdParty(name: String, platformName: String, configurationName: St
 
 registerThirdParty("generateThirdPartyAndroid", "android", "releaseRuntimeClasspath", listOf("native/dist/android", "native/dist/android-bb5"), "buildZkAndroid")
 registerThirdParty("generateThirdPartyDesktop", "desktop", "desktopRuntimeClasspath", listOf("native/dist/resources/zk/native"), ":core:buildZkDesktop")
+// iOS: the Kotlin libraries of the device framework (the simulator's are the same), and the crate list that
+// native/ios-staticlib.sh writes for the static library of the platform Xcode builds (PLATFORM_NAME).
+registerThirdParty(
+    "generateThirdPartyIos", "ios", "iosArm64CompileKlibraries",
+    listOf("native/dist/ios/" + (System.getenv("PLATFORM_NAME")?.takeIf { it == "iphonesimulator" } ?: "iphoneos")), null,
+)

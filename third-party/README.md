@@ -4,15 +4,15 @@
 
 ## 清單從哪裡來
 
-`app/third-party.gradle.kts` 的 `generateThirdPartyAndroid` 與 `generateThirdPartyDesktop` 在建置時合併三個來源，寫成平台專屬的 Compose 資源 `files/third-party.json`，並附上建置當下的 `NOTICE.txt` 與 `LICENSE.txt`（App 內直接顯示，不再連到 GitHub 的 main）：
+`app/third-party.gradle.kts` 的 `generateThirdPartyAndroid`、`generateThirdPartyDesktop` 與 `generateThirdPartyIos` 在建置時合併三個來源，寫成平台專屬的 Compose 資源 `files/third-party.json`，並附上建置當下的 `NOTICE.txt` 與 `LICENSE.txt`（App 內直接顯示，不再連到 GitHub 的 main）：
 
 | 來源 | 內容 | 怎麼來 |
 |---|---|---|
-| Maven 相依 | Android 取 `releaseRuntimeClasspath`，桌面版取 `desktopRuntimeClasspath`，只列實際有檔案的模組 | POM 的名稱、網址、組織與授權（沒有時往上找 parent POM），加上 jar／AAR 內的 `LICENSE`、`NOTICE` 等檔案 |
-| Rust crate | 每個打包進去的原生程式庫所連結的 crate（不含 proc-macro 與只在建置時用的 crate，也不含本專案自己的 crate） | `native/build.sh` 建好每個程式庫後以 `native/third_party.py` 寫出 `<程式庫>.third-party.json`（`cargo tree` 取 crate 集合，`cargo metadata` 找原始碼目錄讀授權檔），也記下該程式庫連結的執行階段（`rust-std`、`barretenberg-6`、`ndk-libcxx`、`llvm-mingw` 等）與功能 |
+| Maven 相依 | Android 取 `releaseRuntimeClasspath`，桌面版取 `desktopRuntimeClasspath`，iOS 取 `iosArm64CompileKlibraries`（模擬器版相同），只列實際有檔案的模組 | POM 的名稱、網址、組織與授權（沒有時往上找 parent POM），加上 jar／AAR 內的 `LICENSE`、`NOTICE` 等檔案 |
+| Rust crate | 每個打包進去的原生程式庫所連結的 crate（不含 proc-macro 與只在建置時用的 crate，也不含本專案自己的 crate） | `native/build.sh` 建好每個程式庫後以 `native/third_party.py` 寫出 `<程式庫>.third-party.json`（`cargo tree` 取 crate 集合，`cargo metadata` 找原始碼目錄讀授權檔），也記下該程式庫連結的執行階段（`rust-std`、`barretenberg-6`、`ndk-libcxx`、`llvm-mingw` 等）與功能。iOS 的靜態庫由 `native/ios-staticlib.sh` 寫到 `native/dist/ios/<iphoneos 或 iphonesimulator>/arm64/`，產生時依 Xcode 的 `PLATFORM_NAME` 選平台；靜態庫連結進 App，不在清單旁邊，所以 iOS 不檢查程式庫是否存在，該腳本每次建置前先刪掉舊清單 |
 | 精選項目 | 不是 Maven 或 crate 的元件：C/C++ 程式庫、執行階段、模型、電路、內建資料、使用時下載的資產、安裝檔附帶的執行環境 | 本目錄的 `components.json`；`when.runtime`／`when.feature` 依實際打包的原生程式庫決定是否列入，`platforms` 決定平台，`files` 附上 repo 內的授權或聲明檔 |
 
-沒有原生程式庫的建置（`-Pdiw.zkNative=skip`）就不會列出 crate 與只在原生程式庫裡的項目。CI（`GITHUB_ACTIONS=true`）中若有程式庫缺少 `.third-party.json` 就失敗；本機只警告。`*.third-party.json` 不會被打包進 jar（`core/build.gradle.kts` 排除）。
+`platforms` 沒寫時是 `android` 與 `desktop`，iOS 適用的項目要明列 `ios`。沒有原生程式庫的建置（`-Pdiw.zkNative=skip`，或在 Linux 產生 iOS 清單）就不會列出 crate 與只在原生程式庫裡的項目。CI（`GITHUB_ACTIONS=true`）中若有程式庫缺少 `.third-party.json` 就失敗；本機只警告。`*.third-party.json` 不會被打包進 jar（`core/build.gradle.kts` 排除）。
 
 ## 授權
 
@@ -27,4 +27,4 @@
 1. Maven 相依與 crate 會自動出現；只有建置失敗說授權未知時才需要改 `components.json`。
 2. 不是 Maven 或 crate 的元件（新的 C/C++ 程式庫、模型、電路、內建資料、執行環境）在 `components.json` 的 `components` 加一項，`description` 至少要有 `en` 與 `zh`（簡體中文介面顯示 `zh`，其他語言顯示 `en`）。
 3. 同一個 PR 更新 `NOTICE`。
-4. 驗證：`./gradlew :app:generateThirdPartyDesktop :app:generateThirdPartyAndroid -Pdiw.zkNative=skip`，以及 `:app:desktopTest --tests diw.wallet.app.ThirdPartyTest`。畫面截圖：`DIW_SCREENSHOTS=<資料夾> ./gradlew :app:desktopTest --tests '*WalletModelE2eTest.thirdPartyScreenshots'`。
+4. 驗證：`./gradlew :app:generateThirdPartyDesktop :app:generateThirdPartyAndroid :app:generateThirdPartyIos -Pdiw.zkNative=skip`，以及 `:app:desktopTest --tests diw.wallet.app.ThirdPartyTest`。畫面截圖：`DIW_SCREENSHOTS=<資料夾> ./gradlew :app:desktopTest --tests '*WalletModelE2eTest.thirdPartyScreenshots'`。

@@ -527,8 +527,9 @@ configurations.all {
     }
 }
 
-// The About page's third-party list for each platform (third-party/README.md): generateThirdPartyAndroid and
-// generateThirdPartyDesktop write files/third-party.json, NOTICE.txt and LICENSE.txt as platform Compose resources.
+// The About page's third-party list for each platform (third-party/README.md): generateThirdPartyAndroid,
+// generateThirdPartyDesktop and generateThirdPartyIos write files/third-party.json, NOTICE.txt and LICENSE.txt as
+// platform Compose resources.
 apply(from = "third-party.gradle.kts")
 fun thirdPartyOutput(task: String): Provider<Directory> =
     tasks.named(task).flatMap { @Suppress("UNCHECKED_CAST") (it.property("outputDir") as DirectoryProperty) }
@@ -540,6 +541,7 @@ compose.resources {
     generateResClass = always
     customDirectory(sourceSetName = "androidMain", directoryProvider = thirdPartyOutput("generateThirdPartyAndroid"))
     customDirectory(sourceSetName = "desktopMain", directoryProvider = thirdPartyOutput("generateThirdPartyDesktop"))
+    customDirectory(sourceSetName = "iosMain", directoryProvider = thirdPartyOutput("generateThirdPartyIos"))
 }
 
 compose.desktop {

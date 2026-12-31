@@ -171,6 +171,9 @@ class IosPlatform : PlatformServices {
         if (NSThread.isMainThread) block() else dispatch_async(dispatch_get_main_queue()) { block() }
     }
 
+    /** Source sites open in a WKWebView inside the app (PortalWebView.ios.kt), with downloads and autofill. */
+    override val embeddedBrowser: Boolean get() = true
+
     override fun openBrowser(url: String) {
         val target = NSURL.URLWithString(url) ?: return
         onMain { UIApplication.sharedApplication.openURL(target, emptyMap<Any?, Any>(), null) }
