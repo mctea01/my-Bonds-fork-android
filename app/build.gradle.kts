@@ -347,6 +347,8 @@ kotlin {
                 implementation(libs.ktor.server.netty)
                 implementation(project.dependencies.platform(libs.netty.bom))
                 implementation(libs.ktor.client.java)
+                // The Android app's HTTP engine, whose default read timeout the desktop one does not have.
+                implementation(libs.ktor.client.okhttp)
                 implementation(libs.ktor.client.mock)
                 implementation(libs.bcpkix)
             }

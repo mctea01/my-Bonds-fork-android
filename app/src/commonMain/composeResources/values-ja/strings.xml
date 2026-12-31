@@ -96,6 +96,7 @@
     <string name="age_no_link">このスマートフォンは Bluetooth ペリフェラルとして送信できないため、近くでの年齢確認に応答できません。相手に検証ホストを使ってもらってください。</string>
     <string name="age_no_peripheral">このスマートフォンは Bluetooth ペリフェラルとして送信できません</string>
     <string name="age_no_reply">相手から結果が返ってきませんでした</string>
+    <string name="age_no_reply_from">%1$s から返信がありませんでしたが、証明は届いている可能性があります。検証者の画面で結果を確認してください。届いていない場合は、QR コードを作り直してもらってください。</string>
     <string name="age_no_verdict">相手は受信を確認しただけで、検証結果を返しませんでした（Bonds アプリはこの動作です）。結果は相手の画面で確認してください。</string>
     <string name="age_not_finished">検証が完了しませんでした</string>
     <string name="age_not_listed">このウェブサイトは Bonds の検証者リストにないため、相手が誰かを確認できません。</string>

@@ -93,6 +93,7 @@
     <string name="age_no_link">這支手機無法以藍牙周邊模式傳送，不能回應附近的年齡查驗；請對方改用查驗主機。</string>
     <string name="age_no_peripheral">這支手機無法以藍牙周邊模式傳送</string>
     <string name="age_no_reply">對方沒有回覆結果</string>
+    <string name="age_no_reply_from">沒有收到 %1$s 的回覆，但證明可能已經送達。請看查驗方的畫面確認結果；對方沒有收到時，請對方重新產生 QR Code。</string>
     <string name="age_no_verdict">對方只確認收到，沒有回傳查驗結果（Bonds App 就是如此），結果以對方手機的畫面為準。</string>
     <string name="age_not_finished">沒有完成查驗</string>
     <string name="age_not_listed">這個網站不在 Bonds 的查驗方清單，無法確認對方是誰。</string>

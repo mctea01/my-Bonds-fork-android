@@ -498,6 +498,7 @@ private fun hhmm(t: LocalDateTime) = t.hour.toString().padStart(2, '0') + ":" + 
 @Composable
 private fun HistoryRow(e: HistoryEntry, expanded: Boolean, zone: TimeZone, onClick: () -> Unit) {
     val (verdict, status) = when {
+        e.unconfirmed -> Verdict.CAUTION to stringResource(Res.string.age_unknown_result)
         e.failure != null -> Verdict.FAIL to stringResource(Res.string.history_incomplete)
         e.kind == HistoryKind.DECLINED -> Verdict.CAUTION to stringResource(Res.string.history_declined_short)
         e.kind == HistoryKind.STATUS -> when (e.status) {
@@ -549,7 +550,7 @@ private fun HistoryRow(e: HistoryEntry, expanded: Boolean, zone: TimeZone, onCli
                     Text(if (e.kind == HistoryKind.VERIFIED) stringResource(Res.string.history_disclosed_fields) else stringResource(Res.string.history_fields), style = MaterialTheme.typography.labelLarge)
                     Text(e.claims.joinToString(stringResource(Res.string.sep_list)), style = MaterialTheme.typography.bodySmall)
                 }
-                e.failure?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+                e.failure?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = if (e.unconfirmed) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error) }
             }
         }
     }

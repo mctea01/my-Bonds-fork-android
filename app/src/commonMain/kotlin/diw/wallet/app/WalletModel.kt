@@ -997,6 +997,7 @@ class WalletModel(val platform: PlatformServices) {
         note: String? = null,
         failure: String? = null,
         status: String? = null,
+        unconfirmed: Boolean = false,
     ) {
         val entry = HistoryEntry(
             id = PlatformCrypto.randomBytes(9).toBase64Url(),
@@ -1009,6 +1010,7 @@ class WalletModel(val platform: PlatformServices) {
             claims = claims.distinct(),
             note = note,
             failure = failure,
+            unconfirmed = unconfirmed,
             status = status,
         )
         scope.launch {

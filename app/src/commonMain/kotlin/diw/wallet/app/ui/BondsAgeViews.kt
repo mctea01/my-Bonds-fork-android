@@ -209,7 +209,7 @@ private const val QR_FRAME_MS = 150L
 @Composable
 internal fun BondsAgeResultView(model: WalletModel, s: OfflineUi.AgeResult) {
     ScreenColumn(spacing = 12.dp) {
-        VerdictCard(if (s.accepted) Verdict.PASS else Verdict.FAIL, s.title, s.lines)
+        VerdictCard(if (s.accepted) Verdict.PASS else if (s.unconfirmed) Verdict.CAUTION else Verdict.FAIL, s.title, s.lines)
         WrapRow() {
             if (s.retry && s.request.isFresh(Clock.System.now())) {
                 Button(onClick = { model.taiwan.age.prove(s.request, s.card, false) }) { Text(stringResource(Res.string.action_retry)) }
