@@ -12,11 +12,7 @@ kotlin {
     }
 }
 
-/** The XML parser the Android app ships, kept off the test classpath: XmlLimitsTest loads it beside the JDK's own. */
-val androidXml: Configuration by configurations.creating
-
 dependencies {
-    androidXml(libs.xerces.get().toString()) { exclude(group = "xml-apis") }
     implementation(project(":core"))
     implementation(libs.ktor.server.core)
     implementation(libs.ktor.server.netty)
@@ -37,6 +33,9 @@ dependencies {
     testImplementation("org.apache.pdfbox:pdfbox:3.0.8")
     // Decodes the compressed manifests (brob) the wallet's Brotli encoder writes.
     testImplementation(libs.brotli.dec)
+    // Cross-checks the common JSON-LD processor (PortableJsonLdTest); the wallet itself no longer uses it.
+    testImplementation(libs.titanium.jsonld.get().toString()) { exclude(group = "com.squareup.okhttp3") }
+    testImplementation(libs.jakarta.json)
 }
 
 configurations.all {
@@ -69,9 +68,6 @@ tasks.test {
         .orElse(providers.environmentVariable("DIW_ZK_FEATURES")).getOrElse(""))
     systemProperty("diw.uniffiMetadata", uniffiMetadata.absolutePath)
     inputs.file(uniffiMetadata).optional()
-    inputs.files(androidXml)
-    val androidXmlFiles: FileCollection = androidXml
-    doFirst { systemProperty("diw.androidXml", androidXmlFiles.asPath) }
     testLogging {
         events("passed", "failed", "skipped")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL

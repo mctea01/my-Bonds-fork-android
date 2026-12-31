@@ -59,7 +59,7 @@
 
 | 項目 | 位置 | 要檢查 |
 |---|---|---|
-| XML 實體展開 | `core/src/jvmCommonMain/kotlin/diw/wallet/core/document/XmlC14n.kt` 的 `parse` | 已關閉外部實體與外部 DTD，實體解析器回傳空內容。公文需要 DOCTYPE，所以 DOCTYPE 不能整個拒絕；但沒有設定 `FEATURE_SECURE_PROCESSING` 或實體展開上限，Android 用的 Xerces 2.12.2 對內部實體的指數展開（billion laughs）是否有限制要確認 |
+| XML 實體展開 | `core/src/commonMain/kotlin/diw/wallet/core/document/xml/XmlParser.kt` | 2026-12-18 起所有平台用自寫的解析器：不讀外部 DTD 與外部實體，內部實體最多展開 64,000 次、合計 5,000 萬字元（與 JDK 的預設上限相同），billion laughs 會被拒絕（`PortableXmlTest`） |
 | ZIP | `core/src/jvmCommonMain/kotlin/diw/wallet/core/document/Containers.kt` | 已有項目數（5000）、總大小（256 MB）與 `..` 路徑檢查；確認單一項目的壓縮比、名稱以 `/` 開頭或含反斜線、cp950 等編碼還原後才出現的 `..` |
 | PDF | `core/document/pdf/PdfFile.kt`、`PdfTextExtractor.kt`、`PdfSignatures.kt` | stream 上限 64 MB、運算子上限、Form 深度；確認物件參照循環、xref stream 的巢狀、`/Length` 與實際長度不符、大量增量更新時的時間與記憶體 |
 | ASN.1、CMS | `core/document/`、BouncyCastle 呼叫處 | 「只讀第一個 ASN.1 物件」的寬鬆處理不會讓後面附加的內容被當成已簽署 |
@@ -96,7 +96,7 @@
 | 項目 | 位置 | 要檢查 |
 |---|---|---|
 | 達到的層級 | `app/FilesModel.kt` 的 `sign`、`reachedLevel` | 簽完回報的是檢查報告實際讀出的層級，不是選擇的層級；取不到撤銷資訊時 B-LT 以上不寫入（PAdES）或明確顯示「低於所選」 |
-| CAdES archive-time-stamp-v3 | `core/document/CadesArchive.kt` | ats-hash-index-v3 一律寫出演算法（EU DSS 以此重算）；檢查時只要求索引列出的項目仍存在，新增的驗證資料不影響；移除或修改任何列出的項目判為問題 |
+| CAdES archive-time-stamp-v3 | `core/document/sign/SigningCore.kt`（寫入）、`CmsCore.kt` 的 `CadesArchiveCheck`（檢查） | ats-hash-index-v3 一律寫出演算法（EU DSS 以此重算）；檢查時只要求索引列出的項目仍存在，新增的驗證資料不影響；移除或修改任何列出的項目判為問題 |
 | XAdES ArchiveTimeStamp | `core/document/XmlSignatures.kt` 的 `archiveInput` | 輸入依 EN 319 132-1 5.5.2.2 的順序，全程 Exclusive C14N；ATS 之後的 UnsignedSignatureProperties 不列入 |
 | PDF 認證簽章 | `core/document/pdf/PdfWriter.kt`、`DocumentInspector.jvmCommon.kt` | 只能是第一個簽章；`/Perms /DocMDP` 與簽章字典的 `/Reference` 一致；P=1 之後只允許 DSS 與文件時戳（ISO 32000-2），其他變更或後續一般簽章判為違反 |
 | 延長保存 | `DocumentSigning.extendPdf` | 為每個簽章（含文件時戳）收集憑證鏈與撤銷資訊，VRI 鍵為修剪後 CMS 的 SHA-1；沒有任何可補的資料時不寫入 |

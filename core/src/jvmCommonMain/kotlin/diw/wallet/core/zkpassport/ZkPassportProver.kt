@@ -106,10 +106,12 @@ class ZkPassportProver(
      */
     data class Proved(val proofs: List<Proof>, val messages: List<Pair<String, JsonElement>>, val queryResult: JsonElement)
 
-    suspend fun prove(chip: Chip, job: Job, cancel: ZkCancelToken = ZkCancelToken(), progress: (Progress) -> Unit = {}): Proved =
+    suspend fun prove(chip: Chip, job: Job, cancelToken: ZkCancelToken? = null, progress: (Progress) -> Unit = {}): Proved =
         withContext(Dispatchers.IO) {
             if (!nativeReady()) throw Failure("native_unavailable")
             val crs = crsDirectory()?.absolutePath ?: throw Failure("crs_missing")
+            // The token is a native object, so it is made only after the checks that need no native call.
+            val cancel = cancelToken ?: ZkCancelToken()
             val chain = ZkPassport.chain(job.devMode)
             progress(Progress.Registry)
             val certificateRoot = registry.latestRoot(chain, job.rpc, ZkPassportRegistry.CERTIFICATE_REGISTRY)

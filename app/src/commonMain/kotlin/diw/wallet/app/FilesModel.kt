@@ -7,9 +7,9 @@ import diw.wallet.core.i18n.CoreText
 import diw.wallet.core.document.official.BundleEvidence
 import diw.wallet.core.document.official.BundleMatch
 import diw.wallet.core.document.image.ImageConversion
-import diw.wallet.core.util.TextEncodings
-import diw.wallet.core.document.image.ImageKind
 import diw.wallet.core.document.image.TiffDecoder
+import diw.wallet.core.util.FileNameRepair
+import diw.wallet.core.document.image.ImageKind
 import diw.wallet.core.document.official.ApprovalFile
 import diw.wallet.core.document.official.ApprovalPoint
 import diw.wallet.core.document.sign.HttpFetch
@@ -682,7 +682,7 @@ class FilesModel(private val model: WalletModel) {
         separate: Boolean = false,
     ): StoredFile {
         // Names that went through the wrong decoder on the way (a server's raw header, a percent-encoded link) are repaired.
-        val name = TextEncodings.repairName(givenName)
+        val name = FileNameRepair.repair(givenName)
         if (bytes.isEmpty()) throw SigningException(tr(Res.string.msg_file_empty))
         if (bytes.size > MAX_FILE_BYTES) throw SigningException(tr(Res.string.msg_file_too_large, MAX_FILE_BYTES / 1024 / 1024))
         val detached = contentId?.let { data(it) }
@@ -841,7 +841,7 @@ class FilesModel(private val model: WalletModel) {
         givenName: String, bytes: ByteArray, origin: FileOrigin, source: String?, homes: List<StoredFile>,
         parentId: String? = null, archive: String? = null, forced: Boolean = false,
     ): StoredFile {
-        val name = TextEncodings.repairName(givenName)
+        val name = FileNameRepair.repair(givenName)
         val same = if (bytes.isEmpty()) emptyList() else DocCryptoUtil.hex(DocCrypto.digest("SHA-256", bytes)).let { sha -> files.value.filter { it.sha256 == sha } }
         val named = same.filter { it.name.equals(name, ignoreCase = true) }
         val owners = homes.ifEmpty { if (same.isEmpty()) emptyList() else waitingFor(name) }

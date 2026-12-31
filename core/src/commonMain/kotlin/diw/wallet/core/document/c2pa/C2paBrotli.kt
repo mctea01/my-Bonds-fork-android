@@ -1,9 +1,16 @@
 package diw.wallet.core.document.c2pa
 
-/** Brotli (RFC 7932) for compressed manifests (C2PA 11.2.4, the brob box). */
-internal expect object C2paBrotli {
+import diw.wallet.core.util.brotli.Brotli
+import diw.wallet.core.util.brotli.BrotliTooLargeException
+
+/** Brotli (RFC 7932) for compressed manifests (C2PA 11.2.4, the brob box), decoded in common code on every platform. */
+internal object C2paBrotli {
     /** The bytes [data] decompresses to; throws when it is not a valid stream or would exceed [limit] bytes. */
-    fun decode(data: ByteArray, limit: Int): ByteArray
+    fun decode(data: ByteArray, limit: Int): ByteArray = try {
+        Brotli.decode(data, limit)
+    } catch (e: BrotliTooLargeException) {
+        throw IllegalArgumentException("brob content larger than $limit bytes", e)
+    }
 }
 
 /**

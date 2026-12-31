@@ -22,10 +22,7 @@ object TextEncodings {
         null
     }
 
-    /** Characters a file name in Chinese plausibly has: ASCII, common CJK ideographs and CJK or full-width punctuation. */
-    private fun oddCharacters(s: String): Int = s.count { c ->
-        !(c.code < 0x80 || c in '\u4E00'..'\u9FFF' || c in '\u3000'..'\u303F' || c in '\uFF00'..'\uFFEF' || c in '\u2010'..'\u2027')
-    }
+    private fun oddCharacters(s: String): Int = NameScoring.oddCharacters(s)
 
     /**
      * [bytes] as text: UTF-8 when [utf8] says so or the bytes are valid UTF-8, else the legacy encoding that reads
@@ -36,7 +33,7 @@ object TextEncodings {
         if (bytes.all { it >= 0 }) return bytes.toString(Charsets.US_ASCII)
         strict(bytes, Charsets.UTF_8)?.let { return it }
         val candidates = LEGACY.mapNotNull { cs -> strict(bytes, cs) }
-        return candidates.minByOrNull { oddCharacters(it) } ?: bytes.toString(Charsets.ISO_8859_1)
+        return NameScoring.best(candidates) ?: bytes.toString(Charsets.ISO_8859_1)
     }
 
     /**

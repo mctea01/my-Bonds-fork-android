@@ -1,0 +1,5 @@
+# Kotlin/Native view of the wallet's Rust library (native/diw-zk-ffi). The header comes with the Gobley bindings
+# (native/generate-bindings.sh); the static library is built by native/ios-staticlib.sh and linked by Xcode
+# (iosApp/project.yml), since the Kotlin framework is static.
+headers = diw_zk.h
+package = diw_zk.cinterop

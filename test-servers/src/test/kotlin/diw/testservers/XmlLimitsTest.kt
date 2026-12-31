@@ -1,37 +1,37 @@
 package diw.testservers
 
 import diw.wallet.core.document.XmlTree
-import java.io.File
-import java.net.URLClassLoader
-import javax.xml.parsers.DocumentBuilderFactory
+import diw.wallet.core.document.xml.XmlParser
+import diw.wallet.core.zk.native.NativeXml
+import diw.wallet.core.zk.native.ZkNative
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** What the XML reader takes from a DOCTYPE: unparsed entities as names, declared text only within a bound, with both parsers. */
+/**
+ * What the XML reader takes from a DOCTYPE: unparsed entities as names, declared text only within a bound, with both
+ * parsers (libxml2 in the native library when the tests have it, and the Kotlin parser).
+ */
 class XmlLimitsTest {
-    /** Runs [block] with the JDK's parser, then with the one the Android app ships. */
+    private val nativeWanted = System.getProperty("diw.zkNative") == "require" || System.getenv("DIW_ZK_NATIVE_LIBRARY") != null ||
+        ZkNative::class.java.getResource("/zk/native") != null
+
+    /** Runs [block] with libxml2 (when the native library is there), then with the Kotlin parser. */
     private fun withEachParser(block: (String) -> Unit) {
-        block("JDK")
-        val files = System.getProperty("diw.androidXml").split(File.pathSeparator).filter { it.isNotEmpty() }.map { File(it).toURI().toURL() }
-        val thread = Thread.currentThread()
-        val loader = thread.contextClassLoader
-        val names = mapOf(
-            "javax.xml.parsers.DocumentBuilderFactory" to "org.apache.xerces.jaxp.DocumentBuilderFactoryImpl",
-            "javax.xml.parsers.SAXParserFactory" to "org.apache.xerces.jaxp.SAXParserFactoryImpl",
-        )
-        URLClassLoader(files.toTypedArray(), loader).use { own ->
-            thread.contextClassLoader = own
-            names.forEach { (k, v) -> System.setProperty(k, v) }
-            try {
-                assertTrue(DocumentBuilderFactory.newInstance().javaClass.name.startsWith("org.apache.xerces."))
-                block("Android")
-            } finally {
-                names.keys.forEach { System.clearProperty(it) }
-                thread.contextClassLoader = loader
+        if (nativeWanted) assertTrue(ZkNative.ensureLoaded(), "the Rust library does not load: ${ZkNative.loadFailure}")
+        // Loading the library sets the engine; it is put back as it was for the tests that run after these.
+        val saved = XmlParser.native
+        try {
+            if (nativeWanted) {
+                XmlParser.native = NativeXml
+                block("libxml2")
             }
+            XmlParser.native = null
+            block("Kotlin")
+        } finally {
+            XmlParser.native = saved
         }
     }
 

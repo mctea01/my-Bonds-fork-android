@@ -1,6 +1,6 @@
 # 專案現況
 
-最後更新：2026-12-28（電子公文：受文者只寫「如正副本行文單位」時不放入衍生憑證，簽核後重新排版的簽核檔改列為需留意，一次匯入多個簽核案件時各自建立容器）。
+最後更新：2026-12-31（P6 iOS 第一階段：core 與 App 可在 iOS 執行（iDroid 已跑起 .ipa）；只有 JVM 才有的元件改為共用程式與原生程式庫，原生優先、依序退回 Kotlin 與 JVM，電子公文的 XML 也在共用解析器上讀；iOS 取件入口改在 App 內開啟並自動填入 MyData，關於頁有第三方元件清單；電腦版加入藍牙中心端與相機掃描）。
 
 性質：現行。這一頁是專案狀態的唯一來源：做到哪裡、還缺什麼、哪些等實機驗證。支援的格式與功能說明見 [features.md](features.md)，變更經過看 git 紀錄與各設計文件。
 
@@ -9,8 +9,8 @@
 ## 1. 一眼看完
 
 - 版本線 `0.5`（[version.properties](../version.properties)，對應 P5）。main 每次更新由 CI 發佈 nightly；穩定版為 `v<版本>` 標籤，已發佈的版本見 [Releases](https://github.com/mctea01/my-Bonds-fork-android/releases)，流程見 [release.md](release.md#穩定版發佈)。
-- P1 到 P5 與其後的延伸功能都已合併進 main；P6（iOS）第一階段在 PR #234，尚未合併。
-- 平台：Android（API 29 以上）與 Windows、Linux 桌面版為正式發佈；macOS 只提供 jar。Google Play 已進入正式版，nightly 上傳到公開測試。
+- P1 到 P5 與其後的延伸功能都已合併進 main；P6（iOS）第一階段已合併，以 iDroid 與側載測試，尚未上架。
+- 平台：Android（API 29 以上）與 Windows、Linux 桌面版為正式發佈；macOS 只提供 jar；iOS（16.4 以上）由 CI 產生 ad-hoc 簽章的 .ipa，未上架。Google Play 已進入正式版，nightly 上傳到公開測試。
 - 正式服務端在另一個 repo [diw-wallet-server](https://github.com/mctea01/diw-wallet-server)，狀態見該 repo 的 `docs/STATUS.md`。
 - 多數功能以自動測試與測試伺服器驗收，實機驗證只做了一部分，見第 5 節。
 
@@ -24,7 +24,7 @@
 | P3 | 文件、簽章、時戳、衍生憑證、電子公文、取件入口 | 完成 | [p3-acceptance.md](acceptance/p3-acceptance.md)、[p1-p3-followup-2026-10-16.md](acceptance/p1-p3-followup-2026-10-16.md) |
 | P4 | 零知識證明：zkPDF、zkTLS、年齡證明、mdoc ZK | 完成 | [p4-zkp.md](design/p4-zkp.md)、[p4-work-packages.md](design/p4-work-packages.md) |
 | P5 | 驗證者透明與主動驗證（查驗方身分、代表關係、線上與近距離查驗） | 完成 | [p5-verifier.md](design/p5-verifier.md) |
-| P6 | iOS | 第一階段在 PR #234 | 同上 |
+| P6 | iOS | 第一階段：標準核心、文件與簽章、藍牙、相機、信任清單與零知識查驗可用，只在 iDroid 執行過；NFC 與 DC API 需要付費開發者帳號 | [p6-ios.md](design/p6-ios.md) |
 
 ## 3. 功能狀態
 
@@ -70,7 +70,7 @@
 | 衍生憑證（SD-JWT VC、vc+moica）、Bonds 身分證卡；可改用持有人自己的 X.509 或 OpenPGP 金鑰簽署 | 可用 | 2026-12-28 以前由電子公文（.di）衍生的憑證，「受文者」與「發文機關」可能是錯的，請核對並重新簽發。受文者在交換表單，或只寫「如正副本行文單位」這類指示時，不放入憑證 |
 | 大陸出入境記錄的解析 | 可用 | 「国家移民管理局」版面依公開樣張以虛構資料測試，尚無真實 PDF |
 | 電子護照、護照衍生憑證、彙整身分憑證、Photo ID mdoc | 可用 | 尚未以真實文件驗收彙整；規則見 [zkpassport.md](design/zkpassport.md#54-z4-文件與憑證整合) |
-| 取件入口（MyData、MyDoc、移民署、稅務入口網等） | 可用 | 桌面版以外部瀏覽器開啟；MyData 自動填入以真實頁面驗證過，未在手機實測 |
+| 取件入口（MyData、MyDoc、移民署、稅務入口網等） | 可用 | Android 與 iOS 在 App 內開啟，桌面版以外部瀏覽器開啟；MyData 自動填入以真實頁面驗證過，未在手機實測；iOS 版未經 iDroid 或實機驗證 |
 
 ### 3.4 零知識證明
 
@@ -95,9 +95,9 @@
 | Linux x86_64 | AppImage、jar；實驗：原生執行檔 | 全部（glibc 2.38、libstdc++ 13、x86-64-v2 以上）；較舊的系統或 CPU 自動改用相容版：年齡證明、zkTLS、OPRF、BBS，沒有 zkPDF 與 zkPassport 的證明與驗算 |
 | macOS arm64（14 以上） | 只有 jar | 全部 |
 | Linux ARM64 | 沒有安裝檔 | 原生函式庫可交叉建置 |
-| iOS | 未發佈（PR #234） | |
+| iOS arm64（16.4 以上） | CI 產生 ad-hoc 簽章的 .ipa（iDroid 與側載用），未上架 | 年齡證明、zkTLS、zkPDF、Longfellow、BBS、zkPassport 查驗；zkPassport 的證明只在 Android 與電腦版 |
 
-Windows 與 Linux 的 CPU 支援 AVX2 時自動使用較快的 `-v3` 程式庫。原生函式庫的建置見 [native/README.md](../native/README.md)。
+Windows 與 Linux 的 CPU 支援 AVX2 時自動使用較快的 `-v3` 程式庫。密碼學、OpenPGP（rPGP）、XML 解析（libxml2）與 Brotli 解碼優先用原生程式庫，載入失敗或不支援時退回共用的 Kotlin 程式，JVM 平台再退回 Bouncy Castle 等 JVM 實作；電腦版的藍牙中心端（btleplug）與相機掃描（nokhwa）也由原生程式庫提供，macOS 需在 App 套件宣告用途。原生函式庫的建置見 [native/README.md](../native/README.md)。
 
 ### 3.6 介面
 
@@ -107,14 +107,15 @@ Windows 與 Linux 的 CPU 支援 AVX2 時自動使用較快的 `-v3` 程式庫�
 | 介面語言：繁體中文、簡體中文、英文、日文、韓文，可加入其他語言 | 可用 | 日文與韓文為機器翻譯，待人工校對；法律文件簡體顯示繁體原文，日文與韓文顯示英文譯本 |
 | 設定十組與返回實際前一頁 | 可用 | 規則見 [settings.md](design/settings.md) |
 | 首次啟動同意、法律聲明與專門聲明 | 可用 | 見 [legal/README.md](legal/README.md) |
-| 第三方元件清單（依平台由建置產生） | 可用 | Android 版未在實機檢視；見 [third-party/README.md](../third-party/README.md) |
+| 第三方元件清單（依平台由建置產生） | 可用 | Android 版未在實機檢視，iOS 版未在 iDroid 檢視；見 [third-party/README.md](../third-party/README.md) |
 | 使用教程 | 可用 | 只有繁體中文 |
 
 ## 4. 未完成與待決定
 
 | 項目 | 說明 | 等待 |
 |---|---|---|
-| P6 iOS | 第一階段在 PR #234 | 審閱與合併 |
+| P6 iOS | NFC（CoreNFC）與 DC API（Identity Document Provider 擴充）需要付費 Apple 開發者帳號；ad-hoc 簽章拿不到鑰匙圈與 Secure Enclave 時改用檔案金鑰；未支援的項目見 [p6-ios.md](design/p6-ios.md) 第 4 節 | 付費開發者帳號與實機 |
+| 原生程式庫拆分 | 基礎功能與各證明後端拆成多個 UniFFI crate，Android 與電腦版可分庫按需下載，iOS 仍合成一個靜態庫 | 排程 |
 | Windows 程式碼簽章 | `tools/windows-sign.ps1` 在本機簽署並傳回 Release；exe、dll 簽章成功，重建 MSI 的問題已修正 | 使用者重跑確認 MSI 能產生、安裝與零知識功能正常，見 [release.md](release.md#windows-程式碼簽章) |
 | 手動的 `Stable release` workflow | 腳本與 workflow 在 main，但穩定版至今都以推標籤發佈，還沒執行過；換版本線需要 secret `RELEASE_TOKEN` | 下次發佈時試用 |
 | TWDIW 新版夥伴卡與數發部驗證 | 應用簽章照官方 App 1.0.14 的格式實作，不被系統接受；官方 App 1.0.15 的點對點驗證尚未對照 | 數發部公開實作細節、合法的應用金鑰或官方契約 |
@@ -149,7 +150,8 @@ Windows 與 Linux 的 CPU 支援 AVX2 時自動使用較快的 `-v3` 程式庫�
 | 失敗、取消與返回 | 文件簽署、文件庫、憑證領取、Verified ID、TWDIW 取件與卡片、生物辨識、PIN 對話框，在操作途中按「取消」或返回 |
 | Android 17 | 區域網路權限：年齡證明、zkTLS、zkPassport、線上查驗與 TWDIW 出示的區網直連，在允許、拒絕、關閉對話框與系統不再詢問時 |
 | 電子護照 | 實體護照與台胞證的完整流程、zkPassport 官方網站查驗揭露日期的回應（修正後重測）、zkPassport 與官方 App 互通（含官方 App 是否忽略請求的 `diw` 與連結的 `diw_*` 參數）、兩支本錢包的 zkPassport 區網與藍牙交換及預先下載後的離線查驗、人臉比對的相機與轉頭檢查（平台完整性的 Play Integrity 權杖，Play 安裝與側載的判定差異；語音提示與放大的提示字、選用 FaceNet-512 的 Play 隨選安裝與比對）、實機金鑰證明憑證鏈的形狀與讀取、金鑰證明版在手機上的證明時間 |
-| 桌面 | PC/SC 讀卡機、PKCS#11、Windows 與 Linux 安裝檔、原生版的中文輸入法與讀取 JVM 版留下的資料 |
+| 桌面 | PC/SC 讀卡機、PKCS#11、Windows 與 Linux 安裝檔、原生版的中文輸入法與讀取 JVM 版留下的資料、藍牙中心端（Bonds 藍牙與 ISO 18013-5）、相機掃描 QR Code |
+| iOS | iDroid 以外的實機（側載）、CoreBluetooth 的近距離出示與 Bonds 藍牙、相機掃描與機讀區、信任清單更新、零知識證明與查驗、區網直連、取件入口的 App 內下載與 MyData 自動填入、關於頁的第三方元件清單 |
 
 已有實機紀錄：D1 裝置的金鑰證明與 NFC 讀取自然人憑證（[device-results-D1-2026-10-10.md](research/device-results-D1-2026-10-10.md)）。開發期間使用者回報過的實機結果（TWDIW 舊版發證端領卡、DC API 選擇器、Verified ID 出示的修正）記在各階段的驗收與後續文件，沒有整理成完整的實機紀錄，平台改版後要重測。
 
@@ -177,6 +179,9 @@ Windows 與 Linux 的 CPU 支援 AVX2 時自動使用較快的 `-v3` 程式庫�
 | Rust | 1.101.0（`native/rust-toolchain.toml`） |
 | Barretenberg、Noir | 6.0.0（另有 5.0.0 選用元件）、1.0.0-rc.3 |
 | TLSNotary | 0.1.0-beta.1（查驗方與證明方必須同版） |
+| rPGP、libxml2、btleplug、nokhwa | 0.23.1、2.15.4（原始碼在 `native/vendor/libxml2`）、0.13.7、0.10.11 |
+| cryptography-kotlin、KotlinCrypto hash | 0.6.0、0.8.0 |
+| Xcode、Gobley | 27.3（iOS 27.3 SDK，Multipaz 0.103 需要）、gobley-uniffi-bindgen 0.3.7 |
 
 版本以 `gradle/libs.versions.toml`、根目錄 `build.gradle.kts` 與 `native/Cargo.lock` 為準；升級由 Renovate 開 PR。函式庫帶入的 Guava 由根目錄 `build.gradle.kts` 提高到版本目錄的 `guava` 下限（保留 -android／-jre；22 版以前沒有後綴的版本，例如 Android lint 工具經 jimfs 1.1 要求的 18.0，改用 -jre，由 Gradle 模組中繼資料在 Android 上選 Android 版），以避開 GHSA-xxph-c9ww-hj94。
 

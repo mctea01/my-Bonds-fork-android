@@ -48,6 +48,7 @@ import androidx.compose.ui.window.WindowExceptionHandlerFactory
 import androidx.compose.ui.window.application
 import diw.wallet.app.WalletModel
 import diw.wallet.app.decodeImageBytes
+import diw.wallet.app.ui.ScanRequest
 import diw.wallet.app.ui.WalletApp
 import diw.wallet.app.ui.WalletTheme
 import androidx.compose.runtime.collectAsState
@@ -259,7 +260,17 @@ fun main(args: Array<String>) {
                         // The mouse's back button goes back, as Alt+Left and Esc do (DesktopShortcuts).
                         Box(Modifier.fillMaxSize().onPointerEvent(PointerEventType.Press, PointerEventPass.Initial) { e ->
                             if (e.buttons.isBackPressed) m.back()
-                        }) { WalletApp(m) }
+                        }) {
+                            var camera by remember { mutableStateOf(false) }
+                            LaunchedEffect(Unit) { camera = DesktopCamera.available() }
+                            WalletApp(
+                                m,
+                                scanQr = if (camera) ({ DesktopCamera.scan(ScanRequest(null)) }) else null,
+                                scanQrStream = if (camera) ({ onCode -> DesktopCamera.scan(ScanRequest(onCode)) }) else null,
+                            )
+                            val scan by DesktopCamera.request.collectAsState()
+                            scan?.let { DesktopQrScanDialog(it) { m.qrFromImage() } }
+                        }
                     }
                 }
             }

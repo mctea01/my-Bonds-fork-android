@@ -279,6 +279,12 @@ val generateAppLanguages = tasks.register<GenerateAppLanguages>("generateAppLang
     resDir.set(layout.buildDirectory.dir("generated/appLanguages/res"))
 }
 
+
+/**
+ * iOS (P6): the Rust library's Kotlin/Native bindings (zk-native-ios) need a cinterop, which Kotlin/Native processes
+ * only on macOS; elsewhere the iOS code still compiles without them and BBS reports itself unavailable.
+ */
+val iosNativeBindings = System.getProperty("os.name").startsWith("Mac")
 kotlin {
     androidTarget { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
     jvm("desktop") {
@@ -286,6 +292,16 @@ kotlin {
             jvmTarget.set(JvmTarget.JVM_21)
             // PC/SC readers (javax.smartcardio) are outside the java.se module set resolved by default.
             freeCompilerArgs.add("-Xadd-modules=java.smartcardio")
+        }
+    }
+    // iOS (P6): a static framework that the Xcode project in iosApp links (iosApp/README.md). Its name differs from
+    // the app's (DiwWallet), which is the Swift module name of the app target.
+    listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
+        target.binaries.framework {
+            baseName = "DiwShared"
+            isStatic = true
+            // The Swift app installs the Rust library's bindings at start (IosZkNative.install).
+            if (iosNativeBindings) export(project(":zk-native-ios"))
         }
     }
     compilerOptions {
@@ -328,6 +344,12 @@ kotlin {
             implementation(libs.ktor.client.okhttp)
             implementation(libs.coroutines.android)
             implementation(libs.bcprov)
+        }
+        iosMain.dependencies {
+            implementation(libs.ktor.client.darwin)
+            // The camera, its permission and the QR Code detector for scanning (AVFoundation underneath).
+            implementation(libs.multipaz.compose)
+            if (iosNativeBindings) api(project(":zk-native-ios"))
         }
         getByName("desktopMain") {
             dependencies {
@@ -505,8 +527,9 @@ configurations.all {
     }
 }
 
-// The About page's third-party list for each platform (third-party/README.md): generateThirdPartyAndroid and
-// generateThirdPartyDesktop write files/third-party.json, NOTICE.txt and LICENSE.txt as platform Compose resources.
+// The About page's third-party list for each platform (third-party/README.md): generateThirdPartyAndroid,
+// generateThirdPartyDesktop and generateThirdPartyIos write files/third-party.json, NOTICE.txt and LICENSE.txt as
+// platform Compose resources.
 apply(from = "third-party.gradle.kts")
 fun thirdPartyOutput(task: String): Provider<Directory> =
     tasks.named(task).flatMap { @Suppress("UNCHECKED_CAST") (it.property("outputDir") as DirectoryProperty) }
@@ -518,6 +541,7 @@ compose.resources {
     generateResClass = always
     customDirectory(sourceSetName = "androidMain", directoryProvider = thirdPartyOutput("generateThirdPartyAndroid"))
     customDirectory(sourceSetName = "desktopMain", directoryProvider = thirdPartyOutput("generateThirdPartyDesktop"))
+    customDirectory(sourceSetName = "iosMain", directoryProvider = thirdPartyOutput("generateThirdPartyIos"))
 }
 
 compose.desktop {

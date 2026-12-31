@@ -63,7 +63,7 @@ internal object C2paWarc {
                 val colon = line.indexOf(':')
                 if (colon <= 0) C2paContainers.fail("WARC header line")
                 last = line.substring(0, colon).trim().lowercase()
-                headers.putIfAbsent(last, line.substring(colon + 1).trim())
+                headers.getOrPut(last) { line.substring(colon + 1).trim() }
             }
             val length = headers["content-length"]?.trim()?.toLongOrNull() ?: C2paContainers.fail("WARC Content-Length")
             val blockStart = headEnd + 4

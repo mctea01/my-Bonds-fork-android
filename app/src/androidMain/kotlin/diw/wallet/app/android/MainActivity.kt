@@ -36,6 +36,8 @@ import diw.wallet.app.FileOrigin
 import diw.wallet.app.HomeTab
 import diw.wallet.app.QrScanStep
 import diw.wallet.app.Screen
+import diw.wallet.app.ui.MrzScanRequest
+import diw.wallet.app.ui.ScanRequest
 import diw.wallet.app.ui.WalletApp
 import diw.wallet.app.ui.WalletTheme
 import kotlinx.coroutines.CompletableDeferred

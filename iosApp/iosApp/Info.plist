@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>zh_TW</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>zh-Hant</string>
+		<string>zh-Hans</string>
+		<string>en</string>
+	</array>
+	<key>CFBundleDisplayName</key>
+	<string>DIW MY WALLET</string>
+	<key>CFBundleExecutable</key>
+	<string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIdentifier</key>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>$(PRODUCT_NAME)</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>$(MARKETING_VERSION)</string>
+	<key>CFBundleVersion</key>
+	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>LSRequiresIPhoneOS</key>
+	<true/>
+	<key>CADisableMinimumFrameDurationOnPhone</key>
+	<true/>
+	<key>UILaunchScreen</key>
+	<dict/>
+	<key>UIApplicationSupportsIndirectInputEvents</key>
+	<true/>
+	<key>UISupportedInterfaceOrientations</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+	<key>UISupportedInterfaceOrientations~ipad</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationPortraitUpsideDown</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>diw.wallet.app</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>diw-prover</string>
+				<string>diw-server</string>
+				<string>diw-wallet</string>
+				<string>diw-zktls</string>
+				<string>eudi-openid4vp</string>
+				<string>haip-vci</string>
+				<string>haip-vp</string>
+				<string>mdoc-openid4vp</string>
+				<string>mobilemoica</string>
+				<string>modadigitalwallet</string>
+				<string>openid</string>
+				<string>openid-credential-offer</string>
+				<string>openid-vc</string>
+				<string>openid4vp</string>
+				<string>rqes</string>
+				<string>siopv2</string>
+				<string>vcclient</string>
+				<string>zkpassport</string>
+			</array>
+		</dict>
+	</array>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Document</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>public.item</string>
+			</array>
+		</dict>
+	</array>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<false/>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>在同一個 Wi-Fi 或個人熱點上與附近的查驗端或持有者直接交換年齡證明、憑證與 zkTLS 證明。</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>以藍牙與附近的查驗端或持有者交換憑證（Bonds 藍牙連線與 ISO/IEC 18013-5 近距離出示）。</string>
+	<key>NSCameraUsageDescription</key>
+	<string>掃描 QR Code 與證件時使用相機。</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>使用存放在 Secure Enclave 的憑證金鑰前，以 Face ID 確認是您本人。</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>連線到區域網路上的測試伺服器、證明主機與查驗端。</string>
+</dict>
+</plist>

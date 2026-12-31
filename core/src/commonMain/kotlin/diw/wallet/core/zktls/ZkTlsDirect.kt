@@ -2,18 +2,52 @@ package diw.wallet.core.zktls
 
 import diw.wallet.core.i18n.ct
 import diw.wallet.core.util.ProtocolException
+import diw.wallet.core.zk.ffi.ZkException
+import diw.wallet.core.zk.ffi.ZkFfi
+import diw.wallet.core.zk.ffi.tlsFetch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.withContext
+import kotlin.time.Clock
 
 /**
  * The holder's own query of a verification page, without a verifier: this device makes the planner's exact request
  * over an ordinary TLS connection and reads the page with the profile's rules. It proves nothing to anyone else; what
  * it read can only be kept as this wallet's own statement (WebProofCredentials.VCT_RECORD, a device record, not a
  * zero-knowledge proof). The inputs stay in the request bytes and are never kept.
+ *
+ * The Rust library's TLS client (rustls with the platform's trust store) goes first; where it is not loaded or does
+ * not serve the platform (Android), the platform's own client ([ZkTlsPlatformFetch]).
  */
-expect object ZkTlsDirect {
+object ZkTlsDirect {
+    private const val TIMEOUT_MS = 30_000L
+
     /**
      * Sends [request] to the site of [profile] and returns the whole response. The site's certificate must chain to a
      * root of the platform or to one of [extraRoots] (DER), and its name must match the profile's host.
      */
+    suspend fun fetch(profile: ZkTlsProfile, request: ByteArray, extraRoots: List<ByteArray>): ZkTlsFetched {
+        if (ZkFfi.installed) {
+            try {
+                val r = withContext(Dispatchers.IO) {
+                    tlsFetch(profile.host, profile.port.toUShort(), request, profile.limits.maxRecv.toULong(), extraRoots, TIMEOUT_MS.toULong())
+                }
+                return ZkTlsFetched(r.received, r.certChain, r.cipherSuite, r.protocol, Clock.System.now().epochSeconds)
+            } catch (e: ZkException.InvalidInput) {
+                val kind = e.reason.substringBefore(':')
+                val detail = e.reason.substringAfter(": ", "")
+                if (kind == "untrusted") throw ProtocolException("untrusted_server", ct("core_zkd_tls", profile.host, detail), e)
+                throw ProtocolException("unavailable", ct("core_zkd_unreachable", profile.host, detail), e)
+            } catch (_: ZkException) {
+                // Not on this platform (Android) or an older library: the platform's client below.
+            }
+        }
+        return ZkTlsPlatformFetch.fetch(profile, request, extraRoots)
+    }
+}
+
+/** The platform's TLS client for [ZkTlsDirect] (JSSE on the JVM and Android; none on iOS, which has the Rust one). */
+expect object ZkTlsPlatformFetch {
     suspend fun fetch(profile: ZkTlsProfile, request: ByteArray, extraRoots: List<ByteArray>): ZkTlsFetched
 }
 
