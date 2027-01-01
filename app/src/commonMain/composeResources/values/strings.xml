@@ -2726,6 +2726,7 @@
     <string name="msg_files_with_evidence">%1$s files and their evidence</string>
     <string name="msg_hint_conformance">\nThis is the OpenID conformance suite: start the test module on the suite's web page first, and scan or paste the link it gives only once it shows it is waiting for the wallet.</string>
     <string name="msg_hint_issuer_error">\nThe issuer reported an error; the service may be down or the issuance flow incompatible. Make a new QR Code on the issuing website and try again; if the official app can receive the card, report the DIW version and this error code.</string>
+    <string name="msg_hint_issuer_unauthorized">\nThe issuer did not authorize this wallet to receive this credential; it may require an officially registered application. If the official app can receive the card, use the official app, and report the DIW version and this error code.</string>
     <string name="msg_hint_not_listed">\nThe other party is not on the digital credential wallet trust list or not registered on the blockchain, so it was stopped to protect your data.</string>
     <string name="msg_hint_twdiw_ua">\nThe digital credential wallet server refused the connection; adjust the User-Agent sent to wallet.gov.tw in Settings and try again.</string>
     <string name="msg_id_file_missing">The ID card data file cannot be found</string>

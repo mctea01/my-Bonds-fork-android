@@ -2514,6 +2514,10 @@ class WalletModel(val platform: PlatformServices) {
             // A credential 5xx does not establish that every issuer-side compatibility check passed.
             "Credential request failed (5" in m && "TWDIW resp_code" in m ->
                 tr(Res.string.msg_hint_issuer_error)
+            // New-version partner-card issuance returns 401 with a TWDIW resp_code (e.g. 90001) when the issuer
+            // does not authorize this wallet; say so plainly instead of leaving only the raw platform code.
+            "Credential request failed (401)" in m && "TWDIW resp_code" in m ->
+                tr(Res.string.msg_hint_issuer_unauthorized)
             e.code == "untrusted_verifier" ->tr(Res.string.msg_hint_not_listed)
             else -> ""
         }

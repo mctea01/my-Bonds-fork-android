@@ -2716,6 +2716,7 @@
     <string name="msg_files_with_evidence">파일 %1$s개와 증거</string>
     <string name="msg_hint_conformance">\nOpenID 적합성 테스트 도구입니다. 먼저 도구의 웹페이지에서 테스트 모듈을 시작하고, 지갑을 기다리는 중이라고 표시될 때만 제공된 링크를 스캔하거나 붙여 넣으세요.</string>
     <string name="msg_hint_issuer_error">\n발급자가 오류를 보고했습니다. 서비스 장애이거나 발급 흐름이 호환되지 않을 수 있습니다. 발급 웹사이트에서 QR 코드를 새로 만들어 다시 시도하세요. 공식 앱에서는 카드를 받을 수 있다면 DIW 버전과 이 오류 코드를 알려 주세요.</string>
+    <string name="msg_hint_issuer_unauthorized">\n발급자가 이 지갑에 이 자격증명 발급을 승인하지 않았습니다. 공식적으로 등록된 앱이 필요할 수 있습니다. 공식 앱에서 받을 수 있으면 공식 앱을 사용하고 DIW 버전과 이 오류 코드를 알려 주세요.</string>
     <string name="msg_hint_not_listed">\n상대방이 디지털 자격 증명 지갑 신뢰 목록에 없거나 블록체인에 등록되지 않아 데이터 보호를 위해 중단했습니다.</string>
     <string name="msg_hint_twdiw_ua">\n디지털 자격 증명 지갑 서버가 연결을 거부했습니다. 설정에서 wallet.gov.tw로 보내는 User-Agent를 조정한 후 다시 시도하세요.</string>
     <string name="msg_id_file_missing">신분증 데이터 파일을 찾을 수 없습니다</string>
