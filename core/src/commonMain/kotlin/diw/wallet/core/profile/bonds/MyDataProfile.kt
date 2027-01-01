@@ -47,6 +47,14 @@ object MyDataProfile {
     }
 
     /**
+     * After [autofillScript] ran: a description of the page's inputs when one that names the ID number or birth date
+     * is still empty, else null. It holds the inputs' attributes, what the script tried with the lengths it found
+     * afterwards, and the page's own handlers on those inputs; never a value, and the saved values are blanked out
+     * wherever the page repeats them.
+     */
+    const val AUTOFILL_REPORT_SCRIPT = "window.__diwMyData ? window.__diwMyData.report() : null"
+
+    /**
      * Script filling the ID number and birth date into empty, enabled, visible text inputs whose id, name, placeholder,
      * aria-label or label mentions them. The page is never given anything else.
      *
@@ -65,10 +73,14 @@ object MyDataProfile {
      *   builds `data-value` one typed key at a time and ignores a value set by script. The script therefore sends
      *   focus, sets the value and `data-value`, sends input and change, then blur, whose handler masks the shown value
      *   and keeps the real one, exactly as after typing and leaving the field.
+     * - A decoy that is still the only such input on show after a few seconds is tapped once, for a page that swaps it
+     *   on the first touch; if it stays, it is the input the holder would type in and is filled.
+     * - A read-only input gets the focus first, for a page that unlocks it then; one that stays read-only is left.
      * - The page can empty an input after it was filled, or draw it again as a new element (which copies attributes,
-     *   so no mark is left on the element). The script looks again every half second and fills such an input again,
-     *   every second time key by key for a page that only believes key events; at most [MAX_FILLS] times per input
-     *   and [MAX_KIND_FILLS] per value. Once the holder types in an input, it is left to them, also when cleared;
+     *   so no mark is left on the element). The script looks again every half second and fills such an input again:
+     *   the second time key by key for a page that only believes key events, after that with the real focus and the
+     *   browser's own text insertion, whose events a page cannot tell from typing; at most [MAX_FILLS] times per
+     *   input and [MAX_KIND_FILLS] per value. Once the holder types in an input, it is left to them, also when cleared;
      *   so is a value they picked or cleared with the page's own buttons.
      * - The form can appear after the page has loaded (tabs, dialogs), so the script watches for two minutes.
      */
@@ -102,8 +114,8 @@ object MyDataProfile {
                 if (secret.test(join([fieldLabel]))) return null;
                 return classify(join([own, input.className, fieldLabel]));
               };
-              const usable = (input) => !input.disabled && !input.readOnly && !skipTypes.includes((input.type || '').toLowerCase()) &&
-                !input.closest('#fakeInput') && !/^fake/i.test(input.name || '') && !/^fake/i.test(input.id || '') &&
+              const isDecoy = (input) => !!input.closest('#fakeInput') || /^fake/i.test(input.name || '') || /^fake/i.test(input.id || '');
+              const usable = (input) => !input.disabled && !skipTypes.includes((input.type || '').toLowerCase()) &&
                 input.getClientRects().length > 0 && getComputedStyle(input).visibility !== 'hidden';
               const fire = (input, type) => {
                 const event = (type === 'focus' || type === 'blur') ? new FocusEvent(type, { bubbles: false }) : new Event(type, { bubbles: true });
@@ -114,9 +126,16 @@ object MyDataProfile {
               const fills = { id: 0, birth: 0 };
               // Inputs the holder typed in (trusted events only). A new element in the place of one is theirs as well.
               const typed = new Map();
+              // The script's own text insertion raises trusted events as well.
+              let filling = false;
+              const started = Date.now();
+              const log = [];
+              const note = (k, what, input) => {
+                if (log.length < 60) log.push((Date.now() - started) + ' ms ' + k + ' ' + what + ' shown ' + input.value.length + ' kept ' + (input.getAttribute('data-value') || '').length);
+              };
               for (const type of ['keydown', 'beforeinput', 'input', 'paste']) {
                 document.addEventListener(type, (e) => {
-                  if (e.isTrusted && e.target && e.target.tagName === 'INPUT') typed.set(e.target, kind(e.target));
+                  if (e.isTrusted && !filling && e.target && e.target.tagName === 'INPUT') typed.set(e.target, kind(e.target));
                 }, true);
               }
               const holders = (input, k) => typed.has(input) || Array.from(typed).some(([i, t]) => t === k && !i.isConnected);
@@ -135,15 +154,21 @@ object MyDataProfile {
                 const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
                 if (setter && setter.set) setter.set.call(input, value); else input.value = value;
               };
-              const typeKeys = (input, value) => {
+              const insert = (input, key) => {
+                try { input.setSelectionRange(input.value.length, input.value.length); } catch (e) { }
+                return document.execCommand('insertText', false, key);
+              };
+              const typeKeys = (input, value, real) => {
                 setValue(input, '');
                 input.setAttribute('data-value', '');
                 for (const key of value) {
                   const code = (/[0-9]/.test(key) ? 'Digit' : 'Key') + key;
                   const init = { key, code, keyCode: key.charCodeAt(0), which: key.charCodeAt(0), bubbles: true, cancelable: true };
-                  input.dispatchEvent(new KeyboardEvent('keydown', init));
-                  setValue(input, input.value + key);
-                  input.dispatchEvent(new InputEvent('input', { data: key, inputType: 'insertText', bubbles: true }));
+                  // A page that takes the key itself cancels it, as it would a typed one.
+                  if (input.dispatchEvent(new KeyboardEvent('keydown', init)) !== false && !(real && insert(input, key))) {
+                    setValue(input, input.value + key);
+                    input.dispatchEvent(new InputEvent('input', { data: key, inputType: 'insertText', bubbles: true }));
+                  }
                   input.dispatchEvent(new KeyboardEvent('keyup', init));
                 }
               };
@@ -153,22 +178,45 @@ object MyDataProfile {
                 const kept = input.getAttribute('data-value');
                 return !!input.value && (kept === null || same(kept, value));
               };
-              const fill = (input, value, byKeys) => {
+              const tap = (input) => {
+                for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) input.dispatchEvent(new Event(type, { bubbles: true }));
+                input.focus({ preventScroll: true });
                 fire(input, 'focus');
-                if (byKeys) typeKeys(input, value);
+              };
+              const fill = (input, value, level) => {
+                const byKeys = level > 1;
+                const real = level > 2;
+                if (real || input.readOnly) tap(input); else fire(input, 'focus');
+                if (input.readOnly || !input.isConnected) return;
+                if (byKeys) typeKeys(input, value, real);
                 if (!byKeys || !input.value) setValue(input, value);
                 if (!same(input.getAttribute('data-value') || '', value)) input.setAttribute('data-value', value);
                 if (!byKeys) fire(input, 'input');
                 fire(input, 'change');
-                fire(input, 'blur');
+                if (document.activeElement === input) input.blur(); else fire(input, 'blur');
               };
+              // Decoys seen on show: { since, tapped }.
+              const decoys = new Map();
+              const fields = () => Array.from(document.querySelectorAll('input')).filter(usable).map(input => ({ input, k: kind(input) })).filter(f => f.k);
               const pass = () => {
                 let held = 0;
                 let settled = true;
-                for (const input of document.querySelectorAll('input')) {
-                  if (!usable(input)) continue;
-                  const k = kind(input);
-                  if (!k || holders(input, k)) continue;
+                const all = fields();
+                for (const { input, k } of all) {
+                  if (holders(input, k)) continue;
+                  if (isDecoy(input)) {
+                    if (all.some(f => f.k === k && !isDecoy(f.input))) continue;
+                    const seen = decoys.get(input) || { since: Date.now(), tapped: false };
+                    decoys.set(input, seen);
+                    if (Date.now() - seen.since < (seen.tapped ? 3500 : 2500)) { settled = false; continue; }
+                    if (!seen.tapped) {
+                      seen.tapped = true;
+                      settled = false;
+                      note(k, 'decoy tapped', input);
+                      tap(input);
+                      continue;
+                    }
+                  }
                   let record = records.get(input);
                   if (record && holds(input, record.value)) {
                     held++;
@@ -188,11 +236,17 @@ object MyDataProfile {
                     records.set(input, record);
                   }
                   if (record.fills >= $MAX_FILLS || fills[k] >= $MAX_KIND_FILLS) continue;
+                  // The holder is typing in another input: the focus stays there, the next look tries again.
+                  const active = document.activeElement;
+                  if (record.fills >= 2 && active && active !== input && typed.has(active)) { settled = false; continue; }
+                  if (record.fills) note(k, 'found empty,', input);
                   record.fills++;
                   fills[k]++;
                   record.since = Date.now();
                   settled = false;
-                  fill(input, record.value, record.fills % 2 === 0);
+                  filling = true;
+                  try { fill(input, record.value, record.fills); } finally { filling = false; }
+                  note(k, 'filled (' + record.fills + '),', input);
                 }
                 return settled ? held : 0;
               };
@@ -209,6 +263,46 @@ object MyDataProfile {
                   }, 500);
                 }
                 return pass();
+              };
+              const handlers = (input) => {
+                const found = [];
+                for (const type of ['focus', 'click', 'keydown', 'keypress', 'keyup', 'beforeinput', 'input', 'change', 'paste', 'blur']) {
+                  if (input['on' + type]) found.push('on' + type + ': ' + input['on' + type]);
+                }
+                const jq = window.jQuery && window.jQuery._data;
+                for (const [where, node] of [['input', input], ['document', document], ['body', document.body]]) {
+                  const events = (jq && node && jq(node, 'events')) || {};
+                  for (const type of Object.keys(events)) {
+                    for (const h of Array.from(events[type])) {
+                      if (where === 'input' || (h.selector && input.matches(h.selector))) found.push('jQuery ' + where + ' ' + type + ' ' + (h.selector || '') + ': ' + h.handler);
+                    }
+                  }
+                }
+                return found.map(f => '  ' + f.replace(/\s+/g, ' ').substring(0, 1500));
+              };
+              window.__diwMyData.report = () => {
+                const all = fields();
+                if (!all.length) return null;
+                const done = (k) => Array.from(typed.values()).includes(k) ||
+                  all.some(f => f.k === k && f.input.value && (!records.get(f.input) || holds(f.input, records.get(f.input).value)));
+                const text = (document.body && document.body.innerText) || '';
+                // An ID input the script does not recognise is known by the page's words only.
+                const missing = [];
+                if (!done('id') && (all.some(f => f.k === 'id') || /身分證字號|身分證統一編號/.test(text))) missing.push('id');
+                if (!done('birth') && all.some(f => f.k === 'birth')) missing.push('birth');
+                if (!missing.length) return null;
+                const lines = ['MyData autofill report (no values)', 'missing: ' + missing.join(', '), 'page: ' + location.origin + location.pathname, 'browser: ' + navigator.userAgent, ...log];
+                Array.from(document.querySelectorAll('input')).slice(0, 40).forEach((input, n) => {
+                  const attrs = ['type', 'id', 'name', 'class', 'placeholder', 'maxlength', 'autocomplete', 'inputmode', 'aria-label'].map(a => input.getAttribute(a) ? a + '="' + input.getAttribute(a) + '"' : '');
+                  const state = [usable(input) ? 'usable' : 'not usable', isDecoy(input) ? 'decoy' : '', input.readOnly ? 'readonly' : '', input.disabled ? 'disabled' : '', input.value ? 'has value' : 'empty',
+                    'kind ' + kind(input), 'fills ' + ((records.get(input) || {}).fills || 0), 'in ' + [input.parentElement, input.parentElement && input.parentElement.parentElement].filter(Boolean).map(e => e.tagName + '#' + e.id + '.' + e.className).join(' < ')];
+                  lines.push('input ' + n + ': ' + attrs.concat(state).filter(Boolean).join(', '));
+                });
+                for (const f of all.filter(f => missing.includes(f.k)).slice(0, 2)) lines.push('handlers of ' + f.k + ':', ...handlers(f.input));
+                const roc = String(parseInt(values.birth.substring(0, 4), 10) - 1911).padStart(3, '0') + values.birth.substring(4);
+                let report = lines.join('\n');
+                for (const [secretValue, name] of [[values.id, '[id]'], [values.birth, '[birth]'], [roc, '[birth]']]) report = report.split(secretValue).join(name);
+                return report.replace(/[A-Z][A-D1289][0-9]{8}/gi, '[id]').substring(0, 20000);
               };
               return window.__diwMyData(watchMs);
             })();

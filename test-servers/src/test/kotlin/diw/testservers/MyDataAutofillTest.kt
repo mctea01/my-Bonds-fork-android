@@ -2,6 +2,7 @@ package diw.testservers
 
 import diw.wallet.core.profile.bonds.MyDataProfile
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -11,6 +12,9 @@ import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 /**
  * The MyData autofill script ([MyDataProfile.autofillScript]) run with Node against a minimal page model: which inputs
@@ -21,7 +25,7 @@ class MyDataAutofillTest {
     private val birth = "20070216"
 
     /** What the page does to the ID input after the script filled it. */
-    private enum class Page { KEEPS, EMPTIES_ONCE, REDRAWS_ONCE, BELIEVES_KEYS_ONLY, ALWAYS_EMPTIES, HOLDER_CLEARS, HOLDER_CLEARS_BY_BUTTON, HOLDER_PICKS }
+    private enum class Page { KEEPS, EMPTIES_ONCE, REDRAWS_ONCE, BELIEVES_KEYS_ONLY, BELIEVES_BROWSER_INPUT_ONLY, READ_ONLY_UNTIL_FOCUS, ALWAYS_EMPTIES, HOLDER_CLEARS, HOLDER_CLEARS_BY_BUTTON, HOLDER_PICKS }
 
     /** A page model: each input as type, id, name, placeholder, its own label, its container's first label, decoy. */
     private data class Input(
@@ -34,7 +38,7 @@ class MyDataAutofillTest {
         val page: Page = Page.KEEPS,
     )
 
-    private data class Filled(val count: Int, val values: List<String>, val shown: List<String>)
+    private data class Filled(val count: Int, val values: List<String>, val shown: List<String>, val report: String? = null)
 
     /** The page on a clock of its own: ten seconds pass, with the script run again when the app runs it. */
     private val harness = """
@@ -78,7 +82,17 @@ class MyDataAutofillTest {
           setAttribute(k, v) { this.attrs[k] = v; }
           closest(sel) { return sel === '#fakeInput' ? (this.p.decoy ? {} : null) : this.box; }
           getClientRects() { return [1]; }
+          matches() { return false; }
+          setSelectionRange() {}
+          focus() { document.activeElement = this; this.dispatchEvent({ type: 'focus', isTrusted: true }); }
+          blur() { document.activeElement = null; this.dispatchEvent({ type: 'blur', isTrusted: true }); }
           dispatchEvent(e) {
+            if (this.p.page === 'READ_ONLY_UNTIL_FOCUS' && e.type === 'focus') this.readOnly = false;
+            if (this.p.page === 'BELIEVES_BROWSER_INPUT_ONLY') {
+              if (e.type === 'focus') this.keys = '';
+              if (e.type === 'input' && e.isTrusted) this.keys += e.data;
+              if (e.type === 'blur') { this._v = this.keys; this.attrs['data-value'] = this.keys; }
+            }
             if (this.p.page === 'BELIEVES_KEYS_ONLY') {
               if (e.type === 'focus') this.keys = '';
               if (e.type === 'keyup') { this.keys += e.key; this.attrs['data-value'] = this.keys; }
@@ -89,6 +103,7 @@ class MyDataAutofillTest {
         const inputs = page.map(p => new HTMLInputElement(p));
         const empty = (i) => { i._v = ''; i.attrs['data-value'] = ''; };
         page.forEach((p, n) => {
+          if (p.page === 'READ_ONLY_UNTIL_FOCUS') inputs[n].readOnly = true;
           const at = (ms, f) => setTimeout(() => f(inputs[n]), ms);
           if (p.page === 'EMPTIES_ONCE') at(700, empty);
           // Drawn again from its markup: attributes and dataset stay, the value does not.
@@ -102,19 +117,29 @@ class MyDataAutofillTest {
           if (p.page === 'HOLDER_CLEARS_BY_BUTTON') at(5000, (i) => { trusted('click', i.box); empty(i); });
           if (p.page === 'HOLDER_PICKS') at(5000, (i) => { trusted('click', {}); i._v = i.attrs['data-value'] = '19990101'; });
         });
-        global.document = { querySelectorAll: () => inputs, documentElement: {}, addEventListener: (t, f) => (listeners[t] ||= []).push(f) };
+        global.document = { querySelectorAll: () => inputs, documentElement: {}, addEventListener: (t, f) => (listeners[t] ||= []).push(f),
+          activeElement: null, body: { innerText: page.map(p => p.container + ' ' + p.label).join(' ') },
+          execCommand(name, ui, text) {
+            const i = this.activeElement;
+            i.value += text;
+            const e = { type: 'input', data: text, isTrusted: true, target: i };
+            (listeners.input || []).forEach(f => f(e));
+            i.dispatchEvent(e);
+            return true;
+          } };
         global.window = {};
+        global.location = { origin: 'https://mydata.nat.gov.tw', pathname: '/' };
         global.getComputedStyle = () => ({ visibility: 'visible' });
         global.MutationObserver = class { observe() {} disconnect() {} };
         let count = 0;
         const start = now;
-        for (const delay of [0, 1500, 3000, 4500, 6000, 8000]) {
+        for (const delay of [0, 1500, 3000, 4500, 6000, 8000, 10000, 12000]) {
           advance(start + delay);
           const n = eval(script);
           if (!count) count = n;
         }
-        advance(start + 10000);
-        console.log(JSON.stringify({ count, values: inputs.map(i => i.attrs['data-value'] || ''), shown: inputs.map(i => i.value) }));
+        advance(start + 14000);
+        console.log(JSON.stringify({ count, report: eval(fs.readFileSync(process.argv[4], "utf8")), values: inputs.map(i => i.attrs['data-value'] || ''), shown: inputs.map(i => i.value) }));
     """.trimIndent()
 
     private fun node(): String? = runCatching {
@@ -143,14 +168,15 @@ class MyDataAutofillTest {
             }))
             File(dir, "page.json").writeText(pageJson)
             File(dir, "script.js").writeText(MyDataProfile.autofillScript(id, birth))
+            File(dir, "report.js").writeText(MyDataProfile.AUTOFILL_REPORT_SCRIPT)
             File(dir, "harness.js").writeText(harness)
-            val p = ProcessBuilder(node, File(dir, "harness.js").path, File(dir, "page.json").path, File(dir, "script.js").path)
+            val p = ProcessBuilder(node, File(dir, "harness.js").path, File(dir, "page.json").path, File(dir, "script.js").path, File(dir, "report.js").path)
                 .redirectErrorStream(true).start()
             val out = p.inputStream.bufferedReader().readText()
             check(p.waitFor(60, TimeUnit.SECONDS) && p.exitValue() == 0) { out }
             val result = Json.parseToJsonElement(out.trim().lines().last()).jsonObject
             fun texts(key: String) = result.getValue(key).jsonArray.map { it.jsonPrimitive.content }
-            return Filled(result.getValue("count").jsonPrimitive.int, texts("values"), texts("shown"))
+            return Filled(result.getValue("count").jsonPrimitive.int, texts("values"), texts("shown"), result.getValue("report").jsonPrimitive.contentOrNull)
         } finally {
             dir.deleteRecursively()
         }
@@ -211,14 +237,29 @@ class MyDataAutofillTest {
 
     @Test
     fun fillsAnInputAgainAfterThePageEmptiedIt() {
-        for (page in listOf(Page.KEEPS, Page.EMPTIES_ONCE, Page.REDRAWS_ONCE, Page.BELIEVES_KEYS_ONLY)) {
+        for (page in listOf(Page.KEEPS, Page.EMPTIES_ONCE, Page.REDRAWS_ONCE, Page.BELIEVES_KEYS_ONLY,
+            Page.BELIEVES_BROWSER_INPUT_ONLY, Page.READ_ONLY_UNTIL_FOCUS)) {
             assertEquals(Filled(2, listOf(id, birth, ""), listOf(id, birth, "")), signIn(page), page.name)
         }
     }
 
     @Test
     fun countsOnlyInputsThatKeepTheirValue() {
-        assertEquals(Filled(1, listOf("", birth, ""), listOf("", birth, "")), signIn(Page.ALWAYS_EMPTIES))
+        val filled = signIn(Page.ALWAYS_EMPTIES)
+        assertEquals(Filled(1, listOf("", birth, ""), listOf("", birth, "")), filled.copy(report = null))
+        // What was missed is described for the holder to pass on, without the saved values.
+        val report = assertNotNull(filled.report)
+        assertTrue("missing: id\n" in report && "id filled (4)" in report, report)
+        assertFalse(id in report || birth in report, report)
+    }
+
+    @Test
+    fun fillsTheOnlyInputOnShowEvenWhenItLooksLikeADecoy() {
+        val filled = run(listOf(
+            Input("text", name = "fakeUid", placeholder = "英文字母為大寫", container = "身分證字號", decoy = true),
+            Input("text", container = "生日"),
+        ))
+        assertEquals(Filled(2, listOf(id, birth), listOf(id, birth)), filled)
     }
 
     @Test

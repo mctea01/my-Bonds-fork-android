@@ -2857,6 +2857,8 @@
     <string name="msg_zkpdf_cancelled">The zkPDF proof was cancelled; no derived credential was made</string>
     <string name="msg_zkpdf_circuits">The zkPDF circuit files have not finished downloading</string>
     <string name="mydata_autofilled">Filled %1$s saved fields into the MyData page</string>
+    <string name="mydata_copy_report">Copy diagnostic information</string>
+    <string name="mydata_unfilled">A saved field could not be filled in on the MyData page; please type it yourself. The diagnostic information describes the page and its scripts only, not what you typed.</string>
     <string name="mydata_steps">After verifying on the MyData page, press Download; the ZIP is extracted on its own and each file is saved and checked separately. Documents that take longer to make can be downloaded from MyData personal documents when ready.</string>
     <string name="mydata_steps_mobile">1. Choose a verification method on the MyData page and agree; 2. a mobile citizen certificate switches to the official app and returns here when done; 3. press Download, the ZIP is extracted on its own, then enter your national ID number to open the PDF.</string>
     <string name="national_id">National ID card</string>

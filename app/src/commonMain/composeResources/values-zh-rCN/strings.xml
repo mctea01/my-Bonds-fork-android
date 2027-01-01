@@ -2854,6 +2854,8 @@
     <string name="msg_zkpdf_cancelled">已取消 zkPDF 证明，未产生衍生凭证</string>
     <string name="msg_zkpdf_circuits">zkPDF 的电路档尚未下载完成</string>
     <string name="mydata_autofilled">已在 MyData 页面填入 %1$s 个已保存的字段</string>
+    <string name="mydata_copy_report">复制诊断信息</string>
+    <string name="mydata_unfilled">MyData 页面有已保存的字段填不进去，请自行输入。诊断信息只描述网页的字段与程序，不含你输入的内容。</string>
     <string name="mydata_steps">在 MyData 页面完成验证后按下载；ZIP 会自动解出，每个文件各自保存并检查。需要较久产生的文档，完成后从「MyData 个人文档」下载。</string>
     <string name="mydata_steps_mobile">1. 在 MyData 页面选择验证方式并同意；2. 行动自然人凭证会转到官方 App，完成后回到这里；3. 按下载，ZIP 会自动解出，接着输入身分证统一编号打开 PDF。</string>
     <string name="national_id">国民身分证</string>

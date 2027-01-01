@@ -29,6 +29,7 @@ import diw.wallet.app.PickedFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONTokener
 import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
@@ -130,6 +131,7 @@ actual fun PortalWebView(url: String, modifier: Modifier, onFile: (PickedFile) -
 
                     override fun onPageStarted(v: WebView, u: String?, favicon: Bitmap?) {
                         reported = false
+                        autofill?.onUnfilled?.invoke(null)
                     }
 
                     override fun shouldOverrideUrlLoading(v: WebView, request: WebResourceRequest): Boolean {
@@ -161,6 +163,9 @@ actual fun PortalWebView(url: String, modifier: Modifier, onFile: (PickedFile) -
                                                 reported = true
                                                 autofill.onFilled(n)
                                             }
+                                        }
+                                        if (delay == AUTOFILL_DELAYS_MS.last()) v.evaluateJavascript(autofill.reportScript) { result ->
+                                            autofill.onUnfilled(result?.let { runCatching { JSONTokener(it).nextValue() as? String }.getOrNull() })
                                         }
                                     }
                                 }, delay)
@@ -230,4 +235,4 @@ private fun download(link: String, userAgent: String): ByteArray {
 }
 
 /** When the MyData autofill script runs after a page has loaded, and is asked again for what it filled. */
-private val AUTOFILL_DELAYS_MS = longArrayOf(0L, 1500L, 3000L, 4500L, 6000L, 8000L)
+private val AUTOFILL_DELAYS_MS = longArrayOf(0L, 1500L, 3000L, 4500L, 6000L, 8000L, 10_000L, 12_000L)
