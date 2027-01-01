@@ -393,7 +393,11 @@ private fun TwdiwDeviceKeySection(model: WalletModel) {
     SectionTitle(stringResource(Res.string.settings_twdiw_app_key))
     Text(stringResource(Res.string.settings_twdiw_app_key_text),
         style = MaterialTheme.typography.bodySmall)
-    LabelValue(stringResource(Res.string.settings_key_source), if (model.twdiwApplicationKeySource == "provided") stringResource(Res.string.settings_key_source_build) else stringResource(Res.string.settings_key_source_generated))
+    LabelValue(stringResource(Res.string.settings_key_source), when (model.twdiwApplicationKeySource) {
+        "provided" -> stringResource(Res.string.settings_key_source_build)
+        "generated" -> stringResource(Res.string.settings_key_source_generated)
+        else -> stringResource(Res.string.settings_key_source_none)
+    })
     LabelValue(stringResource(Res.string.settings_app_key_id), model.twdiwApplicationKeyId ?: stringResource(Res.string.state_not_loaded))
     if (records.isNotEmpty()) Text(stringResource(Res.string.settings_old_device_keys), style = MaterialTheme.typography.bodySmall)
     records.forEach { r ->

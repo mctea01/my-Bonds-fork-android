@@ -125,12 +125,12 @@ val generateBuiltInSp = tasks.register<GenerateBuiltInSp>("generateBuiltInSp") {
     outputDir.set(layout.buildDirectory.dir("generated/builtInSp/kotlin"))
 }
 
-/** Provision a separate P-256 application key, using secrets or a stable local pair until clean. */
+/** Provision the TWDIW P-256 application key from build-time secrets; empty (no signature) when none is supplied. */
 val twdiwApplicationKeySources = layout.buildDirectory.dir("generated/twdiwApplicationKey/kotlin")
 val generateTwdiwApplicationKey = tasks.register<Exec>("generateTwdiwApplicationKey") {
     val generator = rootProject.file("tools/twdiw/GenerateApplicationKey.java")
     val java = File(System.getProperty("java.home"), "bin/" + if (System.getProperty("os.name").startsWith("Windows")) "java.exe" else "java")
-    commandLine(java, generator, twdiwApplicationKeySources.get().asFile, layout.buildDirectory.dir("twdiwApplicationKeyState").get().asFile)
+    commandLine(java, generator, twdiwApplicationKeySources.get().asFile)
     inputs.file(generator)
     outputs.dir(twdiwApplicationKeySources)
     // Secrets are inherited by the child process, never command-line arguments or Gradle task inputs/history.

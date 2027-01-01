@@ -2724,6 +2724,7 @@
     <string name="msg_files_with_evidence">%1$s 个文件与它们的证据</string>
     <string name="msg_hint_conformance">\n这是 OpenID 认证测试套件：需先在套件网页启动测试模块，等它显示等待钱包时再扫描或粘贴它给的链接。</string>
     <string name="msg_hint_issuer_error">\n发证端回报错误，可能是服务异常或领卡流程不兼容。请到发证网站重新产生 QR Code 再试；若官方 App 可正常领卡，请回报 DIW 版本与此错误码。</string>
+    <string name="msg_hint_issuer_unauthorized">\n发证端未授权本钱包领取这张凭证，可能需要官方登录的应用授权。若官方 App 可正常领卡，请改用官方 App，并回报 DIW 版本与此错误码。</string>
     <string name="msg_hint_not_listed">\n对方不在数位凭证皮夹的信任清单或未在区块链上注册，为保护数据已停止。</string>
     <string name="msg_hint_twdiw_ua">\n数位凭证皮夹的服务器拒绝了连接，可在设置调整送往 wallet.gov.tw 的 User-Agent 后再试。</string>
     <string name="msg_id_file_missing">找不到身分证数据文件</string>
@@ -3516,6 +3517,7 @@
     <string name="settings_key_source">密钥来源</string>
     <string name="settings_key_source_build">建置时提供</string>
     <string name="settings_key_source_generated">建置时产生</string>
+    <string name="settings_key_source_none">无</string>
     <string name="settings_keys">密钥</string>
     <string name="settings_language">语言</string>
     <string name="settings_language_prefix">语言：</string>

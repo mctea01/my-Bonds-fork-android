@@ -244,6 +244,12 @@ class WalletModelE2eTest {
         val otherPlatformCode = "Token request failed (400): TWDIW resp_code 11010"
         assertEquals("協定錯誤（invalid_request）：$otherPlatformCode",
             model.describe(diw.wallet.core.util.ProtocolException("invalid_request", otherPlatformCode)))
+        // New-version partner-card issuance returns 401 with a TWDIW resp_code (e.g. 90001); show the unauthorized hint.
+        val unauthorized = "Credential request failed (401): TWDIW resp_code 90001"
+        val unauthorizedText = model.describe(diw.wallet.core.util.ProtocolException("server_error", unauthorized))
+        assertTrue(unauthorized in unauthorizedText)
+        assertTrue("未授權" in unauthorizedText)
+        assertFalse("已通過發證端檢查" in unauthorizedText)
         for (blocked in listOf("HTTP 403: Cloudflare error 1010", "HTTP 403 from https://moda.wallet.gov.tw")) {
             assertTrue("User-Agent" in model.describe(diw.wallet.core.util.ProtocolException("server_error", blocked)))
         }

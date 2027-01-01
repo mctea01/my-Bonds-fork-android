@@ -2716,6 +2716,7 @@
     <string name="msg_files_with_evidence">%1$s 件のファイルとその証拠</string>
     <string name="msg_hint_conformance">\nこれは OpenID 適合性テストスイートです。先にスイートのウェブページでテストモジュールを開始し、ウォレットを待機中と表示されてから、表示されたリンクをスキャンまたは貼り付けてください。</string>
     <string name="msg_hint_issuer_error">\n発行者がエラーを報告しました。サービスの障害か、発行フローに互換性がない可能性があります。発行ウェブサイトで QR コードを作り直して再試行してください。公式アプリで正常に受け取れる場合は、DIW のバージョンとこのエラーコードを報告してください。</string>
+    <string name="msg_hint_issuer_unauthorized">\n発行者はこのウォレットにこの証明書の受け取りを許可していません。公式に登録されたアプリが必要な場合があります。公式アプリで受け取れる場合は公式アプリを使い、DIW のバージョンとこのエラーコードを報告してください。</string>
     <string name="msg_hint_not_listed">\n相手はデジタルクレデンシャルウォレットのトラストリストに掲載されていないか、ブロックチェーンに登録されていないため、データ保護のために停止しました。</string>
     <string name="msg_hint_twdiw_ua">\nデジタルクレデンシャルウォレットのサーバーが接続を拒否しました。設定で wallet.gov.tw に送信する User-Agent を調整してから再試行してください。</string>
     <string name="msg_id_file_missing">身分証データファイルが見つかりません</string>
@@ -3508,6 +3509,7 @@
     <string name="settings_key_source">鍵の出所</string>
     <string name="settings_key_source_build">ビルド時に提供</string>
     <string name="settings_key_source_generated">ビルド時に生成</string>
+    <string name="settings_key_source_none">なし</string>
     <string name="settings_keys">鍵</string>
     <string name="settings_language">言語</string>
     <string name="settings_language_prefix">言語：</string>

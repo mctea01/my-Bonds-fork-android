@@ -75,7 +75,10 @@ data class W3cStatusEntry(
                 is JsonArray -> t.mapNotNull { (it as? JsonPrimitive)?.content }
                 else -> emptyList()
             }
-            val type = types.firstOrNull { it == BITSTRING || it == STATUS_LIST_2021 || it == REVOCATION_LIST_2020 || it == REVOCATION_LIST_2021 } ?: return null
+            // Tolerate the casing variants some issuers and the official TWDIW app emit (e.g.
+            // "BitStringStatusListEntry"), normalizing back to the canonical type so the checks below stay exact.
+            val known = listOf(BITSTRING, STATUS_LIST_2021, REVOCATION_LIST_2020, REVOCATION_LIST_2021)
+            val type = types.firstNotNullOfOrNull { t -> known.firstOrNull { it.equals(t, ignoreCase = true) } } ?: return null
             val revocationList = type == REVOCATION_LIST_2020
             val url = o.str(if (revocationList) "revocationListCredential" else "statusListCredential") ?: return null
             val index = (o[if (revocationList) "revocationListIndex" else "statusListIndex"] as? JsonPrimitive)?.content?.trim()?.toLongOrNull()
