@@ -60,7 +60,7 @@ object BuiltInPublicRoots {
     }
 
     /** The date the set of roots last changed (UTC). */
-    const val UPDATED = "2026-11-29"
+    const val UPDATED = "2027-01-01"
 
     const val MAINLAND_SOURCE = "builtin:mainland-china"
     const val SERVICE_SOURCE = "builtin:services"
@@ -673,29 +673,6 @@ object BuiltInPublicRoots {
             "qi9kx5OyOh2g7PsBw2sZF71KLILfVfW5poM53ZNBx2khvcFQUagbN+PT/0sI/olc7rupzsTjK70qGI8mth/+HykpyUwS8wQmaaML" +
             "AWCIjwYMp8iwGjDx9mUPo9y+s0W+VnwL0QaHKBIHl6fYN1Gc1o3wRbd45q1qnVeqTMsUp9ut1d3z1c+1BDi1eObR2BQqhPz5gAL4" +
             "jWDa9nhkl1pHAW/N1AwWJWjQu3/YQCvrbVx0/ckJn6vLDoxwsZn+jLwt/g==",
-        ),
-        Root(
-            name = "HBCA",
-            owner = "湖北省數字證書認證 HBCA",
-            group = Group.MAINLAND_CHINA,
-            algorithm = "RSA 2048",
-            purposes = "文件簽章（e簽寶線上簽署平台合作的憑證機構）",
-            source = "釘選 SHA-256（e簽寶說明頁公布的合作 CA 憑證包），取自 https://etreaty.oss-cn-hangzhou.aliyuncs.com/apps/open-platform-download/eSign-Partnered-CA-Root-Certificates-20260518.zip",
-            sha256 = "8829892DF457F4F0C132BE59366B9A4FCF0BE7D51CBC389BE8E286704121DA36",
-            b64 = "MIID2TCCAsGgAwIBAgIQFJNNFGZoP9miR0E/JfnMjDANBgkqhkiG9w0BAQsFADB5MQswCQYDVQQGEwJDTjEOMAwGA1UECAwFSHVi" +
-            "ZWkxDjAMBgNVBAcMBVd1aGFuMTswOQYDVQQKDDJIdWJlaSBEaWdpdGFsIENlcnRpZmljYXRlIEF1dGhvcml0eSBDZW50ZXIgQ08g" +
-            "THRkLjENMAsGA1UEAwwESEJDQTAeFw0xNjEyMTYwOTM3NTJaFw0yNjEyMTQwOTM3NTJaMHkxCzAJBgNVBAYTAkNOMQ4wDAYDVQQI" +
-            "DAVIdWJlaTEOMAwGA1UEBwwFV3VoYW4xOzA5BgNVBAoMMkh1YmVpIERpZ2l0YWwgQ2VydGlmaWNhdGUgQXV0aG9yaXR5IENlbnRl" +
-            "ciBDTyBMdGQuMQ0wCwYDVQQDDARIQkNBMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA6oaa6bSqwboLurHmjj5NMIul" +
-            "BlLE+sFCHqg9N7Zm5xJGHaDbKwpe0ejIZZZmXml1OZ98vVoSrWK3GdavSKl+W2I9rrLq9F0i9sA7ZkLpAruQ4i271F1yWuo21Xgr" +
-            "x6HKph9aGUMFy8LB9KJBouzqvFNIp+J5BYhI5p4l62aZQAJg32Qm0TqtgqdGiBjoYd6ZpC7XOoviTKdzOpYpkRwiuki2ShMNC9iK" +
-            "pNuTPgHmEPDrpPxHKZax6zYwcONARGgWSY1nyVYBDiL6FKjN1EPXYRhnKRKRzCX7kMxs8gXESbPN41XHk6WRYP3d+B9qVuSWT9h/" +
-            "4ALY2NeVJsUidTyguQIDAQABo10wWzAfBgNVHSMEGDAWgBTJijdaz7ITFsbP7Bb6EDSv/PRoXTAMBgNVHRMEBTADAQH/MAsGA1Ud" +
-            "DwQEAwIBBjAdBgNVHQ4EFgQUyYo3Ws+yExbGz+wW+hA0r/z0aF0wDQYJKoZIhvcNAQELBQADggEBAKo4rq3zQ/u9J/iGzLUYslQa" +
-            "ReNbMbYqSyacVHDIlgGQ76/ab+bvmcvogDC7ll44F2ywMVICFonecwHTGdQNzdjGzuD/bHyskQyTMmaznCFrUJWIoyIKLObHPDpn" +
-            "XQ5XsjF700r8dOcWpGLMbQI3awqiIlmJmagZpC/CpwdIBezR4e8Sqv9oEE/WMlu+KCQnf6JwdzfhhdVMWzvjZxgBvRG2xLygUEjv" +
-            "muO12HST5rwoxoW+iA0GqJrujWmBx9IpKOwE/TAMXP0eff22t05nFjJy3IVDcar/cAY5pg+WjQpRCcHNXPmrNn6ftML0CZ3Lwc+Y" +
-            "KI3TwVG5hQeqedwn/es=",
         ),
         Root(
             name = "CWCA",
@@ -4947,6 +4924,104 @@ object BuiltInPublicRoots {
             "J9LjeeYL/VXStQWDHewxbIouIKdYpS9ZBidpsi+01tpQY1j7apLAXMHO",
         ),
         Root(
+            name = "GlobalSign Atlas E46 C2PA L1 CA 2026",
+            owner = "GlobalSign nv-sa",
+            group = Group.CONTENT_CREDENTIALS,
+            algorithm = "ECC P-384",
+            purposes = "C2PA 內容憑證（Content Credentials）簽署者的信任錨點；清單列入的中繼憑證",
+            source = "C2PA 信任清單（https://raw.githubusercontent.com/c2pa-org/conformance-public/main/trust-list/C2PA-TRUST-LIST.pem）",
+            sha256 = "A1A77650F69A64A7639D722ECA19532D0F523F15D3D807E4BBC037C3DD5D581C",
+            b64 = "MIIDVDCCAtqgAwIBAgIRAIWH2Dy/N0dLRT/oMF7rlmcwCgYIKoZIzj0EAwMwSzELMAkGA1UEBhMCQkUxGTAXBgNVBAoTEEdsb2Jh" +
+            "bFNpZ24gbnYtc2ExITAfBgNVBAMTGEdsb2JhbFNpZ24gQzJQQSBSb290IEU0NjAeFw0yNjAzMzEwMzExMzNaFw0zMTAzMzEwMDAw" +
+            "MDBaMFcxCzAJBgNVBAYTAkJFMRkwFwYDVQQKExBHbG9iYWxTaWduIG52LXNhMS0wKwYDVQQDEyRHbG9iYWxTaWduIEF0bGFzIEU0" +
+            "NiBDMlBBIEwxIENBIDIwMjYwdjAQBgcqhkjOPQIBBgUrgQQAIgNiAAQ3M7qf9d6WctYcsyprcY3KN4Ptes2ZGT5ifcfkuQlfzLwW" +
+            "R+BQVGfBb+2qXay7iSYMa7HLR+stw1a9+6B1QUSXEWwsD9LU32pPkkljIKB7wwV/zXTC1U8MR9h+ooImkG2jggF0MIIBcDAOBgNV" +
+            "HQ8BAf8EBAMCAQYwKQYDVR0lBCIwIAYIKwYBBQUHAwQGCisGAQQBg+heAgEGCCsGAQUFBwMkMBIGA1UdEwEB/wQIMAYBAf8CAQAw" +
+            "HQYDVR0OBBYEFLyileDfv0/omRxkeBNTGV4tYyECMB8GA1UdIwQYMBaAFEcAYaiNjPej/ICsRq7WiYlk12MOMIGHBggrBgEFBQcB" +
+            "AQR7MHkwNAYIKwYBBQUHMAGGKGh0dHA6Ly9vY3NwLmdsb2JhbHNpZ24uY29tL2dzYzJwYXJvb3RlNDYwQQYIKwYBBQUHMAKGNWh0" +
+            "dHA6Ly9zZWN1cmUuZ2xvYmFsc2lnbi5jb20vY2FjZXJ0L2dzYzJwYXJvb3RlNDYuY3J0MDwGA1UdHwQ1MDMwMaAvoC2GK2h0dHA6" +
+            "Ly9jcmwuZ2xvYmFsc2lnbi5jb20vZ3NjMnBhcm9vdGU0Ni5jcmwwFwYDVR0gBBAwDjAMBgorBgEEAYPoXgEBMAoGCCqGSM49BAMD" +
+            "A2gAMGUCMF7+NO41IlD6DI6atKZ4009pE+cK2kjO8DuVGEm5y/AXhs7znEh2Y5hWTlNw0EMRSAIxANyO8/APItAgMwaPE7aQPxRj" +
+            "I8MXYDLgn0IJuqDSj5cJvCs94wRicl60eKS/F/IqOg==",
+        ),
+        Root(
+            name = "GlobalSign Atlas R46 C2PA L1 CA 2026",
+            owner = "GlobalSign nv-sa",
+            group = Group.CONTENT_CREDENTIALS,
+            algorithm = "RSA 4096",
+            purposes = "C2PA 內容憑證（Content Credentials）簽署者的信任錨點；清單列入的中繼憑證",
+            source = "C2PA 信任清單（https://raw.githubusercontent.com/c2pa-org/conformance-public/main/trust-list/C2PA-TRUST-LIST.pem）",
+            sha256 = "E3ABE152F0CE254105A1A780E549EA77C34DE241E658A16859479BFADDF85D26",
+            b64 = "MIIGozCCBIugAwIBAgIRAIWH17G1rHigFJAsNiQCVEswDQYJKoZIhvcNAQEMBQAwSzELMAkGA1UEBhMCQkUxGTAXBgNVBAoTEEds" +
+            "b2JhbFNpZ24gbnYtc2ExITAfBgNVBAMTGEdsb2JhbFNpZ24gQzJQQSBSb290IFI0NjAeFw0yNjAzMzEwMzA5NDNaFw0zMTAzMzEw" +
+            "MDAwMDBaMFcxCzAJBgNVBAYTAkJFMRkwFwYDVQQKExBHbG9iYWxTaWduIG52LXNhMS0wKwYDVQQDEyRHbG9iYWxTaWduIEF0bGFz" +
+            "IFI0NiBDMlBBIEwxIENBIDIwMjYwggIiMA0GCSqGSIb3DQEBAQUAA4ICDwAwggIKAoICAQDDWrAz63eLOzeyLGoGgwO7hz7B4nYH" +
+            "RfwKUHuMZey5AXLuEq7gS8WIzmPLvkEv03T9eF1JWzW3WHJFI5d7SziVrx93uVW8tQ2xnFy/LipS6yzdsiDmSi8cs+NS2piw3Qko" +
+            "gULSJmWR1wklU2oG4RD16P6S9ll8bqE8oPjA0TtMHrjo62BWlahgIE9pg+rBTYX6mu2yPdxCMI2nqKxkK6Cg6AySRbWZuGS7IKxT" +
+            "NocHoumjG8Oyl5S8wMUbngdU3AHPB2A8LrGWVClQVCzxEdkV1YQPu1V+RTMp2GUMhEu+CGI+e2lzdgNoDzUdaK3zv5aY8eyu7W/d" +
+            "JfTpbgRyE37u0QQLrBUCPrQ+K2ejy0QFkMJjVsKZZ+emNe1m7Q6jr3EEpNmXPh4LR9LHSCWY5sCoRD7zhPALlm4PwhdcUhlvDsEU" +
+            "7aAbQ+Yzv5bvo1zCE63d5bxyzOVjHTsudc4Y3Cd4goq0qiJ7eTcE2uPy79SKk/CXpGbTAZKup6JQJTvLdto6qq4/3BqPIlNZ3g9P" +
+            "dcbnfsZkV588QNHoZI24lcNuPqMPV1r8moV+QB2DdjWLN1XSJY9nbn7yQbuQW/X1adlzUAoD8itV6FB9Y2/pkhwD4y3G4O4pKn7x" +
+            "fQ/9RvZ9s/UXmUdul4LgqIJMv09pixgcXu13qS64Bbm51uDMRU/POQIDAQABo4IBdDCCAXAwDgYDVR0PAQH/BAQDAgEGMCkGA1Ud" +
+            "JQQiMCAGCCsGAQUFBwMEBgorBgEEAYPoXgIBBggrBgEFBQcDJDASBgNVHRMBAf8ECDAGAQH/AgEAMB0GA1UdDgQWBBQWRb76j/Lw" +
+            "FV6FZ2g7H9Tu5YjYpzAfBgNVHSMEGDAWgBRlU+NVpiVmNlC5XHOe6RCJQmFBLTCBhwYIKwYBBQUHAQEEezB5MDQGCCsGAQUFBzAB" +
+            "hihodHRwOi8vb2NzcC5nbG9iYWxzaWduLmNvbS9nc2MycGFyb290cjQ2MEEGCCsGAQUFBzAChjVodHRwOi8vc2VjdXJlLmdsb2Jh" +
+            "bHNpZ24uY29tL2NhY2VydC9nc2MycGFyb290cjQ2LmNydDA8BgNVHR8ENTAzMDGgL6AthitodHRwOi8vY3JsLmdsb2JhbHNpZ24u" +
+            "Y29tL2dzYzJwYXJvb3RyNDYuY3JsMBcGA1UdIAQQMA4wDAYKKwYBBAGD6F4BATANBgkqhkiG9w0BAQwFAAOCAgEAXEHLzEIZNVGY" +
+            "xVTMXt1c9yF9EXKLw8C8J87jtJ4HInXx88Tw5OV3Ur/Rn9Ib56JtDCR2d1RSgRlIHhIixtEqMx0D+npY6z35se5FPSYj4GTQhFo3" +
+            "ROBNiyAEt2Jsq3jPYOJlIJrRPvazukRK8RUgOUSZfQ5EDAhDkPDMNgkM2hOaTmhJkDv9947GXhLSve+wJDG5OiYwYT3lj8aOMd+g" +
+            "5fLLDUk9gTNuLnhqZSUZ6Z81c5ajqUSPXWwGYGCT+7/tAzMjgfrkRHQ2ixg3E5BMGfs2Af6R15bHXK/XNjiAz3ZcB/Ac7JS7Z77/" +
+            "7MgSjHjX5HfkvNuSK6zDlJR/Hb0RX+lIh/rYbI4mGU1jid8u7E8IkuOl9gwV7SwES977WZRg/6hkBQtPXBJsFUKC8CX6AKDNkPBI" +
+            "+S81ZmM+8G/FmTgS9hFcz6nvinuEEZbm8km1OFUFLc6y/U1mjf+QLMYZIZWzIVFCqFzLaWUdf3hPJonIKxdDVS85ZwdJoLblzNSz" +
+            "4rvNbtY1W5MjIckquQ+4Yvlxy6oGcj1aqozi3cg5BBWFGxWXo5qn9nbgioheWQFL0fZMp/DPo9GodUxxRKcVGhlfbgDC5OvODOpw" +
+            "x2lmSlP0poVVgvunZvYHju6WESbGVBMDFho+ZoeH1n6DT4JpryQzMETMXvCI1TnFpVXUDUM=",
+        ),
+        Root(
+            name = "GlobalSign C2PA Root E46",
+            owner = "GlobalSign nv-sa",
+            group = Group.CONTENT_CREDENTIALS,
+            algorithm = "ECC P-384",
+            purposes = "C2PA 內容憑證（Content Credentials）簽署者的信任錨點；根憑證",
+            source = "C2PA 信任清單（https://raw.githubusercontent.com/c2pa-org/conformance-public/main/trust-list/C2PA-TRUST-LIST.pem）",
+            sha256 = "08AB0C7324DBB170D5EC9C2D79153CD877CA29DE4E9D7140841F39802C6791D0",
+            b64 = "MIICNzCCAb6gAwIBAgIRAIWH2AEYajMYVHT2glS/pI8wCgYIKoZIzj0EAwMwSzELMAkGA1UEBhMCQkUxGTAXBgNVBAoTEEdsb2Jh" +
+            "bFNpZ24gbnYtc2ExITAfBgNVBAMTGEdsb2JhbFNpZ24gQzJQQSBSb290IEU0NjAeFw0yNjAzMzEwMzEwNDZaFw00NjAzMzEwMDAw" +
+            "MDBaMEsxCzAJBgNVBAYTAkJFMRkwFwYDVQQKExBHbG9iYWxTaWduIG52LXNhMSEwHwYDVQQDExhHbG9iYWxTaWduIEMyUEEgUm9v" +
+            "dCBFNDYwdjAQBgcqhkjOPQIBBgUrgQQAIgNiAAQVy9HB/d/CTuc+aSnr6oiVtKtbkGkKyaZpBAItZbqm8671fLRxbM5AbAaG9QjR" +
+            "xtB1yIpmDF7dsbWdmjWc6BrIzSpWxFR/k7c2ETGlZRy7TXUChORJNBRMrh6ZtTUrs72jZjBkMA4GA1UdDwEB/wQEAwIBBjASBgNV" +
+            "HRMBAf8ECDAGAQH/AgECMB0GA1UdDgQWBBRHAGGojYz3o/yArEau1omJZNdjDjAfBgNVHSMEGDAWgBRHAGGojYz3o/yArEau1omJ" +
+            "ZNdjDjAKBggqhkjOPQQDAwNnADBkAjA3EjA+hClDGbQuNkYty3YlBNScjL1FfcS7B9JrRtHjBnIivCT98Sm82pzltaLhsfsCMFyb" +
+            "QZwkCqpB6YKObekNQ/9T8hYIiLMo51JqgRbCjVqrjpyo8lvrsq+YuCT5KCP/tA==",
+        ),
+        Root(
+            name = "GlobalSign C2PA Root R46",
+            owner = "GlobalSign nv-sa",
+            group = Group.CONTENT_CREDENTIALS,
+            algorithm = "RSA 4096",
+            purposes = "C2PA 內容憑證（Content Credentials）簽署者的信任錨點；根憑證",
+            source = "C2PA 信任清單（https://raw.githubusercontent.com/c2pa-org/conformance-public/main/trust-list/C2PA-TRUST-LIST.pem）",
+            sha256 = "1EE6DE679B7BD49596A515978FFE4F0C3C2C34289491E68ACF1ECDEC2257FF22",
+            b64 = "MIIFhzCCA2+gAwIBAgIRAIWH1xGC8elJpMV/otae82YwDQYJKoZIhvcNAQEMBQAwSzELMAkGA1UEBhMCQkUxGTAXBgNVBAoTEEds" +
+            "b2JhbFNpZ24gbnYtc2ExITAfBgNVBAMTGEdsb2JhbFNpZ24gQzJQQSBSb290IFI0NjAeFw0yNjAzMzEwMzA3MzZaFw00NjAzMzEw" +
+            "MDAwMDBaMEsxCzAJBgNVBAYTAkJFMRkwFwYDVQQKExBHbG9iYWxTaWduIG52LXNhMSEwHwYDVQQDExhHbG9iYWxTaWduIEMyUEEg" +
+            "Um9vdCBSNDYwggIiMA0GCSqGSIb3DQEBAQUAA4ICDwAwggIKAoICAQDFV/gvnu/BcW0fwNdNRTO4UIEv/YkPxSh15X1vIwbMfp39" +
+            "/xcCRTwvHUXqsJcv9de4Lldak7s2mfISDaXTUQjINmSUA51Kp+Iaxmcnde0zJIKDll8ekeYPX9RB4R8JCF7aTYNilwsBEkz5fA6R" +
+            "IOOVnSHOAKyCiuXE2WK2wMr1tRrgerT8Upleb+QIRv5qAMIHmSihqdpoPOORRUX28+gXgq5TAiQoBKbEfIa8nelBdjgFBN61E1Qd" +
+            "aTBE/Bgb4o5keups6zne3nZ9YTsz4MMA1n8LtTOIczqSMc5bCJReKFNRlIThzrcAHLBOh5/y06/HnJKISzEP2xFzH9+LCe84mptq" +
+            "CMn/hBzPqqiVbKBzCxuHc3k0WcUncl+FHka26cbuI5uKBGSySQY6CWmeEIWTM/RyfQHzl1QYMd9YDBfpEhl+i+ui19CxbiWETq2z" +
+            "UClea3dYM4KpnrEbSgoeZmYNHMzkaflvN5H4karlJFbWZ14Vz++Si7dCTMiBGwY7jfw7BUz2HBQNK7hXmSzTLT+LkTQtrAb+Hi/6" +
+            "67mHCi1fCMPPpDTqRukDAB5piVq330RTq4GX9OEF2+A6a24CFGMCUf88MpWz+mzUUrrPpVAMgz3Iaoz4AeF0+AgkZ3amIYo8tXyb" +
+            "/Vmup1uAax6diU57c6yJ8lgs4ptRVPofW/G4fwIDAQABo2YwZDAOBgNVHQ8BAf8EBAMCAQYwEgYDVR0TAQH/BAgwBgEB/wIBAjAd" +
+            "BgNVHQ4EFgQUZVPjVaYlZjZQuVxznukQiUJhQS0wHwYDVR0jBBgwFoAUZVPjVaYlZjZQuVxznukQiUJhQS0wDQYJKoZIhvcNAQEM" +
+            "BQADggIBAIT5LAZeMDYKBm28n0eY6pqcQXUcloQrN3wmI+QR9yibEACh6Us/9Z8VVw0RDO97b7kstUXReARzhCdBHh/xX9SK+4M/" +
+            "C6/hmSEq100CnbibNAlQlCJFZx47bUcAjqvVwq2EVx9Y5WTm3RIIAEGWZ/4ae7Zpzf/63j61D+XNcwI982FXOTB2FFzaMGDbezWQ" +
+            "1mBzx8QopLpfg5o5ATIVcfNFJ3o9JB3cyE6WOD9lTsWtsZkA039PyuwVzr+8tog/jFyx9JrsTNLgCOwnHRWR2IlmSTaTQtXC5+7+" +
+            "y6gWXIvLVPKdYmY3H5RwA/PXOVktP7UaBayU+p/xbpJIjEiPQoxJVKHXnUbDrxbFNlNkyZOtKbdWmiaMkEqOAmIqU1j7zUMjIjKj" +
+            "7MeVI7WCNsFQmbEh1pmmlL1VAtzIU8hw9tQdOjLWFY4l6+9jCdP0fOsGVbw1D0lQqs7eEoDjqFBe6CadpTC1d8eo/L63Dyx+15Yw" +
+            "ZdYCjliI98dl5XlNcQA71hUJYB3Gr4ZRq0utVMpaReEaVEc8dr8JSyC0VSO5dfGoQygQNiS9Q8RW2S1f5xrXJ1NMMKo3I4eR1MOx" +
+            "O0FXaWVwkAd2ZtA7rYZakCVMZm9HIdJfBg+PwqdAMg2LJY3qzvxLaaacjPh6UWxr80YZmkaT5qlXnh3qYoFel4YhPBFh",
+        ),
+        Root(
             name = "Google C2PA Media Services 1P ICA G3",
             owner = "Google LLC",
             group = Group.CONTENT_CREDENTIALS,
@@ -6222,10 +6297,10 @@ object BuiltInCscas {
     }
 
     /** The date the set of CSCAs last changed (UTC). */
-    const val UPDATED = "2026-11-29"
+    const val UPDATED = "2027-01-01"
 
     /** The master list file the set was taken from. */
-    const val LIST = "DE_ML_2026-10-01-11-50-52.ml"
+    const val LIST = "DE_ML_2026-12-03-10-19-33.ml"
     const val PUBLISHER = "德國聯邦資訊安全局（BSI）"
     const val URL = "https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/ElekAusweise/CSCA/GermanMasterList.zip?__blob=publicationFile"
     const val SOURCE = "builtin:csca-master-list"
@@ -6355,44 +6430,6 @@ object BuiltInCscas {
             "4hkkF5yFWNUxfFcA9a3jtnLWdwdgYuLBsrrVK25z2hHbfjptLU+Fb+2w/BQsb9ilGIof3Jl7S3WeYlDztpQCMeVOmv1T9ozr801x" +
             "bLDGxmTXu+5E66AzW3jgf942g1gxQldFDBBTa5d6jFt4CDFJ8NHSHAKH/5xgNUBq/599yV1ewMTK5TnRFUfc5FDX/Aa5nLYU9rKx" +
             "eDjOga/fI8rtBeQjvvw2XhOVXYAUTtMOpuLBQ34NRRSaLvbY8m/uZTrBrUcXGEuXD6FYaQ5cOOdvSmXGPAk=",
-        ),
-        Csca(
-            country = "AE",
-            name = "UAE CSCA 01",
-            algorithm = "ECC explicit 256",
-            sha256 = "3BBF823A2C632B7D3646535A77EF893BC31662BBFCB548BCC8ECC3D826088FBB",
-            b64 = "MIIDoDCCA0egAwIBAgIBWjAKBggqhkjOPQQDAjBBMQswCQYDVQQGEwJBRTEMMAoGA1UECgwDTU9JMQ4wDAYDVQQLDAVFUEFTUzEU" +
-            "MBIGA1UEAwwLVUFFIENTQ0EgMDEwHhcNMTcxMDA1MTAxNzExWhcNMjYxMjA1MTAxNzExWjBBMQswCQYDVQQGEwJBRTEMMAoGA1UE" +
-            "CgwDTU9JMQ4wDAYDVQQLDAVFUEFTUzEUMBIGA1UEAwwLVUFFIENTQ0EgMDEwggEzMIHsBgcqhkjOPQIBMIHgAgEBMCwGByqGSM49" +
-            "AQECIQCp+1fboe6pvD5mCpCdg41ybjv2I9UmICggE0gdH25TdzBEBCB9Wgl1/CwwV+72dTBBev/n+4BVwSbcXGzpSktE8zC12QQg" +
-            "JtxcbOlKS0TzMLXZu9d8v5WEFilc9+HOa8zcGP+MB7YEQQSL0q65y35XyyxLSC/8gbevud4n4eO9I8I6RFO9ms4yYlR++DXD2sT9" +
-            "l/hGGhRhHcnCd0UTLe2OVFwdVMcvBGmXAiEAqftX26Huqbw+ZgqQnYONcYw5eqO1Yab3kB4OgpdIVqcCAQEDQgAEB4yd2p3MicAc" +
-            "DEhLqheFnbce5tsykV0ty6DXNM4Mb05gaj1/RFvAMhmQrfo6h0ealM8x1qa/7Mlh5LtgRtcrsqOCAVIwggFOMB0GA1UdDgQWBBT1" +
-            "qPmx56mSoIZUCNsqRxwEohX01zAfBgNVHSMEGDAWgBT1qPmx56mSoIZUCNsqRxwEohX01zArBgNVHRAEJDAigA8yMDE3MTAwNTEw" +
-            "MTcxMVqBDzIwMjExMDA1MTAxNzExWjASBgNVHRMBAf8ECDAGAQH/AgEAMA4GA1UdDwEB/wQEAwIBBjBnBgNVHR8EYDBeMFygWqBY" +
-            "hipodHRwczovL3BrZGRvd25sb2FkMS5pY2FvLmludC9DUkxzL0FSRS5jcmyGKmh0dHBzOi8vcGtkZG93bmxvYWQyLmljYW8uaW50" +
-            "L0NSTHMvQVJFLmNybDAbBgNVHREEFDASpBAwDjEMMAoGA1UEBwwDQVJFMBsGA1UdEgQUMBKkEDAOMQwwCgYDVQQHDANBUkUwGAYD" +
-            "VR0gBBEwDzANBgsrBgEEAYKmDwECATAKBggqhkjOPQQDAgNHADBEAiAs4EYIKjulZ0QviW+LyXlR28LlRqaS5hWwMnM6aQXOGwIg" +
-            "UyisdqeKtlYAteR/GPodNTnpKGOKavXIXpjrsRjq4U0=",
-        ),
-        Csca(
-            country = "AE",
-            name = "UAE CSCA 01",
-            algorithm = "ECC explicit 256",
-            sha256 = "CED149361A312F669F3FC572848F8A1BB8B6B10EC92D7295FB636CAB7AE41D35",
-            b64 = "MIIDhDCCAyqgAwIBAgIBWzAKBggqhkjOPQQDAjBBMQswCQYDVQQGEwJBRTEMMAoGA1UECgwDTU9JMQ4wDAYDVQQLDAVFUEFTUzEU" +
-            "MBIGA1UEAwwLVUFFIENTQ0EgMDEwHhcNMTcxMDA1MTAxNzExWhcNMjYxMjA1MTAxNzExWjBBMQswCQYDVQQGEwJBRTEMMAoGA1UE" +
-            "CgwDTU9JMQ4wDAYDVQQLDAVFUEFTUzEUMBIGA1UEAwwLVUFFIENTQ0EgMDEwggEzMIHsBgcqhkjOPQIBMIHgAgEBMCwGByqGSM49" +
-            "AQECIQCp+1fboe6pvD5mCpCdg41ybjv2I9UmICggE0gdH25TdzBEBCB9Wgl1/CwwV+72dTBBev/n+4BVwSbcXGzpSktE8zC12QQg" +
-            "JtxcbOlKS0TzMLXZu9d8v5WEFilc9+HOa8zcGP+MB7YEQQSL0q65y35XyyxLSC/8gbevud4n4eO9I8I6RFO9ms4yYlR++DXD2sT9" +
-            "l/hGGhRhHcnCd0UTLe2OVFwdVMcvBGmXAiEAqftX26Huqbw+ZgqQnYONcYw5eqO1Yab3kB4OgpdIVqcCAQEDQgAEB4yd2p3MicAc" +
-            "DEhLqheFnbce5tsykV0ty6DXNM4Mb05gaj1/RFvAMhmQrfo6h0ealM8x1qa/7Mlh5LtgRtcrsqOCATUwggExMB0GA1UdDgQWBBT1" +
-            "qPmx56mSoIZUCNsqRxwEohX01zAfBgNVHSMEGDAWgBSUwEAbWRLwKrBuLKpKyqjl4Pa9GTArBgNVHRAEJDAigA8yMDE3MTAwNTEw" +
-            "MTcxMVqBDzIwMjExMDA1MTAxNzExWjASBgNVHRMBAf8ECDAGAQH/AgEAMA4GA1UdDwEB/wQEAwIBBjBnBgNVHR8EYDBeMFygWqBY" +
-            "hipodHRwczovL3BrZGRvd25sb2FkMS5pY2FvLmludC9DUkxzL0FSRS5jcmyGKmh0dHBzOi8vcGtkZG93bmxvYWQyLmljYW8uaW50" +
-            "L0NSTHMvQVJFLmNybDAbBgNVHREEFDASpBAwDjEMMAoGA1UEBwwDQVJFMBgGA1UdIAQRMA8wDQYLKwYBBAGCpg8BAgEwCgYIKoZI" +
-            "zj0EAwIDSAAwRQIgbpnwE/DNZDnQzohpVzxSFvclPSZD971RoJ5Gn0dFKYYCIQCIZ5CTJtCg1Ulcz8Lv2eGiknT4oc/DHhALit7/" +
-            "QGAS1w==",
         ),
         Csca(
             country = "AE",
@@ -8581,6 +8618,31 @@ object BuiltInCscas {
         ),
         Csca(
             country = "CH",
+            name = "CSCA-CHE",
+            algorithm = "ECC explicit 512",
+            sha256 = "EE4B88A686C943F9D1EDBAD3687AFA3E25DDBAA00E0C2CFC4C606D1B87E2AE7F",
+            b64 = "MIIFYDCCBMWgAwIBAgIECAaGZTAKBggqhkjOPQQDBDBTMQswCQYDVQQGEwJDSDENMAsGA1UECgwERkRKUDEPMA0GA1UECwwGZmVk" +
+            "cG9sMREwDwYDVQQLDAhlRG9jLVBLSTERMA8GA1UEAwwIQ1NDQS1DSEUwHhcNMjYwOTA4MDkxMDU3WhcNMjkwOTEwMDkxMDU3WjBT" +
+            "MQswCQYDVQQGEwJDSDENMAsGA1UECgwERkRKUDEPMA0GA1UECwwGZmVkcG9sMREwDwYDVQQLDAhlRG9jLVBLSTERMA8GA1UEAwwI" +
+            "Q1NDQS1DSEUwggI4MIIBrwYHKoZIzj0CATCCAaICAQEwTAYHKoZIzj0BAQJBAKrdnbjb6cSLP9TmrjPJ/AfLMI2zs8nSDtZjnMpw" +
+            "MwhxfU2bAJvGaEKuzaEq5qOA5iiB/y8tgsaFKKpgVlg6SPMwgYQEQHgwozGLYDuJ4jJxRawjTMWUy92NPfkWEKg0QcrqmGO8Le1d" +
+            "WqglOqEKLvHJi5rItX8RF6cr8se558GsTXf8lMoEQD35FhCoNEHK6phjvC3tXVqoJTqhCi7xyYuayLV/ERenK/LHuefBrE13/JTK" +
+            "3Ag+Z5hAULdeuuXdKAm9Y4AW9yMEgYEEga7kvdgu2WRaITIunExqk4Xtn3C12RbBtDti7vTQCY7/Ox944tDUjVDRaHuTuX1ffG1Q" +
+            "R0BqXmiLNSIJvLn4In3eOF1WYzLswOq/qc94Iv3yCfcAJKV7GqAAxVuIH4ERstzeSUpfSF5bykvYiidjrtHKKy+o8FQGeM0eDzrY" +
+            "CJICQQCq3Z242+nEiz/U5q4zyfwHyzCNs7PJ0g7WY5zKcDMIcFU+XEFMqSYZQYZhGX+sEEcdsdOBCF3a3bWHloKcqQBpAgEBA4GC" +
+            "AAScdNOQOGLGfTaO6gcUzjgA7iOgn4sw5VmhEGaH0PueFbCiGbI9cJ1xXKJoD/z62g4jzp2AC+Nh6dxqPNoazolMjPa1YgleqEfa" +
+            "hv+E6y+1p8rO89J3TXrqLkhAcFz916Kpce+WJJihRa5sXO5P+PGKIhsLY4tak9scc6G6NZWH5qOCAaQwggGgMCsGA1UdEAQkMCKA" +
+            "DzIwMjYwOTA4MDkxMDU3WoEPMjAyOTA5MTAwOTEwNTdaMFwGA1UdIARVMFMwUQYHYIV0BTcBATBGMEQGCCsGAQUFBwIBFjhodHRw" +
+            "Oi8vd3d3LnBraS5hZG1pbi5jaC9wb2xpY3kvQ1BTXzJfMTZfNzU2XzVfNTVfMV8xLnBkZjA5BgNVHRIEMjAwgRxlYWMtc3BvYy5j" +
+            "aGVAZmVkcG9sLmFkbWluLmNopBAwDjEMMAoGA1UEBwwDQ0hFMDkGA1UdEQQyMDCBHGVhYy1zcG9jLmNoZUBmZWRwb2wuYWRtaW4u" +
+            "Y2ikEDAOMQwwCgYDVQQHDANDSEUwOQYDVR0fBDIwMDAuoCygKoYoaHR0cDovL3d3dy5wa2kuYWRtaW4uY2gvY3JsL0NTQ0EtQ0hF" +
+            "LmNybDAfBgNVHSMEGDAWgBQBcZ8PfALyo0IxhggSjbH+YqOO/DAdBgNVHQ4EFgQUINXz9pqQmKJ0Z8TsXJ8QjOu/sLQwDgYDVR0P" +
+            "AQH/BAQDAgEGMBIGA1UdEwEB/wQIMAYBAf8CAQAwCgYIKoZIzj0EAwQDgYgAMIGEAkBJsDHdqvtuZnfqO2uWO+mpLYHrLppdUBD9" +
+            "XiRwrKqeps+s+00BsCWvMT9kevOUiS9LeNgpHjHIcIqWXZ7ulnS8AkAkjT/6eArmxMOtzWgmrRh5zxBmmNxOES2P/D7eIjf6/box" +
+            "w1XzYQNEX+h+mQfxZE08uS9DA25MsD7L1XJbyASA",
+        ),
+        Csca(
+            country = "CH",
             name = "csca-switzerland-2",
             algorithm = "ECC explicit 384",
             sha256 = "B029F7C8E954DBE1F9AECF63CDEB7532FFEAC068FB7C17CDFA98F420F8DC13D6",
@@ -8651,6 +8713,31 @@ object BuiltInCscas {
             "AQH/BAQDAgEGMBIGA1UdEwEB/wQIMAYBAf8CAQAwCgYIKoZIzj0EAwQDgYgAMIGEAkB2R+El6oO0C4OnFkEYYvMzd+OevP7M8Olr" +
             "r6cIAYfsVhH1lFyjDCW9t9XJroyn0Lln6YttfuWfhw5HXqNGMBwSAkA5v15qmTPA9uCosBjaNe7PrwAt9TivfWHNsOd4H2CVEvFQ" +
             "9XH9Rh7m0jeTQlgXT4pJVjagh3X4C8qXrpca/r/M",
+        ),
+        Csca(
+            country = "CH",
+            name = "CSCA-CHE",
+            algorithm = "ECC explicit 512",
+            sha256 = "843990BD13BA69083AB0AFEE994C4F7116D764A5BE1D47D70C9DA039F99587BC",
+            b64 = "MIIFYTCCBMWgAwIBAgIEIi0fWDAKBggqhkjOPQQDBDBTMQswCQYDVQQGEwJDSDENMAsGA1UECgwERkRKUDEPMA0GA1UECwwGZmVk" +
+            "cG9sMREwDwYDVQQLDAhlRG9jLVBLSTERMA8GA1UEAwwIQ1NDQS1DSEUwHhcNMjYwOTA4MDkxMDU3WhcNNDAwMjA4MDkxMDU3WjBT" +
+            "MQswCQYDVQQGEwJDSDENMAsGA1UECgwERkRKUDEPMA0GA1UECwwGZmVkcG9sMREwDwYDVQQLDAhlRG9jLVBLSTERMA8GA1UEAwwI" +
+            "Q1NDQS1DSEUwggI4MIIBrwYHKoZIzj0CATCCAaICAQEwTAYHKoZIzj0BAQJBAKrdnbjb6cSLP9TmrjPJ/AfLMI2zs8nSDtZjnMpw" +
+            "MwhxfU2bAJvGaEKuzaEq5qOA5iiB/y8tgsaFKKpgVlg6SPMwgYQEQHgwozGLYDuJ4jJxRawjTMWUy92NPfkWEKg0QcrqmGO8Le1d" +
+            "WqglOqEKLvHJi5rItX8RF6cr8se558GsTXf8lMoEQD35FhCoNEHK6phjvC3tXVqoJTqhCi7xyYuayLV/ERenK/LHuefBrE13/JTK" +
+            "3Ag+Z5hAULdeuuXdKAm9Y4AW9yMEgYEEga7kvdgu2WRaITIunExqk4Xtn3C12RbBtDti7vTQCY7/Ox944tDUjVDRaHuTuX1ffG1Q" +
+            "R0BqXmiLNSIJvLn4In3eOF1WYzLswOq/qc94Iv3yCfcAJKV7GqAAxVuIH4ERstzeSUpfSF5bykvYiidjrtHKKy+o8FQGeM0eDzrY" +
+            "CJICQQCq3Z242+nEiz/U5q4zyfwHyzCNs7PJ0g7WY5zKcDMIcFU+XEFMqSYZQYZhGX+sEEcdsdOBCF3a3bWHloKcqQBpAgEBA4GC" +
+            "AAScdNOQOGLGfTaO6gcUzjgA7iOgn4sw5VmhEGaH0PueFbCiGbI9cJ1xXKJoD/z62g4jzp2AC+Nh6dxqPNoazolMjPa1YgleqEfa" +
+            "hv+E6y+1p8rO89J3TXrqLkhAcFz916Kpce+WJJihRa5sXO5P+PGKIhsLY4tak9scc6G6NZWH5qOCAaQwggGgMCsGA1UdEAQkMCKA" +
+            "DzIwMjYwOTA4MDkxMDU3WoEPMjAyOTA5MTAwOTEwNTdaMFwGA1UdIARVMFMwUQYHYIV0BTcBATBGMEQGCCsGAQUFBwIBFjhodHRw" +
+            "Oi8vd3d3LnBraS5hZG1pbi5jaC9wb2xpY3kvQ1BTXzJfMTZfNzU2XzVfNTVfMV8xLnBkZjA5BgNVHRIEMjAwgRxlYWMtc3BvYy5j" +
+            "aGVAZmVkcG9sLmFkbWluLmNopBAwDjEMMAoGA1UEBwwDQ0hFMDkGA1UdEQQyMDCBHGVhYy1zcG9jLmNoZUBmZWRwb2wuYWRtaW4u" +
+            "Y2ikEDAOMQwwCgYDVQQHDANDSEUwOQYDVR0fBDIwMDAuoCygKoYoaHR0cDovL3d3dy5wa2kuYWRtaW4uY2gvY3JsL0NTQ0EtQ0hF" +
+            "LmNybDAfBgNVHSMEGDAWgBQg1fP2mpCYonRnxOxcnxCM67+wtDAdBgNVHQ4EFgQUINXz9pqQmKJ0Z8TsXJ8QjOu/sLQwDgYDVR0P" +
+            "AQH/BAQDAgEGMBIGA1UdEwEB/wQIMAYBAf8CAQAwCgYIKoZIzj0EAwQDgYkAMIGFAkEAgUeLfTJRC/YGQYEpzaqeakLKtUjbJ2JZ" +
+            "GnHAmSmycxQvD9zfpgBD96x0GwLjuFv2FnomAeF2MUuvu9zWz5qNHwJABmOA4s+cwLRqf02dQn4jGuLsvEujXCkpHenf4SnWbatH" +
+            "x/S9r8Nl9e6y5iPISevnl7P4h2D11waviiuCVGrXaw==",
         ),
         Csca(
             country = "CI",
@@ -11218,6 +11305,68 @@ object BuiltInCscas {
             "tAFv4TY=",
         ),
         Csca(
+            country = "EE",
+            name = "CSCA_Estonia",
+            algorithm = "RSA 4096",
+            sha256 = "519E55EBE22BFFC9C063ED7800D8A66A41AA97E52CB9D363028C999B76574061",
+            b64 = "MIIHCTCCBMGgAwIBAgIBejA9BgkqhkiG9w0BAQowMKANMAsGCWCGSAFlAwQCA6EaMBgGCSqGSIb3DQEBCDALBglghkgBZQMEAgOi" +
+            "AwIBQDBwMQswCQYDVQQGEwJFRTEQMA4GA1UECgwHRXN0b25pYTEmMCQGA1UECwwdUG9saWNlIGFuZCBCb3JkZXIgR3VhcmQgQm9h" +
+            "cmQxEDAOBgNVBAUTBzAxLTIwMjYxFTATBgNVBAMMDENTQ0FfRXN0b25pYTAeFw0yNjExMDUxMTIzMDJaFw00MDAyMDcxMTIzMDJa" +
+            "MHAxCzAJBgNVBAYTAkVFMRAwDgYDVQQKDAdFc3RvbmlhMSYwJAYDVQQLDB1Qb2xpY2UgYW5kIEJvcmRlciBHdWFyZCBCb2FyZDEQ" +
+            "MA4GA1UEBRMHMDEtMjAyNjEVMBMGA1UEAwwMQ1NDQV9Fc3RvbmlhMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEA1FAK" +
+            "5+IsFre7p6ibogdBPA3eKPAkK/RaKhAbLhXOXCI/1C6rariLccpteL3UulqRz/pHZmCYk9GBieJGbsXK2YoFruIh4DYsTFk9vxzX" +
+            "HOj6T1vRg750pDQ+ZKrs9E1KivhAUOA1sREWJXvxGktjibHvtLxgzrS91VrjIPh5r3oLZ1N33g5zHeLPGYytzW3ExssHAghMh/Pf" +
+            "k1HioQP5qo9meg66aauL3TUhxoDILL2pJdPWnseK4VtQ8iWhEjtnG+t/fL+Yexou47pcJrUssqpwsUQ9rNX2aKbQof8oxBddo4cP" +
+            "Z7RhHk8YFECAZDM95VCWIO4ToxE/Hk+2t3RqTZxymKcOBFVvcp5BSLALwuFfIQp5sLq4nY3vAPlTWkk+HsrKppwQpre5NfzO017t" +
+            "cjxOqk1MTfq0Jwp4/W6G7kKl0oOAjKFOZeO2P47teSYzh3ciQhI6tRdQrGs510CM9c8OrsCkgX9ZjxVE0GTR9I/AVDesAFJfSUgk" +
+            "N/I0zj09uQSGLSOgmY4jjccIcuuADaABhwZ1VLcJPRtTWhZ6lX9qSmH9UHLMR6mT425MuK0OdohYXCth5XSytjFT7orKFBlA3RJX" +
+            "TA3ZkafxyGWNA9eEQpPKSYq637wPWjNnmJRaQLjmk6vp3nfyjw03XPWMDJyc0SMC2DT2ig69GVA1aY8CAwEAAaOCAUwwggFIMCwG" +
+            "A1UdEQQlMCOkEDAOMQwwCgYDVQQHDANFU1SBD3BraUBwb2xpdHNlaS5lZTASBgNVHRMBAf8ECDAGAQH/AgEAMCwGA1UdEgQlMCOk" +
+            "EDAOMQwwCgYDVQQHDANFU1SBD3BraUBwb2xpdHNlaS5lZTAwBgNVHR8EKTAnMCWgI6Ahhh9odHRwOi8vcGtpLnBvbGl0c2VpLmVl" +
+            "L2NzY2EuY3JsMA4GA1UdDwEB/wQEAwIBBjArBgNVHRAEJDAigA8yMDI2MTEwNTExMjMwMlqBDzIwMjkxMTA0MTEyMzAyWjAfBgNV" +
+            "HSMEGDAWgBRpfF8zZwPcsjT5ovUvA9vng7Ss6TAdBgNVHQ4EFgQUaXxfM2cD3LI0+aL1LwPb54O0rOkwJwYDVR0gBCAwHjANBgsr" +
+            "BgEEAYORIQEBCDANBgsrBgEEAYORfwEBAjA9BgkqhkiG9w0BAQowMKANMAsGCWCGSAFlAwQCA6EaMBgGCSqGSIb3DQEBCDALBglg" +
+            "hkgBZQMEAgOiAwIBQAOCAgEAhXrDbMTpa1ounvcL2qI/jdKDib+rMELQid/DW1rQf1ucQSXEL9YrbJpc/l+h52r3PK5Rz8Rz1q/4" +
+            "wScE6in9JxTflW8y8+84a3Wkvtr9IZnSXpcJ8FA0K+3VTZBA8ZyN+FUWExZCTk+cHvvgYl0jjNJGz5WxPziln4+f2IdVF3p9dYDB" +
+            "6Rb0aQcUQC6cEv3Attx+QGHjdGGCIu054H+LaOekKDdcwx77Q/GcyYedmqVAw1OMclTKqQePfFNAVfpxiCKv6lIQeavGH3wV9Gsc" +
+            "H4AsghNIP7pJYG7ceeASMKaZI8p4BXIjextP7m3hKxt6056uLT8j1mrQeCir6rftU/8w7Ixmwv55pkKP9kKF2g4etxgJvxuROmI7" +
+            "xtyB8rzVz0OmjCyHXErIFIHmU2n3BNUb6tbaiqpnzi6M+bMURZ+SGGf47pkktswAMAjWgDnUCVL1zWmICL3G40qwk7We5mJKKbuY" +
+            "IC00K15JU07HhvAWaSEmBPt06zvb4u7PXTSYTHaAxscOVMDNx7826EP8F+NVsnsS6qrE/1gNem8A6kPB46w53eI8SUr5igyI40kP" +
+            "ZkH0m9/vqi1p3ENP0FBAW0rLmosZoRPzgruVJmJ5RRhtpVgc/6N867lTF8IxT4EF87Zx8VubEMjE730kO5BmhvhM2+ryC0GZ7Ymc" +
+            "rkPtsCk=",
+        ),
+        Csca(
+            country = "EE",
+            name = "CSCA_Estonia",
+            algorithm = "RSA 4096",
+            sha256 = "6A3E22E8A6D39535841534E6FB00D77D652FA6526D3EBD81885EC39CB598A818",
+            b64 = "MIIHCTCCBMGgAwIBAgIBezA9BgkqhkiG9w0BAQowMKANMAsGCWCGSAFlAwQCA6EaMBgGCSqGSIb3DQEBCDALBglghkgBZQMEAgOi" +
+            "AwIBQDBwMQswCQYDVQQGEwJFRTEQMA4GA1UECgwHRXN0b25pYTEmMCQGA1UECwwdUG9saWNlIGFuZCBCb3JkZXIgR3VhcmQgQm9h" +
+            "cmQxEDAOBgNVBAUTBzAxLTIwMjMxFTATBgNVBAMMDENTQ0FfRXN0b25pYTAeFw0yNjExMDUxMTI0NTRaFw00MDAyMDcxMTI0NTRa" +
+            "MHAxCzAJBgNVBAYTAkVFMRAwDgYDVQQKDAdFc3RvbmlhMSYwJAYDVQQLDB1Qb2xpY2UgYW5kIEJvcmRlciBHdWFyZCBCb2FyZDEQ" +
+            "MA4GA1UEBRMHMDEtMjAyNjEVMBMGA1UEAwwMQ1NDQV9Fc3RvbmlhMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEA1FAK" +
+            "5+IsFre7p6ibogdBPA3eKPAkK/RaKhAbLhXOXCI/1C6rariLccpteL3UulqRz/pHZmCYk9GBieJGbsXK2YoFruIh4DYsTFk9vxzX" +
+            "HOj6T1vRg750pDQ+ZKrs9E1KivhAUOA1sREWJXvxGktjibHvtLxgzrS91VrjIPh5r3oLZ1N33g5zHeLPGYytzW3ExssHAghMh/Pf" +
+            "k1HioQP5qo9meg66aauL3TUhxoDILL2pJdPWnseK4VtQ8iWhEjtnG+t/fL+Yexou47pcJrUssqpwsUQ9rNX2aKbQof8oxBddo4cP" +
+            "Z7RhHk8YFECAZDM95VCWIO4ToxE/Hk+2t3RqTZxymKcOBFVvcp5BSLALwuFfIQp5sLq4nY3vAPlTWkk+HsrKppwQpre5NfzO017t" +
+            "cjxOqk1MTfq0Jwp4/W6G7kKl0oOAjKFOZeO2P47teSYzh3ciQhI6tRdQrGs510CM9c8OrsCkgX9ZjxVE0GTR9I/AVDesAFJfSUgk" +
+            "N/I0zj09uQSGLSOgmY4jjccIcuuADaABhwZ1VLcJPRtTWhZ6lX9qSmH9UHLMR6mT425MuK0OdohYXCth5XSytjFT7orKFBlA3RJX" +
+            "TA3ZkafxyGWNA9eEQpPKSYq637wPWjNnmJRaQLjmk6vp3nfyjw03XPWMDJyc0SMC2DT2ig69GVA1aY8CAwEAAaOCAUwwggFIMCwG" +
+            "A1UdEgQlMCOkEDAOMQwwCgYDVQQHDANFU1SBD3BraUBwb2xpdHNlaS5lZTAdBgNVHQ4EFgQUaXxfM2cD3LI0+aL1LwPb54O0rOkw" +
+            "EgYDVR0TAQH/BAgwBgEB/wIBADAfBgNVHSMEGDAWgBSO1fdnZ42bDlIx8woiONF6bw/jrzAwBgNVHR8EKTAnMCWgI6Ahhh9odHRw" +
+            "Oi8vcGtpLnBvbGl0c2VpLmVlL2NzY2EuY3JsMCcGA1UdIAQgMB4wDQYLKwYBBAGDkSEBAQgwDQYLKwYBBAGDkX8BAQIwLAYDVR0R" +
+            "BCUwI6QQMA4xDDAKBgNVBAcMA0VTVIEPcGtpQHBvbGl0c2VpLmVlMCsGA1UdEAQkMCKADzIwMjYxMTA1MTEyNDU0WoEPMjAyOTEx" +
+            "MDQxMTI0NTRaMA4GA1UdDwEB/wQEAwIBBjA9BgkqhkiG9w0BAQowMKANMAsGCWCGSAFlAwQCA6EaMBgGCSqGSIb3DQEBCDALBglg" +
+            "hkgBZQMEAgOiAwIBQAOCAgEAAUEkdVGzB3NozF4r+865ONUmgrq1BXA+o+X5UTLB6Lkrqp2u2FqYoXDnp3X+wDsunbgJIS6bdfDX" +
+            "yK4nZQqEPLvB+jQRXtZ+XG8LSi1GuKB/abUQ5ptKEifhbpWzA6j5zK/xy0GuwNCtFbPC7jUgMbHj5POvcdLXROyHz6n9OdJqx8bk" +
+            "pdVh9EQJtZOavpFcdM0W8sgJe8RSKy0fuiSfTQvC2oJSp+tJWx4uIrlN3a4KDZqsWiE8PGGa4L7lIgYNKtCBK1FrkM5u4gh1wLsw" +
+            "ascesH+rdWHdcsffom5kO3xF8jCiefu1GfM4W/KfsaPxI432dZgALN0ewzZYyVJcGQHKR3+skFWK2qyg/1Ag0Ui6Ym/st5L0uSyN" +
+            "Bx6wogsyH/7sso720JVuhVvra85mR0yMCvHcVUPr5R1M518jPuSviRVAaMvBgH/obj0qS6ErfNTDZPZDhjzB0oFlspN9bHAmfC0Q" +
+            "fC12337aRoUSFAxUng/7Ri+90MZJ7c3Yjtc1Kn40umZx2e5Rm8barP9vLbK5orxjv2I11DgXwMv8obFok+gzqSctNXrqzoUkYq7D" +
+            "9KTjj1zNtaHcE12rd3En3s7ZlFQLE9CwF/lw1XoHvhDixfKs21w1tux/FiW7QZzMDP8YoaqRSm6dVeuSChiuGDei6FSCSHqXUEyt" +
+            "xrMgJ6k=",
+        ),
+        Csca(
             country = "ES",
             name = "CSCA SPAIN",
             algorithm = "RSA 4096",
@@ -11650,6 +11799,67 @@ object BuiltInCscas {
             "HwQxMC8wLaAroCmGJ2h0dHA6Ly9wcm94eS5maW5laWQuZmkvY3JsL2NzY2FmaW5jLmNybDAKBggqhkjOPQQDBAOBiAAwgYQCQGHX" +
             "GhPse+WVnnFpwZz8yyXa+EvlO7P8IAxI2wpUs59oScdJuLJATbQ4jOkFebhhcXyQpoS3iOno3/SHmf6z5/ICQBRSRnE/vIBwlacO" +
             "Kd1iYN1k3i0QupM2HZa6RRm3YvjTHDDhq4yUZJwCMXzPSM9pzPJImO66fwd8IC5EnVg6wHA=",
+        ),
+        Csca(
+            country = "FJ",
+            name = "CSCA",
+            algorithm = "ECC explicit 384",
+            sha256 = "AD88E88638412DE614F3D6BE33CC4AF4FC09B5FE5221568988F34D80ABA3EEE0",
+            b64 = "MIIEADCCA4egAwIBAgIBZTAKBggqhkjOPQQDAjBzMQswCQYDVQQGEwJGSjElMCMGA1UEChMcT2ZmaWNlIG9mIHRoZSBQcmltZSBN" +
+            "aW5pc3RlcjEiMCAGA1UECxMZRGVwYXJ0bWVudCBvZiBJbW1pZ3JhdGlvbjENMAsGA1UEAxMEQ1NDQTEKMAgGA1UEBRMBMTAeFw0x" +
+            "OTA4MDEwODAwMDBaFw0zMjEwMjgwODAwMDBaMHMxCzAJBgNVBAYTAkZKMSUwIwYDVQQKExxPZmZpY2Ugb2YgdGhlIFByaW1lIE1p" +
+            "bmlzdGVyMSIwIAYDVQQLExlEZXBhcnRtZW50IG9mIEltbWlncmF0aW9uMQ0wCwYDVQQDEwRDU0NBMQowCAYDVQQFEwExMIIBtTCC" +
+            "AU0GByqGSM49AgEwggFAAgEBMDwGByqGSM49AQECMQD//////////////////////////////////////////v////8AAAAAAAAA" +
+            "AP////8wZAQw//////////////////////////////////////////7/////AAAAAAAAAAD////8BDCzMS+n4j7n5JiOBWvj+C0Z" +
+            "GB2cbv6BQRIDFAiPUBOHWsZWOY2KLtGdKoXI7dPsKu8EYQSqh8oivosFN46xxx7zIK10bh07Younm5hZ90HgglQqOFUC8l2/VSls" +
+            "OlReOHJ2Crc2F95KliYsb12emL+Sktwp+PQdvSiaFHzp2jETtfC4wApgsc4dfoGdekMdfJDqDl8CMQD/////////////////////" +
+            "///////////HY02B9Dct31gaDbJIsKd67OwZaszFKXMCAQEDYgAExLrPbcRmglUcmrBCIbnfBLphg6S/3PtN6gL2QZ1//DREC1qI" +
+            "heHIIDh2oIE9CGo8fTjjPHGRD12l/+rOiO6t2ybWu/95xqkqd/nJlMxd0UogFV54KuIUe+ycuQcSiNDao4GtMIGqMCsGA1UdEAQk" +
+            "MCKADzIwMTkwODAxMDgwMDAwWoEPMjAyMjA3MzEwODAwMDBaMB0GA1UdDgQWBBRJj+RxpprojNpZP3wadOpt2gBXsTAOBgNVHQ8B" +
+            "Af8EBAMCAQYwGwYDVR0RBBQwEqQQMA4xDDAKBgNVBAcMA0ZKSTAbBgNVHRIEFDASpBAwDjEMMAoGA1UEBwwDRkpJMBIGA1UdEwEB" +
+            "/wQIMAYBAf8CAQAwCgYIKoZIzj0EAwIDZwAwZAIxAPGoP6XLfkwIzTx0wd1Qh2MzeM91qYbhtfS6zkcb8/nR1a6cAoWvausJqZ08" +
+            "Ix7+8wIvX+ECifd4nHPrIJmNbiLdMfs/CdmV2diDjQz/uMfUprpDWORRJTGXkKaPyhKwn8U=",
+        ),
+        Csca(
+            country = "FJ",
+            name = "CSCA",
+            algorithm = "ECC explicit 384",
+            sha256 = "0AF31DCA58697910AA564E31794F2776F5CE92DB23D12F23268C36A7D21DF906",
+            b64 = "MIIEAjCCA4egAwIBAgIBgDAKBggqhkjOPQQDAjBzMQswCQYDVQQGEwJGSjElMCMGA1UEChMcT2ZmaWNlIG9mIHRoZSBQcmltZSBN" +
+            "aW5pc3RlcjEiMCAGA1UECxMZRGVwYXJ0bWVudCBvZiBJbW1pZ3JhdGlvbjENMAsGA1UEAxMEQ1NDQTEKMAgGA1UEBRMBMzAeFw0y" +
+            "MzA5MTkwODM4MjVaFw0zNjEyMTYwODM4MjVaMHMxCzAJBgNVBAYTAkZKMSUwIwYDVQQKExxPZmZpY2Ugb2YgdGhlIFByaW1lIE1p" +
+            "bmlzdGVyMSIwIAYDVQQLExlEZXBhcnRtZW50IG9mIEltbWlncmF0aW9uMQ0wCwYDVQQDEwRDU0NBMQowCAYDVQQFEwEzMIIBtTCC" +
+            "AU0GByqGSM49AgEwggFAAgEBMDwGByqGSM49AQECMQD//////////////////////////////////////////v////8AAAAAAAAA" +
+            "AP////8wZAQw//////////////////////////////////////////7/////AAAAAAAAAAD////8BDCzMS+n4j7n5JiOBWvj+C0Z" +
+            "GB2cbv6BQRIDFAiPUBOHWsZWOY2KLtGdKoXI7dPsKu8EYQSqh8oivosFN46xxx7zIK10bh07Younm5hZ90HgglQqOFUC8l2/VSls" +
+            "OlReOHJ2Crc2F95KliYsb12emL+Sktwp+PQdvSiaFHzp2jETtfC4wApgsc4dfoGdekMdfJDqDl8CMQD/////////////////////" +
+            "///////////HY02B9Dct31gaDbJIsKd67OwZaszFKXMCAQEDYgAEwKsodgB+UO8Jk9yz+sW5zSCtglKLhC3ksvjOANmO+hKXh+BH" +
+            "79DsR5CyzBVHq+61aF7xZyxJrs3AKPvudLgea1kqXJ0ETVx7rcy/NtD8P52jU3ki5K+b1pNxSWx2dYsdo4GtMIGqMCsGA1UdEAQk" +
+            "MCKADzIwMjMwOTE5MDgzODI1WoEPMjAyNjA5MTgwODM4MjVaMB0GA1UdDgQWBBRPrM6MuS1QdjeaEZvj7pMR+eiqTTAOBgNVHQ8B" +
+            "Af8EBAMCAQYwGwYDVR0RBBQwEqQQMA4xDDAKBgNVBAcMA0ZKSTAbBgNVHRIEFDASpBAwDjEMMAoGA1UEBwwDRkpJMBIGA1UdEwEB" +
+            "/wQIMAYBAf8CAQAwCgYIKoZIzj0EAwIDaQAwZgIxANrtp5NCmUDzgCUgU0iTBiQQ0RsX+EgQvDXk5BLd+My1gMN1q9wg/xO4LYEZ" +
+            "R87s8QIxAL7+U2My1vupSftWFJaY5rJtxVSKt4tFFB5H1KFpzDpDk3lwBeXAyuwk0zAPKDLDlg==",
+        ),
+        Csca(
+            country = "FJ",
+            name = "CSCA",
+            algorithm = "ECC explicit 384",
+            sha256 = "4BAA8F90159F18039A7DA574FF9AF227043B9D0C1395A73AE4BDF76844A571A0",
+            b64 = "MIIEIjCCA6igAwIBAgIBhDAKBggqhkjOPQQDAjBzMQswCQYDVQQGEwJGSjElMCMGA1UEChMcT2ZmaWNlIG9mIHRoZSBQcmltZSBN" +
+            "aW5pc3RlcjEiMCAGA1UECxMZRGVwYXJ0bWVudCBvZiBJbW1pZ3JhdGlvbjENMAsGA1UEAxMEQ1NDQTEKMAgGA1UEBRMBMTAeFw0y" +
+            "MzA5MTkwODM4MjVaFw0zNjEyMTYwODM4MjVaMHMxCzAJBgNVBAYTAkZKMSUwIwYDVQQKExxPZmZpY2Ugb2YgdGhlIFByaW1lIE1p" +
+            "bmlzdGVyMSIwIAYDVQQLExlEZXBhcnRtZW50IG9mIEltbWlncmF0aW9uMQ0wCwYDVQQDEwRDU0NBMQowCAYDVQQFEwEzMIIBtTCC" +
+            "AU0GByqGSM49AgEwggFAAgEBMDwGByqGSM49AQECMQD//////////////////////////////////////////v////8AAAAAAAAA" +
+            "AP////8wZAQw//////////////////////////////////////////7/////AAAAAAAAAAD////8BDCzMS+n4j7n5JiOBWvj+C0Z" +
+            "GB2cbv6BQRIDFAiPUBOHWsZWOY2KLtGdKoXI7dPsKu8EYQSqh8oivosFN46xxx7zIK10bh07Younm5hZ90HgglQqOFUC8l2/VSls" +
+            "OlReOHJ2Crc2F95KliYsb12emL+Sktwp+PQdvSiaFHzp2jETtfC4wApgsc4dfoGdekMdfJDqDl8CMQD/////////////////////" +
+            "///////////HY02B9Dct31gaDbJIsKd67OwZaszFKXMCAQEDYgAEwKsodgB+UO8Jk9yz+sW5zSCtglKLhC3ksvjOANmO+hKXh+BH" +
+            "79DsR5CyzBVHq+61aF7xZyxJrs3AKPvudLgea1kqXJ0ETVx7rcy/NtD8P52jU3ki5K+b1pNxSWx2dYsdo4HOMIHLMCsGA1UdEAQk" +
+            "MCKADzIwMjMwOTE5MDgzODI1WoEPMjAyNjA5MTgwODM4MjVaMB0GA1UdDgQWBBRPrM6MuS1QdjeaEZvj7pMR+eiqTTAfBgNVHSME" +
+            "GDAWgBRJj+RxpprojNpZP3wadOpt2gBXsTAOBgNVHQ8BAf8EBAMCAQYwGwYDVR0RBBQwEqQQMA4xDDAKBgNVBAcMA0ZKSTAbBgNV" +
+            "HRIEFDASpBAwDjEMMAoGA1UEBwwDRkpJMBIGA1UdEwEB/wQIMAYBAf8CAQAwCgYIKoZIzj0EAwIDaAAwZQIxAOhOZhP4yF2BCXUW" +
+            "kirXwobsc9GpvCiq4Z0d4s87nkrxQ44zekamylot2ka8i38f0wIwEKY50PAkJmgly766BBpSKgP4ZSHxUp44/yJqimsfi8sphPq2" +
+            "qIybJpfgedre2yk1",
         ),
         Csca(
             country = "FR",
@@ -15080,6 +15290,94 @@ object BuiltInCscas {
             "f56j0teGZeVV2eHDCJcGfDUwVMsjDwr9BA4BhBSynpaf",
         ),
         Csca(
+            country = "LB",
+            name = "LEBANON CSCA",
+            algorithm = "ECC explicit 384",
+            sha256 = "7DA153526B34564B738D37A311430A612CF4ADBF754BF7ABC98542F5FAF37C62",
+            b64 = "MIID1DCCA1ugAwIBAgIDMTExMAoGCCqGSM49BAMDMEExCzAJBgNVBAYTAkxCMQwwCgYDVQQKDANHT1YxDTALBgNVBAsMBEdER1Mx" +
+            "FTATBgNVBAMMDExFQkFOT04gQ1NDQTAeFw0yNjA3MTYxMzUzMjNaFw0zNjEwMTUxMzUzMjNaME0xCzAJBgNVBAYTAkxCMQwwCgYD" +
+            "VQQKEwNHT1YxDTALBgNVBAsTBEdER1MxFTATBgNVBAMTDExFQkFOT04gQ1NDQTEKMAgGA1UEBRMBMTCCAbUwggFNBgcqhkjOPQIB" +
+            "MIIBQAIBATA8BgcqhkjOPQEBAjEAjLkegqM4bSgPXW9+UOZB3xUvcQntVFa0ErHaGX+3ESOs06cpkB0acYdHABMxB+xTMGQEMHvD" +
+            "gsY9jBUMPHIICs4Fr6DCvqKOT7InhxORZe+6kfkPiqWBSlA61OsEqMfdIs4oJgQwBKjH3SLOKCaLObVUFvBEfC+3feEH3NKmLogO" +
+            "pT7rYtV8tDkCldvJlDq3hpb6UEwRBGEEHRxk8GjPRf+ipjqBt8E/a4hHo+d+8U/j23/K/gy9EOjoJuA0NtZGqu+HsuJH1K8eir4d" +
+            "dSD5wqRcseuOlc/VUmK3Cyn+7Fhk4ZwFT/mRKSgORkYhd5GBEUKCA0EmPFMVAjEAjLkegqM4bSgPXW9+UOZB3xUvcQntVFazHxZu" +
+            "bKwEJafPOrava3/DEDuIMgLpBGVlAgEBA2IABA5ou44MlRBh05Z2H1wJ+InISOe/aM5O3/ytyD6nqATE4s+XFzGSJRbSlcxMMcUx" +
+            "QWJfE3SzjVdZ+MFqLyYfwyWs6a1do32HiuT7j9+cmxiNXNT5BJ+faie2RdykDmr8waOB1zCB1DArBgNVHRAEJDAigA8yMDI2MDcx" +
+            "NjEzNTMyM1qBDzIwMzEwNzE3MTM1MzIzWjAdBgNVHQ4EFgQUkyUp0Lt9Jh166xAJN8GReiEvUmYwHwYDVR0jBBgwFoAUVaFxzjH7" +
+            "eSO+n/QaKCP4heQGTr0wDgYDVR0PAQH/BAQDAgEGMEEGA1UdEQQ6MDiBJGxlYmFub24tY3NjYUBnZW5lcmFsLXNlY3VyaXR5Lmdv" +
+            "di5sYqQQMA4xDDAKBgNVBAcTA0xCTjASBgNVHRMBAf8ECDAGAQH/AgEAMAoGCCqGSM49BAMDA2cAMGQCMFtKgOSoJgZc6SrUv53k" +
+            "+oRSaPA5/0RCLWndvnJhnw2/e73dFzkoW5Cx200vVrGg8AIwLfK3JdbsFaZUmxaMSCHOsN14/0yOqrhN4t9Ij+JfEf1WnkaZCJOx" +
+            "xApUmihX1AZE",
+        ),
+        Csca(
+            country = "LB",
+            name = "LEBANON CSCA",
+            algorithm = "ECC explicit 384",
+            sha256 = "9FAEC72F6799B6A8DAE0B0FDFF11BA964EFC82C64CA2F2A1EA9949D5CC8F6FB0",
+            b64 = "MIIEzjCCBFSgAwIBAgISESFQ5r2auu+YUFjsSuOaREOVMAoGCCqGSM49BAMDMEExCzAJBgNVBAYTAkxCMQwwCgYDVQQKDANHT1Yx" +
+            "DTALBgNVBAsMBEdER1MxFTATBgNVBAMMDExFQkFOT04gQ1NDQTAeFw0yMzA3MTMwMDAwMDBaFw0zODEwMTMwMDAwMDBaMEExCzAJ" +
+            "BgNVBAYTAkxCMQwwCgYDVQQKDANHT1YxDTALBgNVBAsMBEdER1MxFTATBgNVBAMMDExFQkFOT04gQ1NDQTCCAbUwggFNBgcqhkjO" +
+            "PQIBMIIBQAIBATA8BgcqhkjOPQEBAjEAjLkegqM4bSgPXW9+UOZB3xUvcQntVFa0ErHaGX+3ESOs06cpkB0acYdHABMxB+xTMGQE" +
+            "MHvDgsY9jBUMPHIICs4Fr6DCvqKOT7InhxORZe+6kfkPiqWBSlA61OsEqMfdIs4oJgQwBKjH3SLOKCaLObVUFvBEfC+3feEH3NKm" +
+            "LogOpT7rYtV8tDkCldvJlDq3hpb6UEwRBGEEHRxk8GjPRf+ipjqBt8E/a4hHo+d+8U/j23/K/gy9EOjoJuA0NtZGqu+HsuJH1K8e" +
+            "ir4ddSD5wqRcseuOlc/VUmK3Cyn+7Fhk4ZwFT/mRKSgORkYhd5GBEUKCA0EmPFMVAjEAjLkegqM4bSgPXW9+UOZB3xUvcQntVFaz" +
+            "HxZubKwEJafPOrava3/DEDuIMgLpBGVlAgEBA2IABGKLWPd8wbtRgOhLbg8Xp6a+f8WGhtLq/DyuYDTgIHz4dEl/XnjLSV03G9/X" +
+            "BqUM4oJKfE4BVy7CsDE0h4V09ws/5Is6eXlFhDtwSRNRhH5dpMj46nR7rZSvf0JCvy5/B6OCAcwwggHIMA4GA1UdDwEB/wQEAwIB" +
+            "BjASBgNVHRMBAf8ECDAGAQH/AgEAMCsGA1UdEAQkMCKADzIwMjMwNzEzMDAwMDAwWoEPMjAyODA3MTMwMDAwMDBaMGEGA1UdIARa" +
+            "MFgwVgYHZ4EQAQFlCzBLMEkGCCsGAQUFBwIBFj1odHRwczovL3d3dy5nZW5lcmFsLXNlY3VyaXR5Lmdvdi5sYi9QS0kvQ1AvTEVC" +
+            "QU5PTkNTQ0EtQ1AucGRmMEEGA1UdEQQ6MDiBJGxlYmFub24tY3NjYUBnZW5lcmFsLXNlY3VyaXR5Lmdvdi5sYqQQMA4xDDAKBgNV" +
+            "BAcTA0xCTjBBBgNVHRIEOjA4gSRsZWJhbm9uLWNzY2FAZ2VuZXJhbC1zZWN1cml0eS5nb3YubGKkEDAOMQwwCgYDVQQHEwNMQk4w" +
+            "TAYDVR0fBEUwQzBBoD+gPYY7aHR0cHM6Ly93d3cuZ2VuZXJhbC1zZWN1cml0eS5nb3YubGIvUEtJL0NSTC9MRUJBTk9OQ1NDQS5j" +
+            "cmwwHQYDVR0OBBYEFFWhcc4x+3kjvp/0Gigj+IXkBk69MB8GA1UdIwQYMBaAFGwXIRwgkBRk0764M6qDxTjCp1e+MAoGCCqGSM49" +
+            "BAMDA2gAMGUCMAdugLlAebrrqkQz3x1wv1QPryRyonFpKtav7R7/ftVZoVGI/Iv8zWWV9vza+WHVZQIxAIOmF4GYq68iWbB+jRDt" +
+            "93hGCCnc63a2SFEtxLtwkjZsdHVOFqreAqdttlC24kCMqg==",
+        ),
+        Csca(
+            country = "LB",
+            name = "LEBANON CSCA",
+            algorithm = "ECC explicit 384",
+            sha256 = "DC64BFBFBCD95742A72B21F840DB4987FFEB7BB02DE2BD5773633D5F3314E009",
+            b64 = "MIIEzTCCBFSgAwIBAgISESGw+WbxT6OalsxyEBHQa8/wMAoGCCqGSM49BAMDMEExCzAJBgNVBAYTAkxCMQwwCgYDVQQKDANHT1Yx" +
+            "DTALBgNVBAsMBEdER1MxFTATBgNVBAMMDExFQkFOT04gQ1NDQTAeFw0yMzA3MTMwMDAwMDBaFw0zODEwMTMwMDAwMDBaMEExCzAJ" +
+            "BgNVBAYTAkxCMQwwCgYDVQQKDANHT1YxDTALBgNVBAsMBEdER1MxFTATBgNVBAMMDExFQkFOT04gQ1NDQTCCAbUwggFNBgcqhkjO" +
+            "PQIBMIIBQAIBATA8BgcqhkjOPQEBAjEAjLkegqM4bSgPXW9+UOZB3xUvcQntVFa0ErHaGX+3ESOs06cpkB0acYdHABMxB+xTMGQE" +
+            "MHvDgsY9jBUMPHIICs4Fr6DCvqKOT7InhxORZe+6kfkPiqWBSlA61OsEqMfdIs4oJgQwBKjH3SLOKCaLObVUFvBEfC+3feEH3NKm" +
+            "LogOpT7rYtV8tDkCldvJlDq3hpb6UEwRBGEEHRxk8GjPRf+ipjqBt8E/a4hHo+d+8U/j23/K/gy9EOjoJuA0NtZGqu+HsuJH1K8e" +
+            "ir4ddSD5wqRcseuOlc/VUmK3Cyn+7Fhk4ZwFT/mRKSgORkYhd5GBEUKCA0EmPFMVAjEAjLkegqM4bSgPXW9+UOZB3xUvcQntVFaz" +
+            "HxZubKwEJafPOrava3/DEDuIMgLpBGVlAgEBA2IABGKLWPd8wbtRgOhLbg8Xp6a+f8WGhtLq/DyuYDTgIHz4dEl/XnjLSV03G9/X" +
+            "BqUM4oJKfE4BVy7CsDE0h4V09ws/5Is6eXlFhDtwSRNRhH5dpMj46nR7rZSvf0JCvy5/B6OCAcwwggHIMBIGA1UdEwEB/wQIMAYB" +
+            "Af8CAQAwDgYDVR0PAQH/BAQDAgEGMCsGA1UdEAQkMCKADzIwMjMwNzEzMDAwMDAwWoEPMjAyODA3MTMwMDAwMDBaMGEGA1UdIARa" +
+            "MFgwVgYHZ4EQAQFlCzBLMEkGCCsGAQUFBwIBFj1odHRwczovL3d3dy5nZW5lcmFsLXNlY3VyaXR5Lmdvdi5sYi9QS0kvQ1AvTEVC" +
+            "QU5PTkNTQ0EtQ1AucGRmMEEGA1UdEQQ6MDiBJGxlYmFub24tY3NjYUBnZW5lcmFsLXNlY3VyaXR5Lmdvdi5sYqQQMA4xDDAKBgNV" +
+            "BAcTA0xCTjBBBgNVHRIEOjA4gSRsZWJhbm9uLWNzY2FAZ2VuZXJhbC1zZWN1cml0eS5nb3YubGKkEDAOMQwwCgYDVQQHEwNMQk4w" +
+            "TAYDVR0fBEUwQzBBoD+gPYY7aHR0cHM6Ly93d3cuZ2VuZXJhbC1zZWN1cml0eS5nb3YubGIvUEtJL0NSTC9MRUJBTk9OQ1NDQS5j" +
+            "cmwwHQYDVR0OBBYEFFWhcc4x+3kjvp/0Gigj+IXkBk69MB8GA1UdIwQYMBaAFFWhcc4x+3kjvp/0Gigj+IXkBk69MAoGCCqGSM49" +
+            "BAMDA2cAMGQCMCOj2+e5/jYdfVFnVRd0UWR9S86fi1D37QBMIL19J/9U/AMzULZ34PkzODbTzNLVaQIwfiNOMfPv3lwCJnM4bP+7" +
+            "3ZA3VIlcEfZE2HSteCVaw9olpfbUaRzwJ/Slw3hOzY/q",
+        ),
+        Csca(
+            country = "LB",
+            name = "LEBANON CSCA",
+            algorithm = "ECC explicit 384",
+            sha256 = "A75A81B96D50DF9562ACA5DBAB8F282B7BBFEB2432846334C937E2A9105FA15B",
+            b64 = "MIIEnDCCBCKgAwIBAgIVAPMor8CD7kgyr5yVYxinTkuvEqaiMAoGCCqGSM49BAMDME0xCzAJBgNVBAYTAkxCMQwwCgYDVQQKEwNH" +
+            "T1YxDTALBgNVBAsTBEdER1MxFTATBgNVBAMTDExFQkFOT04gQ1NDQTEKMAgGA1UEBRMBMTAeFw0yNjA3MTYxMzUzMjNaFw00MTEw" +
+            "MTQxMzUzMjNaME0xCzAJBgNVBAYTAkxCMQwwCgYDVQQKEwNHT1YxDTALBgNVBAsTBEdER1MxFTATBgNVBAMTDExFQkFOT04gQ1ND" +
+            "QTEKMAgGA1UEBRMBMTCCAbUwggFNBgcqhkjOPQIBMIIBQAIBATA8BgcqhkjOPQEBAjEAjLkegqM4bSgPXW9+UOZB3xUvcQntVFa0" +
+            "ErHaGX+3ESOs06cpkB0acYdHABMxB+xTMGQEMHvDgsY9jBUMPHIICs4Fr6DCvqKOT7InhxORZe+6kfkPiqWBSlA61OsEqMfdIs4o" +
+            "JgQwBKjH3SLOKCaLObVUFvBEfC+3feEH3NKmLogOpT7rYtV8tDkCldvJlDq3hpb6UEwRBGEEHRxk8GjPRf+ipjqBt8E/a4hHo+d+" +
+            "8U/j23/K/gy9EOjoJuA0NtZGqu+HsuJH1K8eir4ddSD5wqRcseuOlc/VUmK3Cyn+7Fhk4ZwFT/mRKSgORkYhd5GBEUKCA0EmPFMV" +
+            "AjEAjLkegqM4bSgPXW9+UOZB3xUvcQntVFazHxZubKwEJafPOrava3/DEDuIMgLpBGVlAgEBA2IABA5ou44MlRBh05Z2H1wJ+InI" +
+            "SOe/aM5O3/ytyD6nqATE4s+XFzGSJRbSlcxMMcUxQWJfE3SzjVdZ+MFqLyYfwyWs6a1do32HiuT7j9+cmxiNXNT5BJ+faie2Rdyk" +
+            "Dmr8waOCAX8wggF7MCsGA1UdEAQkMCKADzIwMjYwNzE2MTM1MzIzWoEPMjAzMTA3MTcxMzUzMjNaMB0GA1UdDgQWBBSTJSnQu30m" +
+            "HXrrEAk3wZF6IS9SZjAfBgNVHSMEGDAWgBSTJSnQu30mHXrrEAk3wZF6IS9SZjAOBgNVHQ8BAf8EBAMCAQYwFAYDVR0gBA0wCzAJ" +
+            "BgdngRABAWULMEEGA1UdEQQ6MDiBJGxlYmFub24tY3NjYUBnZW5lcmFsLXNlY3VyaXR5Lmdvdi5sYqQQMA4xDDAKBgNVBAcTA0xC" +
+            "TjBBBgNVHRIEOjA4gSRsZWJhbm9uLWNzY2FAZ2VuZXJhbC1zZWN1cml0eS5nb3YubGKkEDAOMQwwCgYDVQQHEwNMQk4wEgYDVR0T" +
+            "AQH/BAgwBgEB/wIBADBMBgNVHR8ERTBDMEGgP6A9hjtodHRwczovL3d3dy5nZW5lcmFsLXNlY3VyaXR5Lmdvdi5sYi9QS0kvQ1JM" +
+            "L0xFQkFOT05DU0NBLmNybDAKBggqhkjOPQQDAwNoADBlAjEAhWXQt2Uo5cYqYyC6HCmQl86rGBYdR5HEKC+kRN4OQF5dXvDKkYTI" +
+            "tZBKbqw92gidAjBlf3lG8VHLm+b8v4Asv7pVNffnkXhHBJ2U0NOmpwq8Ge3JkjJ8XUMaR1fgVv97kYI=",
+        ),
+        Csca(
             country = "LI",
             name = "CSCA-LIECHTENSTEIN",
             algorithm = "RSA 4096",
@@ -16999,6 +17297,151 @@ object BuiltInCscas {
             "mCORrBoGe3RsKwlMss3IrbVlf4xqByzqggZ/9NDPtHmUsDJnJhH2Mxc0VGPqzr5593Daj549SI7tScLWAkGXd0JadmgM7PzHN9IF" +
             "yNC3qkAtnlHXjDegqPOffPfvHG8xj5iG06d+A5RtJlUvbUZu3d8D9YTBnUN/YlQjMUPGBKRclpPr219TsCDNn2k962VVs6nFNMUy" +
             "Yn/owzUMo71vnm3ifsTD",
+        ),
+        Csca(
+            country = "MV",
+            name = "CSCA-Maldives",
+            algorithm = "RSA 4096",
+            sha256 = "0D403EA2A85C13B2D26E6070E0A7E93D71CA145752F4FFEF1450F2AC2D5EB0AC",
+            b64 = "MIIGrTCCBJWgAwIBAgIIN1KzDhhD9BkwDQYJKoZIhvcNAQELBQAwejELMAkGA1UEBhMCTVYxMTAvBgNVBAoMKERlcGFydG1lbnQg" +
+            "b2YgSW1taWdyYXRpb24gYW5kIEVtaWdyYXRpb24xIDAeBgNVBAsMF1RyYXZlbCBEb2N1bWVudCBTZWN0aW9uMRYwFAYDVQQDDA1D" +
+            "U0NBLU1hbGRpdmVzMB4XDTE5MDEwOTA2NTkxMVoXDTI3MDQxMDA2NTkxMVowejELMAkGA1UEBhMCTVYxMTAvBgNVBAoMKERlcGFy" +
+            "dG1lbnQgb2YgSW1taWdyYXRpb24gYW5kIEVtaWdyYXRpb24xIDAeBgNVBAsMF1RyYXZlbCBEb2N1bWVudCBTZWN0aW9uMRYwFAYD" +
+            "VQQDDA1DU0NBLU1hbGRpdmVzMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEA4FklcgdTyBTWWnr67VO+baI2qaNlG6fv" +
+            "7a7iZi1U3JmGnBcb9OyZh+akjsT6DmZ7GBKcZwcR9Yo6eNevqPEDAqyIq3AmoGT8yAlRQA51PmovyRJm6VcgGxVKK2ypNYsqHcQy" +
+            "b4H80fLETsWX6Zo/D9XQFQszK7SbeHlDfVdwvyzo4mGzXOwPvL92dt8z9ALNwHjKim7CuV3m18MShla1+G126WTbRhmViuMY/s8q" +
+            "J0xBdEVoKEJjcM94Fxu580TDJ1LPEikIo5lBC81KPAThBexjTvXXWp4nb+wQ/Dwzpn9LX4fUTQ9DSsdgX9kelnktJmwG7Ut1J/8t" +
+            "uvQYxNoibXvcPMni4if5Dfva5tSUG1xkuH04f5RvzBKLLYY19E+WLcXGCuDzJ9Xp2i1B6IUtto5Scw5F7/oDtEFAekfM1MO68zlk" +
+            "eNSVJDW4vQHxzZgMyEuQSxg19CX8Il2CGzBIEHIgVcAbIahA6CjgSy+7bAO4W+W6R2UnSamVkm7bpGNCg5qKLlNTw04zglC1xZOh" +
+            "sbJVRrdK+Zqw/o/vXwvmWYCgnnyyPu4Ys4sI2bGqGmXEX8n9qI6vUSYBC+mrIvg6pTL8S3iIBywRYkZ477RgYHQXdJR8pCk9VZkc" +
+            "bGe/62EDBpcb4YPpu3jQhY3JlcHfw9VI2JnF4LS23/VYtrHRByUCAwEAAaOCATUwggExMB0GA1UdDgQWBBTVBEsG4tO5v3fAI1sM" +
+            "5NUFiDsqLzASBgNVHRMBAf8ECDAGAQH/AgEAMB8GA1UdIwQYMBaAFNUESwbi07m/d8AjWwzk1QWIOyovMCsGA1UdEAQkMCKADzIw" +
+            "MTkwMTA5MDY1OTExWoEPMjAyMjAxMDkwNjU5MTFaMDIGA1UdHwQrMCkwJ6AloCOGIWh0dHA6Ly93d3cuaW1taWdyYXRpb24uZ292" +
+            "Lm12L2NybDAOBgNVHQ8BAf8EBAMCAQYwNAYDVR0RBC0wK4EXaW5mb0BpbW1pZ3JhdGlvbi5nb3YubXakEDAOMQwwCgYDVQQHDANN" +
+            "RFYwNAYDVR0SBC0wK4EXaW5mb0BpbW1pZ3JhdGlvbi5nb3YubXakEDAOMQwwCgYDVQQHDANNRFYwDQYJKoZIhvcNAQELBQADggIB" +
+            "AMK2AcA3jlm5PQ5idpK7w4vTGPA2d51FKQ8LDIkc4UjrR1LWBrqCqjqK8K8GQWz3fnONKZKZESWA/Kqjkm8zPB7S4Y+PI4MBZv48" +
+            "x+vsDseeys8L+hq6+MVv33doQxusAq+8nDBM0tL99Ml/Q1jz+bClTFoqnVM+Ah74TtQAR9zMYWHs/p6Rt974lh7AXScpaY1j4knB" +
+            "geLDIQSztJSGXQ12JEo2PPtuMb6GgBDCIV4Q98Za2S8GGG9UawM7FvKcC5NKKgp+5ImXk8QnDx8hFEpLu8z2/4491Q8oMF8IBuOI" +
+            "i5df+j4cYMDYLBbiGgiaHfo6NoLskJ1VIcGbldVLQ48jH+d1T1fhu/R73Qomtze9gNQ3fU0D8/FAB1eTkupwcPyOJL43+ucF1hH0" +
+            "ZbTyZaMZYUc/CRN1ZlbsWeypNgQjpSGTp30NMKBv2O+ZzVsgZBjXQV94WLhr82k3oETNFT8d/NcwclsByEHX+UMS+W20kusvVn+O" +
+            "XnE/uDatRipCT7R5JggCsrjyGVtFq+YUyhw2Yq+TU7Z/2BxaHfs9wZGWPcAvuIRzWFjiFBQ3k6lYu/+7s643ZDLdxT5mfHhtKglW" +
+            "/kSLjRp+0/9E9pPCLXa6rfibLyO/AQLo6sb1c8OvDIJAglyBP061aIfWRs9cM2KIlA26+TBaA/6YMbPAVE/5",
+        ),
+        Csca(
+            country = "MV",
+            name = "CSCA-Maldives",
+            algorithm = "RSA 4096",
+            sha256 = "171D01F9979EF9667898077282AA631DC2593EA7014961D47BAD63D0BBFD1DB5",
+            b64 = "MIIGrTCCBJWgAwIBAgIIOdBzpLtMaSQwDQYJKoZIhvcNAQELBQAwejELMAkGA1UEBhMCTVYxMTAvBgNVBAoMKERlcGFydG1lbnQg" +
+            "b2YgSW1taWdyYXRpb24gYW5kIEVtaWdyYXRpb24xIDAeBgNVBAsMF1RyYXZlbCBEb2N1bWVudCBTZWN0aW9uMRYwFAYDVQQDDA1D" +
+            "U0NBLU1hbGRpdmVzMB4XDTIyMDEwNTAyNDY1NFoXDTMwMDQwNjAyNDY1NFowejELMAkGA1UEBhMCTVYxMTAvBgNVBAoMKERlcGFy" +
+            "dG1lbnQgb2YgSW1taWdyYXRpb24gYW5kIEVtaWdyYXRpb24xIDAeBgNVBAsMF1RyYXZlbCBEb2N1bWVudCBTZWN0aW9uMRYwFAYD" +
+            "VQQDDA1DU0NBLU1hbGRpdmVzMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAyTez3RYKITvfV2lqh0H+ysJn3PuuC7iq" +
+            "QZSCC6uTRi6nUmESYMsI4KDh+2OnahgL5m6jcwoF7WhYfr3c7D2Mk/GOph5F+YMmpm16BlwuSdcBpepx3Iw99oxePXlpYrtI6hPF" +
+            "D3T939qprF/0lKzwR06w4BEoJiMtEOJ6FwUv0N9Es5joNYDDO53uv1LUckcYOrl4YXiJEpqzMndQQvh78L8I/YBF8YUjJuYlGKAs" +
+            "ORxNwfFYL1T7YNBu0dEcZEkR1iJPfCvMisLb39ciZ0VDhX4mKrdND63FYY5jrcxsg8SIpKnOmtSRRqxSfiuddWv7850EWj5CXtf3" +
+            "solh2yXMWgVVGxmHM6gRHSAUsVGGtJ8bmtjmaeEfwMDn4YZuPLZV0MmQcqZitCdldFtQEoPDHRQx9mZrVYqUKIu+ucIw7Fub+Ln+" +
+            "wfsuD+a5NGeJzL0VyzxLVbQRAit7yedH//KYw7YutOIwSdu/udJVv72th8GGVtIyuJLacZSYKaOBhsoqC2sUbkDVjuRMoIGDwiip" +
+            "dL6fmzf4S50QGQO9uKwe9Ht5Ka8Tdvhm2G4KHozmf0ZHnso7y4t03dfq39RObiZkdK58PuBZ8TTzJ02iYc6vfzoh0ItFn8p0NNX9" +
+            "so/eEKrrf6dT6fihyIaao+4VncRi8sBaiG9J2ThixWV85HyUOuUCAwEAAaOCATUwggExMB0GA1UdDgQWBBSHtkYUYsm+UoGl6kmB" +
+            "CoQT6+gXCzASBgNVHRMBAf8ECDAGAQH/AgEAMB8GA1UdIwQYMBaAFIe2RhRiyb5SgaXqSYEKhBPr6BcLMCsGA1UdEAQkMCKADzIw" +
+            "MjIwMTA1MDI0NjU0WoEPMjAyNTAxMDUwMjQ2NTRaMDIGA1UdHwQrMCkwJ6AloCOGIWh0dHA6Ly93d3cuaW1taWdyYXRpb24uZ292" +
+            "Lm12L2NybDAOBgNVHQ8BAf8EBAMCAQYwNAYDVR0RBC0wK4EXaW5mb0BpbW1pZ3JhdGlvbi5nb3YubXakEDAOMQwwCgYDVQQHDANN" +
+            "RFYwNAYDVR0SBC0wK4EXaW5mb0BpbW1pZ3JhdGlvbi5nb3YubXakEDAOMQwwCgYDVQQHDANNRFYwDQYJKoZIhvcNAQELBQADggIB" +
+            "ADA+2TpF+zPNeoUo6wfglCgDxXpMlaCn4qbAdC2tsD7wUKwsiImoBVC+CmIJA6okg7P+wDmcKUmxLy3M6CzHVbaCYLwgQIvGUSkj" +
+            "CdmtESJ+a16g1rMtC6KoD/zYIZmT2Fs+FoXc1OQAF+LQDLzdKzdKyMRSqn/GftiTSLdUakcLu0NGA6NokVGUXUl4EhCO5f2Fn7kr" +
+            "EBLC75NoFGAYTrFN4wqYOsuzHpE/SlrLMEXhazRgNgvLvaWjAoqwLnydE/UI0Fhe4drhTKDjGNAVDJttlTLmeG+WfbrWB8GKmLQi" +
+            "JeDKodhrKwbza7IYAnYkV/Itse72eXLk/7KuMDbTAvPE0L8TnxlJJ3Uzb1ljfV4zAatY9EsluUz5Z+rXuldKcxfDyVnhzCmWGTkc" +
+            "of/yRQ6rYYb34v877w1ljkAh/LENEz4L26r263rFy74uhOXhkf6budStYfpl9YlExpATkMwDlWD12w4Z0a1qKCMGfwbh1MiLDuZ1" +
+            "G2pdUQR6JTTVZg5WOwt8wQazm7ou2vTpqnfxS8faFnhS/Ykrm1aRYpPWOThIopM82N7EgW8bZs205dxjMtAeSpTAIRHgveRjqUxg" +
+            "vl8Co9VXtcpL+/zW1aTPu+EksbLJEuTi/8vSIEWuRiDtlqC83lFblDTjjviSXIyHRzO1CiEeUFE8e9moiwjt",
+        ),
+        Csca(
+            country = "MV",
+            name = "CSCA-Maldives",
+            algorithm = "RSA 4096",
+            sha256 = "9E3605EBBE8E06417BD5FC41590013EEC7CF49B72437DC53F6FF3C2DA9E24F1D",
+            b64 = "MIIGrTCCBJWgAwIBAgIIGCQTe+mZgqkwDQYJKoZIhvcNAQELBQAwejELMAkGA1UEBhMCTVYxMTAvBgNVBAoMKERlcGFydG1lbnQg" +
+            "b2YgSW1taWdyYXRpb24gYW5kIEVtaWdyYXRpb24xIDAeBgNVBAsMF1RyYXZlbCBEb2N1bWVudCBTZWN0aW9uMRYwFAYDVQQDDA1D" +
+            "U0NBLU1hbGRpdmVzMB4XDTIyMDEwNTAyNDY1NFoXDTMwMDQwNjAyNDY1NFowejELMAkGA1UEBhMCTVYxMTAvBgNVBAoMKERlcGFy" +
+            "dG1lbnQgb2YgSW1taWdyYXRpb24gYW5kIEVtaWdyYXRpb24xIDAeBgNVBAsMF1RyYXZlbCBEb2N1bWVudCBTZWN0aW9uMRYwFAYD" +
+            "VQQDDA1DU0NBLU1hbGRpdmVzMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAyTez3RYKITvfV2lqh0H+ysJn3PuuC7iq" +
+            "QZSCC6uTRi6nUmESYMsI4KDh+2OnahgL5m6jcwoF7WhYfr3c7D2Mk/GOph5F+YMmpm16BlwuSdcBpepx3Iw99oxePXlpYrtI6hPF" +
+            "D3T939qprF/0lKzwR06w4BEoJiMtEOJ6FwUv0N9Es5joNYDDO53uv1LUckcYOrl4YXiJEpqzMndQQvh78L8I/YBF8YUjJuYlGKAs" +
+            "ORxNwfFYL1T7YNBu0dEcZEkR1iJPfCvMisLb39ciZ0VDhX4mKrdND63FYY5jrcxsg8SIpKnOmtSRRqxSfiuddWv7850EWj5CXtf3" +
+            "solh2yXMWgVVGxmHM6gRHSAUsVGGtJ8bmtjmaeEfwMDn4YZuPLZV0MmQcqZitCdldFtQEoPDHRQx9mZrVYqUKIu+ucIw7Fub+Ln+" +
+            "wfsuD+a5NGeJzL0VyzxLVbQRAit7yedH//KYw7YutOIwSdu/udJVv72th8GGVtIyuJLacZSYKaOBhsoqC2sUbkDVjuRMoIGDwiip" +
+            "dL6fmzf4S50QGQO9uKwe9Ht5Ka8Tdvhm2G4KHozmf0ZHnso7y4t03dfq39RObiZkdK58PuBZ8TTzJ02iYc6vfzoh0ItFn8p0NNX9" +
+            "so/eEKrrf6dT6fihyIaao+4VncRi8sBaiG9J2ThixWV85HyUOuUCAwEAAaOCATUwggExMB0GA1UdDgQWBBSHtkYUYsm+UoGl6kmB" +
+            "CoQT6+gXCzASBgNVHRMBAf8ECDAGAQH/AgEAMB8GA1UdIwQYMBaAFNUESwbi07m/d8AjWwzk1QWIOyovMCsGA1UdEAQkMCKADzIw" +
+            "MjIwMTA1MDI0NjU0WoEPMjAyNTAxMDUwMjQ2NTRaMDIGA1UdHwQrMCkwJ6AloCOGIWh0dHA6Ly93d3cuaW1taWdyYXRpb24uZ292" +
+            "Lm12L2NybDAOBgNVHQ8BAf8EBAMCAQYwNAYDVR0RBC0wK4EXaW5mb0BpbW1pZ3JhdGlvbi5nb3YubXakEDAOMQwwCgYDVQQHDANN" +
+            "RFYwNAYDVR0SBC0wK4EXaW5mb0BpbW1pZ3JhdGlvbi5nb3YubXakEDAOMQwwCgYDVQQHDANNRFYwDQYJKoZIhvcNAQELBQADggIB" +
+            "AHNXi35552CR/fcOer3F9Tmf5Za9OA84D+gSJaViSvRy3JeffbRdxPqb53H0XVRbuHnrRGvgxuY9QVKGqpNcgt+E2dmrjbjmkDVV" +
+            "hRiQ3ZyyB9G+G+6hhw1OEOKEH+FsexJkFUp8d8zamN0YwrCLyeFj87G/12eMhISXg9R+HhgmL2wQdMKreiqzYCg7GrMvqQ7FmTdU" +
+            "FVa0Kl/3UUDCRqDheU8jTa7dzgRZCYbOB+m05n/M4M9LgKimceN+JWdAWpb3XSOB6cGVycm0do2/2dy8CoD5V98AK9q6AFxQOV6F" +
+            "ndF5csGqPYYqCeSbl3xdDcl6YaZDhhN4p7IlBhIEx25+Ss+sqZkpyjxp9WB4OlTtZjUfwr3z7d5xWdgk0NHYeEmSVN7IGcBXuXf6" +
+            "6XvdJLHIKFz1g0Hzoe9RRlTYA6ZxS0FOEwdBemrL/SAquq6xUKvJKpNKnk4dv++O31IDSELYcullgcUy/RWm1XQtmT+gSTgcx99i" +
+            "UffsA2YVOAyjsgBPHr7eZBE8acuZGgSqOID4eiy7d+5f5gl6RhjFjU3AvinQ6hJ2Mv8IguceIzc77V4L3CMWW/9nGG7O/q8JtrLB" +
+            "d/l0LoRkqDXe8CjcRdfFFGdUa5Jw1vyMsFforV1LpYWCKqrAnzmONDbpI0F3q5TtwbOGxFgOqwEZPVs0fV5P",
+        ),
+        Csca(
+            country = "MV",
+            name = "CSCA-Maldives",
+            algorithm = "RSA 4096",
+            sha256 = "2572479D862BEDD87628062CBD18CF5BD32175696D690DFBC6930B1BE69EDF63",
+            b64 = "MIIGrTCCBJWgAwIBAgIIMtvL1YoJXikwDQYJKoZIhvcNAQELBQAwejELMAkGA1UEBhMCTVYxMTAvBgNVBAoMKERlcGFydG1lbnQg" +
+            "b2YgSW1taWdyYXRpb24gYW5kIEVtaWdyYXRpb24xIDAeBgNVBAsMF1RyYXZlbCBEb2N1bWVudCBTZWN0aW9uMRYwFAYDVQQDDA1D" +
+            "U0NBLU1hbGRpdmVzMB4XDTI0MTAyMzEwMDAxMloXDTMzMDEyMjEwMDAxMlowejELMAkGA1UEBhMCTVYxMTAvBgNVBAoMKERlcGFy" +
+            "dG1lbnQgb2YgSW1taWdyYXRpb24gYW5kIEVtaWdyYXRpb24xIDAeBgNVBAsMF1RyYXZlbCBEb2N1bWVudCBTZWN0aW9uMRYwFAYD" +
+            "VQQDDA1DU0NBLU1hbGRpdmVzMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEA06kSfeGkAtkMigjF1osVVEo2JbMl9QCO" +
+            "vDEZVwmCPo4k1X7H7+jkJBpt+/a7W+tEulXyVibFSdIqeyFfbzx1sQxFc8COuSa7LYoRz5ElCNEdhRFknXZWgk0YDkVlU2w9xU7b" +
+            "0yJt9Vj3Iwf5WLMcidkMSaM5Ac+0hFDxXfOIrMM4mGFipK1e6jyLUiKeGWJaXs1QrGHRFTMzk4ntLznFkwgMAITNDbdalBaUTnri" +
+            "BAFULqv2t/FkS4XMy31CVMprI+p+FLgzqmsSmmQCOOHp9rEC73kzgdlF01u7xi1gywC1WiBZklHxwI/eZH0+qfIiZeOtItggF4vV" +
+            "BpdQlC68hCgbKnjvBMZ1sRserZwxPg++n5ERpBuPeRT+tosli7HWkYzdKd/BByDz5LPJ0JRhAeNzR9TkIpHhvIIPpzkrUva/EFJC" +
+            "BcoHNmCvehuEgHxH3bOR5legO+PJMXUZ9CHQBXTSL+68I4baAac7anSMtN+Lq5tyif/JodAPO4FMVABWqaY5gwZgJ5CwGfpPfYx+" +
+            "aOIbjNE7PmgWsfYYqQsK1VAUKWuE6kSuYIjOpZH28Pk4l3CTKTb179pbTxEFxbSA17Wji8IgfP1XvOIVInGTb9HbsF3luhkDJbPU" +
+            "frMk8yjEKtP3fCFHMrD1Xky3YbbnHkljjsji9k5r+YZNXXYo1g8CAwEAAaOCATUwggExMB0GA1UdDgQWBBSR38U+lsQLoScuh5hx" +
+            "5g8MGZeDTTASBgNVHRMBAf8ECDAGAQH/AgEAMB8GA1UdIwQYMBaAFIe2RhRiyb5SgaXqSYEKhBPr6BcLMCsGA1UdEAQkMCKADzIw" +
+            "MjQxMDIzMTAwMDEyWoEPMjAyNzEwMjQxMDAwMTJaMDIGA1UdHwQrMCkwJ6AloCOGIWh0dHA6Ly93d3cuaW1taWdyYXRpb24uZ292" +
+            "Lm12L2NybDAOBgNVHQ8BAf8EBAMCAQYwNAYDVR0RBC0wK4EXaW5mb0BpbW1pZ3JhdGlvbi5nb3YubXakEDAOMQwwCgYDVQQHDANN" +
+            "RFYwNAYDVR0SBC0wK4EXaW5mb0BpbW1pZ3JhdGlvbi5nb3YubXakEDAOMQwwCgYDVQQHDANNRFYwDQYJKoZIhvcNAQELBQADggIB" +
+            "AMUJUq7sQugh4PbApX4PZuL8wyt9H9Inw2XpH05AaRwD32cf/J1LwaGUDFsN6tbWgF8yFNuhbz+ScwNebuRkblT8I574U7UjSV15" +
+            "JaHaVzAWrnpOZKlWLDDsNUIMTrJWWgF8mSba14nsRJXnaPGpDlh08z2i7sFSJaY+M/MFL+XFTDWXr8MPyzd0Z5jLSjXM6mZrPsnp" +
+            "DDVpfDXPykSRDlPSJbxau5Fh3b9vJLkVbguDM6svcIwqhZJm91MxGXFkiRLSsDQf14xgcZm2oF0Q6e+k5TdPXcJDOohCByaJFQgU" +
+            "qgWx6QnR1skdqI1v2zKftAUOTzljyVC0ohTR2MXIPf3K7yIlzw8chGgdFQ2MmhG+0uVkkGm01IQVy3nFoRh5mo5ufyt4lxozFKzV" +
+            "kUnwsdfOKmQAR1+HssMTFuGWnXtnXLc7UK16to4bDhy8vuBKLp9vqN9M186r/r2xW/DrH18OTs0EftsDqy4Ku0m3mjkRLJX62Xak" +
+            "MEkFRMvtHXzQ9SpCqhtrOT6JcSRxIrBn/rF/zUF7LeuKw7NEukQyYoOCPm2xDWMQ+D2EJFMbe9jgfA5V3+wo4VgBkG2dZ9xFhkHz" +
+            "WxSJUwiwmIkmbyhoUPR7b/yzOmrA+STbhOEtoPSLLcbW0Lg7I1xF15z8izjthCqJy5OCguUfBFg6Ng4iHDX/",
+        ),
+        Csca(
+            country = "MV",
+            name = "CSCA-Maldives",
+            algorithm = "RSA 4096",
+            sha256 = "D7E59DBD103BEAC636CB7BD739E0846B19C3B926D9242BCDD92B3F9ACD63845D",
+            b64 = "MIIGrTCCBJWgAwIBAgIIfsObpoRCv0QwDQYJKoZIhvcNAQELBQAwejELMAkGA1UEBhMCTVYxMTAvBgNVBAoMKERlcGFydG1lbnQg" +
+            "b2YgSW1taWdyYXRpb24gYW5kIEVtaWdyYXRpb24xIDAeBgNVBAsMF1RyYXZlbCBEb2N1bWVudCBTZWN0aW9uMRYwFAYDVQQDDA1D" +
+            "U0NBLU1hbGRpdmVzMB4XDTI0MTAyMzEwMDAxMloXDTMzMDEyMjEwMDAxMlowejELMAkGA1UEBhMCTVYxMTAvBgNVBAoMKERlcGFy" +
+            "dG1lbnQgb2YgSW1taWdyYXRpb24gYW5kIEVtaWdyYXRpb24xIDAeBgNVBAsMF1RyYXZlbCBEb2N1bWVudCBTZWN0aW9uMRYwFAYD" +
+            "VQQDDA1DU0NBLU1hbGRpdmVzMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEA06kSfeGkAtkMigjF1osVVEo2JbMl9QCO" +
+            "vDEZVwmCPo4k1X7H7+jkJBpt+/a7W+tEulXyVibFSdIqeyFfbzx1sQxFc8COuSa7LYoRz5ElCNEdhRFknXZWgk0YDkVlU2w9xU7b" +
+            "0yJt9Vj3Iwf5WLMcidkMSaM5Ac+0hFDxXfOIrMM4mGFipK1e6jyLUiKeGWJaXs1QrGHRFTMzk4ntLznFkwgMAITNDbdalBaUTnri" +
+            "BAFULqv2t/FkS4XMy31CVMprI+p+FLgzqmsSmmQCOOHp9rEC73kzgdlF01u7xi1gywC1WiBZklHxwI/eZH0+qfIiZeOtItggF4vV" +
+            "BpdQlC68hCgbKnjvBMZ1sRserZwxPg++n5ERpBuPeRT+tosli7HWkYzdKd/BByDz5LPJ0JRhAeNzR9TkIpHhvIIPpzkrUva/EFJC" +
+            "BcoHNmCvehuEgHxH3bOR5legO+PJMXUZ9CHQBXTSL+68I4baAac7anSMtN+Lq5tyif/JodAPO4FMVABWqaY5gwZgJ5CwGfpPfYx+" +
+            "aOIbjNE7PmgWsfYYqQsK1VAUKWuE6kSuYIjOpZH28Pk4l3CTKTb179pbTxEFxbSA17Wji8IgfP1XvOIVInGTb9HbsF3luhkDJbPU" +
+            "frMk8yjEKtP3fCFHMrD1Xky3YbbnHkljjsji9k5r+YZNXXYo1g8CAwEAAaOCATUwggExMB0GA1UdDgQWBBSR38U+lsQLoScuh5hx" +
+            "5g8MGZeDTTASBgNVHRMBAf8ECDAGAQH/AgEAMB8GA1UdIwQYMBaAFJHfxT6WxAuhJy6HmHHmDwwZl4NNMCsGA1UdEAQkMCKADzIw" +
+            "MjQxMDIzMTAwMDEyWoEPMjAyNzEwMjQxMDAwMTJaMDIGA1UdHwQrMCkwJ6AloCOGIWh0dHA6Ly93d3cuaW1taWdyYXRpb24uZ292" +
+            "Lm12L2NybDAOBgNVHQ8BAf8EBAMCAQYwNAYDVR0RBC0wK4EXaW5mb0BpbW1pZ3JhdGlvbi5nb3YubXakEDAOMQwwCgYDVQQHDANN" +
+            "RFYwNAYDVR0SBC0wK4EXaW5mb0BpbW1pZ3JhdGlvbi5nb3YubXakEDAOMQwwCgYDVQQHDANNRFYwDQYJKoZIhvcNAQELBQADggIB" +
+            "AGyxdBw+CcDRgReptRlW2MXB2WzsoPkSrC2Es7zctqz1oH9svstJ7b3kAsz5dwE1/Qpc5+Y+lK1DsBhzX1lkMO9wR9cYJNrXcdSf" +
+            "AA4zNiVCd9mQIYJveLY7ogAzAvewTwYO3opV1TuJeEyeywIH9L5B8SRkA/Mh4JdHqkVSUHI3fkCx8+zh8wZ2naNGhR2SESUXqQcL" +
+            "f5fCc/FY8BeJH8Y2VGv17Ug4gXZT1zNBwHXJMLFunUqiC/pmhsT2Cog2UitW5VihHIBtXkND0t6Xa5arCX6/5EjA60P1lw8bv6W+" +
+            "piEESWYjezGgVMGtz/WBur5RdWPZbBO0LebetbcZkRUEu5WijxyIe0XEMg8YRxRxkA5G+3kUTbLZBzfuZWMwvBy3ZrKdcMfEEtXh" +
+            "gTrkou76IzCD0YccsPHTSnd84MfphrD887uCLGf8mLhNCTCzjsAG1XFlso2q1VZeKcuy3JWxejbNgdPqeHp77SWbTvDZ7sOkkD3E" +
+            "Fn+nknamvjc9CtbmruzxfMEUL1c/ohIVpaZ/az1sYUQ2qHChB16zTx7j4ZoT7h+n+E59DDWE4c9NgFp4VoqNKw1al9y894wOdy0u" +
+            "H0muEIb9MZPswrubeF7y3j9AZi/Sp/yaUvSgOgRc+I2mUVWxmG88UAMAbYHaJcRFGsUTQxOqzOaXDejV93Ox",
         ),
         Csca(
             country = "MX",
@@ -20068,6 +20511,68 @@ object BuiltInCscas {
             "v+4NbKEifUTfL9t78oYDW30/hbm4fhC19m0yWGVVyysrFsBoXVezpu/bRrFckQmtNwOAGgXTsGigb49G7/+4ObXP55DqZqAN2Xc0" +
             "yBamDgccdGnP31+8UvD/LCP/1k5MFjw3dsT/ljN51/IXlPtzKEbWFNrO+W6aOpxpHdoHH+bQrJb9ozkWNbwLjmqckqpLTDxvVDsv" +
             "DQ7z9asOE71XL+DrciL7F9jjRTiKYJY/Fjy+CGIuWk3zxYrEJPv4FOGA+W4dqQDZQ6oecN+4s0vDXUZubtkzTqFV",
+        ),
+        Csca(
+            country = "SM",
+            name = "SMR CSCA",
+            algorithm = "RSA 4096",
+            sha256 = "B88C9D70ED0FDDB7874260F556D636C8DC71F1357DC4C8496E9911FB98100772",
+            b64 = "MIIHRjCCBPqgAwIBAgIICfaXZ0NWDfIwQQYJKoZIhvcNAQEKMDSgDzANBglghkgBZQMEAgEFAKEcMBoGCSqGSIb3DQEBCDANBglg" +
+            "hkgBZQMEAgEFAKIDAgEgMEoxCzAJBgNVBAYTAlNNMQwwCgYDVQQKDANTTVIxGjAYBgNVBAsMEUNPVU5UUlkgU0lHTkVSIENBMREw" +
+            "DwYDVQQDDAhTTVIgQ1NDQTAeFw0yNjA2MjkyMjAwMDBaFw0zNjEyMzAyMjU5NTlaMEoxCzAJBgNVBAYTAlNNMQwwCgYDVQQKDANT" +
+            "TVIxGjAYBgNVBAsMEUNPVU5UUlkgU0lHTkVSIENBMREwDwYDVQQDDAhTTVIgQ1NDQTCCAiIwDQYJKoZIhvcNAQEBBQADggIPADCC" +
+            "AgoCggIBANKiGFwnkzBmbETnq8kYbH2QmRP8wTUC2y4JXgkzk0qExchL3v9rM45GYq9kRzxjhCUpembmybLMeqPBil9GLyXLB2Wp" +
+            "Lv+dmpEGwgVlycsqPPic0AM8l/MzIROliWUmAhuNwRf2+NEuUKmvQquNt1CcH4LTn4R2QuMS5Eyp4ZwA3vY1UNswQNjaxPd4Vbgu" +
+            "x16XaOyAwrV0tRPcIWeMV+RwcNUJ7wxJLezUnq5Y/mRXAQ2v/7zbMEEqjf+zMs10ZsXPIH6gy5YcszSOqN11t+fIU53RM76oTq/0" +
+            "nOLNb52PjcTmq1hIBk0DpN4kCdRRQQP9yL7RuwDmG0vTcNoN/qt4eimnGkuBBaNDeZviAzQiC+8fmFU7aDX6H/O+x1i/RsA54jxk" +
+            "eTp3vooxxRMSjnUXHDIr25RO5g8bTT1EuBY2qDwTRGnohoS0Mcut68Mw9582pCJFJxhGBN9h3iop284GOS58nEHPs8S0co+TpgP2" +
+            "bmndpzyR1rcMc23/GNUmo1BmECH5X7TB4fbkF6nmJEpuYXSj3DK425lsN0TvmRqDz4yXmo1d1bqWDjLtzvkXrwDw/H1THMOKRaug" +
+            "DgczYXLIKYLtwi3ZqnCS3Gbn/OV1dl8EjW2qfp0e4r3544LN3agbVdpvIXphxYyZXof3dR5G1kcbyIGuHmoYr57fm3OjAgMBAAGj" +
+            "ggHGMIIBwjASBgNVHRMBAf8ECDAGAQH/AgEAMA4GA1UdDwEB/wQEAwIBBjAdBgNVHQ4EFgQUO7mbrN2lSAG2LDFZ58NDgnL4Q3kw" +
+            "eQYDVR0jBHIwcIAUZaxxGN1wKMJ1iv2fMjLbbBDsANOhTqRMMEoxCzAJBgNVBAYTAlNNMQwwCgYDVQQKDANTTVIxGjAYBgNVBAsM" +
+            "EUNPVU5UUlkgU0lHTkVSIENBMREwDwYDVQQDDAhTTVIgQ1NDQYIITeIO8G9xCUkwKwYDVR0QBCQwIoAPMjAyNjA2MjkyMjAwMDBa" +
+            "gQ8yMDMxMDYzMDIxNTk1OVowMgYDVR0RBCswKYEVY2VydGlmaWNhdGljc2NhQHBhLnNtpBAwDjEMMAoGA1UEBwwDU01SMDIGA1Ud" +
+            "EgQrMCmBFWNlcnRpZmljYXRpY3NjYUBwYS5zbaQQMA4xDDAKBgNVBAcMA1NNUjBtBgNVHR8EZjBkMDCgLqAshipodHRwczovL3Br" +
+            "ZGRvd25sb2FkMS5pY2FvLmludC9DUkxzL1NNUi5jcmwwMKAuoCyGKmh0dHBzOi8vcGtkZG93bmxvYWQyLmljYW8uaW50L0NSTHMv" +
+            "U01SLmNybDBBBgkqhkiG9w0BAQowNKAPMA0GCWCGSAFlAwQCAQUAoRwwGgYJKoZIhvcNAQEIMA0GCWCGSAFlAwQCAQUAogMCASAD" +
+            "ggIBADDGAVXF6Q4kdqHP1SjKxQct68DEMpB404tKUe/CZfSL+0RlZIETd49oh0kStFo5ZaKOy5hYv9EV8z3v7SJuOkAZNHIwCLmh" +
+            "2m9KngHGGR09a9m31vop+kUT2SwsRVj2SSWEVZbsMb1ijcQmhqo/pnueGC8Eh3QwTqZCOWNgdsOOZZLxAemZ+j2DUgNbeQOlLZNM" +
+            "pXPEqnAsYZ2Pba0H22Qoorf/BvAUTKKm99iSXRT05d2ymeL6shxeXZSdzO+EoAOBz/hVz/k2MsOpI4dDZ4FWYEGnfEaa0QH3+Ajn" +
+            "+76OAXIU+2DaOtC0CAIuxZtaX6tgVkIBnKr0rSzHoBeZEIYGdrHj2Ky0bjvucbrwJjeukbKmd9qMws9kDqYQc0CzgjRidxulvSJV" +
+            "rQJtft+lVEnJDw6e1bpsERRcfaKXb54KmFaXv6ePblpOmQJstaJfUyDRnnJu4wk/5vY+xIbrQgX7Eym/4BALiSAh9HWDHIoy7eg4" +
+            "g+sU4RIVJ7UD8TPQ8hFSJn4tLU0n3dQWZCnirewCdp5ahospibY9wKz+9oAelMaUPogaziBZWSB7qurkvXT1LAxIb4CJgDWYtjcH" +
+            "ODz8QM6mfQ85bbRGBdm7FFhLa82u/OKJmbxETemM+gd5SL++rFKfqduwvBK5tbkjg/qSdhD/mdg+tAYk9nBJ8gpd",
+        ),
+        Csca(
+            country = "SM",
+            name = "SMR CSCA",
+            algorithm = "RSA 4096",
+            sha256 = "6C0F402014ED4D55C20D4076CE654229502E16FA9CB31BB4840475FA18F131E8",
+            b64 = "MIIHRjCCBPqgAwIBAgIINZrn58NdW+8wQQYJKoZIhvcNAQEKMDSgDzANBglghkgBZQMEAgEFAKEcMBoGCSqGSIb3DQEBCDANBglg" +
+            "hkgBZQMEAgEFAKIDAgEgMEoxCzAJBgNVBAYTAlNNMQwwCgYDVQQKDANTTVIxGjAYBgNVBAsMEUNPVU5UUlkgU0lHTkVSIENBMREw" +
+            "DwYDVQQDDAhTTVIgQ1NDQTAeFw0yNjA2MjkyMjAwMDBaFw00MTEyMzAyMjU5NTlaMEoxCzAJBgNVBAYTAlNNMQwwCgYDVQQKDANT" +
+            "TVIxGjAYBgNVBAsMEUNPVU5UUlkgU0lHTkVSIENBMREwDwYDVQQDDAhTTVIgQ1NDQTCCAiIwDQYJKoZIhvcNAQEBBQADggIPADCC" +
+            "AgoCggIBANKiGFwnkzBmbETnq8kYbH2QmRP8wTUC2y4JXgkzk0qExchL3v9rM45GYq9kRzxjhCUpembmybLMeqPBil9GLyXLB2Wp" +
+            "Lv+dmpEGwgVlycsqPPic0AM8l/MzIROliWUmAhuNwRf2+NEuUKmvQquNt1CcH4LTn4R2QuMS5Eyp4ZwA3vY1UNswQNjaxPd4Vbgu" +
+            "x16XaOyAwrV0tRPcIWeMV+RwcNUJ7wxJLezUnq5Y/mRXAQ2v/7zbMEEqjf+zMs10ZsXPIH6gy5YcszSOqN11t+fIU53RM76oTq/0" +
+            "nOLNb52PjcTmq1hIBk0DpN4kCdRRQQP9yL7RuwDmG0vTcNoN/qt4eimnGkuBBaNDeZviAzQiC+8fmFU7aDX6H/O+x1i/RsA54jxk" +
+            "eTp3vooxxRMSjnUXHDIr25RO5g8bTT1EuBY2qDwTRGnohoS0Mcut68Mw9582pCJFJxhGBN9h3iop284GOS58nEHPs8S0co+TpgP2" +
+            "bmndpzyR1rcMc23/GNUmo1BmECH5X7TB4fbkF6nmJEpuYXSj3DK425lsN0TvmRqDz4yXmo1d1bqWDjLtzvkXrwDw/H1THMOKRaug" +
+            "DgczYXLIKYLtwi3ZqnCS3Gbn/OV1dl8EjW2qfp0e4r3544LN3agbVdpvIXphxYyZXof3dR5G1kcbyIGuHmoYr57fm3OjAgMBAAGj" +
+            "ggHGMIIBwjASBgNVHRMBAf8ECDAGAQH/AgEAMA4GA1UdDwEB/wQEAwIBBjAdBgNVHQ4EFgQUO7mbrN2lSAG2LDFZ58NDgnL4Q3kw" +
+            "eQYDVR0jBHIwcIAUO7mbrN2lSAG2LDFZ58NDgnL4Q3mhTqRMMEoxCzAJBgNVBAYTAlNNMQwwCgYDVQQKDANTTVIxGjAYBgNVBAsM" +
+            "EUNPVU5UUlkgU0lHTkVSIENBMREwDwYDVQQDDAhTTVIgQ1NDQYIINZrn58NdW+8wKwYDVR0QBCQwIoAPMjAyNjA2MjkyMjAwMDBa" +
+            "gQ8yMDMxMDYzMDIxNTk1OVowMgYDVR0RBCswKYEVY2VydGlmaWNhdGljc2NhQHBhLnNtpBAwDjEMMAoGA1UEBwwDU01SMDIGA1Ud" +
+            "EgQrMCmBFWNlcnRpZmljYXRpY3NjYUBwYS5zbaQQMA4xDDAKBgNVBAcMA1NNUjBtBgNVHR8EZjBkMDCgLqAshipodHRwczovL3Br" +
+            "ZGRvd25sb2FkMS5pY2FvLmludC9DUkxzL1NNUi5jcmwwMKAuoCyGKmh0dHBzOi8vcGtkZG93bmxvYWQyLmljYW8uaW50L0NSTHMv" +
+            "U01SLmNybDBBBgkqhkiG9w0BAQowNKAPMA0GCWCGSAFlAwQCAQUAoRwwGgYJKoZIhvcNAQEIMA0GCWCGSAFlAwQCAQUAogMCASAD" +
+            "ggIBAATJX6Yhkm5PwwBidYkJZfZqAhRp9BVe4pN/DIjk9zayMgZlERr6wd+x12Ifjc0azCkc3b/2yd9jCd5nieMBDVW+LnRH3M0L" +
+            "8AAxlr0IM9+BRglACJWwAdvp1BlEuIVyTJR+nOT7+FHst0JaYd3/SM1j79Js4EteGZelP8S5nrzjfevjyVmpdr/rAACH4XlA/pJm" +
+            "GWj8EGzZZ79USwPjcRC3apJcGh2Kxeh6zOMLHvyQfZ+CrPXUU/cTkE6rHyqa+cSxCNXEasgXUNRyi3Q44BJ8Op7EJ4yyfSYW8YD+" +
+            "b+ZUsD4J/7Y6XP0fWXrPhSxUG1wBwTm/aiLdyYCC58hkKqamPxd7y/zGIggBNtAS3ygOiAv2f5ZIaHoJA037EKnsP84500Rz88TZ" +
+            "0MJmB1WhqVo3waf+sZ9l1ieUjSaErBZZe/tyQ2CGMPnBbMnvECv2JNktv7E1M33jCtuujHqhC9KGA96bJQta+bvTYx6JR+OfDWCx" +
+            "OZJjrpFZJAy4TMByPb65ty8CaviKudwwfhAHI3RpJKulleXlQhyCXbvEg0zRQUGYCcKOqg4u2S7wtsdPZOUj4EYm2NRf1qHj8TO3" +
+            "LTXqgVFFsoYSnLP25hWFFmbTZ1cUiwSvZp4Luh+DODmHZAC8LcyyGvD1AK8VB7ihvTxqL6jXaVLwuAHZuqCShozX",
         ),
         Csca(
             country = "TG",
