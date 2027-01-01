@@ -121,7 +121,7 @@ object MyDataProfile {
                 const event = (type === 'focus' || type === 'blur') ? new FocusEvent(type, { bubbles: false }) : new Event(type, { bubbles: true });
                 input.dispatchEvent(event);
               };
-              // What was filled: { value, fills, since, left } per element, kept here and not on the element.
+              // What was filled: { k, value, fills, since, left } per element, kept here and not on the element.
               const records = new Map();
               const fills = { id: 0, birth: 0 };
               // Inputs the holder typed in (trusted events only). A new element in the place of one is theirs as well.
@@ -138,7 +138,8 @@ object MyDataProfile {
                   if (e.isTrusted && !filling && e.target && e.target.tagName === 'INPUT') typed.set(e.target, kind(e.target));
                 }, true);
               }
-              const holders = (input, k) => typed.has(input) || Array.from(typed).some(([i, t]) => t === k && !i.isConnected);
+              const holders = (input, k) => typed.has(input) || Array.from(typed).some(([i, t]) => t === k && !i.isConnected) ||
+                Array.from(records).some(([i, r]) => r.k === k && r.left && !i.isConnected && !records.has(input));
               // A click next to a filled input may be its clear button: emptied after that, it stays empty. A click
               // anywhere may pick another value (a date picker), which then stays.
               let clicked = 0;
@@ -232,7 +233,7 @@ object MyDataProfile {
                     // A field limited to seven digits asks for the ROC date (yyyMMdd).
                     if (k === 'birth' && max === 7) value = String(parseInt(value.substring(0, 4), 10) - 1911).padStart(3, '0') + value.substring(4);
                     if (max > 0 && value.length > max) continue;
-                    record = { value, fills: 0, since: 0, left: false };
+                    record = { k, value, fills: 0, since: 0, left: false };
                     records.set(input, record);
                   }
                   if (record.fills >= $MAX_FILLS || fills[k] >= $MAX_KIND_FILLS) continue;

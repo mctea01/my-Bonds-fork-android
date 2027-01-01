@@ -25,7 +25,7 @@ class MyDataAutofillTest {
     private val birth = "20070216"
 
     /** What the page does to the ID input after the script filled it. */
-    private enum class Page { KEEPS, EMPTIES_ONCE, REDRAWS_ONCE, BELIEVES_KEYS_ONLY, BELIEVES_BROWSER_INPUT_ONLY, READ_ONLY_UNTIL_FOCUS, ALWAYS_EMPTIES, HOLDER_CLEARS, HOLDER_CLEARS_BY_BUTTON, HOLDER_PICKS }
+    private enum class Page { KEEPS, EMPTIES_ONCE, REDRAWS_ONCE, BELIEVES_KEYS_ONLY, BELIEVES_BROWSER_INPUT_ONLY, READ_ONLY_UNTIL_FOCUS, ALWAYS_EMPTIES, HOLDER_CLEARS, HOLDER_CLEARS_BY_BUTTON, HOLDER_CLEARS_AND_PAGE_REDRAWS, HOLDER_PICKS }
 
     /** A page model: each input as type, id, name, placeholder, its own label, its container's first label, decoy. */
     private data class Input(
@@ -107,11 +107,13 @@ class MyDataAutofillTest {
           const at = (ms, f) => setTimeout(() => f(inputs[n]), ms);
           if (p.page === 'EMPTIES_ONCE') at(700, empty);
           // Drawn again from its markup: attributes and dataset stay, the value does not.
-          if (p.page === 'REDRAWS_ONCE') at(700, (i) => {
+          const redraw = (i) => {
             i.isConnected = false;
             inputs[n] = new HTMLInputElement(p, i.attrs);
             inputs[n].dataset = { ...i.dataset };
-          });
+          };
+          if (p.page === 'REDRAWS_ONCE') at(700, redraw);
+          if (p.page === 'HOLDER_CLEARS_AND_PAGE_REDRAWS') at(5000, (i) => { trusted('click', i.box); empty(i); redraw(i); });
           if (p.page === 'ALWAYS_EMPTIES') setInterval(() => empty(inputs[n]), 300);
           if (p.page === 'HOLDER_CLEARS') at(5000, (i) => { trusted('keydown', i); empty(i); trusted('input', i); });
           if (p.page === 'HOLDER_CLEARS_BY_BUTTON') at(5000, (i) => { trusted('click', i.box); empty(i); });
@@ -266,6 +268,7 @@ class MyDataAutofillTest {
     fun leavesWhatTheHolderChanged() {
         assertEquals(listOf("", birth, ""), signIn(Page.HOLDER_CLEARS).shown)
         assertEquals(listOf("", birth, ""), signIn(Page.HOLDER_CLEARS_BY_BUTTON).shown)
+        assertEquals(listOf("", birth, ""), signIn(Page.HOLDER_CLEARS_AND_PAGE_REDRAWS).shown)
         assertEquals(listOf("19990101", birth, ""), signIn(Page.HOLDER_PICKS).shown)
     }
 }
