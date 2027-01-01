@@ -6137,4 +6137,7 @@
     <string name="official_message_test_title">测试</string>
     <string name="official_message_unchanged_title">本文附件未修正重发</string>
     <string name="files_pick_foreign">这个文件在压缩档内和另一份公文放在一起</string>
+    <string name="age_no_reply_from">没有收到 %1$s 的回复，但证明可能已经送达。请看查验方的画面确认结果；对方没有收到时，请对方重新产生 QR Code。</string>
+    <string name="flow_no_reply_from">没有收到 %1$s 的回复，但数据可能已经送达。请看查验方的画面确认结果；对方没有收到时，请对方重新产生请求。</string>
+    <string name="flow_not_sent">无法送到 %1$s，数据没有送达。请检查网络后重新打开请求。（%2$s）</string>
 </resources>

@@ -20,6 +20,8 @@ import diw.wallet.core.w3c.W3cEncoding
 import diw.wallet.core.w3c.W3cVcCredential
 import diw.wallet.core.zk.OpenAcAgeInput
 import diw.wallet.core.zk.ZkResult
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.onUpload
 import io.ktor.client.request.accept
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
@@ -32,11 +34,13 @@ import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
 import org.multipaz.document.Document
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
@@ -61,7 +65,24 @@ data class AgeCard(
 class BondsAgeFlow(private val model: WalletModel, private val ui: MutableStateFlow<OfflineUi>) {
     private var job: Job? = null
     private var scanned: CompletableDeferred<String?>? = null
-    private val client by lazy { model.http.config { followRedirects = false } }
+
+    /** The verifier answers only after checking the proof, which takes longer than the 10 seconds OkHttp waits by default. */
+    private val client by lazy {
+        model.http.config {
+            followRedirects = false
+            install(HttpTimeout) {
+                connectTimeoutMillis = CONNECT_TIMEOUT.inWholeMilliseconds
+                socketTimeoutMillis = SEND_TIMEOUT.inWholeMilliseconds
+                requestTimeoutMillis = SEND_TIMEOUT.inWholeMilliseconds
+            }
+        }
+    }
+
+    /** The last request whose proof went out without a reply coming back: the verifier may have it. */
+    private var unanswered: String? = null
+
+    /** Why a sent proof has no verdict here, for the history; null failure when it was accepted. */
+    internal data class Sent(val failure: String?, val unconfirmed: Boolean = false)
 
     fun start(text: String) {
         model.screen.value = Screen.Offline
@@ -120,7 +141,7 @@ class BondsAgeFlow(private val model: WalletModel, private val ui: MutableStateF
         ui.value = OfflineUi.AgeWorking(request, card, id)
         job?.cancel()
         job = model.scope.launch {
-            val failure = try {
+            val sent = try {
                 val (material, signature) = try {
                     withContext(model.unlockProvider) {
                         val holder = holderKey(card)
@@ -138,7 +159,7 @@ class BondsAgeFlow(private val model: WalletModel, private val ui: MutableStateF
                     is ZkResult.Ok -> send(request, card, material, r.value)
                     is ZkResult.Failed -> {
                         ui.value = OfflineUi.AgeResult(request, card, false, tr(Res.string.age_cannot_prove), listOf(r.reason), r.retryable)
-                        r.reason
+                        Sent(r.reason)
                     }
                     ZkResult.Cancelled -> {
                         ui.value = OfflineUi.AgeChoose(request, cards(request.source), known(request))
@@ -150,9 +171,9 @@ class BondsAgeFlow(private val model: WalletModel, private val ui: MutableStateF
             } catch (e: Exception) {
                 val reason = model.describe(e)
                 ui.value = OfflineUi.AgeResult(request, card, false, tr(Res.string.age_cannot_prove), listOf(reason), retry = true)
-                reason
+                Sent(reason)
             }
-            record(request, card, failure)
+            record(request, card, sent)
         }
     }
 
@@ -169,12 +190,12 @@ class BondsAgeFlow(private val model: WalletModel, private val ui: MutableStateF
         job = null
     }
 
-    /** Posts the proof and shows the verdict; returns the failure for the history, or null when accepted. */
-    internal suspend fun send(request: BondsAgeRequest, card: AgeCard, material: BondsAgeMaterial, proof: diw.wallet.core.zk.OpenAcAgeProof): String? {
+    /** Posts the proof and shows the verdict; returns the outcome for the history. */
+    internal suspend fun send(request: BondsAgeRequest, card: AgeCard, material: BondsAgeMaterial, proof: diw.wallet.core.zk.OpenAcAgeProof): Sent {
         val now = Clock.System.now()
         if (!request.isFresh(now)) {
             ui.value = OfflineUi.AgeResult(request, card, false, tr(Res.string.zktls_expired), listOf(EXPIRED, tr(Res.string.age_proof_not_sent)), retry = false)
-            return EXPIRED
+            return Sent(EXPIRED)
         }
         val pkg = BondsAgePackage(request, proof.claimName, proof.claimFormat, material.issuerDid, proof.prepareProof, proof.showProof,
             proof.prepareMs, proof.showMs, now, proof.profile)
@@ -188,19 +209,12 @@ class BondsAgeFlow(private val model: WalletModel, private val ui: MutableStateF
                 ui.value = OfflineUi.AgeResult(request, card, true, tr(Res.string.age_qr_shown), listOf(
                     tr(Res.string.age_qr_verify_there), tr(Res.string.age_nothing_else), timing,
                 ), retry = false)
-                return null
+                return Sent(null)
             })
             // A socket of its own: Android release builds refuse clear text in their HTTP stacks.
             else if (lan != null) lan.postFirstFrom(request.lanUrls.ifEmpty { listOf(request.responseUrl!!) }, pkg.encode().encodeToByteArray(), SEND_TIMEOUT)
                 .let { (code, text, url) -> reached = url; HttpStatusCode.fromValue(code) to text }
-            else withTimeout(SEND_TIMEOUT) {
-                val response = client.post(request.responseUrl!!) {
-                    contentType(ContentType.Application.Json)
-                    accept(ContentType.Application.Json)
-                    setBody(pkg.encode())
-                }
-                response.status to response.bodyAsText()
-            }
+            else online(request, pkg.encode()) ?: return unconfirmed(request, card, who, timing)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -208,17 +222,17 @@ class BondsAgeFlow(private val model: WalletModel, private val ui: MutableStateF
             else if (request.lan) tr(Res.string.age_lan_send_failed, who, model.describe(e))
             else tr(Res.string.age_send_failed, who)
             ui.value = OfflineUi.AgeResult(request, card, false, tr(Res.string.age_not_sent), listOf(reason), retry = true)
-            return reason
+            return Sent(reason)
         }
         if (request.nearby && body.isEmpty()) {
             ui.value = OfflineUi.AgeResult(request, card, true, tr(Res.string.age_delivered), listOf(
                 tr(Res.string.age_no_verdict),
                 tr(Res.string.age_nothing_else), timing,
             ), retry = false)
-            return null
+            return Sent(null)
         }
         val verdict = BondsAgeVerdict.parse(body)
-        return when {
+        val failure = when {
             verdict?.accepted == true -> {
                 ui.value = OfflineUi.AgeResult(request, card, true, tr(Res.string.age_accepted_by, who),
                     listOfNotNull(tr(Res.string.age_confirmed_over, verdict.minimumAge ?: request.minimumAge), timing,
@@ -244,6 +258,57 @@ class BondsAgeFlow(private val model: WalletModel, private val ui: MutableStateF
                 text
             }
         }
+        return Sent(failure)
+    }
+
+    /**
+     * Posts [text] to the verifier's site and returns its answer, or null when the proof may have arrived but no
+     * verdict came back. The verifier keeps the connection open while it checks, and a mobile network may drop it
+     * meanwhile, so the same text is sent again: a site that already has it repeats its verdict, or refuses it as a
+     * second answer (409), which then only proves that the first one arrived. Throws when the proof never went out.
+     */
+    private suspend fun online(request: BondsAgeRequest, text: String): Pair<HttpStatusCode, String>? {
+        val started = Clock.System.now()
+        for (attempt in 1..SEND_ATTEMPTS) {
+            var uploaded = false
+            try {
+                val response = client.post(request.responseUrl!!) {
+                    contentType(ContentType.Application.Json)
+                    accept(ContentType.Application.Json)
+                    setBody(text)
+                    onUpload { sent, total -> if (total != null && sent >= total) uploaded = true }
+                }
+                val body = response.bodyAsText()
+                val earlier = unanswered == request.requestId
+                when {
+                    // Refusing the repeat says nothing about the first one, which may have been accepted.
+                    earlier && (response.status == HttpStatusCode.Conflict || response.status == HttpStatusCode.Gone) -> return null
+                    earlier && response.status.value >= 500 -> Unit
+                    // The site, or a proxy in front of it, stopped waiting for the check.
+                    response.status == HttpStatusCode.GatewayTimeout -> unanswered = request.requestId
+                    else -> {
+                        unanswered = null
+                        return response.status to body
+                    }
+                }
+            } catch (e: Exception) {
+                // A timeout may surface as a cancellation; only this job's own cancellation ends the flow.
+                currentCoroutineContext().ensureActive()
+                if (uploaded) unanswered = request.requestId
+                else if (unanswered != request.requestId) throw ProtocolException("send_failed", e.message ?: "Not sent")
+            }
+            val now = Clock.System.now()
+            if (attempt == SEND_ATTEMPTS || now - started > SEND_TIMEOUT || !request.isFresh(now)) break
+            delay(RESEND_DELAY)
+        }
+        return null
+    }
+
+    /** The proof went out and may have been accepted: says so instead of calling it unsent. */
+    private fun unconfirmed(request: BondsAgeRequest, card: AgeCard, who: String, timing: String): Sent {
+        val reason = tr(Res.string.age_no_reply_from, who)
+        ui.value = OfflineUi.AgeResult(request, card, false, tr(Res.string.age_unknown_result), listOf(reason, timing), retry = false, unconfirmed = true)
+        return Sent(reason, unconfirmed = true)
     }
 
     /**
@@ -322,7 +387,7 @@ class BondsAgeFlow(private val model: WalletModel, private val ui: MutableStateF
         else -> BondsAgeCredential.twdiw(card.credential!!.raw, model.didResolver())
     }
 
-    private fun record(request: BondsAgeRequest, card: AgeCard, failure: String?) {
+    private fun record(request: BondsAgeRequest, card: AgeCard, sent: Sent) {
         model.record(
             HistoryKind.PRESENTED, who(request), null, listOf(card.name), listOf(tr(Res.string.age_over_n, request.minimumAge)),
             tr(Res.string.age_note_start) + (when {
@@ -331,14 +396,19 @@ class BondsAgeFlow(private val model: WalletModel, private val ui: MutableStateF
                 request.lan -> tr(Res.string.age_note_lan)
                 else -> tr(Res.string.age_note_online)
             }) +
-                tr(Res.string.age_note_end, request.purpose.ifEmpty { tr(Res.string.age_unstated) }), failure,
+                tr(Res.string.age_note_end, request.purpose.ifEmpty { tr(Res.string.age_unstated) }), sent.failure,
+            unconfirmed = sent.unconfirmed,
         )
     }
 
     private fun seconds(ms: Long) = (ms / 100) / 10.0
 
     companion object {
+        /** Longer than a relaying site waits for the verifier's phone (75 seconds). */
         val SEND_TIMEOUT = 90.seconds
+        private val CONNECT_TIMEOUT = 20.seconds
+        private const val SEND_ATTEMPTS = 3
+        private val RESEND_DELAY = 1.seconds
         val EXPIRED: String get() = tr(Res.string.age_request_expired)
         val NEARBY: String get() = tr(Res.string.age_nearby_verifier)
         val NO_LINK: String get() = tr(Res.string.age_no_link)

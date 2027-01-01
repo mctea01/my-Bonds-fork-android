@@ -218,6 +218,10 @@ fun PresentationScreen(model: WalletModel) {
         is PresentationUi.Working -> Busy(s.message)
         // Leaving through back() also ends a pending DC API request, returning the caller to its page.
         is PresentationUi.Failed -> Failure(s.message) { model.back() }
+        is PresentationUi.Unconfirmed -> ScreenColumn(spacing = 12.dp) {
+            VerdictCard(Verdict.CAUTION, stringResource(Res.string.age_unknown_result), listOf(s.message, stringResource(Res.string.flow_presented_history)))
+            Button(onClick = { model.back() }) { Text(stringResource(Res.string.action_home)) }
+        }
         is PresentationUi.Done -> Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             VerdictCard(
                 Verdict.PASS, stringResource(Res.string.flow_presented),

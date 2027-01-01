@@ -158,8 +158,8 @@ class WalletModelE2eTest {
         }
     }
 
-    private suspend fun newWallet(storage: Storage = EphemeralStorage(), platformName: String = "test", noLan: Boolean = false, bluetooth: Boolean = false): Pair<WalletModel, TestPlatform> {
-        val p = TestPlatform(storage, platformName = platformName, noLan = noLan, bluetooth = bluetooth)
+    private suspend fun newWallet(storage: Storage = EphemeralStorage(), platformName: String = "test", noLan: Boolean = false, bluetooth: Boolean = false, client: (() -> HttpClient)? = null): Pair<WalletModel, TestPlatform> {
+        val p = TestPlatform(storage, client = client, platformName = platformName, noLan = noLan, bluetooth = bluetooth)
         val m = WalletModel(p)
         p.model = m
         // Answers every App PIN request like a user would.
@@ -2899,7 +2899,7 @@ class WalletModelE2eTest {
             issuerKey.x.toBase64Url(), issuerKey.y.toBase64Url())
         val proof = diw.wallet.core.zk.OpenAcAgeProof("birthdate", 3, kotlin.random.Random(1).nextBytes(120_000), kotlin.random.Random(2).nextBytes(47_000), 5000, 700)
         val card = AgeCard(TaiwanModel.NATIONAL_ID_NAME, BondsCredentialSource.SELF_ISSUED, "birthdate")
-        assertNull(withTimeout(60.seconds) { holder.taiwan.age.send(request, card, material, proof) })
+        assertNull(withTimeout(60.seconds) { holder.taiwan.age.send(request, card, material, proof) }.failure)
         val shown = assertIs<OfflineUi.AgeResult>(holder.taiwan.offline.value)
         assertTrue(shown.accepted, shown.toString())
         assertEquals("${BondsAgeFlow.NEARBY} 已接受證明", shown.title)
@@ -2918,7 +2918,7 @@ class WalletModelE2eTest {
             val r = assertIs<OfflineUi.AgeVerifierWaiting>(withTimeout(30.seconds) {
                 verifier.taiwan.offline.first { it is OfflineUi.AgeVerifierWaiting && it.request != request }
             }).request
-            assertNull(withTimeout(60.seconds) { holder.taiwan.age.send(r, card, material, proof) })
+            assertNull(withTimeout(60.seconds) { holder.taiwan.age.send(r, card, material, proof) }.failure)
             val there = assertIs<OfflineUi.AgeVerifierResult>(withTimeout(30.seconds) {
                 verifier.taiwan.offline.first { it is OfflineUi.AgeVerifierResult && it.request == r }
             })
@@ -2994,7 +2994,7 @@ class WalletModelE2eTest {
         assertTrue(verifier.taiwan.ageVerifier.acceptFrame(encoder.frame(0)).done, "frames after the check close the camera")
 
         holder.taiwan.age.qrDone()
-        assertNull(withTimeout(30.seconds) { sent.await() })
+        assertNull(withTimeout(30.seconds) { sent.await() }.failure)
         val done = assertIs<OfflineUi.AgeResult>(holder.taiwan.offline.value)
         assertEquals("已出示動態 QR Code", done.title)
         val seen = withTimeout(10.seconds) { verifier.history.first { h -> h.any { it.kind == HistoryKind.VERIFIED } } }.first { it.kind == HistoryKind.VERIFIED }
@@ -3026,13 +3026,203 @@ class WalletModelE2eTest {
             issuerKey.x.toBase64Url(), issuerKey.y.toBase64Url())
         val proof = diw.wallet.core.zk.OpenAcAgeProof("birthdate", 3, ByteArray(1000) { 1 }, ByteArray(500) { 2 }, 5000, 700)
         val card = AgeCard("數位憑證", BondsCredentialSource.TWDIW, "birthdate")
-        val failure = withTimeout(60.seconds) { holder.taiwan.age.send(request, card, material, proof) }
+        val failure = withTimeout(60.seconds) { holder.taiwan.age.send(request, card, material, proof) }.failure
         assertTrue(failure!!.startsWith(diw.wallet.core.profile.bonds.BondsAgeVerifier.UNTRUSTED_ISSUER), failure)
         val shown = assertIs<OfflineUi.AgeResult>(holder.taiwan.offline.value)
         assertFalse(shown.accepted, "an unanchored government issuer is refused, and the holder hears why")
         assertEquals("區網查驗方 沒有接受證明", shown.title)
         val result = assertIs<OfflineUi.AgeVerifierResult>(withTimeout(30.seconds) { verifier.taiwan.offline.first { it is OfflineUi.AgeVerifierResult } })
         assertTrue(result.verification!!.proofValid && !result.verification!!.accepted)
+    }
+
+    /** A verifier's web host on this machine: [answer] gets each post's number and body; null drops the connection unanswered. */
+    private suspend fun verifierHost(answer: (Int, String) -> Pair<Int, String>?, use: suspend (url: String, posts: List<String>) -> Unit) {
+        val posts = java.util.concurrent.CopyOnWriteArrayList<String>()
+        val pool = java.util.concurrent.Executors.newCachedThreadPool()
+        val host = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
+        host.executor = pool
+        host.createContext("/api/zkp/response/abc") { exchange ->
+            val body = exchange.requestBody.readBytes().decodeToString()
+            posts += body
+            val reply = answer(posts.size, body)
+            if (reply != null) {
+                val bytes = reply.second.encodeToByteArray()
+                exchange.sendResponseHeaders(reply.first, bytes.size.toLong())
+                exchange.responseBody.write(bytes)
+            }
+            exchange.close()
+        }
+        host.start()
+        try {
+            use("http://localhost:${host.address.port}/api/zkp/response/abc", posts)
+        } finally {
+            host.stop(0)
+            pool.shutdownNow()
+        }
+    }
+
+    /** Sends a made-up proof to [url] over the Android app's HTTP engine; the outcome for the history and the result screen. */
+    private suspend fun sendAge(holder: WalletModel, url: String): Pair<BondsAgeFlow.Sent, OfflineUi.AgeResult> {
+        val request = diw.wallet.core.profile.bonds.BondsAgeRequest.create(18, BondsCredentialSource.SELF_ISSUED, "身分查驗", url)
+        val issuerKey = org.multipaz.crypto.Crypto.createEcPrivateKey(org.multipaz.crypto.EcCurve.P256).publicKey as org.multipaz.crypto.EcPublicKeyDoubleCoordinate
+        val material = diw.wallet.core.profile.bonds.BondsAgeMaterial("unused", diw.wallet.core.did.DidKeys.didKeyJwkJcs(issuerKey),
+            issuerKey.x.toBase64Url(), issuerKey.y.toBase64Url())
+        val proof = diw.wallet.core.zk.OpenAcAgeProof("birthdate", 3, kotlin.random.Random(1).nextBytes(120_000), kotlin.random.Random(2).nextBytes(47_000), 5000, 700)
+        val card = AgeCard(TaiwanModel.NATIONAL_ID_NAME, BondsCredentialSource.SELF_ISSUED, "birthdate")
+        val sent = withTimeout(60.seconds) { holder.taiwan.age.send(request, card, material, proof) }
+        return sent to assertIs<OfflineUi.AgeResult>(holder.taiwan.offline.value)
+    }
+
+    private fun okHttp(readTimeout: kotlin.time.Duration = 10.seconds) = HttpClient(io.ktor.client.engine.okhttp.OkHttp) {
+        followRedirects = false
+        engine { config { readTimeout(java.time.Duration.ofMillis(readTimeout.inWholeMilliseconds)) } }
+    }
+
+    /** A wallet on the Android app's HTTP engine, with [readTimeout] in place of OkHttp's default 10 seconds. */
+    private suspend fun okHttpWallet(readTimeout: kotlin.time.Duration = 10.seconds): WalletModel {
+        val p = TestPlatform(EphemeralStorage(), client = { okHttp(readTimeout) })
+        val m = WalletModel(p)
+        p.model = m
+        m.init()
+        m.legal.acceptAll()
+        return m
+    }
+
+    private val acceptedVerdict = diw.wallet.core.profile.bonds.BondsAgeVerdict("accepted", true, null, 18, 9_000).encode()
+
+    /** The holder waits while the verifier checks the proof, longer than the HTTP engine's own read timeout. */
+    @Test
+    fun ageVerdictAfterASlowCheck() = runBlocking<Unit> {
+        val holder = okHttpWallet(readTimeout = 1.seconds)
+        verifierHost({ _, _ -> Thread.sleep(3_000); 200 to acceptedVerdict }) { url, posts ->
+            val (sent, shown) = sendAge(holder, url)
+            assertEquals(BondsAgeFlow.Sent(null), sent)
+            assertTrue(shown.accepted, shown.toString())
+            assertEquals(1, posts.size)
+        }
+    }
+
+    /** A reply lost on the way is asked for again with the same package, and the repeated verdict counts. */
+    @Test
+    fun ageProofIsSentAgainWhenTheReplyIsLost() = runBlocking<Unit> {
+        val holder = okHttpWallet()
+        verifierHost({ n, _ -> if (n == 1) null else 200 to acceptedVerdict }) { url, posts ->
+            val (sent, shown) = sendAge(holder, url)
+            assertEquals(BondsAgeFlow.Sent(null), sent)
+            assertTrue(shown.accepted, shown.toString())
+            assertEquals(2, posts.size)
+            assertEquals(posts[0], posts[1], "the same proof, not a second answer")
+        }
+    }
+
+    /** A site that takes one answer only (Bonds) refuses the repeat: the proof arrived, so it is not called unsent or refused. */
+    @Test
+    fun ageProofWithoutAVerdictIsNotCalledUnsent() = runBlocking<Unit> {
+        val holder = okHttpWallet()
+        val refused = diw.wallet.core.profile.bonds.BondsAgeVerdict("failed", false, "already answered", null, null).encode()
+        verifierHost({ n, _ -> if (n == 1) null else 409 to refused }) { url, posts ->
+            val (sent, shown) = sendAge(holder, url)
+            assertTrue(sent.unconfirmed, sent.toString())
+            assertTrue("可能已經送達" in sent.failure!!, sent.failure)
+            assertTrue(shown.unconfirmed && !shown.accepted && !shown.retry, shown.toString())
+            assertEquals("結果不明", shown.title)
+            assertEquals(2, posts.size)
+        }
+        // A first answer that is refused is a refusal.
+        verifierHost({ _, _ -> 409 to refused }) { url, posts ->
+            val (sent, shown) = sendAge(holder, url)
+            assertEquals(BondsAgeFlow.Sent("already answered"), sent)
+            assertFalse(shown.unconfirmed)
+            assertEquals(1, posts.size)
+        }
+    }
+
+    /** Nothing listens at the address: the proof never left, and the holder can try again. */
+    @Test
+    fun ageProofThatCannotBeSentSaysSo() = runBlocking<Unit> {
+        val holder = okHttpWallet()
+        val closed = ServerSocket(0).use { it.localPort }
+        val (sent, shown) = sendAge(holder, "http://localhost:$closed/api/zkp/response/abc")
+        assertFalse(sent.unconfirmed)
+        assertTrue("無法把證明送到" in sent.failure!!, sent.failure)
+        assertEquals("沒有送出", shown.title)
+        assertTrue(shown.retry)
+    }
+
+    /** Presents the wallet's PID to a verifier at [uri]: OpenID4VP 1.0 with DCQL, or a draft with Presentation Exchange ([legacy]). */
+    private suspend fun presentTo(m: WalletModel, uri: String, legacy: Boolean): PresentationUi = withTimeout(60.seconds) {
+        val query = if (legacy) {
+            "presentation_definition" to """{"id":"pid","input_descriptors":[{"id":"pid","format":{"vc+sd-jwt":{}},"constraints":{"fields":[{"path":["$.family_name"]}]}}]}"""
+        } else {
+            "dcql_query" to """{"credentials":[{"id":"pid","format":"dc+sd-jwt","meta":{"vct_values":["urn:eudi:pid:1"]},"claims":[{"path":["family_name"]}]}]}"""
+        }
+        val request = io.ktor.http.URLBuilder("openid4vp://").apply {
+            mapOf(
+                "client_id" to "redirect_uri:$uri", "response_type" to "vp_token", "response_mode" to "direct_post",
+                "response_uri" to uri, "nonce" to "n-0S6_WzA2Mj", "state" to "s1", query,
+                "client_metadata" to """{"vp_formats_supported":{"dc+sd-jwt":{}}}""",
+            ).forEach { (k, v) -> parameters.append(k, v) }
+        }.buildString()
+        m.handleUri(request)
+        val consent = m.presentation.first { it is PresentationUi.Consent || it is PresentationUi.Failed }
+        m.approve(assertIs<PresentationUi.Consent>(consent, "consent: $consent")).join()
+        m.presentation.value
+    }
+
+    /** The verifier answers after its checks, longer than the HTTP engine's own read timeout: the presentation succeeded. */
+    @Test
+    fun presentationWaitsForASlowVerifier() = runBlocking<Unit> {
+        start()
+        val (m, _) = newWallet(client = { okHttp(readTimeout = 1.seconds) })
+        issue(m, offer(listOf("pid_sd_jwt")), null)
+        for (legacy in listOf(false, true)) {
+            verifierHost({ _, _ -> Thread.sleep(3_000); 200 to "{}" }) { url, posts ->
+                val shown = presentTo(m, url, legacy)
+                assertIs<PresentationOutcome.Posted>(assertIs<PresentationUi.Done>(shown, "legacy $legacy: $shown").outcome)
+                assertNull(m.history.value.first().failure)
+                assertEquals(1, posts.size)
+            }
+        }
+    }
+
+    /**
+     * The response went out and no answer came back, or a proxy gave up waiting for it: the verifier may have accepted
+     * it, so it is neither called failed nor posted a second time.
+     */
+    @Test
+    fun presentationWithoutAnAnswerIsNotCalledFailed() = runBlocking<Unit> {
+        start()
+        val (m, _) = newWallet(client = { okHttp() })
+        issue(m, offer(listOf("pid_sd_jwt")), null)
+        for (legacy in listOf(false, true)) for (answer in listOf(null, 504 to "")) {
+            verifierHost({ _, _ -> answer }) { url, posts ->
+                val shown = presentTo(m, url, legacy)
+                assertTrue("可能已經送達" in assertIs<PresentationUi.Unconfirmed>(shown, "legacy $legacy, $answer: $shown").message, shown.message)
+                val entry = m.history.value.first()
+                assertTrue(entry.unconfirmed && entry.failure == shown.message, entry.toString())
+                assertEquals(1, posts.size)
+            }
+        }
+    }
+
+    /** A refusal is still a refusal, and a response that never left says so. */
+    @Test
+    fun presentationRefusedOrNotSentIsAFailure() = runBlocking<Unit> {
+        start()
+        val closed = ServerSocket(0).use { it.localPort }
+        for (client in listOf<(() -> HttpClient)?>({ okHttp() }, null)) {
+            val (m, _) = newWallet(client = client)
+            issue(m, offer(listOf("pid_sd_jwt")), null)
+            for (legacy in listOf(false, true)) {
+                verifierHost({ _, _ -> 400 to """{"error":"invalid_request"}""" }) { url, _ ->
+                    val shown = presentTo(m, url, legacy)
+                    assertTrue("HTTP 400" in assertIs<PresentationUi.Failed>(shown, "legacy $legacy: $shown").message, shown.message)
+                }
+                val shown = presentTo(m, "http://localhost:$closed/response", legacy)
+                assertTrue("資料沒有送達" in assertIs<PresentationUi.Failed>(shown, "legacy $legacy: $shown").message, shown.message)
+                assertFalse(m.history.value.first().unconfirmed)
+            }
+        }
     }
 
     private fun ageRequest(source: String, created: Long = kotlin.time.Clock.System.now().epochSeconds) =

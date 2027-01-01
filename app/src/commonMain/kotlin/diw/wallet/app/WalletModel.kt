@@ -54,6 +54,7 @@ import diw.wallet.core.oid4vp.PreparedPresentation
 import diw.wallet.core.oid4vp.PreparedRequest
 import diw.wallet.core.oid4vp.PresentationOutcome
 import diw.wallet.core.oid4vp.PresentationPolicy
+import diw.wallet.core.oid4vp.ResponseDeliveryException
 import diw.wallet.core.oid4vp.ValidatedAuthorizationRequest
 import diw.wallet.core.oid4vp.compat.MsVerifiedIdPresentationDialect
 import diw.wallet.core.oid4vp.compat.TwdiwCustomField
@@ -453,6 +454,8 @@ sealed class PresentationUi {
     data class Working(val message: String) : PresentationUi()
     data class Done(val outcome: PresentationOutcome) : PresentationUi()
     data class Failed(val message: String) : PresentationUi()
+    /** The data went out but the verifier did not answer: it may have accepted it. */
+    data class Unconfirmed(val message: String) : PresentationUi()
 }
 
 /** A request for the App PIN, answered by the PIN dialog. */
@@ -997,6 +1000,7 @@ class WalletModel(val platform: PlatformServices) {
         note: String? = null,
         failure: String? = null,
         status: String? = null,
+        unconfirmed: Boolean = false,
     ) {
         val entry = HistoryEntry(
             id = PlatformCrypto.randomBytes(9).toBase64Url(),
@@ -1009,6 +1013,7 @@ class WalletModel(val platform: PlatformServices) {
             claims = claims.distinct(),
             note = note,
             failure = failure,
+            unconfirmed = unconfirmed,
             status = status,
         )
         scope.launch {
@@ -2118,16 +2123,22 @@ class WalletModel(val platform: PlatformServices) {
                 presentation.value = PresentationUi.Done(outcome)
             }
         } catch (e: Exception) {
-            recordPresentation(HistoryKind.PRESENTED, consent, describe(e))
-            presentation.value = PresentationUi.Failed(describe(e))
-            endAuthorizationPresentation(null, tr(Res.string.msg_auth_failed) + describe(e))
+            val unconfirmed = (e as? ResponseDeliveryException)?.mayHaveArrived == true
+            val reason = when {
+                e !is ResponseDeliveryException -> describe(e)
+                unconfirmed -> tr(Res.string.flow_no_reply_from, consent.request.verifier.displayName)
+                else -> tr(Res.string.flow_not_sent, consent.request.verifier.displayName, describe(e.cause ?: e))
+            }
+            recordPresentation(HistoryKind.PRESENTED, consent, reason, unconfirmed)
+            presentation.value = if (unconfirmed) PresentationUi.Unconfirmed(reason) else PresentationUi.Failed(reason)
+            endAuthorizationPresentation(null, tr(Res.string.msg_auth_failed) + reason)
         }
     }
 
-    private fun recordPresentation(kind: HistoryKind, consent: PresentationUi.Consent, failure: String? = null) {
+    private fun recordPresentation(kind: HistoryKind, consent: PresentationUi.Consent, failure: String? = null, unconfirmed: Boolean = false) {
         val v = consent.request.verifier
         val note = consent.offline?.service?.name ?: if (consent.request.responseMode.dcApi) tr(Res.string.consent_dc_api) else null
-        record(kind, v.displayName, v.trust, consent.items.map { it.documentName }, consent.items.flatMap { it.claims }, note, failure)
+        record(kind, v.displayName, v.trust, consent.items.map { it.documentName }, consent.items.flatMap { it.claims }, note, failure, unconfirmed = unconfirmed)
     }
 
     fun decline(consent: PresentationUi.Consent) = scope.launch {

@@ -149,6 +149,8 @@ sealed class OfflineUi {
         val title: String,
         val lines: List<String>,
         val retry: Boolean,
+        /** The proof went out but no verdict came back, so it may well have been accepted. */
+        val unconfirmed: Boolean = false,
     ) : OfflineUi()
 
     /**

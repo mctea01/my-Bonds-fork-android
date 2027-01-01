@@ -38,6 +38,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -368,11 +369,19 @@ class BondsAgeVerifierFlow(private val model: WalletModel, private val ui: Mutab
             BondsAgeVerdict("failed", false, tr(Res.string.agev_verifier_failed), request.minimumAge, null)
     }
 
+    /** Gives the host the verdict the holder is waiting for; sent again when the network drops it, since the holder has no other way to learn it. */
     private suspend fun answer(host: String, session: String, token: String, verdict: BondsAgeVerdict) {
-        runCatching {
-            model.http.post("$host/api/zkp/sessions/$session/verdict?token=${token.encodeURLParameter()}") {
-                contentType(ContentType.Application.Json)
-                setBody(verdict.encode())
+        repeat(ANSWER_ATTEMPTS) { attempt ->
+            if (attempt > 0) delay(POLL)
+            try {
+                val response = model.http.post("$host/api/zkp/sessions/$session/verdict?token=${token.encodeURLParameter()}") {
+                    contentType(ContentType.Application.Json)
+                    setBody(verdict.encode())
+                }
+                // Any answer below 500 settles it: taken, already taken, or no holder waits any more.
+                if (response.status.value < 500) return
+            } catch (_: Exception) {
+                currentCoroutineContext().ensureActive()
             }
         }
     }
@@ -407,6 +416,7 @@ class BondsAgeVerifierFlow(private val model: WalletModel, private val ui: Mutab
         private fun seconds(ms: Long) = ((ms + 50) / 100).let { tr(Res.string.agev_seconds, it / 10, it % 10) }
 
         val POLL = 1.seconds
+        private const val ANSWER_ATTEMPTS = 3
         val GRACE = 30.seconds
         val EXPIRED: String get() = tr(Res.string.agev_expired)
         val BLUETOOTH: String get() = tr(Res.string.age_route_label_bluetooth)

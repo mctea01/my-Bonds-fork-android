@@ -11,6 +11,7 @@ import diw.wallet.core.holder.HolderIdentities
 import diw.wallet.core.holder.HolderKey
 import diw.wallet.core.jose.PlatformCrypto
 import diw.wallet.core.jose.signJws
+import diw.wallet.core.oid4vp.ResponseDelivery
 import diw.wallet.core.oid4vp.ResponseMode
 import diw.wallet.core.oid4vp.ValidatedAuthorizationRequest
 import diw.wallet.core.oid4vp.compat.PresentationDialect
@@ -38,12 +39,10 @@ import diw.wallet.core.w3c.bbs.BbsFeature
 import diw.wallet.core.w3c.bbs.BbsProfile
 import diw.wallet.core.w3c.bbs.BbsUnavailable
 import io.ktor.client.HttpClient
-import io.ktor.client.request.forms.submitForm
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.URLBuilder
 import io.ktor.http.encodeURLParameter
-import io.ktor.http.parameters
 import kotlinx.io.bytestring.ByteString
 import kotlinx.io.bytestring.encodeToByteString
 import kotlinx.serialization.json.JsonArray
@@ -623,13 +622,12 @@ class ExtendedPresenter(
                 val form: Map<String, String> = if (request.responseMode == ResponseMode.DIRECT_POST_JWT) {
                     mapOf("response" to encrypt(request, params, mdocNonce))
                 } else params.mapValues { (_, v) -> text(v) }
-                val resp = httpClient.submitForm(url = target, formParameters = parameters { form.forEach { (k, v) -> append(k, v) } })
-                val body = resp.bodyAsText()
-                val ok = dialect?.accepted(resp.status.value, body) ?: (resp.status.value in 200..399)
-                if (!ok) throw ProtocolException("verifier_error", "Verifier rejected the response: HTTP ${resp.status.value} ${body.take(300)}")
-                val redirect = runCatching { (DiwJson.parseToJsonElement(body) as JsonObject).str("redirect_uri") }.getOrNull()
-                    ?: resp.headers["Location"]
-                ExtendedOutcome.Posted(redirect?.takeIf { isAcceptableEndpoint(it, allowInsecureLoopback) }, resp.status.value)
+                val reply = ResponseDelivery(httpClient).post(target, form)
+                val ok = dialect?.accepted(reply.status, reply.body) ?: (reply.status in 200..399)
+                if (!ok) throw ProtocolException("verifier_error", "Verifier rejected the response: HTTP ${reply.status} ${reply.body.take(300)}")
+                val redirect = runCatching { (DiwJson.parseToJsonElement(reply.body) as JsonObject).str("redirect_uri") }.getOrNull()
+                    ?: reply.location
+                ExtendedOutcome.Posted(redirect?.takeIf { isAcceptableEndpoint(it, allowInsecureLoopback) }, reply.status)
             }
         }
     }

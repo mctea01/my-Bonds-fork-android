@@ -32,11 +32,7 @@ import diw.wallet.core.util.obj
 import diw.wallet.core.util.str
 import diw.wallet.core.zk.LongfellowZk
 import io.ktor.client.HttpClient
-import io.ktor.client.request.forms.submitForm
-import io.ktor.client.statement.bodyAsText
 import io.ktor.http.encodeURLParameter
-import io.ktor.http.isSuccess
-import io.ktor.http.parameters
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.multipaz.credential.SecureAreaBoundCredential
@@ -384,11 +380,11 @@ class Oid4vpHolder(
                 val q = payload.entries.joinToString("&") { (k, v) -> k + "=" + (v as JsonPrimitive).content.encodeURLParameter() }
                 return PresentationOutcome.Redirect(target + (if (request.responseMode == ResponseMode.FRAGMENT) "#" else if ('?' in target) "&" else "?") + q)
             }
-            return runCatching { post(target, payload) }.getOrNull()
+            return runCatching { post(target, payload, ResponseDelivery.ERROR_TIMEOUT) }.getOrNull()
         }
         if (request.verifier.trust.tier == diw.wallet.core.trust.TrustTier.T4 &&
             request.verifier.clientId.prefix != ClientIdPrefix.REDIRECT_URI) return null
-        return post(request.responseUri!!, payload)
+        return post(request.responseUri!!, payload, ResponseDelivery.ERROR_TIMEOUT)
     }
 
     companion object {
@@ -423,32 +419,27 @@ class Oid4vpHolder(
             }
     }
 
-    private suspend fun post(responseUri: String, payload: JsonObject): PresentationOutcome.Posted {
+    private suspend fun post(
+        responseUri: String,
+        payload: JsonObject,
+        timeout: kotlin.time.Duration = ResponseDelivery.REPLY_TIMEOUT,
+    ): PresentationOutcome.Posted {
+        val form = payload.mapValues { (_, v) -> if (v is JsonPrimitive && v.isString) v.content else v.toString() }
         // Only a validated LAN request has an http response_uri (RequestValidator); it goes over the local network.
         if (lanHttp != null && policy.allowLanEndpoints && LanEndpoints.host(responseUri) != null) {
-            val form = payload.entries.joinToString("&") { (k, v) ->
-                k.encodeURLParameter() + "=" + (if (v is JsonPrimitive && v.isString) v.content else v.toString()).encodeURLParameter()
-            }
-            val reply = lanHttp.exchange(responseUri, form.encodeToByteArray(), "application/x-www-form-urlencoded", "application/json")
+            val body = form.entries.joinToString("&") { (k, v) -> k.encodeURLParameter() + "=" + v.encodeURLParameter() }
+            val reply = lanHttp.exchange(responseUri, body.encodeToByteArray(), "application/x-www-form-urlencoded", "application/json")
             if (!reply.success) {
                 throw ProtocolException("verifier_error", "Verifier rejected the response: HTTP ${reply.status} ${reply.body.decodeToString().take(200)}")
             }
             return PresentationOutcome.Posted(null, reply.status)
         }
-        val resp = httpClient.submitForm(
-            url = responseUri,
-            formParameters = parameters {
-                for ((k, v) in payload) {
-                    append(k, if (v is JsonPrimitive && v.isString) v.content else v.toString())
-                }
-            }
-        )
-        val text = resp.bodyAsText()
-        if (!resp.status.isSuccess()) {
-            throw ProtocolException("verifier_error", "Verifier rejected the response: HTTP ${resp.status.value} $text")
+        val reply = ResponseDelivery(httpClient).post(responseUri, form, timeout)
+        if (reply.status !in 200..299) {
+            throw ProtocolException("verifier_error", "Verifier rejected the response: HTTP ${reply.status} ${reply.body}")
         }
-        val redirect = runCatching { (DiwJson.parseToJsonElement(text) as JsonObject).str("redirect_uri") }.getOrNull()
+        val redirect = runCatching { (DiwJson.parseToJsonElement(reply.body) as JsonObject).str("redirect_uri") }.getOrNull()
         val safeRedirect = redirect?.takeIf { isAcceptableEndpoint(it, environment.insecureLoopbackAllowed) }
-        return PresentationOutcome.Posted(safeRedirect, resp.status.value)
+        return PresentationOutcome.Posted(safeRedirect, reply.status)
     }
 }

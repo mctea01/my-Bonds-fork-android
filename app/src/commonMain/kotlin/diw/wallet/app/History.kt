@@ -52,6 +52,8 @@ data class HistoryEntry(
     val note: String? = null,
     /** Null when the interaction completed, otherwise why it did not. */
     val failure: String? = null,
+    /** With [failure]: the answer went out but the other party's result never came back, so it may have completed. */
+    val unconfirmed: Boolean = false,
     /** For [HistoryKind.STATUS]: the new state (a RevocationCheckState name), or TRUST for an issuer trust change. */
     val status: String? = null,
 )
