@@ -2848,6 +2848,8 @@
     <string name="msg_zkpdf_cancelled">zkPDF 증명이 취소되어 파생 자격 증명을 만들지 않았습니다</string>
     <string name="msg_zkpdf_circuits">zkPDF 회로 파일 다운로드가 완료되지 않았습니다</string>
     <string name="mydata_autofilled">저장된 항목 %1$s개를 MyData 페이지에 입력했습니다</string>
+    <string name="mydata_copy_report">진단 정보 복사</string>
+    <string name="mydata_unfilled">MyData 페이지에 입력하지 못한 저장된 항목이 있습니다. 직접 입력해 주세요. 진단 정보에는 페이지의 입력란과 스크립트 설명만 있으며 입력한 내용은 포함되지 않습니다.</string>
     <string name="mydata_steps">MyData 페이지에서 인증한 후 다운로드를 누르세요. ZIP은 자동으로 추출되며 각 파일은 따로 저장되고 확인됩니다. 만드는 데 오래 걸리는 문서는 준비되면 MyData 개인 문서에서 다운로드할 수 있습니다.</string>
     <string name="mydata_steps_mobile">1. MyData 페이지에서 인증 방법을 선택하고 동의합니다. 2. 모바일 시민 인증서는 공식 앱으로 전환되며 완료되면 여기로 돌아옵니다. 3. 다운로드를 누르면 ZIP이 자동으로 추출되고, 국민 신분증 번호를 입력하여 PDF를 엽니다.</string>
     <string name="national_id">국민 신분증</string>

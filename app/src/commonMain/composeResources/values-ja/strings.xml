@@ -2848,6 +2848,8 @@
     <string name="msg_zkpdf_cancelled">zkPDF 証明をキャンセルしました。派生クレデンシャルは作成されていません</string>
     <string name="msg_zkpdf_circuits">zkPDF の回路ファイルのダウンロードが完了していません</string>
     <string name="mydata_autofilled">MyData ページに保存済みの項目を %1$s 件入力しました</string>
+    <string name="mydata_copy_report">診断情報をコピー</string>
+    <string name="mydata_unfilled">MyData ページに入力できなかった保存済みの項目があります。手動で入力してください。診断情報はページの入力欄とスクリプトの説明だけで、入力した内容は含みません。</string>
     <string name="mydata_steps">MyData ページで認証を完了したら「ダウンロード」を押してください。ZIP は自動的に展開され、各ファイルが個別に保存・確認されます。作成に時間がかかる文書は、準備ができたら「MyData 個人文書」からダウンロードできます。</string>
     <string name="mydata_steps_mobile">1. MyData ページで認証方法を選んで同意します。2. モバイル市民証明書の場合は公式アプリに切り替わり、完了するとここに戻ります。3. 「ダウンロード」を押すと ZIP が自動的に展開されるので、身分証番号を入力して PDF を開きます。</string>
     <string name="national_id">国民身分証</string>

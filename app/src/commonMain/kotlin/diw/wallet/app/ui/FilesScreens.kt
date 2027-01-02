@@ -83,6 +83,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
@@ -156,8 +158,9 @@ import org.multipaz.util.fromBase64
 import kotlin.time.Clock
 import kotlin.time.Instant
 
-/** A script the source site runs on its pages at [host] only (MyData sign-in values), and what to do when it fills inputs. */
-class PortalAutofill(val host: String, val script: String, val onFilled: (Int) -> Unit)
+/** A script the source site runs on its pages at [host] only (MyData sign-in values), and what to do with the number of inputs that kept their value.
+ * [reportScript] then describes the page when an input stayed empty; [onUnfilled] gets that text, or null when there is nothing to tell. */
+class PortalAutofill(val host: String, val script: String, val reportScript: String, val onFilled: (Int) -> Unit, val onUnfilled: (String?) -> Unit)
 
 /** A site page shown inside the app; downloads come back as [onFile], links for other apps go to [onExternal]. */
 @Composable
@@ -2752,6 +2755,14 @@ fun PortalScreen(model: WalletModel, screen: Screen.Portal) {
             )
             busy?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
         }
+        var unfilled by remember { mutableStateOf<String?>(null) }
+        unfilled?.let { report ->
+            val clipboard = LocalClipboardManager.current
+            Column(Modifier.padding(horizontal = 16.dp)) {
+                Text(stringResource(Res.string.mydata_unfilled), style = MaterialTheme.typography.bodySmall)
+                TextButton(onClick = { clipboard.setText(AnnotatedString(report)) }) { Text(stringResource(Res.string.mydata_copy_report)) }
+            }
+        }
         val noApp = stringResource(Res.string.portal_no_app)
         PortalWebView(
             url = src.url,
@@ -2761,17 +2772,18 @@ fun PortalScreen(model: WalletModel, screen: Screen.Portal) {
                 if (!model.platform.openExternal(url)) model.message.value = noApp
             },
             onError = { model.message.value = it },
-            autofill = myDataAutofill(model).takeIf { src.myData },
+            autofill = myDataAutofill(model) { unfilled = it }.takeIf { src.myData },
         )
     }
 }
 
 /** The saved MyData ID number and birth date, filled into MyData's own pages (Bonds autofill). */
 @Composable
-private fun myDataAutofill(model: WalletModel): PortalAutofill? {
+private fun myDataAutofill(model: WalletModel, onUnfilled: (String?) -> Unit): PortalAutofill? {
     val id = model.settings.myDataIdNumber ?: return null
     val birth = model.settings.myDataBirthDate ?: return null
     val filled = stringResource(Res.string.mydata_autofilled, "{n}")
-    return PortalAutofill(MyDataProfile.HOST, MyDataProfile.autofillScript(id, birth)) { n -> model.message.value = filled.replace("{n}", n.toString()) }
+    return PortalAutofill(MyDataProfile.HOST, MyDataProfile.autofillScript(id, birth), MyDataProfile.AUTOFILL_REPORT_SCRIPT,
+        onFilled = { n -> model.message.value = filled.replace("{n}", n.toString()) }, onUnfilled = onUnfilled)
 }
 
